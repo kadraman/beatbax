@@ -1,0 +1,208 @@
+jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/parser/index.ts'));
+
+import { parse } from '@beatbax/engine/parser';
+import {
+  patternStepCount,
+  playingPatternStep,
+  projectPatternModel,
+  resolveTrackerCellAudition,
+  setEffect,
+  setEffectsOnNotes,
+  setInstrumentAtStep,
+  instrumentMarkerCoveringStep,
+  appendPattern,
+  setStep,
+} from '../src/editor/pattern-editor-model.js';
+import { insertNamedEffect } from '../src/editor/tracker-effect-catalog.js';
+
+describe('pattern-editor-model', () => {
+  test('flat pat round-trips step edit and effect edit while preserving comments and shorthand', () => {
+    const src = [
+      '# header comment',
+      'chip gameboy',
+      'pat melody = C4 D4 E4 . # trailing comment',
+      'bass = C2 . G2 .',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'melody');
+    expect(model.readOnly).toBe(false);
+    expect(model.isCompact).toBe(false);
+    expect(model.shorthand).toBe(false);
+    expect(model.steps.map((s) => s.token)).toEqual(['C4', 'D4', 'E4', '.']);
+
+    const stepRes = setStep(src, model, 1, { kind: 'note', value: 'F4' });
+    expect(stepRes.ok).toBe(true);
+    expect(stepRes.requiresFlattenConfirm).toBe(false);
+    expect(stepRes.nextSource).toContain('pat melody = C4 F4 E4 . # trailing comment');
+    expect(stepRes.nextSource).toContain('# header comment');
+
+    const ast2 = parse(stepRes.nextSource);
+    const model2 = projectPatternModel(stepRes.nextSource, ast2, 'melody');
+    const fxRes = setEffect(stepRes.nextSource, model2, 0, ['vib:4,6']);
+    expect(fxRes.ok).toBe(true);
+    expect(fxRes.nextSource).toContain('pat melody = C4<vib:4,6> F4 E4 . # trailing comment');
+    const fxAst = parse(fxRes.nextSource);
+    expect(fxAst.patternEvents?.melody?.[0]).toMatchObject({ kind: 'note', value: 'C4', effects: ['vib:4,6'] });
+
+    // Shorthand preservation
+    const bassModel = projectPatternModel(src, ast, 'bass');
+    expect(bassModel.shorthand).toBe(true);
+    const bassRes = setStep(src, bassModel, 1, { kind: 'note', value: 'D2' });
+    expect(bassRes.nextSource).toContain('\nbass = C2 D2 G2 .');
+  });
+
+  test('compact pattern views expanded steps and flags requiresFlattenConfirm on first edit', () => {
+    const src = [
+      'chip gameboy',
+      'pat hook = (C4 E4)*2',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'hook');
+    expect(model.isCompact).toBe(true);
+    expect(model.steps.map((s) => s.token)).toEqual(['C4', 'E4', 'C4', 'E4']);
+
+    const res = setStep(src, model, 2, { kind: 'note', value: 'G4' });
+    expect(res.ok).toBe(true);
+    expect(res.requiresFlattenConfirm).toBe(true);
+    expect(res.nextSource).toBe('chip gameboy\npat hook = C4 E4 G4 E4');
+  });
+
+  test('preserves untouched :N spans and splits mutated :N spans cleanly', () => {
+    const src = 'pat lead = C4:4 D4:2 E4 .';
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'lead');
+    expect(model.steps.map((s) => s.token)).toEqual(['C4', '_', '_', '_', 'D4', '_', 'E4', '.']);
+    expect(patternStepCount(ast.patternEvents?.lead)).toBe(model.steps.length);
+
+    // Edit E4 (index 6) -> F4; C4:4 and D4:2 remain :N
+    const res1 = setStep(src, model, 6, { kind: 'note', value: 'F4' });
+    expect(res1.nextSource).toBe('pat lead = C4:4 D4:2 F4 .');
+
+    // Edit interior step 2 (index 2) of C4:4 -> G4; prefix becomes C4:2, step 2 becomes G4, trailing sustain becomes .
+    const res2 = setStep(src, model, 2, { kind: 'note', value: 'G4' });
+    expect(res2.nextSource).toBe('pat lead = C4:2 G4 . D4:2 E4 .');
+  });
+
+  test('preserves inline inst markers without consuming steps', () => {
+    const src = 'pat drums = inst kick C2 . inst snare C4 .';
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'drums');
+    expect(model.steps.map((s) => s.token)).toEqual(['C2', '.', 'C4', '.']);
+    expect(patternStepCount(ast.patternEvents?.drums)).toBe(4);
+    expect(model.instMarkers).toEqual([
+      { stepIndex: 0, kind: 'inline-inst', name: 'kick' },
+      { stepIndex: 2, kind: 'inline-inst', name: 'snare' },
+    ]);
+
+    const res = setStep(src, model, 1, { kind: 'note', value: 'D2' });
+    expect(res.nextSource).toBe('pat drums = inst kick C2 D2 inst snare C4 .');
+  });
+
+  test('marks declaration-modified patterns as read-only', () => {
+    const src = 'pat bass:oct(-1) = C3 D3 E3 F3';
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'bass');
+    expect(model.readOnly).toBe(true);
+
+    const res = setStep(src, model, 0, { kind: 'note', value: 'A2' });
+    expect(res.ok).toBe(false);
+    expect(res.nextSource).toBe(src);
+  });
+
+  test('playingPatternStep follows the audio clock, including rests after the attack', () => {
+    const step = 0.125;
+    const start = 1;
+    expect(playingPatternStep(start - 0.01, start, step, 4)).toBeNull();
+    expect(playingPatternStep(start, start, step, 4)).toBe(0);
+    expect(playingPatternStep(start + step, start, step, 4)).toBe(1);
+    expect(playingPatternStep(start + 3 * step + 0.01, start, step, 4)).toBe(3);
+    expect(playingPatternStep(start + 4 * step, start, step, 4)).toBeNull();
+    expect(playingPatternStep(start, start, 0, 4)).toBeNull();
+  });
+
+  test('setEffect writes the suffix before :N and applies a sustain cell to its note', () => {
+    const src = 'pat lead = C4:4 D4';
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'lead');
+    expect(model.steps.map((s) => s.token)).toEqual(['C4', '_', '_', '_', 'D4']);
+
+    const onHead = setEffect(src, model, 0, ['vib:4,6']);
+    expect(onHead.ok).toBe(true);
+    expect(onHead.nextSource).toBe('pat lead = C4<vib:4,6>:4 D4');
+    const parsed = parse(onHead.nextSource);
+    expect(parsed.patternEvents?.lead?.[0]).toMatchObject({
+      kind: 'note',
+      value: 'C4',
+      duration: 4,
+      effects: ['vib:4,6'],
+    });
+
+    const onSustain = setEffect(src, model, 2, ['vib:4,6']);
+    expect(onSustain.ok).toBe(true);
+    expect(onSustain.nextSource).toBe('pat lead = C4<vib:4,6>:4 D4');
+
+    const onRest = setEffect('pat lead = C4 .', projectPatternModel('pat lead = C4 .', parse('pat lead = C4 .'), 'lead'), 1, ['vib:4,6']);
+    expect(onRest.ok).toBe(false);
+    expect(onRest.nextSource).toBe('pat lead = C4 .');
+  });
+
+  test('sets several effects, copies them across notes, and places an instrument span', () => {
+    const src = 'pat lead = C4 D4 E4';
+    const model = projectPatternModel(src, parse(src), 'lead');
+    const both = setEffectsOnNotes(src, model, 0, ['vib:4,6', 'cut:1'], 2);
+    expect(both.nextSource).toBe('pat lead = C4<vib:4,6><cut:1> D4<vib:4,6><cut:1> E4');
+
+    const spanned = setInstrumentAtStep(src, model, 0, { name: 'bass', notes: 2 });
+    expect(spanned.nextSource).toBe('pat lead = inst(bass,2) C4 D4 E4');
+    const spannedModel = projectPatternModel(spanned.nextSource, parse(spanned.nextSource), 'lead');
+    expect(instrumentMarkerCoveringStep(spannedModel, 0)?.name).toBe('bass');
+    expect(instrumentMarkerCoveringStep(spannedModel, 1)?.name).toBe('bass');
+    expect(instrumentMarkerCoveringStep(spannedModel, 2)).toBeNull();
+
+    const held = setInstrumentAtStep(src, model, 1, { name: 'lead', notes: null });
+    expect(held.nextSource).toBe('pat lead = C4 inst lead D4 E4');
+
+    expect(appendPattern(src, 'hook').nextSource).toBe('pat lead = C4 D4 E4\npat hook = .\n');
+    expect(appendPattern(src, 'lead').ok).toBe(false);
+    expect(insertNamedEffect('chip gameboy\npat lead = C4', 'wobble', 'vib:4,6')).toBe(
+      'chip gameboy\neffect wobble = vib:4,6\npat lead = C4',
+    );
+  });
+
+  test('resolveTrackerCellAudition plays the note, continued sustain, or hit on the instrument active at that step', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'inst bass type=pulse2 duty=50 env=12,down',
+      'inst kick type=noise',
+      'channel 1 => inst lead seq main',
+      'seq main = melody',
+      'pat melody = C4 D4 . C4:2 _',
+      'pat switched = C4 inst bass D4',
+      'pat temporary = inst(bass,1) C4 D4',
+      'pat drums = kick .',
+    ].join('\n');
+    const ast = parse(src);
+
+    const melody = projectPatternModel(src, ast, 'melody');
+    expect(melody.steps.map((s) => s.token)).toEqual(['C4', 'D4', '.', 'C4', '_', '_']);
+    expect(resolveTrackerCellAudition(melody, 0, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
+    expect(resolveTrackerCellAudition(melody, 2, ast)).toBeNull();
+    expect(resolveTrackerCellAudition(melody, 4, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
+    expect(resolveTrackerCellAudition(melody, 5, ast)).toBeNull();
+
+    const switched = projectPatternModel(src, ast, 'switched');
+    expect(resolveTrackerCellAudition(switched, 0, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
+    expect(resolveTrackerCellAudition(switched, 1, ast)).toEqual({ mode: 'note', instrument: 'bass', note: 'D4' });
+
+    const temporary = projectPatternModel(src, ast, 'temporary');
+    expect(resolveTrackerCellAudition(temporary, 0, ast)).toEqual({ mode: 'note', instrument: 'bass', note: 'C4' });
+    expect(resolveTrackerCellAudition(temporary, 1, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'D4' });
+
+    const drums = projectPatternModel(src, ast, 'drums');
+    expect(resolveTrackerCellAudition(drums, 0, ast)).toEqual({ mode: 'hit', instrument: 'kick', note: 'kick' });
+    expect(resolveTrackerCellAudition(drums, 1, ast)).toBeNull();
+  });
+});

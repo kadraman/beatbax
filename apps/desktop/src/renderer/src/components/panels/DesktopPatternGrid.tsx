@@ -19,6 +19,15 @@ import {
   type ChannelInfo,
 } from '@beatbax/app-core/stores/channel.store';
 import type { ArrangementSectionBlock, SectionFocusInfo } from '@beatbax/app-core/editor/arrangement-slice';
+import {
+  deleteItem,
+  duplicateItem,
+  inspectSequenceTarget,
+  moveItem,
+  type SequenceEditResult,
+  type SequenceEditTarget,
+} from '@beatbax/app-core/editor/sequence-editor-writeback';
+import type { AST } from '@beatbax/engine';
 import { buildChannelTimelines, listArrangementSections, segmentMatchesSectionFocus } from '@beatbax/app-core/editor/arrangement-slice';
 import { collectStepBoundaries, type LoopRange } from '@beatbax/app-core/playback/playback-range';
 import { playbackBpm, playbackStatus } from '@beatbax/app-core/stores/playback.store';
@@ -105,6 +114,10 @@ interface DesktopPatternGridProps {
   onPickStart?: (startStep: number) => void;
   /** Ruler loop drag; owns setting the range, Loop (`enableLoop` for a new range) and seeking playback. */
   onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
+  onApplySource?: (nextSource: string) => void;
+  onToggleTracker?: () => void;
+  /** Reveal a 1-based source line in the editor (read-only lanes point at the text). */
+  onJumpToLine?: (line: number) => void;
 }
 
 export interface DesktopPatternGridHandle {
@@ -123,6 +136,23 @@ export interface DesktopPatternGridHandle {
   /** Clear same-name pattern selection (grid + editor highlight). */
   clearPatternSelection: () => void;
   dispose: () => void;
+}
+
+/**
+ * 1-based source line of the composition statement (`section`, `form`, `alias`,
+ * `cat`, or `channel auto`) behind a read-only lane that has no classic statement span.
+ */
+function findComposedLaneLine(source: string, seqName: string | null): number | null {
+  const lines = source.split(/\r\n|\r|\n/);
+  const escaped = seqName ? seqName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null;
+  const named = escaped
+    ? new RegExp(`^\\s*(?:seq|section|form|alias|cat)?\\s*${escaped}(?![A-Za-z0-9_-])\\s*(?:=|:|\\()`)
+    : null;
+  const auto = /^\s*channel\s+auto\b/;
+  for (let i = 0; i < lines.length; i++) {
+    if ((named && named.test(lines[i])) || (!named && auto.test(lines[i]))) return i + 1;
+  }
+  return null;
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -253,6 +283,9 @@ function DesktopPatternGrid({
   onPlaySlice,
   onPickStart,
   onPickLoop,
+  onApplySource,
+  onToggleTracker,
+  onJumpToLine,
 }: DesktopPatternGridProps): React.JSX.Element {
   const [rows, setRows] = useState<PatternGridRow[]>([]);
   const [sectionBlocks, setSectionBlocks] = useState<ArrangementSectionBlock[]>([]);
@@ -265,6 +298,24 @@ function DesktopPatternGrid({
   const [channelInfo, setChannelInfo] = useState<Record<number, ChannelInfo>>(channelStates.get());
   const [sliceWindow, setSliceWindow] = useState<{ startStep: number; endStep: number } | null>(null);
   const [sectionFocus, setSectionFocusState] = useState<SectionFocusInfo | null>(null);
+  const [selectedSeg, setSelectedSeg] = useState<{
+    channelId: number;
+    patName: string;
+    seqName: string | null;
+    channelItemIndex: number | null;
+    itemIndexInSeq: number;
+  } | null>(null);
+  const [arrangeStatus, setArrangeStatus] = useState<string | null>(null);
+  /** Source line of a read-only arrangement statement, for the "Go to text" action. */
+  const [arrangeJumpLine, setArrangeJumpLine] = useState<number | null>(null);
+  const [pendingSeqFlatten, setPendingSeqFlatten] = useState<{
+    statementKey: string;
+    label: string;
+    nextSource: string;
+  } | null>(null);
+  const confirmedSeqFlattenRef = useRef<Set<string>>(new Set());
+  const lastSourceRef = useRef<string>('');
+  const lastAstRef = useRef<AST | null>(null);
   const sectionFocusRef = useRef<SectionFocusInfo | null>(null);
   const slicePlaybackRemapRef = useRef(false);
   const globalEventTotalRef = useRef(1);
@@ -613,6 +664,9 @@ function DesktopPatternGrid({
 
   useImperativeHandle(gridRef, () => ({
     setSong: (song, ast, source) => {
+      lastSourceRef.current = source ?? '';
+      lastAstRef.current = (ast as AST | undefined) ?? null;
+      setArrangeStatus(null);
       const next = buildRows(song, ast, source ?? '');
       setRows(next.rows);
       setSectionBlocks(next.sectionBlocks);
@@ -1086,10 +1140,29 @@ function DesktopPatternGrid({
                               && startStep < sliceWindow.endStep
                               && sliceWindow.startStep < endStep;
                           const selected = selectedPatName === seg.patName;
+                          const itemIndexInSeq = seg.seqName
+                            ? row.segs
+                                .slice(0, index)
+                                .filter((s) => s.seqName === seg.seqName && s.channelItemIndex === seg.channelItemIndex)
+                                .length
+                            : (seg.channelItemIndex ?? index);
                           const selectAndNavigate = () => {
                             const next = selectedPatName === seg.patName ? null : seg.patName;
                             selectedPatNameRef.current = next;
                             setSelectedPatName(next);
+                            setSelectedSeg(
+                              next
+                                ? {
+                                    channelId: row.channelId,
+                                    patName: seg.patName,
+                                    seqName: seg.seqName,
+                                    channelItemIndex: seg.channelItemIndex,
+                                    itemIndexInSeq,
+                                  }
+                                : null,
+                            );
+                            setArrangeStatus(null);
+                            setArrangeJumpLine(null);
                             onNavigate?.(next);
                           };
                           const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -1233,7 +1306,122 @@ function DesktopPatternGrid({
                 >
                   +
                 </button>
+                {onToggleTracker && (
+                  <button
+                    aria-label="Toggle Pattern Tracker"
+                    className="bb-pgrid__btn"
+                    onClick={onToggleTracker}
+                    title="Open or close the Pattern Tracker drawer"
+                    type="button"
+                  >
+                    Tracker
+                  </button>
+                )}
               </div>
+              {selectedSeg && onApplySource && (
+                <div
+                  className="bb-pgrid__arrange-grips"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px', touchAction: 'none' }}
+                >
+                  <span style={{ fontSize: '11px', opacity: 0.85 }} title="Arrangement grips for selected block">
+                    ⋮⋮ {selectedSeg.seqName ? `${selectedSeg.seqName} › ${selectedSeg.patName}` : `Ch ${selectedSeg.channelId} › ${selectedSeg.patName}`}
+                  </span>
+                  {(['left', 'right', 'dup', 'del'] as const).map((op) => {
+                    const labels = { left: '◀', right: '▶', dup: 'Dup', del: 'Del' };
+                    const titles = { left: 'Move earlier', right: 'Move later', dup: 'Duplicate block', del: 'Delete block' };
+                    const runArrange = () => {
+                      const src = lastSourceRef.current;
+                      const ast = lastAstRef.current;
+                      if (!src || !ast) return;
+                      const target: SequenceEditTarget = selectedSeg.seqName
+                        ? { kind: 'seq', seqName: selectedSeg.seqName }
+                        : { kind: 'channel', channelId: selectedSeg.channelId };
+                      const model = inspectSequenceTarget(src, ast, target);
+                      if (model.readOnly) {
+                        setArrangeStatus(model.readOnlyReason ?? 'Read-only arrangement lane; edit in Monaco.');
+                        setArrangeJumpLine(
+                          model.span?.loc.start.line
+                            ?? findComposedLaneLine(src, selectedSeg.seqName),
+                        );
+                        return;
+                      }
+                      const idx = selectedSeg.itemIndexInSeq;
+                      let res: SequenceEditResult;
+                      if (op === 'left') res = moveItem(src, model, idx, idx - 1);
+                      else if (op === 'right') res = moveItem(src, model, idx, idx + 1);
+                      else if (op === 'dup') res = duplicateItem(src, model, idx);
+                      else res = deleteItem(src, model, idx);
+                      if (!res.ok) {
+                        setArrangeStatus(res.reason ?? 'Cannot apply arrangement edit.');
+                        return;
+                      }
+                      if (res.sharedConsumers.length > 1) {
+                        setArrangeStatus(`Shared sequence updated for channels ${res.sharedConsumers.join(', ')}.`);
+                      } else {
+                        setArrangeStatus(null);
+                      }
+                      if (res.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(res.statementKey)) {
+                        setPendingSeqFlatten({
+                          statementKey: res.statementKey,
+                          label: selectedSeg.seqName ?? `channel ${selectedSeg.channelId}`,
+                          nextSource: res.nextSource,
+                        });
+                        return;
+                      }
+                      onApplySource(res.nextSource);
+                    };
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        className="bb-pgrid__btn"
+                        title={titles[op]}
+                        onClick={runArrange}
+                      >
+                        {labels[op]}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {arrangeStatus && (
+                <span style={{ fontSize: '11px', color: '#f0b849', marginLeft: '8px' }}>{arrangeStatus}</span>
+              )}
+              {arrangeJumpLine !== null && onJumpToLine && (
+                <button
+                  type="button"
+                  className="bb-pgrid__btn"
+                  style={{ marginLeft: '6px' }}
+                  title="Reveal this statement in the editor"
+                  onClick={() => onJumpToLine(arrangeJumpLine)}
+                >
+                  Go to text
+                </button>
+              )}
+              {pendingSeqFlatten && onApplySource && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px', fontSize: '11px' }}>
+                  <span>Flatten {pendingSeqFlatten.label}?</span>
+                  <button
+                    type="button"
+                    className="bb-pgrid__btn"
+                    onClick={() => {
+                      confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
+                      const next = pendingSeqFlatten.nextSource;
+                      setPendingSeqFlatten(null);
+                      onApplySource(next);
+                    }}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className="bb-pgrid__btn"
+                    onClick={() => setPendingSeqFlatten(null)}
+                  >
+                    Cancel
+                  </button>
+                </span>
+              )}
             </div>
             </div>
           </div>
@@ -1251,6 +1439,9 @@ export function createDesktopPatternGrid(
     onPlaySlice?: (request: ArrangementSlicePlayRequest) => void;
     onPickStart?: (startStep: number) => void;
     onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
+    onApplySource?: (nextSource: string) => void;
+    onToggleTracker?: () => void;
+    onJumpToLine?: (line: number) => void;
   } = {},
 ): DesktopPatternGridHandle {
   const handleRef = { current: null as DesktopPatternGridHandle | null };
@@ -1275,6 +1466,9 @@ export function createDesktopPatternGrid(
       onPlaySlice={options.onPlaySlice}
       onPickStart={options.onPickStart}
       onPickLoop={options.onPickLoop}
+      onApplySource={options.onApplySource}
+      onToggleTracker={options.onToggleTracker}
+      onJumpToLine={options.onJumpToLine}
     />,
   );
 

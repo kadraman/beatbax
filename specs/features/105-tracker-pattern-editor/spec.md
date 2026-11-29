@@ -6,7 +6,7 @@ status: "planned"
 authors:
   - "kadraman"
 created: "2026-11-05"
-updated: "2026-11-05"
+updated: "2026-11-29"
 issue: "https://github.com/kadraman/beatbax/issues/239"
 area: "desktop"
 related:
@@ -47,10 +47,12 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 
 1. **Given** a parseable song and a selected `pat` without declaration modifiers, **When** the tracker is shown, **Then** each step is one sixteenth (duration-1 token or expanded sustain) and cells show note, rest (`.`), sustain (`_`), hit tokens, and effect suffixes already legal on that atom.
 2. **Given** an `inst name` or `inst(name,N)` in the pattern, **When** the tracker renders, **Then** those appear as row markers that do not consume a step.
-3. **Given** a focused tracker cell, **When** the user sets a note, rest, sustain, hit, or effect via keyboard (tracker focused only) or the visible note palette, **Then** the `pat` statement in the editor buffer is rewritten as one Monaco undo step and a subsequent successful parse refreshes the tracker.
+3. **Given** a focused tracker cell, **When** the user sets a note, rest, sustain, hit, or effect via keyboard (tracker focused only) or the visible note palette, **Then** the `pat` statement in the editor buffer is rewritten as one Monaco undo step and a subsequent successful parse refreshes the tracker. Tracker writebacks parse straight away instead of waiting for the editor's autosave and parse delays, so the change shows at once and a quick second edit (for example `C`, `→`, `E`) builds on the first rather than undoing it.
 4. **Given** a pattern declared with a name modifier (`pat bass:oct(-1) = …`), **When** the tracker opens it, **Then** the surface is read-only and points the author to Monaco so the declaration modifier is not dropped.
 5. **Given** pitches that would only appear after a `seq` transform (`:oct`, `:rev`, …), **When** the tracker shows a pattern, **Then** it shows the pattern definition tokens, not the transformed pitches.
 6. **Given** invalid song text after a Monaco edit, **When** parse fails, **Then** the tracker keeps the last good model, existing diagnostics remain visible, and the UI does not invent a fallback song.
+7. **Given** `channel 1 => inst lead seq lead_seq` and `lead_pat` already on that sequence, **When** the user creates a pattern and chooses channel 1, **Then** the name field suggests the next free `leadN_pat` name (`lead_pat`, then `lead2_pat`, …) from that channel’s patterns and instrument. The new `pat name = .` is appended, and the name is added at the end of `lead_seq` so the pattern sits on channel 1. Repeats already written on that sequence stay as written.
+8. **Given** a song whose channels come from `section` / `form` (or `channel auto`), **When** the user creates a pattern for channel 2 (role `harm`), **Then** the dialog asks whether to add it to an existing section or start a new one. **Existing section**: the name is appended to that section’s `harm` line only, the other role lines are not changed, and a note says the channel now runs a different length there. A one-line `section name use …` is rewritten as a section block with the same patterns plus the new one. **New section**: the author names the section (default `part`, then `part2`, …) and picks its place in the `form` list (default: the end). The new section gives the new pattern on the chosen role and repeats each other role’s last pattern, so every role is defined. A section name that already exists, or that would collide with a generated `<section>_<role>` sequence, is refused in the dialog and the file is not changed. When some role has no pattern to repeat, or the song has no form, only the existing-section choice is offered.
 
 ### User Story 2 — Flatten compact patterns on first edit (Priority: P1)
 
@@ -108,11 +110,31 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 4. **Given** every drag gesture (cell paint, block reorder), **When** the surface is used without drag, **Then** an equivalent button or palette control exists.
 5. **Given** the tracker or arrangement grip area, **When** rendered, **Then** `touch-action` is set so the browser does not claim the gesture for scroll/zoom.
 
+### User Story 6 — Play the open pattern and follow its steps (Priority: P1)
+
+**Why this priority**: Note entry is only half of a tracker. The author needs to hear the phrase under the caret, and see which step is sounding.
+
+**Independent test**: Open `pat melody = C4 D4 . _`, press Play, hear only that pattern, and watch each cell highlight in order, including the rest and the sustain. Stop clears the highlight. Click a note cell and hear that pitch. The editor buffer is unchanged.
+
+**Acceptance scenarios**:
+
+1. **Given** the tracker is showing pattern `P`, **When** the user presses Play, **Then** only `P` is auditioned, on the same instrument and channel CodeLens pattern preview already uses (inline `inst` in `P`, else the channel whose sequence contains `P`, else the first instrument). The editor buffer is not modified.
+2. **Given** that audition is running, **When** a step is sounding, **Then** that cell is highlighted, including rest and sustain steps. The highlight is separate from the selected cell.
+3. **Given** Play is running, **When** the user presses Stop, **Then** audition stops and the highlight clears. Pressing Play again while it is already running also stops it.
+4. **Given** the user presses Loop, **When** `P` repeats, **Then** each pass highlights from the first step again until Stop.
+5. **Given** CodeLens ▶ Preview or ↺ Loop is used on the same pattern the tracker is showing, **When** that audition runs, **Then** the tracker highlights the same steps.
+6. **Given** the tracker is open on pattern `P` and transport is playing the song, a play-from step, a loop range, or a Pattern Grid section, **When** playback is inside an occurrence of `P`, **Then** that step’s cell is highlighted, including rests and sustains. Play and Loop stay available for pattern-only audition. Outside `P`, the highlight is clear.
+7. **Given** no instrument can be resolved, **When** Play is pressed, **Then** the existing preview error is shown and no cell is highlighted.
+8. **Given** a read-only pattern (declaration modifier), **When** Play is pressed, **Then** the definition is still auditioned. Read-only blocks edits, not playback.
+9. **Given** the tracker is showing pattern `P` and **Hear on click** is enabled (the default), **When** the user clicks a note cell, **Then** that pitch is auditioned and the editor buffer is unchanged. The instrument is the latest inline change at or before that step, including a temporary `inst(name, N)` that still covers the step; otherwise the channel that plays `P`; otherwise the first instrument in the file. A sustain cell that continues a note auditions that note. A named hit auditions that hit. A rest, or a sustain that does not continue a note, stays silent. The click still selects the cell.
+10. **Given** the author turns **Hear on click** off, **When** they click a cell, **Then** the cell is selected and nothing is auditioned. The choice is remembered on this machine. Turning the control back on restores click audition.
+11. **Given** song transport is playing, **When** the user clicks a note cell with **Hear on click** enabled, **Then** that note is auditioned and song playback continues. **Given** pattern Play or Loop is running, **When** the user clicks a note cell, **Then** that pattern audition stops and the cell is auditioned instead.
+
 ### Edge cases
 
 - Empty `pat` RHS: tracker shows an empty editable step list (or a single rest row) without inventing tokens until the author adds one.
 - Pattern used only via composition sugar: arranger read-only; tracker may still edit the underlying `pat` definition when selected from text or a navigable block.
-- Shared `seq` rename of item order while playback is active: writeback still applies; playback follows existing hot-reload / parse rules (no special tracker playback contract beyond current Desktop behaviour).
+- Shared `seq` rename of item order while song transport is active: writeback still applies; transport follows existing hot-reload / parse rules. Pattern-only audition (User Story 6) does not rewrite the buffer.
 - Quoted pattern token blobs: treated as compact RHS (flatten on first edit).
 - Duration `:N` displayed as a multi-step span: editing inside the span may rewrite that atom’s duration form; viewing alone does not expand `:N` into a pile of `_` in source.
 
@@ -130,6 +152,9 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 - **FR-008**: System MUST expose visual mutations as named commands (`setStep`, `setEffect`, `moveItem`, `duplicateItem`, `deleteItem`, and equivalents) so input devices share one write path.
 - **FR-009**: System MUST NOT invent new directives, effects, note syntax, or chip-specific pattern columns.
 - **FR-010**: Shared projection and serialization logic MUST live in platform-agnostic `app-core` (or engine read-only helpers); Desktop hosts the v1 UI.
+- **FR-011**: The tracker MUST audition the open pattern alone and highlight the sixteenth step that is sounding, including rests and sustains, without modifying the editor buffer. While the tracker is open, song transport (full song, play-from, loop range, or a Pattern Grid section) MUST highlight the same way when playback is inside an occurrence of that pattern.
+- **FR-012**: The tracker MUST audition a clicked cell when **Hear on click** is enabled. The control defaults to on, and the author’s choice MUST be remembered on this machine. A click MUST select the cell and MUST NOT modify the editor buffer. Rests and sustains that do not continue a note MUST stay silent. Song transport MUST keep playing. The instrument is the one active at that step (User Story 6, scenario 9).
+- **FR-013**: Effect and instrument edits MUST use the existing language forms. A note MAY carry several effect suffixes. An instrument override is `inst name` from that step on, or `inst(name, N)` for the next N notes. A named effect is an `effect name = ...` statement referenced as `<name>`. The tracker MUST be able to append a new `pat` and MUST open from a CodeLens **Edit** action on a `pat` line. That action appears only where the tracker can open (Desktop with the Pattern Grid feature enabled) and does not depend on the pattern preview CodeLens setting. **New** MUST ask which channel the pattern is for when the song has channels, suggest a free `name_pat` from that channel’s patterns and instrument, and append the name to that channel’s classic `seq` or `pat` list without expanding repeats. For a channel driven by `section` / `form`, **New** MUST ask whether to add the name to an existing section’s role line or to a new section listed in the form. This create path is the only place the tracker writes `section` or `form` text; Pattern Grid arrangement edits on those lanes stay read-only (FR-006). Effect and instrument editing MUST use a modal popup. Effect text MUST NOT resize the cell; a corner mark opens the popup. Whether the tracker is open MUST be remembered for the next Desktop session.
 
 ### Non-goals
 
@@ -149,6 +174,8 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 - **SC-004**: Seek/loop and click-to-navigate regressions are absent relative to 014/100.
 - **SC-005**: Unit tests cover projection, flatten serialization, and seq/channel rewrite before Desktop UI is considered complete.
 - **SC-006**: User-facing docs state flatten-on-edit and the read-only cases.
+- **SC-007**: Play and Loop audition only the open pattern; the sounding step is highlighted, including rests and sustains; Stop clears the highlight; the editor buffer is unchanged. With the tracker open, song and section playback highlight the open pattern’s cell at the playhead.
+- **SC-008**: With **Hear on click** on, clicking a note, a sustain that continues that note, or a named hit auditions it and leaves the buffer unchanged. Rests stay silent. Turning the control off selects the cell without a sound, and that choice is still off the next time the tracker opens.
 
 ## Assumptions
 

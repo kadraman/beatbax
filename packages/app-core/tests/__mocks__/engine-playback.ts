@@ -6,8 +6,17 @@ export class Player {
   onPositionChange: ((channelId: number, eventIndex: number, totalEvents: number) => void) | null = null;
   onWarn?: (warning: { component: string; message: string }) => void;
   constructor(_ctx?: any) {}
-  async playAST(_song: any) { return; }
-  stop() { return; }
+  playbackPass: { startTime: number; stepSeconds: number; lengthSteps: number } | null = null;
+  audioCurrentTime = 0;
+  async playAST(_song: any, _options?: { lengthSteps?: number }) { return; }
+  getPlaybackPass() {
+    return this.playbackPass ? { ...this.playbackPass } : null;
+  }
+  getAudioCurrentTime() { return this.audioCurrentTime; }
+  stop() {
+    this.playbackPass = null;
+    return;
+  }
   setMasterVolume(_v: number) { return; }
   setPerChannelAnalyser(_enabled: boolean) { return; }
   getMasterGain() { return { gain: { value: 1 } }; }

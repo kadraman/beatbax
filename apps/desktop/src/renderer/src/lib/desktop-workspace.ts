@@ -2,7 +2,8 @@ import { countValidationWarningBadge } from '@beatbax/app-core/types/validation'
 import type { AppContext, ParsePipelineHooks } from '@beatbax/app-core';
 import { isParseSuccessValid } from '@beatbax/app-core/parse/parse-validity';
 import { insertHelpSnippetBlock, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
-import { triggerInstNotePreview, stopInstPreview } from '@beatbax/app-core/editor/codelens-preview';
+import { triggerInstNotePreview, stopInstPreview, previewNamedPattern, stopNamedPatternPreview } from '@beatbax/app-core/editor/codelens-preview';
+import { buildChannelTimelines, trackerStepAtSongStep } from '@beatbax/app-core/editor/arrangement-slice';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
 import { loadExampleSong } from './load-example-song';
 import { sanitizeFilename } from '@beatbax/app-core/export/download-helper';
@@ -18,12 +19,12 @@ import {
   playbackLoopRange,
   setPlaybackStartStep,
 } from '@beatbax/app-core/stores/playback-range.store';
-import { settingDefaultBpm, settingSongArtist, settingShowSongVisualizer, settingShowChannelMixer, settingShowPatternGrid } from '@beatbax/app-core/stores/settings.store';
+import { settingDefaultBpm, settingSongArtist, settingShowSongVisualizer, settingShowChannelMixer, settingShowPatternGrid, settingShowPatternTracker } from '@beatbax/app-core/stores/settings.store';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { shouldShowLegacySongVisualizerTab } from '@beatbax/app-core/utils/song-visualizer-panel';
 import { shouldShowChannelMixer } from '@beatbax/app-core/utils/channel-mixer-panel';
-import { shouldShowPatternGrid } from '@beatbax/app-core/utils/pattern-grid-panel';
+import { shouldShowPatternGrid, shouldShowPatternTracker } from '@beatbax/app-core/utils/pattern-grid-panel';
 import { isInstrumentEditorAllowed } from '@beatbax/app-core/utils/instrument-editor-panel';
 import { chipRegistry } from '@beatbax/engine/chips';
 import { buildBottomTabs, buildRightTabs } from '../components/shell/tabs';
@@ -63,6 +64,9 @@ import { createDesktopHelpPanel, type DesktopHelpPanelHandle } from '../componen
 import { createDesktopInstrumentEditor, type DesktopInstrumentEditorHandle } from '../components/panels/DesktopInstrumentEditor';
 import { createDesktopSettingsModal, noopDesktopSettingsModal, type DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
 import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest } from '../components/panels/DesktopPatternGrid';
+import { pickTrackerParseAst } from './tracker-parse-ast';
+import { findPatNameAtPosition } from './tracker-caret';
+import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../components/panels/DesktopTrackerPanel';
 import { createSectionFocusController, type SectionFocusController } from './section-focus-controller';
 import {
   followActiveLoop,
@@ -158,6 +162,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternGridContainer.style.display = 'none';
   }
 
+  const trackerPanelContainer = document.createElement('div');
+  trackerPanelContainer.id = 'bb-tracker-panel-host';
+  trackerPanelContainer.style.display = 'none';
+  // Keep the three-pane layout from squashing the drawer; scroll when content is tall.
+  trackerPanelContainer.style.flexShrink = '0';
+  trackerPanelContainer.style.maxHeight = '40vh';
+  trackerPanelContainer.style.overflowY = 'auto';
+  layoutHost.appendChild(trackerPanelContainer);
+
   const layout = createThreePaneLayout({ container: layoutHost, persist: true });
   const editorPane = layout.getEditorPane();
   const outputPane = layout.getOutputPane();
@@ -199,6 +212,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   suppressChromeTabFocus(transportBar.el);
 
   let patternGrid: DesktopPatternGridHandle | null = null;
+  let trackerPanel: DesktopTrackerPanelHandle | null = null;
+  /** Synchronous mirror of tracker visibility (the React handle updates after commit). */
+  let trackerVisible = false;
   let lastSongContext: { song: unknown; ast?: unknown } | null = null;
   const sectionFocusEditor = setupSectionFocusEditor(getEditor);
   const sectionFocusOverlay = setupSectionFocusOverlay(editorPane, {
@@ -236,12 +252,120 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternGrid = createDesktopPatternGrid(patternGridContainer, {
       onNavigate: (patName: string | null) => {
         patternNavFlash.setPat(patName);
+        trackerPanel?.selectPattern(patName);
       },
       onPlaySlice: enterSectionSlice,
       onPickStart: (startStep) => pickTimelineStart(startStep, timelinePickDeps),
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
+      onApplySource: (next) => {
+        const monacoEditor = getEditor()?.editor;
+        if (!monacoEditor) return;
+        applyUndoableReplace(monacoEditor, 'sequence-editor', next);
+      },
+      onJumpToLine: (line) => {
+        const monacoEditor = getEditor()?.editor;
+        if (!monacoEditor) return;
+        monacoEditor.setPosition({ lineNumber: line, column: 1 });
+        monacoEditor.revealLineInCenter(line);
+        monacoEditor.focus();
+      },
+      onToggleTracker: () => {
+        if (!trackerPanel) return;
+        if (trackerVisible) trackerPanel.hide();
+        else trackerPanel.show();
+      },
     });
   }
+
+  trackerPanel = createDesktopTrackerPanel(trackerPanelContainer, {
+    applySource: (next) => {
+      const monacoEditor = getEditor()?.editor;
+      if (!monacoEditor) return;
+      const scrollTop = monacoEditor.getScrollTop();
+      const position = monacoEditor.getPosition();
+      if (!applyUndoableReplace(monacoEditor, 'pattern-editor', next)) return;
+      monacoEditor.setScrollTop(scrollTop);
+      if (position) {
+        const model = monacoEditor.getModel();
+        if (model) {
+          const line = Math.min(position.lineNumber, model.getLineCount());
+          const column = Math.min(position.column, model.getLineMaxColumn(line));
+          monacoEditor.setPosition({ lineNumber: line, column });
+        }
+      }
+      // The tracker redraws only from parse:success. Waiting for the autosave and
+      // parse debounces (~1.8 s) delays every edit and lets a quick second edit
+      // build on stale text and undo the first.
+      parseNow(monacoEditor.getValue());
+    },
+    onVisibilityChange: (visible) => {
+      trackerVisible = visible;
+      trackerPanelContainer.style.display = visible ? '' : 'none';
+      settingShowPatternTracker.set(visible);
+      // Keep View menu / status bar Panels checks in sync (handler below is idempotent).
+      eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible });
+    },
+    onPlayPattern: (patternName, mode) => {
+      previewNamedPattern(patternName, mode);
+    },
+    onStopPattern: () => {
+      stopNamedPatternPreview();
+    },
+    onAuditionCell: (audition) => {
+      triggerInstNotePreview(
+        audition.instrument,
+        audition.note,
+        audition.mode === 'hit' ? { mode: 'hit' } : undefined,
+      );
+    },
+  });
+  if (shouldShowPatternTracker(capabilities)) {
+    trackerPanel.show();
+  }
+  let isolatedPatternPreview = false;
+  let lastSongPlayheadKey: string | null = null;
+  let songTimelineSong: unknown = null;
+  let songTimelines: ReturnType<typeof buildChannelTimelines> | null = null;
+  const clearSongPlayhead = (): void => {
+    lastSongPlayheadKey = null;
+    if (!isolatedPatternPreview) trackerPanel?.setPlayhead(null);
+  };
+  const followSongPlayhead = (localStep: number | null): void => {
+    if (isolatedPatternPreview || !trackerPanel?.isVisible()) return;
+    const patternName = trackerPanel.getSelectedPattern();
+    const ctx = lastSongContext;
+    if (localStep == null || !patternName || !ctx?.song) {
+      if (lastSongPlayheadKey !== null) clearSongPlayhead();
+      return;
+    }
+    let songStep = localStep;
+    if (sectionFocusController?.isSlicePlaybackActive()) {
+      songStep += sectionFocusController.getFocusInfo()?.window.startStep ?? 0;
+    }
+    if (songTimelineSong !== ctx.song || !songTimelines) {
+      songTimelines = buildChannelTimelines(getEditor()?.getValue() ?? '', ctx.song, ctx.ast);
+      songTimelineSong = ctx.song;
+    }
+    const cell = trackerStepAtSongStep(patternName, songStep, songTimelines);
+    const key = cell == null ? `${patternName}:-` : `${patternName}:${cell}`;
+    if (key === lastSongPlayheadKey) return;
+    lastSongPlayheadKey = key;
+    trackerPanel.setPlayhead({
+      patternName,
+      stepIndex: cell,
+      active: cell != null,
+      mode: 'song',
+    });
+  };
+  cleanups.push(eventBus.on('preview:pattern-step', (info) => {
+    isolatedPatternPreview = info.active;
+    if (info.active) lastSongPlayheadKey = null;
+    trackerPanel?.setPlayhead(info);
+  }));
+  cleanups.push(eventBus.on('pattern-tracker:open', ({ name }) => {
+    trackerPanel?.show();
+    trackerPanel?.selectPattern(name);
+  }));
 
   const bottomTabs = buildBottomTabs(outputPane, layout, {
     onActiveTabChange: (tab) => {
@@ -283,6 +407,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         transportVisible: transportBar?.isVisible?.() ?? true,
         channelMixerVisible: channelMixerRef.current?.isVisible?.() ?? false,
         patternGridVisible: patternGridContainer.style.display !== 'none',
+        patternTrackerVisible: trackerVisible,
         instrumentEditorVisible: instrumentEditorOpen.current,
         aiOpen: rightTabs.tabOpen.ai ?? false,
       };
@@ -322,6 +447,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       },
       'view:toggle-pattern-grid': {
         checked: state.patternGridVisible,
+        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+      },
+      'view:toggle-pattern-tracker': {
+        checked: state.patternTrackerVisible,
         enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID),
       },
       'view:toggle-instrument-editor': {
@@ -531,6 +660,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     parseTimeout = window.setTimeout(() => {
       void appContext.emitParse(content);
     }, 180);
+  };
+  const parseNow = (content: string) => {
+    if (parseTimeout !== null) {
+      window.clearTimeout(parseTimeout);
+      parseTimeout = null;
+    }
+    void appContext.emitParse(content);
   };
 
   // Settings that affect import resolve (e.g. remote host allowlist) emit this.
@@ -797,6 +933,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       case 'pattern-grid':
         eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !s.patternGridVisible });
         break;
+      case 'pattern-tracker':
+        eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !s.patternTrackerVisible });
+        break;
       case 'instrument-editor':
         eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: !s.instrumentEditorVisible });
         break;
@@ -917,6 +1056,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         }
         if (song) clampPlaybackRangeToSong(songStepCount(song));
         if (song && patternGrid) patternGrid.setSong(song, layoutAst, getSource());
+        const trackerAst = pickTrackerParseAst({ ast, resolvedAst, layoutAst });
+        if (trackerAst) trackerPanel?.setParseState(getSource(), trackerAst as any);
         // Instrument editor needs merged imports (spec 021 read-only imported list).
         instrumentEditor?.setAst(resolvedAst ?? ast ?? layoutAst);
         if (song) lastSongContext = { song, ast: layoutAst };
@@ -969,7 +1110,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       toolbar.setThemeIcon(theme);
       transportBar.volKnob.redraw();
     }),
-    eventBus.on('playback:position', ({ current, total }) => {
+    eventBus.on('playback:position', ({ current, total, step }) => {
       const mins = Math.floor(current / 60);
       const secs = Math.floor(current % 60);
       transportBar.setTimeLabel(`${mins}:${secs.toString().padStart(2, '0')}`);
@@ -986,6 +1127,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         }
       }
       patternGrid?.setGlobalProgress(total > 0 ? current / total : 0);
+      followSongPlayhead(step);
     }),
     eventBus.on('playback:position-changed', ({ channelId, position }) => {
       if (channelId === 1) {
@@ -996,6 +1138,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     eventBus.on('playback:stopped', () => {
       transportBar.resetPosition();
       patternGrid?.clearPositions();
+      clearSongPlayhead();
       if (!sectionFocusController?.isActive()) {
         patternGrid?.setSliceHighlight(null);
       }
@@ -1032,6 +1175,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         if (visible && !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
         patternGridContainer.style.display = visible ? '' : 'none';
         settingShowPatternGrid.set(visible);
+      }
+      if (panel === 'pattern-tracker') {
+        if (visible && !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
+        if (trackerVisible !== visible) {
+          if (visible) trackerPanel?.show();
+          else trackerPanel?.hide();
+        }
       }
       if (panel === 'instrument-editor') {
         if (visible && !isInstrumentEditorAllowed(capabilities)) return;
@@ -1082,6 +1232,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     copilot,
     getSectionFocusController: () => sectionFocusController,
     isInstrumentEditorOpen: () => instrumentEditorOpen.current,
+    isPatternTrackerOpen: () => trackerVisible,
     onStatus: (message) => statusBar?.setStatus(message),
   });
   ks.mount();
@@ -1180,11 +1331,24 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       getEditor,
       getSectionFocusController: () => sectionFocusController,
       isInstrumentEditorOpen: () => instrumentEditorOpen.current,
+      isPatternTrackerOpen: () => trackerVisible,
       onStatus: (message) => statusBar?.setStatus(message),
     });
     editor.editor.onDidChangeCursorPosition(() => {
       syncInstrumentMidiAudition();
     });
+    // Caret inside a `pat` statement selects that pattern in the tracker (spec 105 US4).
+    let lastCaretPat: string | null = null;
+    const syncTrackerFromCaret = (): void => {
+      if (!trackerVisible) return;
+      const pos = editor.editor.getPosition();
+      if (!pos) return;
+      const name = findPatNameAtPosition(getSource(), pos.lineNumber, pos.column);
+      if (!name || name === lastCaretPat) return;
+      lastCaretPat = name;
+      trackerPanel?.selectPattern(name);
+    };
+    editor.editor.onDidChangeCursorPosition(syncTrackerFromCaret);
     refreshEditorViewPrefs();
     focusWorkspaceEditor(editor);
     bottomTabs.expandPane();
@@ -1200,6 +1364,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     copilot?.dispose();
     settingsModal.dispose();
     patternGrid?.dispose();
+    trackerPanel?.dispose();
     sectionFocusController?.dispose();
     patternNavFlash.dispose();
     instrumentEditorNav.dispose();
@@ -1235,6 +1400,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       'view:toggle-channel-mixer': 'channel-mixer',
       'view:toggle-song-visualizer': 'song-visualizer',
       'view:toggle-pattern-grid': 'pattern-grid',
+      'view:toggle-pattern-tracker': 'pattern-tracker',
       'view:toggle-instrument-editor': 'instrument-editor',
       'view:toggle-ai-assistant': 'ai-assistant',
     };

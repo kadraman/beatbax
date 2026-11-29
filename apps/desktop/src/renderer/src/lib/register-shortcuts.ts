@@ -36,6 +36,7 @@ export interface RegisterDesktopShortcutsOptions {
   copilot: DesktopCopilotHandle | null;
   getSectionFocusController?: () => SectionFocusController | null;
   isInstrumentEditorOpen?: () => boolean;
+  isPatternTrackerOpen?: () => boolean;
   onStatus?: (message: string) => void;
 }
 
@@ -91,6 +92,11 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
       const raw = storage.get(StorageKey.PANEL_VIS_PATTERN_GRID);
       const vis = raw === 'true';
       eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !vis });
+    },
+    'view.togglePatternTracker': () => {
+      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
+      const vis = opts.isPatternTrackerOpen?.() ?? false;
+      eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !vis });
     },
     'view.toggleInstrumentEditor': () => {
       if (!isFeatureEnabled(FeatureFlag.INSTRUMENT_EDITOR)) return;

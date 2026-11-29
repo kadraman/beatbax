@@ -121,7 +121,9 @@ export function setupDesktopEditor(options: DesktopEditorSetupOptions): DesktopE
   };
 
   if (capabilities.advancedEditor) {
-    codeLensDispose = setupCodeLensPreview(monacoEditor, eventBus, getSource);
+    codeLensDispose = setupCodeLensPreview(monacoEditor, eventBus, getSource, {
+      canEditPattern: () => Boolean(capabilities.patternGrid) && isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+    });
     monacoEditor.updateOptions({ codeLens: settingCodeLens.get() });
     glyphMarginDispose = setupGlyphMargin(monacoEditor, eventBus);
   } else {

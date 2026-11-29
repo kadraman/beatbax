@@ -544,6 +544,37 @@ export function buildChannelTimelines(
   });
 }
 
+/**
+ * Step inside `patternName` when the song playhead is at `songStep`.
+ * Uses the occurrence that contains that step (latest start, then lowest channel).
+ * Returns null when that pattern is not sounding.
+ */
+export function trackerStepAtSongStep(
+  patternName: string,
+  songStep: number,
+  timelines: ReadonlyArray<Pick<ChannelTimeline, 'channelId' | 'segments'>>,
+): number | null {
+  if (!patternName || !Number.isFinite(songStep)) return null;
+  const step = Math.floor(songStep);
+  if (step < 0) return null;
+  let best: { start: number; channelId: number; offset: number } | null = null;
+  for (const row of timelines) {
+    for (const seg of row.segments) {
+      if (seg.patName !== patternName) continue;
+      if (step < seg.startStep || step >= seg.endStep) continue;
+      const offset = step - seg.startStep;
+      if (
+        !best
+        || seg.startStep > best.start
+        || (seg.startStep === best.start && row.channelId < best.channelId)
+      ) {
+        best = { start: seg.startStep, channelId: row.channelId, offset };
+      }
+    }
+  }
+  return best ? best.offset : null;
+}
+
 function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
   return aStart < bEnd && bStart < aEnd;
 }

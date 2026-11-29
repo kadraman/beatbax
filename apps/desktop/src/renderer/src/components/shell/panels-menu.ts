@@ -19,6 +19,7 @@ export type PanelMenuId =
   | 'transport-bar'
   | 'channel-mixer'
   | 'pattern-grid'
+  | 'pattern-tracker'
   | 'instrument-editor'
   | 'ai-assistant';
 
@@ -45,6 +46,7 @@ export interface PanelMenuState {
   transportVisible: boolean;
   channelMixerVisible: boolean;
   patternGridVisible: boolean;
+  patternTrackerVisible: boolean;
   instrumentEditorVisible: boolean;
   aiOpen: boolean;
 }
@@ -168,6 +170,14 @@ export function buildPanelMenuEntries(state: PanelMenuState): PanelMenuEntry[] {
       group: 'window',
       shortcut: panelShortcut('view.togglePatternGrid'),
       checked: state.patternGridVisible,
+      disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+    });
+    entries.push({
+      id: 'pattern-tracker',
+      label: 'Pattern tracker',
+      group: 'window',
+      shortcut: panelShortcut('view.togglePatternTracker'),
+      checked: state.patternTrackerVisible,
       disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
     });
   }

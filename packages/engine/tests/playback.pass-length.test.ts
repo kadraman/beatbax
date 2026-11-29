@@ -104,4 +104,21 @@ describe('Player pass length', () => {
     await player.playAST(songWithTrailingRests(true));
     expect(player._completionTimeoutMs).toBe(250);
   });
+
+  test('the pass clock reports step 0, the sixteenth, and the fixed length', async () => {
+    await player.playAST(songWithTrailingRests(true), { lengthSteps: 4 });
+    expect(player.getPlaybackPass()).toEqual({
+      startTime: 0.1,
+      stepSeconds: 0.125,
+      lengthSteps: 4,
+    });
+    expect(player.getAudioCurrentTime()).toBe(0);
+
+    player._fireRepeat(player._currentAST);
+    expect(player.getPlaybackPass().startTime).toBeCloseTo(0.6, 6);
+    expect(player.getPlaybackPass().lengthSteps).toBe(4);
+
+    player.stop();
+    expect(player.getPlaybackPass()).toBeNull();
+  });
 });

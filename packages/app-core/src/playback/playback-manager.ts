@@ -5,6 +5,7 @@
 import { parse } from '@beatbax/engine/parser';
 import { resolveSong, resolveImports } from '@beatbax/engine/song';
 import { Player } from '@beatbax/engine/audio/playback';
+import { playingPatternStep } from '../editor/pattern-editor-model.js';
 import type { EventBus, PlaybackErrorKind } from '../utils/event-bus.js';
 import { buildImportResolverOptions } from '../import/import-resolver-options.js';
 import { sliceSongForRange, type PlaybackRange, type NormalizedPlaybackRange } from './playback-range.js';
@@ -921,6 +922,22 @@ export class PlaybackManager {
     // Elapsed-time updates are emitted by the periodic position timer.
   }
 
+  /** Global sixteenth from the audio clock, including a play-from / loop-range origin. */
+  private _songStep(player: Player, originStep: number): number | null {
+    if (typeof player?.getPlaybackPass !== 'function' || typeof player?.getAudioCurrentTime !== 'function') {
+      return null;
+    }
+    const pass = player.getPlaybackPass();
+    if (!pass) return null;
+    const local = playingPatternStep(
+      player.getAudioCurrentTime(),
+      pass.startTime,
+      pass.stepSeconds,
+      pass.lengthSteps,
+    );
+    return local == null ? null : originStep + local;
+  }
+
   private _startPositionTimer(player: Player): void {
     this._stopPositionTimer();
     const playerAny: any = player as any;
@@ -971,6 +988,7 @@ export class PlaybackManager {
       }
 
       const range = this._range;
+      const step = this._songStep(player, range ? range.startStep : 0);
       if (range) {
         // Report full-song time. A loop range wraps on the engine's repeat period so
         // the playhead returns to the loop start exactly at each real boundary.
@@ -981,7 +999,7 @@ export class PlaybackManager {
           : Math.min(currentSec, sliceSec);
         currentSec = range.startStep * range.stepSeconds + Math.min(local, sliceSec);
         totalSec = range.fullSteps * range.stepSeconds;
-        this.eventBus.emit('playback:position', { current: currentSec, total: totalSec });
+        this.eventBus.emit('playback:position', { current: currentSec, total: totalSec, step });
         playbackPositionAtom.set(currentSec);
         playbackDuration.set(totalSec);
         playbackTimeLabel.set(formatPlaybackTime(currentSec));
@@ -1001,7 +1019,7 @@ export class PlaybackManager {
         }
       }
 
-      this.eventBus.emit('playback:position', { current: currentSec, total: totalSec });
+      this.eventBus.emit('playback:position', { current: currentSec, total: totalSec, step });
       playbackPositionAtom.set(currentSec);
       playbackDuration.set(totalSec);
       playbackTimeLabel.set(formatPlaybackTime(currentSec));

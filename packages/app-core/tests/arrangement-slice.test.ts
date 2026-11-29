@@ -13,6 +13,7 @@ import {
   findAdjacentSectionAnchor,
   listArrangementSections,
   buildChannelTimelines,
+  trackerStepAtSongStep,
   findSectionCommentAbove,
   resolveSectionFocus,
   resolveSliceWindow,
@@ -97,6 +98,21 @@ function heroesSongAst() {
   };
   return { song, ast };
 }
+
+describe('trackerStepAtSongStep', () => {
+  it('maps the song playhead onto the open pattern, including a later occurrence and a rest', () => {
+    const { song, ast } = heroesSongAst();
+    const timelines = buildChannelTimelines(HEROES_SHAPED, song, ast);
+
+    expect(trackerStepAtSongStep('theme_a', 0, timelines)).toBe(0);
+    expect(trackerStepAtSongStep('theme_a', 3, timelines)).toBe(3);
+    expect(trackerStepAtSongStep('theme_a', 5, timelines)).toBe(1);
+    expect(trackerStepAtSongStep('theme_b', 5, timelines)).toBeNull();
+    expect(trackerStepAtSongStep('theme_b', 8, timelines)).toBe(0);
+    expect(trackerStepAtSongStep('drums_a', 1, timelines)).toBe(1);
+    expect(trackerStepAtSongStep('theme_a', -1, timelines)).toBeNull();
+  });
+});
 
 describe('buildArrangementSliceSource', () => {
   it('heroes_call-shaped: clicking theme_mel emits four theme_* channels with original instruments', () => {

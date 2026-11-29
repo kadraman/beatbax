@@ -23,3 +23,12 @@ export function shouldShowPatternGrid(capabilities: ClientCapabilities): boolean
   if (raw === 'false') return false;
   return true;
 }
+
+/**
+ * Whether the Pattern Tracker should be open after startup.
+ * Closed until the author opens it; that choice is remembered.
+ */
+export function shouldShowPatternTracker(capabilities: ClientCapabilities): boolean {
+  if (!isPatternGridAllowed(capabilities)) return false;
+  return storage.get(StorageKey.PANEL_VIS_PATTERN_TRACKER) === 'true';
+}

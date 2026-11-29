@@ -132,6 +132,23 @@ function scheduleLeadSeconds(options: PlayASTOptions): number {
   return DEFAULT_SCHEDULE_LEAD_SECONDS;
 }
 
+/**
+ * Where the current pass sits on the audio clock.
+ * Scheduling is unchanged; this only reports times `playAST` already uses.
+ */
+export interface PlaybackPassClock {
+  /** AudioContext time when step 0 of this pass begins. */
+  startTime: number;
+  /** Seconds per sixteenth step at the song bpm (`60 / bpm / 4`). Ignores per-channel `speed`. */
+  stepSeconds: number;
+  /**
+   * Steps in this pass. `PlayASTOptions.lengthSteps` when set; otherwise the
+   * longest channel event list. The audible pass can still end at the last
+   * note when `lengthSteps` is omitted.
+   */
+  lengthSteps: number;
+}
+
 export async function createAudioContext(opts: AudioContextOptions = {}): Promise<any> {
   const backend = opts.backend ?? 'auto';
 
@@ -206,6 +223,7 @@ export class Player {
   private _preScheduleTimer: any = null; // Timer for seamless loop pre-scheduling
   private _loopEndTime: number = 0; // Absolute AudioContext time when current loop iteration ends
   private _passLengthSteps: number = 0; // Fixed pass length from PlayASTOptions.lengthSteps (0 = last note)
+  private _playbackPass: PlaybackPassClock | null = null;
   // ─── Per-channel analyser state ─────────────────────────────────────────────
   private _enableAnalyser: boolean = false;
   private _analyserFftSize: number = 512;
@@ -454,6 +472,7 @@ export class Player {
     const loopStart = this.ctx.currentTime + scheduleLeadSeconds(options);
     const globalDurationSec = this._scheduleAllChannels(ast, loopStart);
     this._loopEndTime = loopStart + globalDurationSec;
+    this._rememberPlaybackPass(ast, loopStart);
 
     // Start the scheduler to begin firing scheduled events
     this.scheduler.start();
@@ -689,6 +708,7 @@ export class Player {
       const nextStart = Math.max(this._loopEndTime, this.ctx.currentTime + 0.05);
       const nextDuration = this._scheduleAllChannels(ast, nextStart);
       this._loopEndTime = nextStart + nextDuration;
+      this._rememberPlaybackPass(ast, nextStart);
 
       // Prune audio nodes from fully-elapsed iterations to prevent unbounded growth
       const pruneBeforeTime = this.ctx.currentTime - 0.5;
@@ -1696,6 +1716,30 @@ export class Player {
     this._decimatedBuffers.clear();
   }
 
+  /** Clock for the pass that is sounding, or null when nothing is playing. */
+  getPlaybackPass(): PlaybackPassClock | null {
+    return this._playbackPass ? { ...this._playbackPass } : null;
+  }
+
+  /** Current time on the audio clock this player schedules against. */
+  getAudioCurrentTime(): number {
+    return this.ctx.currentTime;
+  }
+
+  private _rememberPlaybackPass(ast: AST, startTime: number): void {
+    const bpm = ast && typeof ast.bpm === 'number' && ast.bpm > 0 ? ast.bpm : this.bpmDefault;
+    const eventLengths = (ast.channels || []).map((ch: { events?: unknown }) => {
+      const events = ch.events;
+      return Array.isArray(events) ? events.length : 0;
+    });
+    const fromEvents = eventLengths.length > 0 ? Math.max(...eventLengths) : 0;
+    this._playbackPass = {
+      startTime,
+      stepSeconds: 60 / bpm / 4,
+      lengthSteps: this._passLengthSteps > 0 ? this._passLengthSteps : fromEvents,
+    };
+  }
+
   stop() {
     // Clear paused flag
     this._isPaused = false;
@@ -1721,6 +1765,7 @@ export class Player {
     this._isRepeatMode = false;
     this._currentAST = null;
     this._passLengthSteps = 0;
+    this._playbackPass = null;
 
     if (this.scheduler) {
       this.scheduler.clear();

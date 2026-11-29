@@ -18,6 +18,16 @@ const log = createLogger('ui:event-bus');
  */
 export type PlaybackErrorKind = 'source' | 'runtime';
 
+/** Playhead for pattern audition or song transport while the tracker is open. */
+export interface PatternPreviewPlayhead {
+  patternName: string;
+  /** Sixteenth index that is sounding, or null before the first step and after the last. */
+  stepIndex: number | null;
+  active: boolean;
+  /** `song` follows transport. It does not arm the tracker's Play/Loop buttons. */
+  mode: 'once' | 'loop' | 'song';
+}
+
 // Event type definitions
 export interface BeatBaxEvents {
   // Editor events
@@ -38,7 +48,7 @@ export interface BeatBaxEvents {
   'playback:paused': void;
   'playback:resumed': void;
   'playback:error': { error: Error; kind: PlaybackErrorKind };
-  'playback:position': { current: number; total: number };
+  'playback:position': { current: number; total: number; /** Global sixteenth, or null before the first step. */ step: number | null };
   'master-volume:changed': { volumePct: number; source?: 'transport' | 'mixer' | 'settings' };
   // Real-time position tracking
   'playback:position-changed': { channelId: number; position: any };
@@ -76,6 +86,8 @@ export interface BeatBaxEvents {
   'theme:changed': { theme: 'dark' | 'light' };
   'panel:toggled': { panel: string; visible: boolean };
   'instrument-editor:open': { name?: string };
+  /** Open the Pattern Tracker on a `pat` definition (CodeLens Edit). */
+  'pattern-tracker:open': { name: string };
   /** Toolbar (or other) selection. Reveals the inst line and does not open the modal. */
   'instrument-editor:select': { name: string };
   /** Names and labels currently shown in the instrument picker. */
@@ -152,6 +164,14 @@ export interface BeatBaxEvents {
 
   /** Emitted when a CodeLens preview cannot start, with a human-readable reason. */
   'preview:error': { message: string };
+
+  /**
+   * Isolated pattern audition (tracker Play/Loop and CodeLens pattern preview).
+   * `stepIndex` is the sixteenth that is sounding, or null during the arming
+   * lead and after the last step. `active` is false once that audition stops.
+   * Full-song transport does not emit this.
+   */
+  'preview:pattern-step': PatternPreviewPlayhead;
 
   /**
    * Persistent command / editor feedback for the Output panel (not Problems).
