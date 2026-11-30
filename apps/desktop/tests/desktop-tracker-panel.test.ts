@@ -396,4 +396,73 @@ describe('DesktopTrackerPanel', () => {
     expect(applySource).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain("Section 'theme' already exists");
   });
+
+  it('displays tethered Pattern Grid context badges, modifier hint, usage count, and Slice playback', async () => {
+    const onPlaySlice = jest.fn();
+    const onStopSlice = jest.fn();
+    const onActivePatternChange = jest.fn();
+    await act(async () => panel.dispose());
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, {
+        applySource,
+        onVisibilityChange,
+        onActivePatternChange,
+        onPlayPattern,
+        onStopPattern,
+        onPlaySlice,
+        onStopSlice,
+        onAuditionCell,
+      });
+    });
+
+    const song = [
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'inst bass type=pulse2 duty=30 env=12,down',
+      'pat bassline = C3 G2 C3 G2',
+      'pat unused_pat = E4 F4',
+      'seq bass_seq = bassline:oct(-1) bassline',
+      'channel 2 => inst bass seq bass_seq',
+      '',
+    ].join('\n');
+
+    await act(async () => {
+      panel.setParseState(song, parse(song));
+      panel.setBlockAnchor({
+        channelId: 2,
+        patName: 'bassline',
+        seqName: 'bass_seq',
+        startStep: 0,
+        endStep: 4,
+        channelItemIndex: 0,
+        repeatIndex: 0,
+        itemIndexInSeq: 0,
+      });
+      panel.show();
+    });
+
+    expect(onActivePatternChange).toHaveBeenLastCalledWith('bassline');
+    const context = container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent ?? '';
+    expect(context).toContain('Ch 2 · bass_seq · steps 1–4 · inst bass');
+    expect(context).toContain(':oct(-1)');
+    expect(context).toContain('Used ×2');
+
+    await act(async () => byLabel('Play slice')?.click());
+    expect(onPlaySlice).toHaveBeenCalledWith(
+      'bassline',
+      expect.objectContaining({ channelId: 2, patName: 'bassline', seqName: 'bass_seq' }),
+    );
+
+    await act(async () => panel.setSlicePlaying(true));
+    expect(byLabel('Stop slice')).not.toBeNull();
+    await act(async () => byLabel('Stop slice')?.click());
+    expect(onStopSlice).toHaveBeenCalledTimes(1);
+    await act(async () => panel.setSlicePlaying(false));
+
+    // Switching to an unused pattern disables Slice and shows Unused.
+    await act(async () => panel.selectPattern('unused_pat'));
+    expect(onActivePatternChange).toHaveBeenLastCalledWith('unused_pat');
+    expect(container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent).toContain('Unused');
+    expect((byLabel('Play slice') as HTMLButtonElement).disabled).toBe(true);
+  });
 });

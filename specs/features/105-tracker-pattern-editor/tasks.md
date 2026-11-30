@@ -48,6 +48,7 @@ Implementation slices (GitHub issues under the parent):
 - [x] T020 [US3] Add grip + Move / Duplicate / Delete on `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx` without changing ruler seek/loop (014)
 - [x] T021 [US3] Call `sequence-editor-writeback` via `applyUndoableReplace(..., 'sequence-editor', …)`; keep item modifiers; shared-seq warning copy
 - [x] T022 [US3] Compact `seq` RHS flatten confirm on first structural edit; composition / `cat` / `alias` / `section` / `form` / `channel auto` lanes stay read-only with jump-to-text
+- [x] T022a [US3] [US4] [US6] Tighten Pattern Grid ↔ Tracker coupling: immediate `parseNow` on `sequence-editor` writeback, instance-aware block selection + double-click / **Edit** open, active-pattern tether outline + **Tracker** button pressed state on `DesktopPatternGrid.tsx`, song-context badges + **Slice** playback button on `DesktopTrackerPanel.tsx`, wired in `desktop-workspace.ts`
 - [ ] T023 [US3] Manual or e2e check that click-to-navigate and seek/loop still match 014/100
 
 **Checkpoint**: classic seq/channel arrange edits write source. Maps to implementation issue “Pattern Grid arrangement handles”.

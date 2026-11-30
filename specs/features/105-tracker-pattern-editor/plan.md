@@ -39,7 +39,7 @@ GATE: must pass before implementation. Re-check after design changes.
 ### Desktop tracker
 
 - `apps/desktop/src/renderer/src/components/panels/` — new tracker panel hosted as a dedicated split/drawer under or beside `DesktopPatternGrid.tsx` so arrangement and step editing are visible together
-- `apps/desktop/src/renderer/src/lib/desktop-workspace.ts` — wire `parse:success`, selection from Pattern Grid / Monaco, `applyUndoableReplace` (`pattern-editor` / `sequence-editor` treated like `user` edits for `shouldArmTransportLive`, i.e. hot-reload / Transport Live remains active)
+- `apps/desktop/src/renderer/src/lib/desktop-workspace.ts` — wire `parse:success`, bidirectional Pattern Grid ↔ Tracker tether (block occurrence context, active-pattern outline, double-click / Edit open, **Slice** arrangement playback via `SectionFocusController`), and immediate `parseNow` after `applyUndoableReplace` (`pattern-editor` / `sequence-editor` treated like `user` edits for `shouldArmTransportLive`, i.e. hot-reload / Transport Live remains active)
 - Shortcuts / View menu / feature flag as needed (follow existing pattern-grid / instrument-editor flag patterns)
 - Styles: pointer targets, `touch-action`, zoom for cell size
 

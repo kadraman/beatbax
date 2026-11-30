@@ -13,6 +13,7 @@ import type { Root } from 'react-dom/client';
 import type { AST } from '@beatbax/engine';
 import { listStatementSpans } from '@beatbax/engine/parser';
 import {
+  describeTrackerPatternContext,
   instrumentMarkerCoveringStep,
   projectPatternModel,
   resolveTrackerCellAudition,
@@ -22,6 +23,7 @@ import {
   type PatternEditResult,
   type PatternEditorModel,
   type StepInput,
+  type TrackerBlockAnchor,
   type TrackerCellAudition,
 } from '@beatbax/app-core/editor/pattern-editor-model';
 import { insertNamedEffect } from '@beatbax/app-core/editor/tracker-effect-catalog';
@@ -44,6 +46,10 @@ export interface DesktopTrackerPanelHandle {
   getSelectedPattern: () => string | null;
   /** Pattern audition or song-transport playhead. `null` clears it. */
   setPlayhead: (playhead: PatternPreviewPlayhead | null) => void;
+  /** Tether the tracker header and Slice action to a clicked Pattern Grid block. */
+  setBlockAnchor: (anchor: TrackerBlockAnchor | null) => void;
+  /** Reflect whether multi-channel arrangement slice playback is active. */
+  setSlicePlaying: (playing: boolean) => void;
   show: () => void;
   hide: () => void;
   isVisible: () => boolean;
@@ -53,9 +59,14 @@ export interface DesktopTrackerPanelHandle {
 export interface DesktopTrackerPanelOptions {
   applySource: (nextSource: string) => void;
   onVisibilityChange?: (visible: boolean) => void;
+  /** Notifies when the tracker's visible active pattern changes (`null` when hidden or empty). */
+  onActivePatternChange?: (patternName: string | null) => void;
   /** Audition only the pattern open in the tracker. */
   onPlayPattern?: (patternName: string, mode: 'once' | 'loop') => void;
   onStopPattern?: () => void;
+  /** Play all channels in the tethered Pattern Grid slice (or first channel occurrence). */
+  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null) => void;
+  onStopSlice?: () => void;
   /** Audition one clicked cell. Omitted clicks still select the cell. */
   onAuditionCell?: (audition: TrackerCellAudition) => void;
 }
@@ -113,15 +124,21 @@ function DesktopTrackerPanelView({
   panelRef,
   applySource,
   onVisibilityChange,
+  onActivePatternChange,
   onPlayPattern,
   onStopPattern,
+  onPlaySlice,
+  onStopSlice,
   onAuditionCell,
 }: {
   panelRef: RefCallback<DesktopTrackerPanelHandle>;
   applySource: (nextSource: string) => void;
   onVisibilityChange?: (visible: boolean) => void;
+  onActivePatternChange?: (patternName: string | null) => void;
   onPlayPattern?: (patternName: string, mode: 'once' | 'loop') => void;
   onStopPattern?: () => void;
+  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null) => void;
+  onStopSlice?: () => void;
   onAuditionCell?: (audition: TrackerCellAudition) => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -137,6 +154,8 @@ function DesktopTrackerPanelView({
   const [pendingFlatten, setPendingFlatten] = useState<PendingFlatten | null>(null);
   const [statusMessage, setStatusMessage] = useState<TrackerStatus | null>(null);
   const [playhead, setPlayhead] = useState<PatternPreviewPlayhead | null>(null);
+  const [blockAnchor, setBlockAnchor] = useState<TrackerBlockAnchor | null>(null);
+  const [slicePlaying, setSlicePlaying] = useState(false);
   const [auditionOnClick, setAuditionOnClick] = useState(readAuditionOnClick);
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
@@ -164,6 +183,15 @@ function DesktopTrackerPanelView({
     if (!ast || !activePattern || !source) return null;
     return projectPatternModel(source, ast, activePattern);
   }, [source, ast, activePattern]);
+
+  const patternContext = useMemo(
+    () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
+    [ast, activePattern, blockAnchor],
+  );
+
+  useEffect(() => {
+    onActivePatternChange?.(visible ? activePattern : null);
+  }, [visible, activePattern, onActivePatternChange]);
 
   useEffect(() => {
     if (!model) return;
@@ -205,6 +233,12 @@ function DesktopTrackerPanelView({
     },
     setPlayhead(next) {
       setPlayhead(next);
+    },
+    setBlockAnchor(anchor) {
+      setBlockAnchor(anchor);
+    },
+    setSlicePlaying(playing) {
+      setSlicePlaying(playing);
     },
     show() {
       updateVisibility(true);
@@ -300,6 +334,16 @@ function DesktopTrackerPanelView({
   const playingOnce = audition?.mode === 'once';
   const playingLoop = audition?.mode === 'loop';
   const canAudition = Boolean(activePattern && model && model.steps.length > 0);
+  const canPlaySlice = Boolean(onPlaySlice && activePattern && patternContext.usageCount > 0);
+  const songHasChannels = (ast?.channels?.length ?? 0) > 0;
+  const contextParts: string[] = [];
+  if (patternContext.channelId !== null) contextParts.push(`Ch ${patternContext.channelId}`);
+  if (patternContext.seqName) contextParts.push(patternContext.seqName);
+  if (patternContext.tethered && patternContext.stepWindow) {
+    contextParts.push(`steps ${patternContext.stepWindow.start}–${patternContext.stepWindow.end}`);
+  }
+  if (patternContext.instrument) contextParts.push(`inst ${patternContext.instrument}`);
+  const contextSummary = contextParts.join(' · ');
 
   const minW = CELL_MIN_WIDTH[cellZoom];
   const minH = CELL_MIN_HEIGHT[cellZoom];
@@ -411,6 +455,40 @@ function DesktopTrackerPanelView({
         >
           {playingLoop ? 'Stop' : 'Loop'}
         </button>
+        {onPlaySlice && (
+          <button
+            type="button"
+            aria-label={slicePlaying ? 'Stop slice' : 'Play slice'}
+            title={
+              slicePlaying
+                ? 'Stop arrangement slice playback'
+                : canPlaySlice
+                  ? 'Play all channels at this pattern’s song slice'
+                  : 'Place this pattern on a channel to hear it in song context'
+            }
+            disabled={!slicePlaying && !canPlaySlice}
+            onClick={() => {
+              if (slicePlaying) {
+                onStopSlice?.();
+                return;
+              }
+              if (!activePattern || !canPlaySlice) return;
+              if (playingOnce || playingLoop) onStopPattern?.();
+              onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null);
+            }}
+            style={{
+              padding: '2px 8px',
+              borderRadius: '4px',
+              border: '1px solid #30363d',
+              background: slicePlaying ? '#1f6feb' : '#21262d',
+              color: '#e6edf3',
+              cursor: slicePlaying || canPlaySlice ? 'pointer' : 'default',
+              opacity: slicePlaying || canPlaySlice ? 1 : 0.5,
+            }}
+          >
+            {slicePlaying ? 'Stop slice' : 'Slice'}
+          </button>
+        )}
         <label
           style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
           title="Play a note, sustain, or hit when its cell is clicked"
@@ -431,6 +509,68 @@ function DesktopTrackerPanelView({
           />
           Hear on click
         </label>
+
+        {activePattern && (contextSummary || patternContext.modifiers.length > 0 || songHasChannels) && (
+          <span
+            data-testid="tracker-pattern-context"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}
+          >
+            {contextSummary && (
+              <span
+                title={
+                  patternContext.tethered
+                    ? 'Tethered to the selected Pattern Grid block'
+                    : 'Resolved song channel and instrument for this pattern'
+                }
+                style={{
+                  padding: '2px 6px',
+                  borderRadius: '4px',
+                  background: patternContext.tethered ? '#13283d' : '#21262d',
+                  border: `1px solid ${patternContext.tethered ? '#2f6fad' : '#30363d'}`,
+                  color: '#c9d1d9',
+                  fontSize: '11px',
+                }}
+              >
+                {contextSummary}
+              </span>
+            )}
+            {patternContext.modifiers.length > 0 && (
+              <span
+                title="Sequence modifier active on this block — tracker cells show raw pattern tokens"
+                style={{
+                  padding: '2px 6px',
+                  borderRadius: '4px',
+                  background: '#2a1f3d',
+                  border: '1px solid #8957e5',
+                  color: '#d2a8ff',
+                  fontSize: '11px',
+                  fontFamily: 'monospace',
+                }}
+              >
+                :{patternContext.modifiers.join(':')}
+              </span>
+            )}
+            {songHasChannels && (
+              <span
+                title={
+                  patternContext.usageCount === 0
+                    ? 'This pattern is not placed on any channel timeline yet'
+                    : `Placed ${patternContext.usageCount} time${patternContext.usageCount === 1 ? '' : 's'} across channel timelines`
+                }
+                style={{
+                  padding: '2px 6px',
+                  borderRadius: '4px',
+                  background: patternContext.usageCount === 0 ? '#3a2f14' : '#21262d',
+                  border: `1px solid ${patternContext.usageCount === 0 ? '#9e6a03' : '#30363d'}`,
+                  color: patternContext.usageCount === 0 ? '#f0b849' : '#8b949e',
+                  fontSize: '11px',
+                }}
+              >
+                {patternContext.usageCount === 0 ? 'Unused' : `Used ×${patternContext.usageCount}`}
+              </span>
+            )}
+          </span>
+        )}
 
         {model?.readOnly && (
           <span
@@ -863,6 +1003,8 @@ export function createDesktopTrackerPanel(
   let queuedSelect: string | null = null;
   let queuedVisible: boolean | null = null;
   let queuedPlayhead: PatternPreviewPlayhead | null | undefined;
+  let queuedBlockAnchor: TrackerBlockAnchor | null | undefined;
+  let queuedSlicePlaying: boolean | undefined;
 
   const refCallback: RefCallback<DesktopTrackerPanelHandle> = (handle) => {
     currentHandle = handle;
@@ -884,6 +1026,14 @@ export function createDesktopTrackerPanel(
       handle.setPlayhead(queuedPlayhead);
       queuedPlayhead = undefined;
     }
+    if (queuedBlockAnchor !== undefined) {
+      handle.setBlockAnchor(queuedBlockAnchor);
+      queuedBlockAnchor = undefined;
+    }
+    if (queuedSlicePlaying !== undefined) {
+      handle.setSlicePlaying(queuedSlicePlaying);
+      queuedSlicePlaying = undefined;
+    }
   };
 
   root = mountReactRoot(container);
@@ -892,8 +1042,11 @@ export function createDesktopTrackerPanel(
       panelRef={refCallback}
       applySource={options.applySource}
       onVisibilityChange={options.onVisibilityChange}
+      onActivePatternChange={options.onActivePatternChange}
       onPlayPattern={options.onPlayPattern}
       onStopPattern={options.onStopPattern}
+      onPlaySlice={options.onPlaySlice}
+      onStopSlice={options.onStopSlice}
       onAuditionCell={options.onAuditionCell}
     />,
   );
@@ -913,6 +1066,14 @@ export function createDesktopTrackerPanel(
     setPlayhead(playhead) {
       if (currentHandle) currentHandle.setPlayhead(playhead);
       else queuedPlayhead = playhead;
+    },
+    setBlockAnchor(anchor) {
+      if (currentHandle) currentHandle.setBlockAnchor(anchor);
+      else queuedBlockAnchor = anchor;
+    },
+    setSlicePlaying(playing) {
+      if (currentHandle) currentHandle.setSlicePlaying(playing);
+      else queuedSlicePlaying = playing;
     },
     show() {
       if (currentHandle) currentHandle.show();

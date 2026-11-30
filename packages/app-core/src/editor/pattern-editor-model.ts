@@ -737,6 +737,153 @@ export interface AppendPatternResult {
   patternName: string;
 }
 
+export interface TrackerBlockAnchor {
+  channelId: number;
+  patName: string;
+  seqName: string | null;
+  startStep: number;
+  endStep: number;
+  channelItemIndex?: number | null;
+  repeatIndex?: number | null;
+  itemIndexInSeq?: number;
+}
+
+export interface TrackerPatternContext {
+  channelId: number | null;
+  instrument: string | null;
+  seqName: string | null;
+  /** 1-based inclusive start and end steps when tethered to a Pattern Grid block. */
+  stepWindow: { start: number; end: number } | null;
+  /** Sequence-item modifiers active on the tethered block (e.g. `['oct(-1)']`). */
+  modifiers: string[];
+  /** Total occurrences of `patternName` across all channel timelines in `ast`. */
+  usageCount: number;
+  /** True when `anchor` matches `patternName`. */
+  tethered: boolean;
+}
+
+function splitSeqToken(raw: unknown): { baseName: string; modifiers: string[]; repeat: number } {
+  const text = typeof raw === 'string'
+    ? raw.trim()
+    : raw && typeof raw === 'object' && 'name' in raw
+      ? String((raw as { name?: unknown }).name ?? '').trim()
+      : '';
+  if (!text || text === ',' || text.includes('=')) {
+    return { baseName: '', modifiers: [], repeat: 1 };
+  }
+  const repMatch = text.match(/\*(\d+)(?=$|:)/);
+  const repeat = repMatch ? Math.max(1, Number(repMatch[1])) : 1;
+  const clean = text.replace(/\*\d+/g, '');
+  const [baseName = '', ...modifiers] = clean.split(':').map((part) => part.trim()).filter(Boolean);
+  return { baseName, modifiers, repeat };
+}
+
+function channelTokensFromAstChannel(ch: { seqSpecTokens?: unknown; pat?: unknown }): unknown[] {
+  if (Array.isArray(ch.seqSpecTokens)) return ch.seqSpecTokens;
+  if (typeof ch.pat === 'string') return ch.pat.split(/[\s,]+/).filter(Boolean);
+  return [];
+}
+
+/**
+ * Song-level context for `patternName` in the Pattern Tracker header (spec 105 FR-014).
+ * Purely derived from `ast` and an optional Pattern Grid block `anchor`.
+ */
+export function describeTrackerPatternContext(
+  ast: AST | null,
+  patternName: string | null,
+  anchor?: TrackerBlockAnchor | null,
+): TrackerPatternContext {
+  if (!ast || !patternName) {
+    return {
+      channelId: null,
+      instrument: null,
+      seqName: null,
+      stepWindow: null,
+      modifiers: [],
+      usageCount: 0,
+      tethered: false,
+    };
+  }
+
+  let usageCount = 0;
+  let firstSeqName: string | null = null;
+  const seqs = (ast.seqs ?? {}) as Record<string, unknown[] | undefined>;
+
+  const walkTokens = (
+    tokens: unknown[],
+    multiplier: number,
+    enclosingSeq: string | null,
+    visiting: Set<string>,
+  ): void => {
+    for (const token of tokens) {
+      const { baseName, repeat } = splitSeqToken(token);
+      if (!baseName) continue;
+      if (baseName === patternName) {
+        usageCount += multiplier * repeat;
+        if (firstSeqName === null && enclosingSeq) firstSeqName = enclosingSeq;
+        continue;
+      }
+      const nested = seqs[baseName];
+      if (!Array.isArray(nested) || visiting.has(baseName)) continue;
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(baseName);
+      walkTokens(nested, multiplier * repeat, enclosingSeq ?? baseName, nextVisiting);
+    }
+  };
+
+  for (const ch of ast.channels ?? []) {
+    walkTokens(channelTokensFromAstChannel(ch as { seqSpecTokens?: unknown; pat?: unknown }), 1, null, new Set());
+  }
+
+  const tethered = Boolean(anchor && anchor.patName === patternName);
+  if (tethered && anchor) {
+    const ch = (ast.channels ?? []).find((c) => Number(c.id) === anchor.channelId);
+    const instrument = ch?.inst ? String(ch.inst) : fallbackPatternInstrument(patternName, ast);
+    const stepWindow = anchor.endStep > anchor.startStep
+      ? { start: anchor.startStep + 1, end: anchor.endStep }
+      : null;
+    let modifiers: string[] = [];
+    if (anchor.seqName && Array.isArray(seqs[anchor.seqName]) && typeof anchor.itemIndexInSeq === 'number') {
+      const raw = seqs[anchor.seqName]?.[anchor.itemIndexInSeq];
+      const parsed = splitSeqToken(raw);
+      if (parsed.baseName === patternName) modifiers = parsed.modifiers;
+    } else if (!anchor.seqName && ch) {
+      const expanded: Array<{ baseName: string; modifiers: string[] }> = [];
+      for (const tok of channelTokensFromAstChannel(ch as { seqSpecTokens?: unknown; pat?: unknown })) {
+        const parsed = splitSeqToken(tok);
+        if (!parsed.baseName) continue;
+        for (let r = 0; r < parsed.repeat; r++) {
+          expanded.push({ baseName: parsed.baseName, modifiers: parsed.modifiers });
+        }
+      }
+      const idx = anchor.itemIndexInSeq ?? anchor.channelItemIndex ?? -1;
+      const picked = idx >= 0 ? expanded[idx] : undefined;
+      if (picked && picked.baseName === patternName) modifiers = picked.modifiers;
+    }
+
+    return {
+      channelId: anchor.channelId,
+      instrument,
+      seqName: anchor.seqName,
+      stepWindow,
+      modifiers,
+      usageCount,
+      tethered: true,
+    };
+  }
+
+  const found = findChannelForNamedItem(ast as Parameters<typeof findChannelForNamedItem>[0], patternName);
+  return {
+    channelId: found?.id ?? null,
+    instrument: found?.inst ?? (Object.keys(ast.insts ?? {})[0] ?? null),
+    seqName: firstSeqName,
+    stepWindow: null,
+    modifiers: [],
+    usageCount,
+    tethered: false,
+  };
+}
+
 /** Append `pat name = .` when `name` is a new pattern identifier. */
 export function appendPattern(source: string, name: string): AppendPatternResult {
   const patternName = name.trim();

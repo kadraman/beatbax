@@ -4250,6 +4250,17 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
     0 0 0 1px rgba(10, 110, 180, 0.22);
 }
 
+/* Non-dimming tether outline for blocks whose pattern is open in Pattern Tracker (spec 105 FR-014). */
+.bb-pgrid__block--tracker-open:not(.bb-pgrid__block--selected) {
+  outline: 1.5px dashed rgba(88, 166, 255, 0.9);
+  outline-offset: -1px;
+  z-index: 2;
+}
+
+[data-theme=light] .bb-pgrid__block--tracker-open:not(.bb-pgrid__block--selected) {
+  outline-color: rgba(10, 110, 180, 0.85);
+}
+
 .bb-pgrid__block-play {
   display: none;
   position: absolute;

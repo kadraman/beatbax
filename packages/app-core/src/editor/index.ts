@@ -174,6 +174,7 @@ export {
   setInstrumentAtStep,
   instrumentMarkerCoveringStep,
   appendPattern,
+  describeTrackerPatternContext,
 } from './pattern-editor-model.js';
 export type {
   TrackerStepKind,
@@ -184,6 +185,8 @@ export type {
   StepInput,
   PatternEditResult,
   AppendPatternResult,
+  TrackerBlockAnchor,
+  TrackerPatternContext,
 } from './pattern-editor-model.js';
 export {
   EFFECT_CATALOG,

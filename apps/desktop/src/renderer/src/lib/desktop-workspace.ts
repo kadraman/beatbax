@@ -245,6 +245,14 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     },
   };
 
+  let lastTrackerActivePattern: string | null = null;
+  const syncGridTrackerState = (): void => {
+    patternGrid?.setTrackerState({
+      open: trackerVisible,
+      patName: trackerVisible ? lastTrackerActivePattern : null,
+    });
+  };
+
   if (capabilities.patternGrid) {
     const showGrid = shouldShowPatternGrid(capabilities);
     patternGridContainer.style.display = showGrid ? '' : 'none';
@@ -254,13 +262,34 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         patternNavFlash.setPat(patName);
         trackerPanel?.selectPattern(patName);
       },
+      onSelectBlock: (block) => {
+        trackerPanel?.setBlockAnchor(block);
+      },
+      onOpenInTracker: (block) => {
+        if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
+        trackerPanel?.setBlockAnchor(block);
+        trackerPanel?.selectPattern(block.patName);
+        trackerPanel?.show();
+      },
       onPlaySlice: enterSectionSlice,
       onPickStart: (startStep) => pickTimelineStart(startStep, timelinePickDeps),
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
       onApplySource: (next) => {
         const monacoEditor = getEditor()?.editor;
         if (!monacoEditor) return;
-        applyUndoableReplace(monacoEditor, 'sequence-editor', next);
+        const scrollTop = monacoEditor.getScrollTop();
+        const position = monacoEditor.getPosition();
+        if (!applyUndoableReplace(monacoEditor, 'sequence-editor', next)) return;
+        monacoEditor.setScrollTop(scrollTop);
+        if (position) {
+          const model = monacoEditor.getModel();
+          if (model) {
+            const line = Math.min(position.lineNumber, model.getLineCount());
+            const column = Math.min(position.column, model.getLineMaxColumn(line));
+            monacoEditor.setPosition({ lineNumber: line, column });
+          }
+        }
+        parseNow(monacoEditor.getValue());
       },
       onJumpToLine: (line) => {
         const monacoEditor = getEditor()?.editor;
@@ -302,14 +331,44 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       trackerVisible = visible;
       trackerPanelContainer.style.display = visible ? '' : 'none';
       settingShowPatternTracker.set(visible);
+      syncGridTrackerState();
       // Keep View menu / status bar Panels checks in sync (handler below is idempotent).
       eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible });
+    },
+    onActivePatternChange: (patternName) => {
+      lastTrackerActivePattern = patternName;
+      syncGridTrackerState();
     },
     onPlayPattern: (patternName, mode) => {
       previewNamedPattern(patternName, mode);
     },
     onStopPattern: () => {
       stopNamedPatternPreview();
+    },
+    onPlaySlice: (patternName, anchor) => {
+      stopNamedPatternPreview();
+      if (!sectionFocusController) {
+        statusBar?.setStatus('Parse the song first to focus a section');
+        return;
+      }
+      if (anchor && anchor.patName === patternName) {
+        enterSectionSlice({
+          channelId: anchor.channelId,
+          startStep: anchor.startStep,
+          endStep: anchor.endStep,
+          seqName: anchor.seqName,
+          patName: anchor.patName,
+          channelItemIndex: anchor.channelItemIndex,
+          repeatIndex: anchor.repeatIndex,
+          autoPlay: true,
+        });
+      } else {
+        bottomTabs.show('output');
+        sectionFocusController.focusAtName(patternName, { play: true });
+      }
+    },
+    onStopSlice: () => {
+      playbackManager.stop();
     },
     onAuditionCell: (audition) => {
       triggerInstNotePreview(
@@ -1013,6 +1072,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       clearPlaybackRange();
       lastSongContext = null;
       patternGrid?.clearPatternSelection();
+      trackerPanel?.setBlockAnchor(null);
+      trackerPanel?.setSlicePlaying(false);
       patternNavFlash.setPat(null);
     }),
     eventBus.on('parse:success', ({ ast, resolvedAst, song, valid, ephemeral }: { ast?: unknown; resolvedAst?: unknown; song?: unknown; valid?: boolean; ephemeral?: boolean }) => {
@@ -1138,15 +1199,25 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     eventBus.on('playback:stopped', () => {
       transportBar.resetPosition();
       patternGrid?.clearPositions();
+      trackerPanel?.setSlicePlaying(false);
       clearSongPlayhead();
       if (!sectionFocusController?.isActive()) {
         patternGrid?.setSliceHighlight(null);
       }
       lastBeat = -1;
     }),
+    eventBus.on('section:focus-exit', () => {
+      trackerPanel?.setSlicePlaying(false);
+    }),
     eventBus.on('playback:paused', () => patternGrid?.pausePositions()),
-    eventBus.on('playback:started', () => patternGrid?.resumePositions()),
-    eventBus.on('playback:resumed', () => patternGrid?.resumePositions()),
+    eventBus.on('playback:started', () => {
+      patternGrid?.resumePositions();
+      trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
+    }),
+    eventBus.on('playback:resumed', () => {
+      patternGrid?.resumePositions();
+      trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
+    }),
     eventBus.on('panel:toggled', ({ panel, visible }) => {
       if (panel === 'output') visible ? bottomTabs.show('output') : bottomTabs.close('output');
       if (panel === 'problems') visible ? bottomTabs.show('problems') : bottomTabs.close('problems');

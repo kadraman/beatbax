@@ -11,6 +11,7 @@ import {
   setInstrumentAtStep,
   instrumentMarkerCoveringStep,
   appendPattern,
+  describeTrackerPatternContext,
   setStep,
 } from '../src/editor/pattern-editor-model.js';
 import { insertNamedEffect } from '../src/editor/tracker-effect-catalog.js';
@@ -204,5 +205,71 @@ describe('pattern-editor-model', () => {
     const drums = projectPatternModel(src, ast, 'drums');
     expect(resolveTrackerCellAudition(drums, 0, ast)).toEqual({ mode: 'hit', instrument: 'kick', note: 'kick' });
     expect(resolveTrackerCellAudition(drums, 1, ast)).toBeNull();
+  });
+
+  test('describeTrackerPatternContext reports usage counts, tethered block window, and sequence item modifiers', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'inst bass type=pulse2 duty=30 env=12,down',
+      'pat melody = C4 D4 E4 F4',
+      'pat bassline = C3 G2 C3 G2',
+      'pat orphan = A4 B4',
+      'seq lead_seq = melody*2',
+      'seq bass_seq = bassline:oct(-1) bassline',
+      'channel 1 => inst lead seq lead_seq lead_seq',
+      'channel 2 => inst bass seq bass_seq',
+      '',
+    ].join('\n');
+    const ast = parse(src);
+
+    expect(describeTrackerPatternContext(ast, 'melody')).toEqual({
+      channelId: 1,
+      instrument: 'lead',
+      seqName: 'lead_seq',
+      stepWindow: null,
+      modifiers: [],
+      usageCount: 4,
+      tethered: false,
+    });
+
+    expect(describeTrackerPatternContext(ast, 'orphan')).toEqual({
+      channelId: null,
+      instrument: 'lead',
+      seqName: null,
+      stepWindow: null,
+      modifiers: [],
+      usageCount: 0,
+      tethered: false,
+    });
+
+    expect(describeTrackerPatternContext(ast, 'bassline', {
+      channelId: 2,
+      patName: 'bassline',
+      seqName: 'bass_seq',
+      startStep: 0,
+      endStep: 4,
+      channelItemIndex: 0,
+      repeatIndex: 0,
+      itemIndexInSeq: 0,
+    })).toEqual({
+      channelId: 2,
+      instrument: 'bass',
+      seqName: 'bass_seq',
+      stepWindow: { start: 1, end: 4 },
+      modifiers: ['oct(-1)'],
+      usageCount: 2,
+      tethered: true,
+    });
+
+    // Anchor on a different pattern falls back cleanly to untethered context.
+    expect(describeTrackerPatternContext(ast, 'melody', {
+      channelId: 2,
+      patName: 'bassline',
+      seqName: 'bass_seq',
+      startStep: 0,
+      endStep: 4,
+      itemIndexInSeq: 0,
+    }).tethered).toBe(false);
   });
 });
