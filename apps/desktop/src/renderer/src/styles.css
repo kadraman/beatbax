@@ -3638,10 +3638,249 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 /* ── BPM nudge-button label + row (defined above near nudge-wrap) ─────────── */
 
+/* ── Tracker dialogs (same chrome as Settings) ───────────────────────────── */
+.bb-tracker-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9200;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.bb-tracker-dialog {
+  background: #1f1f1f;
+  border: 1px solid #444;
+  border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 94vw);
+  max-height: min(640px, 86vh);
+  overflow: hidden;
+  color: #ccc;
+  font-size: 13px;
+}
+.bb-tracker-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #333;
+  flex-shrink: 0;
+}
+.bb-tracker-dialog__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ccc;
+  flex: 1 1 auto;
+}
+.bb-tracker-dialog__close {
+  background: none;
+  border: none;
+  color: #888;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 3px;
+}
+.bb-tracker-dialog__close:hover { color: #eee; background: #383838; }
+.bb-tracker-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow: auto;
+}
+.bb-tracker-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid #333;
+  flex-shrink: 0;
+}
+.bb-tracker-dialog__footer-gap { margin-right: auto; }
+.bb-tracker-dialog__heading {
+  font-size: 11px;
+  font-weight: 600;
+  color: #888;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #2a2a2a;
+}
+.bb-tracker-dialog__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #888;
+}
+.bb-tracker-dialog__row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 28px;
+}
+.bb-tracker-dialog__label { font-size: 13px; color: #ccc; }
+.bb-tracker-dialog__control {
+  background: #2d2d2d;
+  border: 1px solid #444;
+  border-radius: 3px;
+  color: #ccc;
+  font-size: 12px;
+  padding: 4px 8px;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.bb-tracker-dialog__control:focus {
+  outline: none;
+  border-color: #569cd6;
+  box-shadow: inset 0 0 0 1px #569cd6;
+}
+.bb-tracker-dialog__control--short { width: 80px; }
+.bb-tracker-dialog__control:disabled { opacity: 0.45; }
+.bb-tracker-dialog__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.bb-tracker-dialog__tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid #444;
+  border-radius: 999px;
+  background: #2a2a2a;
+  color: #ccc;
+  padding: 0 2px 0 8px;
+}
+.bb-tracker-dialog__tag--active {
+  background: #264f78;
+  border-color: #264f78;
+  color: #fff;
+}
+.bb-tracker-dialog__tag-name {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 22px;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-tracker-dialog__tag-x {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  padding: 0;
+}
+.bb-tracker-dialog__tag-x:hover { background: rgba(255, 255, 255, 0.16); }
+.bb-tracker-dialog__tag-add {
+  background: none;
+  border: 1px dashed #555;
+  border-radius: 999px;
+  color: #aaa;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 22px;
+  padding: 0 10px;
+}
+.bb-tracker-dialog__tag-add:hover { color: #eee; border-color: #777; }
+.bb-tracker-dialog__tag-add:disabled { opacity: 0.45; cursor: default; }
+.bb-tracker-dialog__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.bb-tracker-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bb-tracker-dialog__field--wide { grid-column: 1 / -1; }
+.bb-tracker-dialog__field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: #ccc;
+}
+.bb-tracker-dialog__req {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #d29922;
+}
+.bb-tracker-dialog__field-help {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #888;
+}
+.bb-tracker-dialog__control--missing {
+  border-color: #f85149;
+  box-shadow: inset 0 0 0 1px #f85149;
+}
+.bb-tracker-dialog__btn {
+  background: #2d2d2d;
+  border: 1px solid #444;
+  border-radius: 3px;
+  color: #ccc;
+  cursor: pointer;
+  font-size: 12px;
+  min-height: 26px;
+  padding: 4px 12px;
+}
+.bb-tracker-dialog__btn:hover { background: #383838; color: #eee; }
+.bb-tracker-dialog__btn:disabled { opacity: 0.45; cursor: default; }
+.bb-tracker-dialog__btn--primary {
+  background: #0e639c;
+  border-color: #0e639c;
+  color: #fff;
+}
+.bb-tracker-dialog__btn--primary:hover { background: #1177bb; color: #fff; }
+.bb-tracker-dialog__error { color: #f85149; font-size: 12px; }
+
 /* ── Pattern Grid ─────────────────────────────────────────────────────────── */
 /* Horizontal sequence overview — sits below TransportBar, above editor panes. */
-#bb-pattern-grid-host { line-height: 0; }
+#bb-pattern-grid-host {
+  line-height: 0;
+  /* Keep the tracks. The editor and the tracker give up space; this row does not. */
+  flex: 0 0 auto;
+  min-height: min-content;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
 #bb-pattern-grid-host:has([data-section-focus="true"]) { line-height: normal; }
+#bb-tracker-panel-host {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 40vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #161b22;
+}
 
 .bb-pgrid__focus-bar,
 .bb-pgrid__focus-bar * {
@@ -3651,6 +3890,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-pgrid {
   display: flex;
   flex-direction: column;
+  flex: 0 0 auto;
+  min-height: min-content;
   gap: 3px;
   padding: 5px 8px 5px 8px;
   background: #111318;
@@ -3665,6 +3906,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-pgrid__nav {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
   min-width: 0;
 }
@@ -3808,8 +4050,49 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-pgrid__body {
   display: flex;
   align-items: stretch;
+  flex: 0 0 auto;
   gap: 6px;
   min-width: 0;
+  min-height: min-content;
+  overflow: hidden;
+}
+.bb-pgrid__arrange {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+  line-height: normal;
+  padding: 2px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: #c9d1d9;
+}
+.bb-pgrid__arrange-kicker {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+}
+.bb-pgrid__arrange-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+.bb-pgrid__arrange-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f0b849;
 }
 
 .bb-pgrid__gutter {
@@ -3838,14 +4121,16 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-pgrid__scroll-col {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
 .bb-pgrid__scroller {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   overflow-x: auto;
   overflow-y: hidden;
   /* Native bar is hidden — macOS overlay scrollbars never stay visible.
@@ -4500,6 +4785,15 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex-shrink: 0;
   align-items: center;
   width: 36px;
+}
+.bb-pgrid__btn.bb-pgrid__btn--bar {
+  width: auto;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.82);
 }
 .bb-pgrid__btn {
   display: inline-flex;

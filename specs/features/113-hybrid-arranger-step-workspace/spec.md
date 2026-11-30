@@ -11,7 +11,7 @@ issue: "_none_"
 area: "desktop"
 related:
   - "specs/global/language.md"
-  - "specs/features/105-tracker-pattern-editor/spec.md"
+  - "specs/complete/105-tracker-pattern-editor/spec.md"
   - "specs/complete/008-song-composition-abstractions/spec.md"
   - "specs/complete/014-pattern-grid-seek-and-loop/spec.md"
   - "specs/complete/087-pattern-combination-preview/spec.md"
@@ -23,7 +23,7 @@ related:
 
 ## Summary
 
-Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../105-tracker-pattern-editor/spec.md)) into a unified **horizontal DAW-style song arranger + docked multi-channel step editor** while keeping `.bax` text in Monaco as the sole durable source of truth and adding **no new language syntax**.
+Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../../complete/105-tracker-pattern-editor/spec.md)) into a unified **horizontal DAW-style song arranger + docked multi-channel step editor** while keeping `.bax` text in Monaco as the sole durable source of truth and adding **no new language syntax**.
 
 1. **Pattern assembly & variation**: **Clone Unique** (fork one block occurrence of a shared `pat` into a new `pat` and swap only that slot), **Swap Pattern**, **Insert Existing Pattern**, and a collapsible **Pattern Bank** strip that surfaces unused `pat` definitions.
 2. **Visual `section` / `form` arrangement**: Reorder, duplicate, delete, and clone sections in `form` lists, and swap/clone/insert role patterns inside `section` definitions ([008](../../complete/008-song-composition-abstractions/spec.md)), lifting the `section`/`form` read-only wall from 105 while keeping `cat()` and `alias` read-only.
@@ -120,7 +120,7 @@ Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../105-tracke
 
 ## References
 
-- Baseline tracker & grips: [specs/features/105-tracker-pattern-editor/spec.md](../105-tracker-pattern-editor/spec.md)
+- Baseline tracker & grips: [specs/complete/105-tracker-pattern-editor/spec.md](../../complete/105-tracker-pattern-editor/spec.md)
 - Composition (`section` / `form`): [specs/complete/008-song-composition-abstractions/spec.md](../../complete/008-song-composition-abstractions/spec.md)
 - Arrangement slice playback: [specs/complete/087-pattern-combination-preview/spec.md](../../complete/087-pattern-combination-preview/spec.md)
 - Timing inspector alignment: [specs/features/015-song-timing-pattern-grid-inspector/spec.md](../015-song-timing-pattern-grid-inspector/spec.md)

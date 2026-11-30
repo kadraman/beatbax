@@ -2,11 +2,11 @@
 title: "Tracker pattern and sequence editor"
 id: 105
 slug: "tracker-pattern-editor"
-status: "planned"
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-11-05"
-updated: "2026-11-29"
+updated: "2026-11-30"
 issue: "https://github.com/kadraman/beatbax/issues/239"
 area: "desktop"
 related:

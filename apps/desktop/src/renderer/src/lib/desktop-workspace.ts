@@ -165,8 +165,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   const trackerPanelContainer = document.createElement('div');
   trackerPanelContainer.id = 'bb-tracker-panel-host';
   trackerPanelContainer.style.display = 'none';
-  // Keep the three-pane layout from squashing the drawer; scroll when content is tall.
-  trackerPanelContainer.style.flexShrink = '0';
+  // Sit under the Pattern Grid and scroll inside this box. The grid keeps its
+  // tracks; this drawer shrinks instead of painting over them.
+  trackerPanelContainer.style.flex = '0 1 auto';
+  trackerPanelContainer.style.minHeight = '0';
   trackerPanelContainer.style.maxHeight = '40vh';
   trackerPanelContainer.style.overflowY = 'auto';
   layoutHost.appendChild(trackerPanelContainer);

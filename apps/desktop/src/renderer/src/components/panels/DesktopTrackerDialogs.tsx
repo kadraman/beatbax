@@ -30,10 +30,12 @@ const buttonStyle = {
 function DialogFrame({
   title,
   children,
+  footer,
   onCancel,
 }: {
   title: string;
   children: ReactNode;
+  footer?: ReactNode;
   onCancel: () => void;
 }) {
   useEffect(() => {
@@ -46,50 +48,56 @@ function DialogFrame({
 
   return createPortal(
     <div
+      className="bb-tracker-dialog-backdrop"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9200,
-        background: 'rgba(0, 0, 0, 0.55)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-      }}
     >
       <div
+        className="bb-tracker-dialog"
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        style={{
-          width: 'min(560px, 92vw)',
-          maxHeight: 'min(640px, 86vh)',
-          overflow: 'auto',
-          padding: '16px',
-          background: '#161b22',
-          border: '1px solid #30363d',
-          borderRadius: '8px',
-          boxShadow: '0 16px 48px rgba(0,0,0,0.55)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          color: '#e6edf3',
-          fontSize: '13px',
-        }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-          <strong>{title}</strong>
-          <button type="button" onClick={onCancel} style={buttonStyle}>Cancel</button>
+        <div className="bb-tracker-dialog__header">
+          <div className="bb-tracker-dialog__title">{title}</div>
+          <button type="button" className="bb-tracker-dialog__close" aria-label="Close" onClick={onCancel}>×</button>
         </div>
-        {children}
+        <div className="bb-tracker-dialog__body">{children}</div>
+        {footer ? <div className="bb-tracker-dialog__footer">{footer}</div> : null}
       </div>
     </div>,
     document.body,
   );
+}
+
+function effectTagLabel(body: string): string {
+  const text = body.trim();
+  if (!text) return 'New';
+  const parsedBody = parseEffectBody(text);
+  const item = EFFECT_CATALOG.find((entry) => entry.id === parsedBody.catalogId);
+  if (!item) return text;
+  const filled = parsedBody.values.map((value) => value.trim()).filter(Boolean);
+  return filled.length > 0 ? `${item.label} ${filled.join(',')}` : item.label;
+}
+
+function missingRequired(body: string): { label: string; missing: string[] } | null {
+  const parsedBody = parseEffectBody(body);
+  if (!parsedBody.catalogId) return null;
+  const item = EFFECT_CATALOG.find((entry) => entry.id === parsedBody.catalogId);
+  if (!item) return null;
+  const missing = item.params
+    .filter((param, index) => param.required && !(parsedBody.values[index] ?? '').trim())
+    .map((param) => param.label);
+  if (missing.length === 0) return null;
+  return { label: item.label, missing };
+}
+
+function joinLabels(labels: string[]): string {
+  if (labels.length <= 1) return labels[0] ?? '';
+  if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+  return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
 }
 
 export interface EffectDialogApply {
@@ -117,7 +125,9 @@ export function TrackerEffectDialog({
   const [presetName, setPresetName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const parsed = parseEffectBody(rows[active] ?? '');
+  const safeActive = rows.length === 0 ? 0 : Math.min(active, rows.length - 1);
+  const hasBlank = rows.some((row) => row.trim() === '');
+  const parsed = parseEffectBody(rows[safeActive] ?? '');
   const entry = EFFECT_CATALOG.find((item) => item.id === parsed.catalogId) ?? null;
 
   const typeValue = parsed.catalogId ?? (parsed.presetName ? `preset:${parsed.presetName}` : '');
@@ -130,173 +140,221 @@ export function TrackerEffectDialog({
   const writeValues = (catalogId: string, nextValues: string[]): void => {
     const body = draftEffectBody(catalogId, nextValues);
     if (!body) return;
-    setRows((current) => current.map((row, index) => (index === active ? body : row)));
+    setRows((current) => current.map((row, index) => (index === safeActive ? body : row)));
+  };
+
+  const addEffect = (): void => {
+    const blank = rows.findIndex((row) => row.trim() === '');
+    if (blank >= 0) {
+      setActive(blank);
+      return;
+    }
+    setRows((current) => [...current, '']);
+    setActive(rows.length);
+  };
+
+  const removeAt = (index: number): void => {
+    setRows((current) => current.filter((_, rowIndex) => rowIndex !== index));
+    setActive((current) => {
+      if (current > index) return current - 1;
+      if (current === index) return Math.max(0, index - 1);
+      return current;
+    });
+  };
+
+  const apply = (): void => {
+    for (let index = 0; index < rows.length; index++) {
+      const body = rows[index].trim();
+      if (!body) continue;
+      const missing = missingRequired(body);
+      if (missing) {
+        setActive(index);
+        setError(`${missing.label} needs ${joinLabels(missing.missing)}.`);
+        return;
+      }
+      const parsedBody = parseEffectBody(body);
+      if (parsedBody.catalogId && !formatEffectBody(parsedBody.catalogId, parsedBody.values)) {
+        setActive(index);
+        setError(`${effectTagLabel(body)} needs its required fields.`);
+        return;
+      }
+    }
+    const current = rows[safeActive]?.trim() ?? '';
+    const name = presetName.trim();
+    if (name && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+      setError('Name the effect with a letter or underscore first.');
+      return;
+    }
+    if (name && !current) {
+      setError('Choose the effect to save before naming it.');
+      return;
+    }
+    const named = name && current ? { name, body: current } : undefined;
+    const effectsOut: string[] = [];
+    for (let index = 0; index < rows.length; index++) {
+      const body = rows[index].trim();
+      if (!body) continue;
+      effectsOut.push(named && index === safeActive ? name : body);
+    }
+    setError(null);
+    onApply({ effects: effectsOut, noteCount, named });
   };
 
   return (
-    <DialogFrame title={`Effects on step ${stepNumber}`} onCancel={onCancel}>
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+    <DialogFrame
+      title={`Effects on step ${stepNumber}`}
+      onCancel={onCancel}
+      footer={(
+        <>
+          <button type="button" className="bb-tracker-dialog__btn" onClick={onCancel}>Cancel</button>
+          <button type="button" className="bb-tracker-dialog__btn bb-tracker-dialog__btn--primary" onClick={apply}>Apply</button>
+        </>
+      )}
+    >
+      <div className="bb-tracker-dialog__tags">
         {rows.map((row, index) => (
-          <button
+          <span
             key={index}
-            type="button"
-            onClick={() => setActive(index)}
-            style={{ ...buttonStyle, background: index === active ? '#1f6feb' : '#21262d' }}
+            className={index === safeActive ? 'bb-tracker-dialog__tag bb-tracker-dialog__tag--active' : 'bb-tracker-dialog__tag'}
           >
-            {row || 'New effect'}
-          </button>
+            <button type="button" className="bb-tracker-dialog__tag-name" onClick={() => setActive(index)}>
+              {effectTagLabel(row)}
+            </button>
+            <button
+              type="button"
+              className="bb-tracker-dialog__tag-x"
+              aria-label={`Remove effect ${index + 1}`}
+              onClick={() => removeAt(index)}
+            >
+              ×
+            </button>
+          </span>
         ))}
         <button
           type="button"
-          onClick={() => {
-            setRows((current) => [...current, '']);
-            setActive(rows.length);
-          }}
-          style={buttonStyle}
+          className="bb-tracker-dialog__tag-add"
+          disabled={hasBlank}
+          title={hasBlank ? 'Choose this effect before adding another' : 'Add another effect'}
+          onClick={addEffect}
         >
           Add effect
         </button>
-        {rows.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setRows((current) => current.filter((_, index) => index !== active));
-              setActive(0);
-            }}
-            style={buttonStyle}
-          >
-            Remove
-          </button>
-        )}
       </div>
 
-      <label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-        <span>Effect</span>
-        <select
-          aria-label="Effect type"
-          value={typeValue}
-          onChange={(event) => {
-            const value = event.target.value;
-            if (value.startsWith('preset:')) {
-              const name = value.slice('preset:'.length);
-              setRows((current) => current.map((row, index) => (index === active ? name : row)));
-              return;
-            }
-            const chosen = EFFECT_CATALOG.find((item) => item.id === value);
-            if (!chosen) return;
-            const blanks = chosen.params.map(() => '');
-            const body = draftEffectBody(chosen.id, blanks) ?? '';
-            setRows((current) => current.map((row, index) => (index === active ? body : row)));
-          }}
-          style={fieldStyle}
-        >
-          <option value="">Choose an effect</option>
-          {EFFECT_CATALOG.map((item) => (
-            <option key={item.id} value={item.id}>{item.label}</option>
-          ))}
-          {namedEffects.map((preset) => (
-            <option key={preset.name} value={`preset:${preset.name}`}>
-              {preset.name} ({preset.body})
-            </option>
-          ))}
-        </select>
-      </label>
+      {rows.length > 0 && (
+        <>
+          <label className="bb-tracker-dialog__field bb-tracker-dialog__field--wide">
+            <span className="bb-tracker-dialog__field-label">Effect</span>
+            <select
+              aria-label="Effect type"
+              className="bb-tracker-dialog__control"
+              value={typeValue}
+              onChange={(event) => {
+                setError(null);
+                const value = event.target.value;
+                if (value.startsWith('preset:')) {
+                  const name = value.slice('preset:'.length);
+                  setRows((current) => current.map((row, index) => (index === safeActive ? name : row)));
+                  return;
+                }
+                const chosen = EFFECT_CATALOG.find((item) => item.id === value);
+                if (!chosen) return;
+                const blanks = chosen.params.map(() => '');
+                const body = draftEffectBody(chosen.id, blanks) ?? '';
+                setRows((current) => current.map((row, index) => (index === safeActive ? body : row)));
+              }}
+            >
+              <option value="">Choose an effect</option>
+              {EFFECT_CATALOG.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+              {namedEffects.map((preset) => (
+                <option key={preset.name} value={`preset:${preset.name}`}>
+                  {preset.name} ({preset.body})
+                </option>
+              ))}
+            </select>
+            {entry?.summary && <span className="bb-tracker-dialog__field-help">{entry.summary}</span>}
+          </label>
 
-      {entry && (
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {entry.params.map((param, index) => (
-            <label key={param.name} style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-              <span>{param.label}</span>
-              {param.options ? (
-                <select
-                  aria-label={param.label}
-                  value={values[index] ?? ''}
-                  onChange={(event) => {
-                    const next = [...values];
-                    next[index] = event.target.value;
-                    writeValues(entry.id, next);
-                  }}
-                  style={fieldStyle}
-                >
-                  <option value="">{param.required ? 'Choose' : 'Default'}</option>
-                  {param.options.map((option) => (
-                    <option key={option} value={option}>{option}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  aria-label={param.label}
-                  value={values[index] ?? ''}
-                  placeholder={param.placeholder}
-                  onChange={(event) => {
-                    const next = [...values];
-                    next[index] = event.target.value;
-                    writeValues(entry.id, next);
-                  }}
-                  style={{ ...fieldStyle, width: '90px' }}
-                />
-              )}
-            </label>
-          ))}
-        </div>
+          {entry && (
+            <div className="bb-tracker-dialog__fields">
+              {entry.params.map((param, index) => {
+                const empty = !(values[index] ?? '').trim();
+                const missing = Boolean(error && param.required && empty);
+                return (
+                  <label
+                    key={param.name}
+                    className={param.options ? 'bb-tracker-dialog__field bb-tracker-dialog__field--wide' : 'bb-tracker-dialog__field'}
+                  >
+                    <span className="bb-tracker-dialog__field-label">
+                      {param.label}
+                      {param.required ? <span className="bb-tracker-dialog__req">Required</span> : null}
+                    </span>
+                    {param.options ? (
+                      <select
+                        aria-label={param.label}
+                        className={missing ? 'bb-tracker-dialog__control bb-tracker-dialog__control--missing' : 'bb-tracker-dialog__control'}
+                        value={values[index] ?? ''}
+                        onChange={(event) => {
+                          const next = [...values];
+                          next[index] = event.target.value;
+                          setError(null);
+                          writeValues(entry.id, next);
+                        }}
+                      >
+                        <option value="">{param.required ? 'Choose' : 'Default'}</option>
+                        {param.options.map((option) => (
+                          <option key={option} value={option}>{option}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        aria-label={param.label}
+                        className={missing ? 'bb-tracker-dialog__control bb-tracker-dialog__control--missing' : 'bb-tracker-dialog__control'}
+                        value={values[index] ?? ''}
+                        onChange={(event) => {
+                          const next = [...values];
+                          next[index] = event.target.value;
+                          setError(null);
+                          writeValues(entry.id, next);
+                        }}
+                      />
+                    )}
+                    {param.help && <span className="bb-tracker-dialog__field-help">{param.help}</span>}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <label style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-          <span>Notes</span>
+      <div className="bb-tracker-dialog__fields">
+        <label className="bb-tracker-dialog__field">
+          <span className="bb-tracker-dialog__field-label">Apply to</span>
           <input
             aria-label="Effect note count"
+            className="bb-tracker-dialog__control bb-tracker-dialog__control--short"
             type="number"
             min={1}
             value={noteCount}
             onChange={(event) => setNoteCount(Math.max(1, Number(event.target.value) || 1))}
-            style={{ ...fieldStyle, width: '56px' }}
           />
+          <span className="bb-tracker-dialog__field-help">How many notes get these effects, counting this one. 1 is this note only. It does not change how long the effect lasts.</span>
         </label>
-        <label style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-          <span>Save as</span>
+        <label className="bb-tracker-dialog__field">
+          <span className="bb-tracker-dialog__field-label">Save as</span>
           <input
             aria-label="Named effect"
+            className="bb-tracker-dialog__control"
             value={presetName}
-            placeholder="wobble"
             onChange={(event) => setPresetName(event.target.value)}
-            style={{ ...fieldStyle, width: '100px' }}
           />
+          <span className="bb-tracker-dialog__field-help">Optional. Writes an effect line and uses that name on the note.</span>
         </label>
-        <button
-          type="button"
-          style={{ ...buttonStyle, background: '#238636', color: '#fff' }}
-          onClick={() => {
-            const bodies = rows.map((row) => row.trim()).filter(Boolean);
-            for (const body of bodies) {
-              const parsedBody = parseEffectBody(body);
-              if (parsedBody.catalogId && !formatEffectBody(parsedBody.catalogId, parsedBody.values)) {
-                setError('Fill the required parameters before applying.');
-                return;
-              }
-            }
-            const current = rows[active]?.trim() ?? '';
-            const name = presetName.trim();
-            if (name && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-              setError('Name the effect with a letter or underscore first.');
-              return;
-            }
-            if (name && !current) {
-              setError('Choose the effect to save before naming it.');
-              return;
-            }
-            const named = name && current ? { name, body: current } : undefined;
-            const effectsOut = named
-              ? bodies.map((body, index) => (index === active ? name : body))
-              : bodies;
-            setError(null);
-            onApply({ effects: effectsOut, noteCount, named });
-          }}
-        >
-          Apply
-        </button>
       </div>
-      {error && <div style={{ color: '#f85149' }}>{error}</div>}
+      {error && <div className="bb-tracker-dialog__error">{error}</div>}
     </DialogFrame>
   );
 }
@@ -319,47 +377,61 @@ export function TrackerInstrumentDialog({
   const [notes, setNotes] = useState(initial?.notes ?? 1);
 
   return (
-    <DialogFrame title={`Instrument on step ${stepNumber}`} onCancel={onCancel}>
-      <label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-        <span>Instrument</span>
-        <select aria-label="Override instrument" value={name} onChange={(event) => setName(event.target.value)} style={fieldStyle}>
+    <DialogFrame
+      title={`Instrument on step ${stepNumber}`}
+      onCancel={onCancel}
+      footer={(
+        <>
+          <button type="button" className="bb-tracker-dialog__btn bb-tracker-dialog__footer-gap" onClick={() => onApply(null)}>
+            Clear override
+          </button>
+          <button type="button" className="bb-tracker-dialog__btn" onClick={onCancel}>Cancel</button>
+          <button
+            type="button"
+            className="bb-tracker-dialog__btn bb-tracker-dialog__btn--primary"
+            onClick={() => onApply({ name, notes: span ? notes : null })}
+          >
+            Apply
+          </button>
+        </>
+      )}
+    >
+      <div className="bb-tracker-dialog__heading">Instrument</div>
+      <label className="bb-tracker-dialog__row">
+        <span className="bb-tracker-dialog__label">Instrument</span>
+        <select
+          aria-label="Override instrument"
+          className="bb-tracker-dialog__control"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        >
           {instruments.length === 0 ? <option value="">No instruments</option> : null}
           {instruments.map((inst) => (
             <option key={inst} value={inst}>{inst}</option>
           ))}
         </select>
       </label>
-      <label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-        <input
-          type="checkbox"
-          aria-label="Instrument lasts for several notes"
-          checked={span}
-          onChange={(event) => setSpan(event.target.checked)}
-        />
-        Next
-        <input
-          aria-label="Instrument note count"
-          type="number"
-          min={1}
-          value={notes}
-          disabled={!span}
-          onChange={(event) => setNotes(Math.max(1, Number(event.target.value) || 1))}
-          style={{ ...fieldStyle, width: '56px' }}
-        />
-        notes
-      </label>
-      <div style={{ display: 'flex', gap: '6px' }}>
-        <button
-          type="button"
-          style={{ ...buttonStyle, background: '#238636', color: '#fff' }}
-          onClick={() => onApply({ name, notes: span ? notes : null })}
-        >
-          Apply
-        </button>
-        <button type="button" style={buttonStyle} onClick={() => onApply(null)}>
-          Clear override
-        </button>
+      <div className="bb-tracker-dialog__row">
+        <span className="bb-tracker-dialog__label">Next notes</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+          <input
+            type="checkbox"
+            aria-label="Instrument lasts for several notes"
+            checked={span}
+            onChange={(event) => setSpan(event.target.checked)}
+          />
+          <input
+            aria-label="Instrument note count"
+            className="bb-tracker-dialog__control bb-tracker-dialog__control--short"
+            type="number"
+            min={1}
+            value={notes}
+            disabled={!span}
+            onChange={(event) => setNotes(Math.max(1, Number(event.target.value) || 1))}
+          />
+        </span>
       </div>
+      <p className="bb-tracker-dialog__hint">Leave this off to keep the instrument from this step on. Turn it on to cover only the next notes.</p>
     </DialogFrame>
   );
 }

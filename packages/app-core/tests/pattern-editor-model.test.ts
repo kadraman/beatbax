@@ -70,6 +70,16 @@ describe('pattern-editor-model', () => {
     expect(res.nextSource).toBe('chip gameboy\npat hook = C4 E4 G4 E4');
   });
 
+  test('inst() calls and :N durations are not a compact pattern', () => {
+    const src = 'pat slapback_lead = C4:4 inst(bass,1) E4<trem:8,6,,2>:4 G4<trem:8,6,,2>:4 C5:4';
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'slapback_lead');
+    expect(model.isCompact).toBe(false);
+    expect(model.steps[4]?.token).toBe('E4');
+    expect(model.steps[4]?.effects).toEqual(['trem:8,6,,2']);
+    expect(model.steps[5]?.effects).toEqual([]);
+  });
+
   test('preserves untouched :N spans and splits mutated :N spans cleanly', () => {
     const src = 'pat lead = C4:4 D4:2 E4 .';
     const ast = parse(src);

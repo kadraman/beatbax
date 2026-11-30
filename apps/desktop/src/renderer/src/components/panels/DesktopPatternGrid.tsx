@@ -1365,29 +1365,59 @@ function DesktopPatternGrid({
                   </button>
                 )}
               </div>
-              {selectedSeg && (onApplySource || onOpenInTracker) && (
-                <div
-                  className="bb-pgrid__arrange-grips"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px', touchAction: 'none' }}
-                >
-                  <span style={{ fontSize: '11px', opacity: 0.85 }} title="Arrangement grips for selected block">
-                    ⋮⋮ {selectedSeg.seqName ? `${selectedSeg.seqName} › ${selectedSeg.patName}` : `Ch ${selectedSeg.channelId} › ${selectedSeg.patName}`}
-                  </span>
-                  {onOpenInTracker && (
+            </div>
+            {selectedSeg && (onApplySource || onOpenInTracker) && (
+              <div className="bb-pgrid__arrange" role="toolbar" aria-label="Selected Pattern Grid block">
+                <span className="bb-pgrid__arrange-kicker">Block</span>
+                <span className="bb-pgrid__arrange-name" title="Selected block in the Pattern Grid">
+                  {selectedSeg.seqName ? `${selectedSeg.seqName} › ${selectedSeg.patName}` : `Ch ${selectedSeg.channelId} › ${selectedSeg.patName}`}
+                </span>
+                {pendingSeqFlatten && onApplySource ? (
+                  <>
+                    <span className="bb-pgrid__arrange-status">Expand {pendingSeqFlatten.label}?</span>
                     <button
                       type="button"
-                      className="bb-pgrid__btn"
-                      aria-label={`Edit ${selectedSeg.patName} in Pattern Tracker`}
-                      title="Open this block in Pattern Tracker"
-                      onClick={() => onOpenInTracker(selectedSeg)}
+                      className="bb-pgrid__btn bb-pgrid__btn--bar"
+                      title="Write every repeated block into the sequence"
+                      onClick={() => {
+                        confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
+                        const next = pendingSeqFlatten.nextSource;
+                        setPendingSeqFlatten(null);
+                        onApplySource(next);
+                      }}
                     >
-                      Edit
+                      Expand
                     </button>
-                  )}
-                  {onApplySource && (['left', 'right', 'dup', 'del'] as const).map((op) => {
-                    const labels = { left: '◀', right: '▶', dup: 'Dup', del: 'Del' };
-                    const titles = { left: 'Move earlier', right: 'Move later', dup: 'Duplicate block', del: 'Delete block' };
-                    const applyArrangeSelectionUpdate = (itemCount: number) => {
+                    <button
+                      type="button"
+                      className="bb-pgrid__btn bb-pgrid__btn--bar"
+                      onClick={() => setPendingSeqFlatten(null)}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                {onOpenInTracker && (
+                  <button
+                    type="button"
+                    className="bb-pgrid__btn bb-pgrid__btn--bar"
+                    aria-label={`Edit ${selectedSeg.patName} in Pattern Tracker`}
+                    title="Open this block's notes in the Pattern Tracker"
+                    onClick={() => onOpenInTracker(selectedSeg)}
+                  >
+                    Edit
+                  </button>
+                )}
+                {onApplySource && (['left', 'right', 'dup', 'del'] as const).map((op) => {
+                  const labels = { left: '◀', right: '▶', dup: 'Dup', del: 'Del' };
+                  const titles = {
+                    left: 'Move this block earlier in the sequence',
+                    right: 'Move this block later in the sequence',
+                    dup: 'Duplicate this block in the sequence',
+                    del: 'Delete this block from the sequence',
+                  };
+                  const applyArrangeSelectionUpdate = (itemCount: number) => {
                       const idx = selectedSeg.itemIndexInSeq;
                       if (op === 'left' && idx > 0) {
                         const updated = { ...selectedSeg, itemIndexInSeq: idx - 1 };
@@ -1434,21 +1464,34 @@ function DesktopPatternGrid({
                       else if (op === 'dup') res = duplicateItem(src, model, idx);
                       else res = deleteItem(src, model, idx);
                       if (!res.ok) {
-                        setArrangeStatus(res.reason ?? 'Cannot apply arrangement edit.');
+                        setPendingSeqFlatten(null);
+                        const atStart = op === 'left' && idx <= 0;
+                        const atEnd = op === 'right' && idx >= model.items.length - 1;
+                        const outOfRange = idx < 0 || idx >= model.items.length;
+                        setArrangeStatus(
+                          atStart
+                            ? 'This block is already first in the sequence.'
+                            : atEnd
+                              ? 'This block is already last in the sequence.'
+                              : outOfRange
+                                ? 'This block is inside a repeat or group, so it is not its own item yet.'
+                                : (res.reason ?? 'This sequence edit cannot be applied.'),
+                        );
                         return;
                       }
-                      if (res.sharedConsumers.length > 1) {
-                        setArrangeStatus(`Shared sequence updated for channels ${res.sharedConsumers.join(', ')}.`);
-                      } else {
-                        setArrangeStatus(null);
-                      }
                       if (res.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(res.statementKey)) {
+                        setArrangeStatus(null);
                         setPendingSeqFlatten({
                           statementKey: res.statementKey,
                           label: selectedSeg.seqName ?? `channel ${selectedSeg.channelId}`,
                           nextSource: res.nextSource,
                         });
                         return;
+                      }
+                      if (res.sharedConsumers.length > 1) {
+                        setArrangeStatus(`This sequence is shared, so channels ${res.sharedConsumers.join(', ')} all change.`);
+                      } else {
+                        setArrangeStatus(null);
                       }
                       applyArrangeSelectionUpdate(model.items.length);
                       onApplySource(res.nextSource);
@@ -1457,7 +1500,8 @@ function DesktopPatternGrid({
                       <button
                         key={op}
                         type="button"
-                        className="bb-pgrid__btn"
+                        className="bb-pgrid__btn bb-pgrid__btn--bar"
+                        aria-label={titles[op]}
                         title={titles[op]}
                         onClick={runArrange}
                       >
@@ -1465,47 +1509,21 @@ function DesktopPatternGrid({
                       </button>
                     );
                   })}
-                </div>
-              )}
-              {arrangeStatus && (
-                <span style={{ fontSize: '11px', color: '#f0b849', marginLeft: '8px' }}>{arrangeStatus}</span>
-              )}
-              {arrangeJumpLine !== null && onJumpToLine && (
-                <button
-                  type="button"
-                  className="bb-pgrid__btn"
-                  style={{ marginLeft: '6px' }}
-                  title="Reveal this statement in the editor"
-                  onClick={() => onJumpToLine(arrangeJumpLine)}
-                >
-                  Go to text
-                </button>
-              )}
-              {pendingSeqFlatten && onApplySource && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '8px', fontSize: '11px' }}>
-                  <span>Flatten {pendingSeqFlatten.label}?</span>
+                {arrangeStatus && <span className="bb-pgrid__arrange-status">{arrangeStatus}</span>}
+                {arrangeJumpLine !== null && onJumpToLine && (
                   <button
                     type="button"
-                    className="bb-pgrid__btn"
-                    onClick={() => {
-                      confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
-                      const next = pendingSeqFlatten.nextSource;
-                      setPendingSeqFlatten(null);
-                      onApplySource(next);
-                    }}
+                    className="bb-pgrid__btn bb-pgrid__btn--bar"
+                    title="Show this sequence in the text editor"
+                    onClick={() => onJumpToLine(arrangeJumpLine)}
                   >
-                    Confirm
+                    Text
                   </button>
-                  <button
-                    type="button"
-                    className="bb-pgrid__btn"
-                    onClick={() => setPendingSeqFlatten(null)}
-                  >
-                    Cancel
-                  </button>
-                </span>
-              )}
-            </div>
+                )}
+                  </>
+                )}
+              </div>
+            )}
             </div>
           </div>
         </>

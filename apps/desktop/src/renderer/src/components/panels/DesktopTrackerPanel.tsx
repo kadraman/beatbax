@@ -79,14 +79,22 @@ type TrackerStatus = {
   detail?: string;
 };
 
-function effectsOnSelectedStep(model: PatternEditorModel, stepIndex: number): string[] {
+/** Note or hit that owns effect suffixes. A `:N` sustain continues that note; it does not carry its own effect. */
+function effectOwnerStep(model: PatternEditorModel, stepIndex: number): number | null {
   const step = model.steps[stepIndex];
-  if (!step) return [];
+  if (!step) return null;
+  if ((step.kind === 'note' || step.kind === 'hit') && step.spanOffset === 0) return step.stepIndex;
   if (step.kind === 'sustain' && step.spanOffset > 0) {
     const head = model.steps.find((s) => s.spanId === step.spanId && s.spanOffset === 0);
-    if (head) return head.effects;
+    if (head && (head.kind === 'note' || head.kind === 'hit')) return head.stepIndex;
   }
-  return step.effects;
+  return null;
+}
+
+function effectsOnSelectedStep(model: PatternEditorModel, stepIndex: number): string[] {
+  const owner = effectOwnerStep(model, stepIndex);
+  if (owner == null) return [];
+  return model.steps[owner]?.effects ?? [];
 }
 
 function readAuditionOnClick(): boolean {
@@ -347,6 +355,9 @@ function DesktopTrackerPanelView({
 
   const minW = CELL_MIN_WIDTH[cellZoom];
   const minH = CELL_MIN_HEIGHT[cellZoom];
+  const selectedKind = model?.steps[selectedStep]?.kind;
+  const canEditEffects = selectedKind === 'note' || selectedKind === 'hit';
+  const canEditInstrument = selectedKind === 'note' || selectedKind === 'hit' || selectedKind === 'rest';
 
   return (
     <div
@@ -368,7 +379,20 @@ function DesktopTrackerPanelView({
         outline: 'none',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          flexWrap: 'wrap',
+          flexShrink: 0,
+          position: 'sticky',
+          top: 0,
+          zIndex: 2,
+          background: '#161b22',
+          paddingBottom: '2px',
+        }}
+      >
         <strong style={{ fontSize: '12px', letterSpacing: '0.03em' }}>Pattern Tracker</strong>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
           <span>Pattern</span>
@@ -593,7 +617,7 @@ function DesktopTrackerPanelView({
               color: '#79c0ff',
             }}
           >
-            Compact pattern (first edit flattens)
+            Repeats — first edit writes every step
           </span>
         )}
 
@@ -647,7 +671,7 @@ function DesktopTrackerPanelView({
           }}
         >
           <span>
-            Flatten <strong>{pendingFlatten.patternName}</strong>? Repeats/groups/quotes will expand to flat steps and comments inside this pattern RHS will be dropped.
+            Expand <strong>{pendingFlatten.patternName}</strong>? It is written with repeats or groups, so this edit writes every step into the file. Comments inside the pattern are removed. Cancel keeps the file unchanged.
           </span>
           <button
             type="button"
@@ -667,7 +691,7 @@ function DesktopTrackerPanelView({
               cursor: 'pointer',
             }}
           >
-            Flatten &amp; Apply
+            Expand pattern
           </button>
           <button
             type="button"
@@ -719,17 +743,22 @@ function DesktopTrackerPanelView({
             {model.steps.map((step) => {
               const isSelected = step.stepIndex === selectedStep;
               const isPlaying = step.stepIndex === playingStep;
-              const effectBodies = effectsOnSelectedStep(model, step.stepIndex);
-              const hasEffects = effectBodies.length > 0 && (step.kind === 'note' || step.kind === 'hit' || step.kind === 'sustain');
+              const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
+                && step.spanOffset === 0
+                && step.effects.length > 0;
               const covering = instrumentMarkerCoveringStep(model, step.stepIndex);
               const corner: CSSProperties = {
                 position: 'absolute',
-                bottom: '3px',
-                width: '14px',
-                height: '14px',
-                borderRadius: '3px',
-                border: '1px solid #30363d',
-                padding: 0,
+                bottom: '2px',
+                height: '11px',
+                padding: '0 2px',
+                borderRadius: '2px',
+                border: '1px solid rgba(0, 0, 0, 0.35)',
+                fontSize: '7px',
+                fontWeight: 700,
+                lineHeight: '9px',
+                letterSpacing: '0.04em',
+                color: '#0d1117',
                 cursor: 'pointer',
               };
               return (
@@ -751,11 +780,11 @@ function DesktopTrackerPanelView({
                     style={{
                       minWidth: `${minW}px`,
                       minHeight: `${minH}px`,
-                      padding: '4px',
+                      padding: '3px 3px 13px',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      justifyContent: 'center',
+                      justifyContent: 'flex-start',
                       borderRadius: '4px',
                       border: isSelected ? '2px solid #58a6ff' : '1px solid #30363d',
                       boxShadow: isPlaying ? 'inset 0 0 0 2px #f0b849' : undefined,
@@ -781,20 +810,24 @@ function DesktopTrackerPanelView({
                         setSelectedStep(covering.stepIndex);
                         setInstrumentDialogStep(covering.stepIndex);
                       }}
-                      style={{ ...corner, left: '3px', background: '#79c0ff' }}
-                    />
+                      style={{ ...corner, left: '2px', background: '#79c0ff' }}
+                    >
+                      INS
+                    </button>
                   )}
-                  {hasEffects && (
+                  {ownsEffects && (
                     <button
                       type="button"
                       aria-label={`Effects on step ${step.stepIndex + 1}`}
-                      title={effectBodies.join(' ')}
+                      title={step.effects.join(' ')}
                       onClick={() => {
                         setSelectedStep(step.stepIndex);
                         setEffectDialogStep(step.stepIndex);
                       }}
-                      style={{ ...corner, right: '3px', background: '#d2a8ff' }}
-                    />
+                      style={{ ...corner, right: '2px', background: '#d2a8ff' }}
+                    >
+                      FX
+                    </button>
                   )}
                 </div>
               );
@@ -895,7 +928,12 @@ function DesktopTrackerPanelView({
               </button>
               <button
                 type="button"
-                onClick={() => setEffectDialogStep(selectedStep)}
+                disabled={!canEditEffects}
+                title={canEditEffects ? 'Edit effects on this note or hit' : 'Effects are edited on the note or hit'}
+                onClick={() => {
+                  if (!canEditEffects) return;
+                  setEffectDialogStep(selectedStep);
+                }}
                 style={{
                   minHeight: '28px',
                   padding: '2px 8px',
@@ -903,14 +941,20 @@ function DesktopTrackerPanelView({
                   border: '1px solid #30363d',
                   background: '#21262d',
                   color: '#e6edf3',
-                  cursor: 'pointer',
+                  cursor: canEditEffects ? 'pointer' : 'default',
+                  opacity: canEditEffects ? 1 : 0.45,
                 }}
               >
                 Effects
               </button>
               <button
                 type="button"
-                onClick={() => setInstrumentDialogStep(selectedStep)}
+                disabled={!canEditInstrument}
+                title={canEditInstrument ? 'Set the instrument from this step' : 'An instrument starts on a note, hit, or rest'}
+                onClick={() => {
+                  if (!canEditInstrument) return;
+                  setInstrumentDialogStep(selectedStep);
+                }}
                 style={{
                   minHeight: '28px',
                   padding: '2px 8px',
@@ -918,7 +962,8 @@ function DesktopTrackerPanelView({
                   border: '1px solid #30363d',
                   background: '#21262d',
                   color: '#e6edf3',
-                  cursor: 'pointer',
+                  cursor: canEditInstrument ? 'pointer' : 'default',
+                  opacity: canEditInstrument ? 1 : 0.45,
                 }}
               >
                 Instrument

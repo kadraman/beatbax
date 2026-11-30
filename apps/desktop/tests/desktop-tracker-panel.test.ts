@@ -110,7 +110,7 @@ describe('DesktopTrackerPanel', () => {
 
   it('asks before flattening a compact pattern; Cancel leaves source untouched', async () => {
     await open('pat hook = (C4 E4)*2\n');
-    expect(container.textContent).toContain('Compact pattern');
+    expect(container.textContent).toContain('Repeats — first edit writes every step');
 
     await act(async () => cell('02')?.click());
     await act(async () => button('G')?.click());
@@ -128,7 +128,7 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => cell('02')?.click());
     await act(async () => button('G')?.click());
-    await act(async () => button('Flatten & Apply')?.click());
+    await act(async () => button('Expand pattern')?.click());
 
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('C4 G4 C4 E4');
@@ -240,6 +240,9 @@ describe('DesktopTrackerPanel', () => {
     await open('pat melody = C4:4 D4\n');
     await act(async () => button('Effects')?.click());
     await chooseEffect('vib');
+    await act(async () => button('Apply')?.click());
+    expect(document.body.textContent).toContain('Vibrato needs Depth and Rate.');
+    expect(applySource).not.toHaveBeenCalled();
     const dialog = document.querySelector('[aria-label="Effects on step 1"]');
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(container.contains(dialog)).toBe(false);
@@ -251,13 +254,45 @@ describe('DesktopTrackerPanel', () => {
     expect(applySource.mock.calls[0][0]).toContain('C4<vib:4,6>:4 D4');
 
     await open('pat melody = C4<vib:4,6>:4 D4\n');
+    await act(async () => button('Effects')?.click());
+    expect(button('Add effect')?.disabled).toBe(false);
+    await act(async () => button('Add effect')?.click());
+    expect(Array.from(document.querySelectorAll('.bb-tracker-dialog__tag-name')).filter((el) => el.textContent === 'New')).toHaveLength(1);
+    expect(button('Add effect')?.disabled).toBe(true);
+    await act(async () => button('Add effect')?.click());
+    expect(Array.from(document.querySelectorAll('.bb-tracker-dialog__tag-name')).filter((el) => el.textContent === 'New')).toHaveLength(1);
+
+    await open('pat melody = C4<vib:4,6>:4 D4\n');
     expect(cell('01')?.textContent).not.toContain('vib');
-    expect(container.querySelector('button[aria-label="Effects on step 1"]')).not.toBeNull();
+    expect(cell('01')?.textContent).toContain('C4');
+    const effectMark = container.querySelector('button[aria-label="Effects on step 1"]');
+    expect(effectMark?.textContent).toBe('FX');
   });
 
-  it('writes the effect for a sustain cell onto the note it continues', async () => {
+  it('shows FX only on the note that defines the effect, and edits that note from a sustain', async () => {
+    await open('pat slapback_lead = C4:4 inst(bass,1) E4<trem:8,6,,2>:4 G4:4\n');
+
+    expect(container.querySelector('button[aria-label="Effects on step 5"]')?.textContent).toBe('FX');
+    expect(container.querySelector('button[aria-label="Effects on step 1"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Effects on step 6"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Effects on step 8"]')).toBeNull();
+
+    await act(async () => cell('08')?.click());
+    expect(button('Effects')?.disabled).toBe(true);
+    expect(button('Instrument')?.disabled).toBe(true);
+    await act(async () => button('Effects')?.click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    await open('pat melody = C4 . D4\n');
+    await act(async () => cell('02')?.click());
+    expect(button('Effects')?.disabled).toBe(true);
+    expect(button('Instrument')?.disabled).toBe(false);
+  });
+
+  it('writes an effect from the note cell that owns the hold', async () => {
     await open('pat melody = C4:4 D4\n');
-    await act(async () => cell('03')?.click());
+    await act(async () => cell('01')?.click());
+    expect(button('Effects')?.disabled).toBe(false);
     await act(async () => button('Effects')?.click());
     await chooseEffect('cut');
     await setField('Ticks', '1');

@@ -87,9 +87,13 @@ export function extractStatementText(source: string, span: StatementSpan): strin
   return source.slice(start, end);
 }
 
-/** Detect compact `pat` RHS constructs (`*` repeat, `(...)` grouping, or quoted token lists). */
+/**
+ * Detect compact `pat` RHS constructs (`*` repeat, `(...)` grouping, or quoted token lists).
+ * A call such as `inst(bass,1)` is not a group.
+ */
 export function isCompactPatternRhs(rhsText: string): boolean {
-  return /[*()"']/.test(rhsText);
+  if (/[*'"]/.test(rhsText)) return true;
+  return /(?:^|[^A-Za-z0-9_])\(/.test(rhsText);
 }
 
 /** Expanded sixteenth-step count. Instrument markers do not consume a step. */
