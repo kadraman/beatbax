@@ -1,0 +1,44 @@
+# Tasks: Hybrid song arranger and multi-channel step workspace
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md)
+
+**Format**: `- [ ] Tnnn [P?] [USn?] Description` with **exact repo paths**.
+
+- **[P]**: can run in parallel (different files, no shared-write dependency)
+- **[USn]**: maps to a user story in spec.md
+
+## Phase 0: Foundation — assembly, `section`/`form`, and slice models in `app-core`
+
+- [ ] T001 [P] [US1] Add `swapSequenceItem`, `insertSequenceItem`, and `clonePatternSlot` to `packages/app-core/src/editor/sequence-editor-writeback.ts` and export from `packages/app-core/src/editor/index.ts`
+- [ ] T002 [P] [US2] Implement `section` role-item and `form` section writeback helpers (`moveFormSection`, `duplicateFormSection`, `deleteFormSection`, `cloneSectionInForm`, and section role `move`/`swap`/`insert`/`delete`/`clone`) in `packages/app-core/src/editor/section-form-writeback.ts`, sharing Beginner `use` → block conversion with `packages/app-core/src/editor/tracker-new-pattern.ts`
+- [ ] T003 [P] [US3] Implement `projectSliceStepMatrix` in `packages/app-core/src/editor/slice-step-matrix.ts` (per-channel step provenance, ghost repeat passes, transform badges, `:rev`/`:rot` read-only guard, and channel length mismatch markers)
+- [ ] T004 [US1] [US2] [US3] Add unit tests in `packages/app-core/tests/sequence-editor-writeback.test.ts`, `packages/app-core/tests/section-form-writeback.test.ts`, and `packages/app-core/tests/slice-step-matrix.test.ts`
+
+**Checkpoint**: all assembly, composition-writeback, and multi-channel slice projection helpers pass unit tests in `app-core`.
+
+## Phase 1: User Story 1 — Pattern assembly verbs & Pattern Bank (P1)
+
+- [ ] T010 [US1] Add **Swap ▾**, **Clone Unique**, and **+ Insert** controls to the selected-block bar in `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx` and **Clone Unique** shortcut beside `Used ×N` in `apps/desktop/src/renderer/src/components/panels/DesktopTrackerPanel.tsx`
+- [ ] T011 [US1] Add collapsible **Pattern Bank** strip (usage counts, `Unused` badge, click-to-open in tracker, insert-onto-lane button) in `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx`
+- [ ] T012 [US1] Wire Clone Unique / Pattern Bank selection handoff in `apps/desktop/src/renderer/src/lib/desktop-workspace.ts` and add Desktop component tests in `apps/desktop/tests/desktop-pattern-grid-tracker.test.ts`
+
+**Checkpoint**: composers can place unused patterns, swap block patterns, and fork repeated blocks in one undo step.
+
+## Phase 2: User Story 2 — Visual `section` and `form` arrangement (P1)
+
+- [ ] T020 [US2] Enable `Form` section header grips (`◀`, `▶`, `Dup`, `Del`, `Clone`) and `section`-backed channel block edits (`Swap`, `Clone Unique`, `Insert`, `Move`, `Delete`) in `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx`, keeping `cat()` and `alias` read-only with **Go to text**
+- [ ] T021 [US2] Add Desktop component tests for `form` reordering/cloning and `section` role edits in `apps/desktop/tests/desktop-pattern-grid-tracker.test.ts`
+
+**Checkpoint**: structured `section`/`form` songs are visually editable on the Pattern Grid with round-trip Undo.
+
+## Phase 3: User Story 3 — Aligned Multi-Channel Slice Step View (P2)
+
+- [ ] T030 [US3] Add **`1 Lane` / `All Channels`** mode toggle and stacked horizontal multi-channel step matrix in `apps/desktop/src/renderer/src/components/panels/DesktopTrackerPanel.tsx` (channel mute/solo dots, transform badges, ghost-repeat popover, tail mismatch markers, click-row-to-edit)
+- [ ] T031 [US3] Pass resolved `song` context from `apps/desktop/src/renderer/src/lib/desktop-workspace.ts` into `DesktopTrackerPanel` and add unit + Playwright e2e coverage (`apps/desktop/tests/desktop-tracker-panel.test.ts`, `apps/desktop/tests/e2e/`)
+
+**Checkpoint**: multi-channel slice step editing works end-to-end with playhead tracking and Monaco Undo.
+
+## Polish
+
+- [ ] T900 Update user-facing documentation in `docs/features/tracker-pattern-editor.md`
+- [ ] T901 Move this folder to `specs/complete/113-hybrid-arranger-step-workspace/` and update `specs/STATUS.md` when shipped
