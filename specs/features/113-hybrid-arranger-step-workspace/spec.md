@@ -6,7 +6,7 @@ status: "planned"
 authors:
   - "kadraman"
 created: "2026-11-29"
-updated: "2026-11-29"
+updated: "2026-12-01"
 issue: "_none_"
 area: "desktop"
 related:
@@ -25,13 +25,13 @@ related:
 
 Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../../complete/105-tracker-pattern-editor/spec.md)) into a unified **horizontal DAW-style song arranger + docked multi-channel step editor** while keeping `.bax` text in Monaco as the sole durable source of truth and adding **no new language syntax**.
 
-1. **Pattern assembly & variation**: **Clone Unique** (fork one block occurrence of a shared `pat` into a new `pat` and swap only that slot), **Swap Pattern**, **Insert Existing Pattern**, and a collapsible **Pattern Bank** strip that surfaces unused `pat` definitions.
+1. **Pattern assembly & variation**: **Dup** remains a **linked** sequence-slot duplicate (same `pat` name; DAW-style). **Clone Unique** forks one block occurrence into a new `pat` and rewrites only that slot. First tracker edit of a multi-used tethered pattern offers **Make unique for this block** vs **Edit all ×N**. Pattern Grid ghosts non-primary same-name blocks. Later: **Swap Pattern**, **Insert Existing Pattern**, and a collapsible **Pattern Bank**.
 2. **Visual `section` / `form` arrangement**: Reorder, duplicate, delete, and clone sections in `form` lists, and swap/clone/insert role patterns inside `section` definitions ([008](../../complete/008-song-composition-abstractions/spec.md)), lifting the `section`/`form` read-only wall from 105 while keeping `cat()` and `alias` read-only.
 3. **Aligned Multi-Channel Slice Step View**: Toggle the docked tracker between **1 Lane** (single `pat`) and **All Channels** (stacked horizontal 16th-note rows for every song channel across the focused block/section window), so composers can see counterpoint, bass, and drums aligned step-for-step and click any channel row to edit its underlying `pat`.
 
 ## Problem
 
-1. **Assembling patterns into a song still requires round-trips to text**: Spec 105 supports `New` pattern creation and `◀ ▶ Dup Del` on classic `seq` items, but composers cannot visually place an already-defined `pat` onto a lane, swap `drums_a` for `drum_fill` on bar 4, or fork one repeated bar (`Clone Unique`) without mutating every other bar that shares that `pat`.
+1. **Assembling patterns into a song still requires round-trips to text**: Spec 105 supports `New` pattern creation and `◀ ▶ Dup Del` on classic `seq` items. **Dup** correctly creates another linked reference to the same `pat`, but composers cannot fork one occurrence into a variation (`Clone Unique`) without the Expand / step-edit path mutating every other bar that shares that `pat`, nor can they visually tell which grid block is the primary vs a linked Dup.
 2. **Structured songs (`section` + `form`) hit a visual dead end**: `section` and `form` are BeatBax’s primary structured-song model (Beginner Mode, New Song Wizard, MIDI import 104), yet Pattern Grid arrangement controls treat `section`/`form` lanes as read-only (`105 FR-006`).
 3. **Single-pattern editing lacks vertical harmonic/rhythmic context**: Chiptune writing across 4–5 monophonic voices depends on seeing melody, harmony, bass, and percussion on the same 16th-note grid. A classic vertical 64-row tracker conflicts with BeatBax’s variable-length, channel-agnostic `pat` model and horizontal timeline, whereas a **horizontal multi-channel slice matrix** keeps time left-to-right across both panes and handles shorter repeating patterns via ghosted loop cells.
 
@@ -45,11 +45,14 @@ Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../../complet
 
 **Acceptance scenarios**:
 
-1. **Given** a selected Pattern Grid block (or an open pattern in the tracker with `Used ×N` where `N > 1` and a tethered block), **When** the user triggers **Clone Unique**, **Then** BeatBax suggests/creates a free `pat` copy (`bass_pat2 = <copied RHS>`), rewrites *only* that block’s reference in its `seq`, `channel`, or `section` role line (preserving item modifiers such as `:oct(-1)`), selects the new pattern in the tracker, and commits the whole change as one Monaco undo step.
-2. **Given** a selected Pattern Grid block on an editable lane, **When** the user chooses **Swap** and picks another defined `pat`, **Then** that slot’s pattern name is replaced while preserving any item modifiers (`:oct(-1)`) on the slot.
-3. **Given** an editable `seq`, `channel`, or `section` role lane, **When** the user triggers **Insert Pattern** (`+`) and picks an existing `pat`, **Then** the pattern reference is inserted after the selected block (or at the end of the lane when none is selected) without appending a duplicate `pat` definition.
-4. **Given** the collapsible **Pattern Bank** strip on the Pattern Grid, **When** opened, **Then** every defined `pat` in the file is listed with its usage count, **Unused** patterns are visually badged, clicking a pill opens it in the tracker, and choosing **Insert** places it onto the active channel/section target.
-5. **Given** a compact `seq` (`bass_pat*4`), **When** **Clone Unique** or **Swap** targets one pass of that repeat, **Then** the existing session-scoped flatten confirmation from 105 applies before expanding `bass_pat*4` into explicit items (`bass_pat bass_pat bass_pat bass_pat2`).
+1. **Given** a selected Pattern Grid block (or an open pattern in the tracker with `Used ×N` where `N > 1` and a tethered block), **When** the user triggers **Clone Unique**, **Then** BeatBax suggests/creates a free `pat` copy (via `suggestPatternName`, e.g. `bass_pat` → `bass2_pat` with copied RHS), rewrites *only* that block’s reference in its classic `seq` or `channel` list (preserving item modifiers such as `:oct(-1)`), selects the new pattern in the tracker, and commits the whole change as one Monaco undo step.
+2. **Given** the Pattern Tracker is open on a pattern with `Used ×N` (`N > 1`) and a tethered block, **When** the user makes the first step/content edit in that session for that shared `pat`, **Then** BeatBax prompts **Make unique for this block** vs **Edit all ×N** (and Cancel) *before* any Expand confirm; **Make unique** runs Clone Unique then re-applies the pending edit on the clone (Expand still applies if the clone’s RHS is compact); **Edit all ×N** continues on the shared `pat` (remembered for the rest of the session for that `statementKey` so it is not re-prompted every cell).
+3. **Given** a channel lane with two or more blocks that share the same `pat` name, **When** the Pattern Grid renders them, **Then** the chronologically first instance on that lane is the **primary** (full opacity) and later same-name instances are **linked ghosts** (muted / reduced opacity), except a selected or tracker-open block which stays full opacity; tooltips distinguish primary vs linked.
+4. **Given** the user clicks **Dup** on a selected block, **When** the sequence is rewritten, **Then** a linked slot copy of the same `pat` name is inserted (existing 105 behavior); Dup does **not** create a new `pat` definition.
+5. **Given** a selected Pattern Grid block on an editable lane, **When** the user chooses **Swap** and picks another defined `pat`, **Then** that slot’s pattern name is replaced while preserving any item modifiers (`:oct(-1)`) on the slot.
+6. **Given** an editable `seq`, `channel`, or `section` role lane, **When** the user triggers **Insert Pattern** (`+`) and picks an existing `pat`, **Then** the pattern reference is inserted after the selected block (or at the end of the lane when none is selected) without appending a duplicate `pat` definition.
+7. **Given** the collapsible **Pattern Bank** strip on the Pattern Grid, **When** opened, **Then** every defined `pat` in the file is listed with its usage count, **Unused** patterns are visually badged, clicking a pill opens it in the tracker, and choosing **Insert** places it onto the active channel/section target.
+8. **Given** a compact `seq` (`bass_pat*4`), **When** **Clone Unique** or **Swap** targets one pass of that repeat, **Then** the existing session-scoped flatten confirmation from 105 applies before expanding `bass_pat*4` into explicit items (`bass_pat bass_pat bass_pat bass2_pat`).
 
 ### User Story 2 — Arrange `section` and `form` songs on the Pattern Grid (Priority: P1)
 
@@ -90,7 +93,9 @@ Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../../complet
 
 - **FR-001**: System MUST preserve `.bax` text in Monaco as the single durable song model; every assembly, section/form, and multi-channel slice mutation MUST apply as a single undoable Monaco edit (`applyUndoableReplace`) followed by immediate parse.
 - **FR-002**: System MUST NOT introduce new `.bax` directives, keywords, or AST/ISM/scheduler changes.
-- **FR-003**: System MUST provide `clonePatternSlot`, `swapSequenceItem`, and `insertSequenceItem` operations in `packages/app-core` supporting classic `seq`, top-level `channel` clauses, and `section` role lines while preserving item modifiers and respecting 105’s compact-statement flatten confirmation.
+- **FR-003**: System MUST provide `clonePatternSlot` for classic `seq` and top-level `channel` item lists (Phase 0), and later `swapSequenceItem` / `insertSequenceItem` plus `section` role support, preserving item modifiers and respecting 105’s compact-statement flatten confirmation.
+- **FR-003a**: Pattern Tracker MUST intercept the first content edit of a multi-used tethered pattern with **Make unique for this block** vs **Edit all ×N** before Expand; Expand remains solely about compact RHS flatten.
+- **FR-003b**: Pattern Grid MUST style non-primary same-`patName` blocks on a channel lane as linked ghosts; Dup MUST remain a linked slot duplicate and MUST NOT create a new `pat` definition.
 - **FR-004**: System MUST provide `moveFormSection`, `duplicateFormSection`, `deleteFormSection`, and `cloneSectionInForm` operations in `packages/app-core` that preserve the authored `form` separator (`,` vs `>`) and validate section/generated-seq name uniqueness.
 - **FR-005**: Pattern Grid MUST offer a collapsible **Pattern Bank** listing all defined `pat`s, highlighting `Unused` patterns (`usageCount === 0`), and allowing click-to-edit and insert-onto-lane actions with pointer-only equivalents (no drag-only actions).
 - **FR-006**: Pattern Tracker MUST support toggling between **1 Lane** and **All Channels** slice projection for an active timeline window (`startStep..endStep`), distinguishing primary steps, ghosted loop passes, and read-only time-transformed (`:rev` / `:rot`) rows.

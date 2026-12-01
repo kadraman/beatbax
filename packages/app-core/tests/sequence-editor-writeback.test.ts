@@ -2,6 +2,7 @@ jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/p
 
 import { parse } from '@beatbax/engine/parser';
 import {
+  clonePatternSlot,
   deleteItem,
   duplicateItem,
   inspectSequenceTarget,
@@ -96,5 +97,67 @@ describe('sequence-editor-writeback', () => {
     const autoModel = inspectSequenceTarget(src, ast, { kind: 'channel', channelId: 1 });
     expect(autoModel.readOnly).toBe(true);
     expect(deleteItem(src, autoModel, 0).ok).toBe(false);
+  });
+
+  test('clonePatternSlot forks one slot into a new pat and preserves modifiers', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat melody_pat = C5 E5 G5 C6',
+      'seq lead_seq = melody_pat melody_pat:oct(-1) melody_pat',
+      'channel 1 => inst lead seq lead_seq',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = inspectSequenceTarget(src, ast, { kind: 'seq', seqName: 'lead_seq' });
+    const res = clonePatternSlot(src, model, 1);
+    expect(res.ok).toBe(true);
+    expect(res.newPatternName).toBe('melody2_pat');
+    expect(res.requiresFlattenConfirm).toBe(false);
+    expect(res.nextSource).toContain('pat melody2_pat = C5 E5 G5 C6');
+    expect(res.nextSource).toContain('seq lead_seq = melody_pat melody2_pat:oct(-1) melody_pat');
+    expect(res.nextSource.match(/pat melody_pat =/g)?.length).toBe(1);
+    // New pat sits with other pats, before seq / channel — not at EOF.
+    expect(res.nextSource).toMatch(
+      /pat melody_pat = C5 E5 G5 C6\npat melody2_pat = C5 E5 G5 C6\nseq lead_seq =/,
+    );
+  });
+
+  test('clonePatternSlot on compact seq sets flatten confirm and renames only the targeted pass', () => {
+    const src = [
+      'pat bass_pat = C2 G2',
+      'seq bass_seq = bass_pat*4',
+      'channel 1 => seq bass_seq',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = inspectSequenceTarget(src, ast, { kind: 'seq', seqName: 'bass_seq' });
+    expect(model.isCompact).toBe(true);
+    expect(model.items.map((i) => i.name)).toEqual(['bass_pat', 'bass_pat', 'bass_pat', 'bass_pat']);
+
+    const res = clonePatternSlot(src, model, 3);
+    expect(res.ok).toBe(true);
+    expect(res.newPatternName).toBe('bass2_pat');
+    expect(res.requiresFlattenConfirm).toBe(true);
+    expect(res.nextSource).toContain('pat bass2_pat = C2 G2');
+    expect(res.nextSource).toContain('seq bass_seq = bass_pat bass_pat bass_pat bass2_pat');
+    expect(res.nextSource).toMatch(/pat bass_pat = C2 G2\npat bass2_pat = C2 G2\nseq bass_seq =/);
+  });
+
+  test('clonePatternSlot rewrites a channel pat list slot', () => {
+    const src = [
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'channel 1 => inst lead seq a a',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = inspectSequenceTarget(src, ast, { kind: 'channel', channelId: 1 });
+    const res = clonePatternSlot(src, model, 1);
+    expect(res.ok).toBe(true);
+    expect(res.newPatternName).toBe('a_pat');
+    expect(res.nextSource).toContain('pat a_pat = C4 D4');
+    expect(res.nextSource).toContain('channel 1 => inst lead seq a a_pat');
+    expect(res.nextSource).toMatch(/pat a = C4 D4\npat a_pat = C4 D4\nchannel 1 =>/);
   });
 });

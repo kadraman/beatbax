@@ -17,6 +17,7 @@ import {
   instrumentMarkerCoveringStep,
   projectPatternModel,
   resolveTrackerCellAudition,
+  resolveTrackerInstrumentAtStep,
   setEffectsOnNotes,
   setInstrumentAtStep,
   setStep,
@@ -31,8 +32,14 @@ import {
   createPatternOnChannel,
   listNewPatternChannels,
 } from '@beatbax/app-core/editor/tracker-new-pattern';
+import {
+  clonePatternSlot,
+  inspectSequenceTarget,
+} from '@beatbax/app-core/editor/sequence-editor-writeback';
 import type { PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
+import { parse } from '@beatbax/engine/parser';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
+import { icon } from '../../utils/icons';
 import {
   TrackerEffectDialog,
   TrackerInstrumentDialog,
@@ -69,6 +76,8 @@ export interface DesktopTrackerPanelOptions {
   onStopSlice?: () => void;
   /** Audition one clicked cell. Omitted clicks still select the cell. */
   onAuditionCell?: (audition: TrackerCellAudition) => void;
+  /** After Clone Unique / Make unique, retarget Pattern Grid selection to the forked block. */
+  onPatternCloned?: (info: { newPatternName: string; anchor: TrackerBlockAnchor }) => void;
 }
 
 const CELL_AUDITION_STORAGE_KEY = 'beatbax.tracker.auditionOnClick';
@@ -119,13 +128,25 @@ const CELL_MIN_HEIGHT: Record<CellZoom, number> = {
   lg: 46, // >= 44 CSS px for touch targets (spec 105 US5)
 };
 
+/** Theme tokens from `.bb-tracker-panel` CSS variables (dark + light). */
+const T = {
+  surface: 'var(--bb-tracker-surface)',
+  surface2: 'var(--bb-tracker-surface-2)',
+  border: 'var(--bb-tracker-border)',
+  fg: 'var(--bb-tracker-fg)',
+  muted: 'var(--bb-tracker-muted)',
+  stepSelected: 'var(--bb-tracker-step-selected)',
+  stepPlaying: 'var(--bb-tracker-step-playing)',
+  accent: 'var(--bb-tracker-accent)',
+  playRing: 'var(--bb-tracker-play-ring)',
+} as const;
+
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const OCTAVES = [2, 3, 4, 5, 6] as const;
 
-interface PendingFlatten {
-  statementKey: string;
-  patternName: string;
-  nextSource: string;
+interface PendingSharedEdit {
+  pendingEdit: PatternEditResult;
+  replay: (source: string, model: PatternEditorModel) => PatternEditResult;
 }
 
 function DesktopTrackerPanelView({
@@ -138,6 +159,7 @@ function DesktopTrackerPanelView({
   onPlaySlice,
   onStopSlice,
   onAuditionCell,
+  onPatternCloned,
 }: {
   panelRef: RefCallback<DesktopTrackerPanelHandle>;
   applySource: (nextSource: string) => void;
@@ -148,9 +170,10 @@ function DesktopTrackerPanelView({
   onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null) => void;
   onStopSlice?: () => void;
   onAuditionCell?: (audition: TrackerCellAudition) => void;
+  onPatternCloned?: (info: { newPatternName: string; anchor: TrackerBlockAnchor }) => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const confirmedFlattenKeysRef = useRef<Set<string>>(new Set());
+  const confirmedEditAllKeysRef = useRef<Set<string>>(new Set());
 
   const [visible, setVisible] = useState(false);
   const [source, setSource] = useState('');
@@ -159,7 +182,7 @@ function DesktopTrackerPanelView({
   const [selectedStep, setSelectedStep] = useState<number>(0);
   const [octave, setOctave] = useState<number>(4);
   const [cellZoom, setCellZoom] = useState<CellZoom>('md');
-  const [pendingFlatten, setPendingFlatten] = useState<PendingFlatten | null>(null);
+  const [pendingSharedEdit, setPendingSharedEdit] = useState<PendingSharedEdit | null>(null);
   const [statusMessage, setStatusMessage] = useState<TrackerStatus | null>(null);
   const [playhead, setPlayhead] = useState<PatternPreviewPlayhead | null>(null);
   const [blockAnchor, setBlockAnchor] = useState<TrackerBlockAnchor | null>(null);
@@ -262,28 +285,114 @@ function DesktopTrackerPanelView({
     },
   }), [updateVisibility, visible, activePattern]);
 
-  const commitEdit = useCallback((res: PatternEditResult) => {
+  const retargetAfterClone = useCallback((newPatternName: string, anchor: TrackerBlockAnchor) => {
+    const nextAnchor = { ...anchor, patName: newPatternName };
+    setSelectedPattern(newPatternName);
+    setBlockAnchor(nextAnchor);
+    onPatternCloned?.({ newPatternName, anchor: nextAnchor });
+  }, [onPatternCloned]);
+
+  const commitEdit = useCallback((
+    res: PatternEditResult,
+    options?: {
+      retargetPattern?: string;
+      retargetAnchor?: TrackerBlockAnchor;
+    },
+  ) => {
     if (!res.ok) {
       setStatusMessage({ tone: 'error', title: res.reason ?? 'Edit not allowed.' });
       return;
     }
     setStatusMessage(null);
-    if (res.requiresFlattenConfirm && !confirmedFlattenKeysRef.current.has(res.statementKey)) {
-      setPendingFlatten({
-        statementKey: res.statementKey,
-        patternName: res.model.patternName,
-        nextSource: res.nextSource,
+    // Compact `pat` RHS expands on first edit without a confirm dialog: the header chip
+    // already warns, and Monaco Undo restores the compact form.
+    applySource(res.nextSource);
+    if (options?.retargetPattern && options.retargetAnchor) {
+      retargetAfterClone(options.retargetPattern, options.retargetAnchor);
+    }
+  }, [applySource, retargetAfterClone]);
+
+  const runCloneUnique = useCallback((
+    replay?: (source: string, model: PatternEditorModel) => PatternEditResult,
+  ): boolean => {
+    if (!source || !ast || !activePattern || !blockAnchor) {
+      setStatusMessage({ tone: 'error', title: 'Select a Pattern Grid block to clone.' });
+      return false;
+    }
+    if (blockAnchor.patName !== activePattern) {
+      setStatusMessage({ tone: 'error', title: 'Tether a grid block that matches this pattern first.' });
+      return false;
+    }
+    if (typeof blockAnchor.itemIndexInSeq !== 'number') {
+      setStatusMessage({ tone: 'error', title: 'This block cannot be forked from the arrangement yet.' });
+      return false;
+    }
+    const target = blockAnchor.seqName
+      ? { kind: 'seq' as const, seqName: blockAnchor.seqName }
+      : { kind: 'channel' as const, channelId: blockAnchor.channelId };
+    const seqModel = inspectSequenceTarget(source, ast, target);
+    const clone = clonePatternSlot(source, seqModel, blockAnchor.itemIndexInSeq);
+    if (!clone.ok) {
+      setStatusMessage({ tone: 'error', title: clone.reason ?? 'Clone Unique failed.' });
+      return false;
+    }
+
+    let workingSource = clone.nextSource;
+    let workingAst: AST;
+    try {
+      workingAst = parse(workingSource);
+    } catch {
+      setStatusMessage({ tone: 'error', title: 'Clone Unique produced invalid song text.' });
+      return false;
+    }
+
+    if (replay) {
+      const clonedModel = projectPatternModel(workingSource, workingAst, clone.newPatternName);
+      const edited = replay(workingSource, clonedModel);
+      if (!edited.ok) {
+        setStatusMessage({ tone: 'error', title: edited.reason ?? 'Edit failed after Clone Unique.' });
+        return false;
+      }
+      commitEdit(edited, {
+        retargetPattern: clone.newPatternName,
+        retargetAnchor: blockAnchor,
       });
+      return true;
+    }
+
+    applySource(workingSource);
+    retargetAfterClone(clone.newPatternName, blockAnchor);
+    setStatusMessage({ tone: 'notice', title: `Cloned as ${clone.newPatternName}` });
+    return true;
+  }, [source, ast, activePattern, blockAnchor, applySource, commitEdit, retargetAfterClone]);
+
+  const gateSharedEdit = useCallback((
+    res: PatternEditResult,
+    replay: (source: string, model: PatternEditorModel) => PatternEditResult,
+  ) => {
+    if (!res.ok) {
+      setStatusMessage({ tone: 'error', title: res.reason ?? 'Edit not allowed.' });
       return;
     }
-    applySource(res.nextSource);
-  }, [applySource]);
+    const sharedKey = res.model.statementKey;
+    const shouldPrompt = patternContext.usageCount > 1
+      && patternContext.tethered
+      && Boolean(blockAnchor)
+      && blockAnchor?.patName === activePattern
+      && typeof blockAnchor?.itemIndexInSeq === 'number'
+      && !confirmedEditAllKeysRef.current.has(sharedKey);
+    if (shouldPrompt) {
+      setPendingSharedEdit({ pendingEdit: res, replay });
+      return;
+    }
+    commitEdit(res);
+  }, [patternContext.usageCount, patternContext.tethered, blockAnchor, activePattern, commitEdit]);
 
   const handleSetStep = useCallback((stepIndex: number, input: StepInput) => {
     if (!model || !source) return;
     const res = setStep(source, model, stepIndex, input);
-    commitEdit(res);
-  }, [model, source, commitEdit]);
+    gateSharedEdit(res, (src, nextModel) => setStep(src, nextModel, stepIndex, input));
+  }, [model, source, gateSharedEdit]);
 
   const namedEffects = useMemo(() => {
     const table = (ast as { effects?: Record<string, string> } | null)?.effects ?? {};
@@ -295,6 +404,20 @@ function DesktopTrackerPanelView({
     () => listNewPatternChannels(source, ast),
     [source, ast],
   );
+
+  const auditionEnteredNote = useCallback((note: string, stepIndex: number) => {
+    if (!auditionOnClick || !model || !ast || !onAuditionCell) return;
+    const instrument = resolveTrackerInstrumentAtStep(model, stepIndex, ast);
+    if (!instrument) return;
+    onAuditionCell({ mode: 'note', instrument, note });
+  }, [auditionOnClick, model, ast, onAuditionCell]);
+
+  const enterNoteAtSelected = useCallback((pitchClass: string) => {
+    if (!model) return;
+    const value = `${pitchClass}${octave}`;
+    handleSetStep(selectedStep, { kind: 'note', value });
+    auditionEnteredNote(value, selectedStep);
+  }, [model, octave, selectedStep, handleSetStep, auditionEnteredNote]);
 
   const handleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -314,6 +437,36 @@ function DesktopTrackerPanelView({
       setSelectedStep((s) => Math.max(0, s - 1));
       return;
     }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setOctave((o) => Math.min(OCTAVES[OCTAVES.length - 1], o + 1));
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOctave((o) => Math.max(OCTAVES[0], o - 1));
+      return;
+    }
+    if (/^[2-6]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const nextOctave = Number(e.key);
+      setOctave(nextOctave);
+      // Digit alone sets the octave for later entry; with a note already in the
+      // selected cell (letter typed first, or an existing pitch) it retunes that note.
+      const step = model.steps[selectedStep];
+      if (step?.kind === 'note') {
+        const match = /^([A-Ga-g]#?)/.exec(step.token);
+        if (match) {
+          const pitchClass = match[1].length > 1
+            ? `${match[1][0].toUpperCase()}#`
+            : match[1].toUpperCase();
+          const retuned = `${pitchClass}${nextOctave}`;
+          handleSetStep(selectedStep, { kind: 'note', value: retuned });
+          auditionEnteredNote(retuned, selectedStep);
+        }
+      }
+      return;
+    }
     if (e.key === '.' || e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       handleSetStep(selectedStep, { kind: 'rest', value: '.' });
@@ -327,9 +480,11 @@ function DesktopTrackerPanelView({
     const upper = e.key.toUpperCase();
     if (['C', 'D', 'E', 'F', 'G', 'A', 'B'].includes(upper) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      handleSetStep(selectedStep, { kind: 'note', value: `${upper}${octave}` });
+      // Shift + letter writes the sharp when the chromatic palette has one (no E# / B#).
+      const sharp = e.shiftKey && upper !== 'E' && upper !== 'B';
+      enterNoteAtSelected(`${upper}${sharp ? '#' : ''}`);
     }
-  }, [model, selectedStep, octave, handleSetStep]);
+  }, [model, selectedStep, handleSetStep, enterNoteAtSelected, auditionEnteredNote]);
 
   if (!visible) return null;
 
@@ -365,50 +520,17 @@ function DesktopTrackerPanelView({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       data-testid="desktop-tracker-panel"
-      style={{
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        padding: '8px 12px',
-        background: '#161b22',
-        borderTop: '1px solid #30363d',
-        borderBottom: '1px solid #30363d',
-        color: '#e6edf3',
-        fontSize: '12px',
-        outline: 'none',
-      }}
+      className="bb-tracker-panel"
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap',
-          flexShrink: 0,
-          position: 'sticky',
-          top: 0,
-          zIndex: 2,
-          background: '#161b22',
-          paddingBottom: '2px',
-        }}
-      >
-        <strong style={{ fontSize: '12px', letterSpacing: '0.03em' }}>Pattern Tracker</strong>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          <span>Pattern</span>
+      <div className="bb-tracker-panel__header">
+        <label className="bb-tracker-panel__pattern">
           <select
+            className="bb-tracker-panel__pattern-select"
             aria-label="Tracker pattern"
             value={activePattern ?? ''}
             onChange={(e) => {
               setSelectedPattern(e.target.value || null);
               setSelectedStep(0);
-            }}
-            style={{
-              background: '#0d1117',
-              color: '#e6edf3',
-              border: '1px solid #30363d',
-              borderRadius: '4px',
-              padding: '2px 6px',
             }}
           >
             {patternNames.length === 0 ? (
@@ -420,102 +542,72 @@ function DesktopTrackerPanelView({
             )}
           </select>
         </label>
-        <button
-          type="button"
-          onClick={() => setNewPatternOpen(true)}
-          style={{
-            padding: '2px 8px',
-            borderRadius: '4px',
-            border: '1px solid #30363d',
-            background: '#21262d',
-            color: '#e6edf3',
-            cursor: 'pointer',
-          }}
-        >
-          New
-        </button>
 
-        <button
-          type="button"
-          aria-label={playingOnce ? 'Stop pattern' : 'Play pattern'}
-          title={playingOnce ? 'Stop pattern playback' : 'Play only this pattern'}
-          disabled={!canAudition}
-          onClick={() => {
-            if (!activePattern || !canAudition) return;
-            if (playingOnce) onStopPattern?.();
-            else onPlayPattern?.(activePattern, 'once');
-          }}
-          style={{
-            padding: '2px 8px',
-            borderRadius: '4px',
-            border: '1px solid #30363d',
-            background: playingOnce ? '#1f6feb' : '#21262d',
-            color: '#e6edf3',
-            cursor: canAudition ? 'pointer' : 'default',
-            opacity: canAudition ? 1 : 0.5,
-          }}
-        >
-          {playingOnce ? 'Stop' : 'Play'}
-        </button>
-        <button
-          type="button"
-          aria-label={playingLoop ? 'Stop pattern loop' : 'Loop pattern'}
-          title={playingLoop ? 'Stop pattern playback' : 'Loop only this pattern'}
-          disabled={!canAudition}
-          onClick={() => {
-            if (!activePattern || !canAudition) return;
-            if (playingLoop) onStopPattern?.();
-            else onPlayPattern?.(activePattern, 'loop');
-          }}
-          style={{
-            padding: '2px 8px',
-            borderRadius: '4px',
-            border: '1px solid #30363d',
-            background: playingLoop ? '#1f6feb' : '#21262d',
-            color: '#e6edf3',
-            cursor: canAudition ? 'pointer' : 'default',
-            opacity: canAudition ? 1 : 0.5,
-          }}
-        >
-          {playingLoop ? 'Stop' : 'Loop'}
-        </button>
-        {onPlaySlice && (
+        <div className="bb-tracker-panel__actions">
           <button
             type="button"
-            aria-label={slicePlaying ? 'Stop slice' : 'Play slice'}
-            title={
-              slicePlaying
-                ? 'Stop arrangement slice playback'
-                : canPlaySlice
-                  ? 'Play all channels at this pattern’s song slice'
-                  : 'Place this pattern on a channel to hear it in song context'
-            }
-            disabled={!slicePlaying && !canPlaySlice}
+            className="bb-tracker-panel__btn bb-tracker-panel__btn--icon"
+            aria-label="New pattern"
+            title="Create a new pattern"
+            onClick={() => setNewPatternOpen(true)}
+            dangerouslySetInnerHTML={{ __html: icon('plus') }}
+          />
+          <button
+            type="button"
+            className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${playingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+            aria-label={playingOnce ? 'Stop pattern' : 'Play pattern'}
+            title={playingOnce ? 'Stop pattern playback' : 'Play only this pattern'}
+            disabled={!canAudition}
             onClick={() => {
-              if (slicePlaying) {
-                onStopSlice?.();
-                return;
+              if (!activePattern || !canAudition) return;
+              if (playingOnce) onStopPattern?.();
+              else onPlayPattern?.(activePattern, 'once');
+            }}
+            dangerouslySetInnerHTML={{ __html: icon(playingOnce ? 'stop' : 'play') }}
+          />
+          <button
+            type="button"
+            className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${playingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+            aria-label={playingLoop ? 'Stop pattern loop' : 'Loop pattern'}
+            title={playingLoop ? 'Stop pattern playback' : 'Loop only this pattern'}
+            disabled={!canAudition}
+            onClick={() => {
+              if (!activePattern || !canAudition) return;
+              if (playingLoop) onStopPattern?.();
+              else onPlayPattern?.(activePattern, 'loop');
+            }}
+            dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }}
+          />
+          {onPlaySlice && (
+            <button
+              type="button"
+              className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlaying ? ' bb-tracker-panel__btn--active' : ''}`}
+              aria-label={slicePlaying ? 'Stop slice' : 'Play slice'}
+              title={
+                slicePlaying
+                  ? 'Stop arrangement slice playback'
+                  : canPlaySlice
+                    ? 'Play all channels at this pattern’s song slice'
+                    : 'Place this pattern on a channel to hear it in song context'
               }
-              if (!activePattern || !canPlaySlice) return;
-              if (playingOnce || playingLoop) onStopPattern?.();
-              onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null);
-            }}
-            style={{
-              padding: '2px 8px',
-              borderRadius: '4px',
-              border: '1px solid #30363d',
-              background: slicePlaying ? '#1f6feb' : '#21262d',
-              color: '#e6edf3',
-              cursor: slicePlaying || canPlaySlice ? 'pointer' : 'default',
-              opacity: slicePlaying || canPlaySlice ? 1 : 0.5,
-            }}
-          >
-            {slicePlaying ? 'Stop slice' : 'Slice'}
-          </button>
-        )}
+              disabled={!slicePlaying && !canPlaySlice}
+              onClick={() => {
+                if (slicePlaying) {
+                  onStopSlice?.();
+                  return;
+                }
+                if (!activePattern || !canPlaySlice) return;
+                if (playingOnce || playingLoop) onStopPattern?.();
+                onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null);
+              }}
+              dangerouslySetInnerHTML={{ __html: icon(slicePlaying ? 'stop' : 'waveform') }}
+            />
+          )}
+        </div>
+
         <label
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
-          title="Play a note, sustain, or hit when its cell is clicked"
+          className="bb-tracker-panel__check"
+          title="Audition a note, sustain, or hit when its cell is clicked, and notes entered from the keyboard or palette"
         >
           <input
             type="checkbox"
@@ -535,173 +627,162 @@ function DesktopTrackerPanelView({
         </label>
 
         {activePattern && (contextSummary || patternContext.modifiers.length > 0 || songHasChannels) && (
-          <span
-            data-testid="tracker-pattern-context"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}
-          >
+          <span className="bb-tracker-panel__chips" data-testid="tracker-pattern-context">
             {contextSummary && (
               <span
+                className={`bb-tracker-panel__chip${patternContext.tethered ? ' bb-tracker-panel__chip--tether' : ''}`}
                 title={
                   patternContext.tethered
                     ? 'Tethered to the selected Pattern Grid block'
                     : 'Resolved song channel and instrument for this pattern'
                 }
-                style={{
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  background: patternContext.tethered ? '#13283d' : '#21262d',
-                  border: `1px solid ${patternContext.tethered ? '#2f6fad' : '#30363d'}`,
-                  color: '#c9d1d9',
-                  fontSize: '11px',
-                }}
               >
                 {contextSummary}
               </span>
             )}
             {patternContext.modifiers.length > 0 && (
               <span
+                className="bb-tracker-panel__chip bb-tracker-panel__chip--mod"
                 title="Sequence modifier active on this block — tracker cells show raw pattern tokens"
-                style={{
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  background: '#2a1f3d',
-                  border: '1px solid #8957e5',
-                  color: '#d2a8ff',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                }}
               >
                 :{patternContext.modifiers.join(':')}
               </span>
             )}
             {songHasChannels && (
               <span
+                className={`bb-tracker-panel__chip${patternContext.usageCount === 0 ? ' bb-tracker-panel__chip--unused' : ''}`}
                 title={
                   patternContext.usageCount === 0
                     ? 'This pattern is not placed on any channel timeline yet'
                     : `Placed ${patternContext.usageCount} time${patternContext.usageCount === 1 ? '' : 's'} across channel timelines`
                 }
-                style={{
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  background: patternContext.usageCount === 0 ? '#3a2f14' : '#21262d',
-                  border: `1px solid ${patternContext.usageCount === 0 ? '#9e6a03' : '#30363d'}`,
-                  color: patternContext.usageCount === 0 ? '#f0b849' : '#8b949e',
-                  fontSize: '11px',
-                }}
               >
                 {patternContext.usageCount === 0 ? 'Unused' : `Used ×${patternContext.usageCount}`}
               </span>
+            )}
+            {patternContext.usageCount > 1 && patternContext.tethered && blockAnchor && (
+              <button
+                type="button"
+                className="bb-tracker-panel__btn"
+                aria-label="Clone Unique"
+                title="Fork this tethered block into a new pattern"
+                onClick={() => {
+                  setPendingSharedEdit(null);
+                  runCloneUnique();
+                }}
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon('document-duplicate') }} />
+                Clone Unique
+              </button>
             )}
           </span>
         )}
 
         {model?.readOnly && (
-          <span
-            style={{
-              padding: '2px 6px',
-              borderRadius: '4px',
-              background: '#3b2e1a',
-              color: '#f0b849',
-            }}
-          >
+          <span className="bb-tracker-panel__chip bb-tracker-panel__chip--warn">
             Read-only: {model.readOnlyReason}
           </span>
         )}
         {model && !model.readOnly && model.isCompact && (
-          <span
-            style={{
-              padding: '2px 6px',
-              borderRadius: '4px',
-              background: '#1f2d3d',
-              color: '#79c0ff',
-            }}
-          >
+          <span className="bb-tracker-panel__chip bb-tracker-panel__chip--notice">
             Repeats — first edit writes every step
           </span>
         )}
 
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span>Cell size</span>
+        <div className="bb-tracker-panel__spacer">
+          <span className="bb-tracker-panel__zoom-label">Cell size</span>
           {(['sm', 'md', 'lg'] as const).map((z) => (
             <button
               key={z}
               type="button"
+              className={`bb-tracker-panel__btn${cellZoom === z ? ' bb-tracker-panel__btn--active' : ''}`}
+              aria-label={`Cell size ${z.toUpperCase()}`}
+              aria-pressed={cellZoom === z}
               onClick={() => setCellZoom(z)}
-              style={{
-                padding: '2px 7px',
-                borderRadius: '4px',
-                border: '1px solid #30363d',
-                background: cellZoom === z ? '#1f6feb' : '#21262d',
-                color: '#e6edf3',
-                cursor: 'pointer',
-              }}
             >
               {z.toUpperCase()}
             </button>
           ))}
           <button
             type="button"
+            className="bb-tracker-panel__btn bb-tracker-panel__btn--icon"
+            aria-label="Close Pattern Tracker"
+            title="Close Pattern Tracker"
             onClick={() => updateVisibility(false)}
-            style={{
-              padding: '2px 8px',
-              borderRadius: '4px',
-              border: '1px solid #30363d',
-              background: '#21262d',
-              color: '#e6edf3',
-              cursor: 'pointer',
-            }}
-          >
-            Close
-          </button>
+            dangerouslySetInnerHTML={{ __html: icon('x-mark') }}
+          />
         </div>
       </div>
 
-      {pendingFlatten && (
+      {pendingSharedEdit && (
         <div
           role="alertdialog"
+          data-testid="tracker-make-unique-dialog"
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
+            flexWrap: 'wrap',
             padding: '6px 10px',
-            background: '#2d2211',
-            border: '1px solid #9e6a03',
+            background: '#1c2333',
+            border: '1px solid #388bfd',
             borderRadius: '4px',
           }}
         >
           <span>
-            Expand <strong>{pendingFlatten.patternName}</strong>? It is written with repeats or groups, so this edit writes every step into the file. Comments inside the pattern are removed. Cancel keeps the file unchanged.
+            <strong>{activePattern}</strong> is used ×{patternContext.usageCount}. Make this block unique, or edit every linked use?
           </span>
           <button
             type="button"
+            aria-label="Make unique for this block"
             onClick={() => {
-              confirmedFlattenKeysRef.current.add(pendingFlatten.statementKey);
-              const next = pendingFlatten.nextSource;
-              setPendingFlatten(null);
-              applySource(next);
+              const pending = pendingSharedEdit;
+              setPendingSharedEdit(null);
+              runCloneUnique(pending.replay);
             }}
             style={{
               padding: '3px 8px',
               borderRadius: '4px',
               border: 'none',
-              background: '#d29922',
-              color: '#0d1117',
+              background: '#1f6feb',
+              color: '#fff',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            Expand pattern
+            Make unique for this block
           </button>
           <button
             type="button"
-            onClick={() => setPendingFlatten(null)}
+            aria-label="Edit all linked uses"
+            onClick={() => {
+              if (pendingSharedEdit.pendingEdit.model.statementKey) {
+                confirmedEditAllKeysRef.current.add(pendingSharedEdit.pendingEdit.model.statementKey);
+              }
+              const edit = pendingSharedEdit.pendingEdit;
+              setPendingSharedEdit(null);
+              commitEdit(edit);
+            }}
             style={{
               padding: '3px 8px',
               borderRadius: '4px',
-              border: '1px solid #30363d',
-              background: '#21262d',
-              color: '#e6edf3',
+              border: `1px solid ${T.border}`,
+              background: T.surface2,
+              color: T.fg,
+              cursor: 'pointer',
+            }}
+          >
+            Edit all ×{patternContext.usageCount}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPendingSharedEdit(null)}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              border: `1px solid ${T.border}`,
+              background: T.surface2,
+              color: T.fg,
               cursor: 'pointer',
             }}
           >
@@ -786,15 +867,15 @@ function DesktopTrackerPanelView({
                       alignItems: 'center',
                       justifyContent: 'flex-start',
                       borderRadius: '4px',
-                      border: isSelected ? '2px solid #58a6ff' : '1px solid #30363d',
-                      boxShadow: isPlaying ? 'inset 0 0 0 2px #f0b849' : undefined,
-                      background: isPlaying ? '#3a2f14' : isSelected ? '#1c2b3a' : '#0d1117',
-                      color: step.kind === 'rest' ? '#8b949e' : '#e6edf3',
+                      border: isSelected ? `2px solid ${T.accent}` : `1px solid ${T.border}`,
+                      boxShadow: isPlaying ? `inset 0 0 0 2px ${T.playRing}` : undefined,
+                      background: isPlaying ? T.stepPlaying : isSelected ? T.stepSelected : T.surface,
+                      color: step.kind === 'rest' ? T.muted : T.fg,
                       cursor: 'pointer',
                       fontFamily: 'monospace',
                     }}
                   >
-                    <span style={{ fontSize: '10px', color: '#8b949e' }}>
+                    <span style={{ fontSize: '10px', color: T.muted }}>
                       {String(step.stepIndex + 1).padStart(2, '0')}
                     </span>
                     <span style={{ fontWeight: 600 }}>{step.token}</span>
@@ -841,9 +922,9 @@ function DesktopTrackerPanelView({
                   minWidth: `${minW}px`,
                   minHeight: `${minH}px`,
                   borderRadius: '4px',
-                  border: '1px dashed #30363d',
+                  border: `1px dashed ${T.border}`,
                   background: 'transparent',
-                  color: '#8b949e',
+                  color: T.muted,
                   cursor: 'pointer',
                 }}
                 title="Append rest step"
@@ -862,9 +943,9 @@ function DesktopTrackerPanelView({
                   value={octave}
                   onChange={(e) => setOctave(Number(e.target.value))}
                   style={{
-                    background: '#0d1117',
-                    color: '#e6edf3',
-                    border: '1px solid #30363d',
+                    background: T.surface,
+                    color: T.fg,
+                    border: `1px solid ${T.border}`,
                     borderRadius: '4px',
                     padding: '2px 4px',
                   }}
@@ -879,15 +960,15 @@ function DesktopTrackerPanelView({
                 <button
                   key={note}
                   type="button"
-                  onClick={() => handleSetStep(selectedStep, { kind: 'note', value: `${note}${octave}` })}
+                  onClick={() => enterNoteAtSelected(note)}
                   style={{
                     minWidth: '28px',
                     minHeight: '28px',
                     padding: '2px 6px',
                     borderRadius: '4px',
-                    border: '1px solid #30363d',
-                    background: '#21262d',
-                    color: '#e6edf3',
+                    border: `1px solid ${T.border}`,
+                    background: T.surface2,
+                    color: T.fg,
                     cursor: 'pointer',
                     fontFamily: 'monospace',
                   }}
@@ -903,9 +984,9 @@ function DesktopTrackerPanelView({
                   minHeight: '28px',
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  border: '1px solid #30363d',
-                  background: '#21262d',
-                  color: '#e6edf3',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
                   cursor: 'pointer',
                 }}
               >
@@ -918,9 +999,9 @@ function DesktopTrackerPanelView({
                   minHeight: '28px',
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  border: '1px solid #30363d',
-                  background: '#21262d',
-                  color: '#e6edf3',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
                   cursor: 'pointer',
                 }}
               >
@@ -938,9 +1019,9 @@ function DesktopTrackerPanelView({
                   minHeight: '28px',
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  border: '1px solid #30363d',
-                  background: '#21262d',
-                  color: '#e6edf3',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
                   cursor: canEditEffects ? 'pointer' : 'default',
                   opacity: canEditEffects ? 1 : 0.45,
                 }}
@@ -959,9 +1040,9 @@ function DesktopTrackerPanelView({
                   minHeight: '28px',
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  border: '1px solid #30363d',
-                  background: '#21262d',
-                  color: '#e6edf3',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
                   cursor: canEditInstrument ? 'pointer' : 'default',
                   opacity: canEditInstrument ? 1 : 0.45,
                 }}
@@ -972,7 +1053,7 @@ function DesktopTrackerPanelView({
           )}
         </>
       ) : (
-        <div style={{ color: '#8b949e' }}>Select or parse a pattern to edit steps.</div>
+        <div style={{ color: T.muted }}>Select or parse a pattern to edit steps.</div>
       )}
 
       {model && effectDialogStep != null && (
@@ -982,11 +1063,22 @@ function DesktopTrackerPanelView({
           namedEffects={namedEffects}
           onCancel={() => setEffectDialogStep(null)}
           onApply={({ effects, noteCount, named }) => {
-            const res = setEffectsOnNotes(source, model, effectDialogStep, effects, noteCount);
-            if (res.ok && named) {
-              res.nextSource = insertNamedEffect(res.nextSource, named.name, named.body);
-            }
-            commitEdit(res);
+            const step = effectDialogStep;
+            const applyNamed = (
+              editRes: PatternEditResult,
+            ): PatternEditResult => {
+              if (editRes.ok && named) {
+                return {
+                  ...editRes,
+                  nextSource: insertNamedEffect(editRes.nextSource, named.name, named.body),
+                };
+              }
+              return editRes;
+            };
+            const res = applyNamed(setEffectsOnNotes(source, model, step, effects, noteCount));
+            gateSharedEdit(res, (src, nextModel) => applyNamed(
+              setEffectsOnNotes(src, nextModel, step, effects, noteCount),
+            ));
             if (res.ok) setEffectDialogStep(null);
           }}
         />
@@ -1006,8 +1098,9 @@ function DesktopTrackerPanelView({
           })()}
           onCancel={() => setInstrumentDialogStep(null)}
           onApply={(value) => {
-            const res = setInstrumentAtStep(source, model, instrumentDialogStep, value);
-            commitEdit(res);
+            const step = instrumentDialogStep;
+            const res = setInstrumentAtStep(source, model, step, value);
+            gateSharedEdit(res, (src, nextModel) => setInstrumentAtStep(src, nextModel, step, value));
             if (res.ok) setInstrumentDialogStep(null);
           }}
         />
@@ -1093,6 +1186,7 @@ export function createDesktopTrackerPanel(
       onPlaySlice={options.onPlaySlice}
       onStopSlice={options.onStopSlice}
       onAuditionCell={options.onAuditionCell}
+      onPatternCloned={options.onPatternCloned}
     />,
   );
 

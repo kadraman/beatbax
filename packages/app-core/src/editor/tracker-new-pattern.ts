@@ -9,8 +9,11 @@
 import type { AST } from '@beatbax/engine';
 import { listStatementSpans, type StatementSpan } from '@beatbax/engine/parser';
 import { appendPattern, lineColToOffset } from './pattern-editor-model.js';
+import { identifierStem, patternNameStem, suggestPatternName } from './pattern-naming.js';
 import { seqTokenBase } from './preview-channel-resolve.js';
 import { inspectSequenceTarget } from './sequence-editor-writeback.js';
+
+export { patternNameStem, suggestPatternName } from './pattern-naming.js';
 
 /** Where a channel that is driven by `section` / `form` can take a new pattern. */
 export interface NewPatternFormInfo {
@@ -83,36 +86,6 @@ function existingPatternNames(source: string): string[] {
     if (span.kind === 'pat') names.push(span.name);
   }
   return names;
-}
-
-function identifierStem(raw: string): string | null {
-  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]/g, '').replace(/^[^A-Za-z_]+/, '');
-  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(cleaned)) return null;
-  return cleaned;
-}
-
-/** Stem used before `_pat`: `lead_pat`, `lead2_pat`, `lead_alt_pat`, or `phrase_a`. */
-export function patternNameStem(name: string): string | null {
-  const base = seqTokenBase(name);
-  if (!base) return null;
-  if (base.endsWith('_pat')) {
-    const stem = base.slice(0, -4).replace(/_alt$/i, '').replace(/\d+$/, '').replace(/_+$/, '');
-    return identifierStem(stem);
-  }
-  const stem = base.replace(/_alt$/i, '').replace(/_[a-z]$/i, '').replace(/\d+$/, '').replace(/_+$/, '');
-  return identifierStem(stem);
-}
-
-/** First free `stem_pat`, then `stem2_pat`, `stem3_pat`, … */
-export function suggestPatternName(stem: string, existing: Iterable<string>): string {
-  const taken = new Set(existing);
-  const base = `${stem}_pat`;
-  if (!taken.has(base)) return base;
-  for (let n = 2; n < 1000; n++) {
-    const candidate = `${stem}${n}_pat`;
-    if (!taken.has(candidate)) return candidate;
-  }
-  return `${stem}_${taken.size}_pat`;
 }
 
 function channelList(ast: AST | null): ChannelLike[] {

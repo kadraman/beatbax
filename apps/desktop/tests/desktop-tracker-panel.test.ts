@@ -84,7 +84,7 @@ describe('DesktopTrackerPanel', () => {
     expect(container.querySelector('[data-testid="desktop-tracker-panel"]')).not.toBeNull();
     expect(onVisibilityChange).toHaveBeenCalledWith(true);
 
-    await act(async () => button('Close')?.click());
+    await act(async () => byLabel('Close Pattern Tracker')?.click());
     expect(container.querySelector('[data-testid="desktop-tracker-panel"]')).toBeNull();
     expect(onVisibilityChange).toHaveBeenLastCalledWith(false);
   });
@@ -108,28 +108,14 @@ describe('DesktopTrackerPanel', () => {
     expect(applySource.mock.calls[0][0]).toContain('C4 G4 E4 .');
   });
 
-  it('asks before flattening a compact pattern; Cancel leaves source untouched', async () => {
+  it('expands a compact pattern on first edit without a confirm dialog', async () => {
     await open('pat hook = (C4 E4)*2\n');
     expect(container.textContent).toContain('Repeats — first edit writes every step');
 
     await act(async () => cell('02')?.click());
     await act(async () => button('G')?.click());
 
-    expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
-    expect(applySource).not.toHaveBeenCalled();
-
-    await act(async () => button('Cancel')?.click());
     expect(container.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(applySource).not.toHaveBeenCalled();
-  });
-
-  it('applies the flat rewrite after the flatten prompt is confirmed', async () => {
-    await open('pat hook = (C4 E4)*2\n');
-
-    await act(async () => cell('02')?.click());
-    await act(async () => button('G')?.click());
-    await act(async () => button('Expand pattern')?.click());
-
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('C4 G4 C4 E4');
   });
@@ -205,6 +191,55 @@ describe('DesktopTrackerPanel', () => {
     onAuditionCell.mockClear();
     await act(async () => cell('03')?.click());
     expect(onAuditionCell).not.toHaveBeenCalled();
+  });
+
+  it('enters sharps and octaves from the keyboard and auditions the written pitch', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'pat melody = C4 D4 E4 .',
+      '',
+    ].join('\n'));
+
+    const panelEl = container.querySelector('[data-testid="desktop-tracker-panel"]') as HTMLDivElement;
+    panelEl.focus();
+
+    await act(async () => {
+      panelEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    });
+    expect((container.querySelector('select[aria-label="Tracker octave"]') as HTMLSelectElement).value).toBe('5');
+
+    await act(async () => {
+      panelEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'C', shiftKey: true, bubbles: true }));
+    });
+    const afterSharp = applySource.mock.calls[0][0] as string;
+    expect(afterSharp).toContain('C#5 D4 E4 .');
+    expect(onAuditionCell).toHaveBeenCalledWith({ mode: 'note', instrument: 'lead', note: 'C#5' });
+    await act(async () => {
+      panel.setParseState(afterSharp, parse(afterSharp));
+    });
+
+    onAuditionCell.mockClear();
+    await act(async () => {
+      panelEl.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+    });
+    const afterDigit = applySource.mock.calls[1][0] as string;
+    expect(afterDigit).toContain('C#3 D4 E4 .');
+    expect(onAuditionCell).toHaveBeenCalledWith({ mode: 'note', instrument: 'lead', note: 'C#3' });
+    expect((container.querySelector('select[aria-label="Tracker octave"]') as HTMLSelectElement).value).toBe('3');
+    await act(async () => {
+      panel.setParseState(afterDigit, parse(afterDigit));
+    });
+
+    onAuditionCell.mockClear();
+    await act(async () => {
+      panelEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    await act(async () => {
+      panelEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'F', bubbles: true }));
+    });
+    expect(applySource).toHaveBeenLastCalledWith(expect.stringContaining('C#3 F3 E4 .'));
+    expect(onAuditionCell).toHaveBeenCalledWith({ mode: 'note', instrument: 'lead', note: 'F3' });
   });
 
   it('remembers when Hear on click is turned off', async () => {
@@ -303,7 +338,7 @@ describe('DesktopTrackerPanel', () => {
 
   it('appends a new pattern', async () => {
     await open('pat melody = C4\n');
-    await act(async () => button('New')?.click());
+    await act(async () => byLabel('New pattern')?.click());
     await setField('New pattern name', 'hook');
     const create = button('Create');
     expect(create?.style.height).toBe('22px');
@@ -324,7 +359,7 @@ describe('DesktopTrackerPanel', () => {
       'channel 1 => inst lead seq lead_seq',
       'channel 2 => inst bass seq bass_seq',
     ].join('\n'));
-    await act(async () => button('New')?.click());
+    await act(async () => byLabel('New pattern')?.click());
     const name = document.querySelector('input[aria-label="New pattern name"]') as HTMLInputElement;
     expect(name.value).toBe('lead2_pat');
     const select = document.querySelector('select[aria-label="Pattern channel"]') as HTMLSelectElement;
@@ -360,7 +395,7 @@ describe('DesktopTrackerPanel', () => {
       'form main = theme',
       'channel auto form main inst=lead|harm|bass|kick',
     ].join('\n'));
-    await act(async () => button('New')?.click());
+    await act(async () => byLabel('New pattern')?.click());
     const select = document.querySelector('select[aria-label="Pattern channel"]') as HTMLSelectElement;
     const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
     await act(async () => {
@@ -409,7 +444,7 @@ describe('DesktopTrackerPanel', () => {
 
   it('starts a new section when asked and lists it in the form', async () => {
     await open(FORM_SONG);
-    await act(async () => button('New')?.click());
+    await act(async () => byLabel('New pattern')?.click());
     await chooseChannel('2');
     const radio = document.querySelector('input[aria-label="Start a new section"]') as HTMLInputElement;
     await act(async () => radio.click());
@@ -423,13 +458,125 @@ describe('DesktopTrackerPanel', () => {
 
   it('keeps the dialog open and shows the reason when a section name is already used', async () => {
     await open(FORM_SONG);
-    await act(async () => button('New')?.click());
+    await act(async () => byLabel('New pattern')?.click());
     await chooseChannel('2');
     await act(async () => (document.querySelector('input[aria-label="Start a new section"]') as HTMLInputElement).click());
     await setField('New section name', 'theme');
     await act(async () => button('Create')?.click());
     expect(applySource).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain("Section 'theme' already exists");
+  });
+
+  it('prompts Make unique vs Edit all on the first edit of a multi-used tethered pattern', async () => {
+    const onPatternCloned = jest.fn();
+    await act(async () => panel.dispose());
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, {
+        applySource,
+        onVisibilityChange,
+        onPlayPattern,
+        onStopPattern,
+        onAuditionCell,
+        onPatternCloned,
+      });
+    });
+
+    const song = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat melody_pat = C5 E5 G5 C6',
+      'seq lead_seq = melody_pat melody_pat',
+      'channel 1 => inst lead seq lead_seq',
+      '',
+    ].join('\n');
+
+    await act(async () => {
+      panel.setParseState(song, parse(song));
+      panel.setBlockAnchor({
+        channelId: 1,
+        patName: 'melody_pat',
+        seqName: 'lead_seq',
+        startStep: 4,
+        endStep: 8,
+        channelItemIndex: 0,
+        repeatIndex: 0,
+        itemIndexInSeq: 1,
+      });
+      panel.show();
+    });
+
+    expect(container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent).toContain('Used ×2');
+    expect(byLabel('Clone Unique')).not.toBeNull();
+
+    await act(async () => cell('01')?.click());
+    await act(async () => button('D')?.click());
+
+    expect(applySource).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="tracker-make-unique-dialog"]')).not.toBeNull();
+
+    await act(async () => byLabel('Make unique for this block')?.click());
+    expect(applySource).toHaveBeenCalledTimes(1);
+    const next = applySource.mock.calls[0][0] as string;
+    expect(next).toContain('pat melody2_pat = D4 E5 G5 C6');
+    expect(next).toContain('seq lead_seq = melody_pat melody2_pat');
+    expect(next).toMatch(/pat melody_pat = C5 E5 G5 C6/);
+    expect(onPatternCloned).toHaveBeenCalledWith(expect.objectContaining({
+      newPatternName: 'melody2_pat',
+      anchor: expect.objectContaining({ patName: 'melody2_pat', itemIndexInSeq: 1 }),
+    }));
+  });
+
+  it('Edit all remembers the choice for later cell edits in the same session', async () => {
+    await act(async () => panel.dispose());
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, {
+        applySource,
+        onVisibilityChange,
+        onPlayPattern,
+        onStopPattern,
+        onAuditionCell,
+      });
+    });
+
+    const song = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat melody_pat = C5 E5 G5 C6',
+      'seq lead_seq = melody_pat melody_pat',
+      'channel 1 => inst lead seq lead_seq',
+      '',
+    ].join('\n');
+
+    await act(async () => {
+      panel.setParseState(song, parse(song));
+      panel.setBlockAnchor({
+        channelId: 1,
+        patName: 'melody_pat',
+        seqName: 'lead_seq',
+        startStep: 0,
+        endStep: 4,
+        itemIndexInSeq: 0,
+      });
+      panel.show();
+    });
+
+    await act(async () => cell('01')?.click());
+    await act(async () => button('D')?.click());
+    expect(container.querySelector('[data-testid="tracker-make-unique-dialog"]')).not.toBeNull();
+    await act(async () => byLabel('Edit all linked uses')?.click());
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('D4 E5 G5 C6');
+
+    // Simulate host pushing the edited source back.
+    const edited = applySource.mock.calls[0][0] as string;
+    await act(async () => panel.setParseState(edited, parse(edited)));
+    applySource.mockClear();
+
+    await act(async () => cell('02')?.click());
+    await act(async () => button('F')?.click());
+    expect(container.querySelector('[data-testid="tracker-make-unique-dialog"]')).toBeNull();
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('D4 F4 G5 C6');
   });
 
   it('displays tethered Pattern Grid context badges, modifier hint, usage count, and Slice playback', async () => {

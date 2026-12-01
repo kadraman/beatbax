@@ -5,7 +5,8 @@
 
 import type { AST, SequenceItem } from '@beatbax/engine';
 import { listStatementSpans, type StatementSpan } from '@beatbax/engine/parser';
-import { extractStatementText, lineColToOffset } from './pattern-editor-model.js';
+import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
+import { suggestClonePatternName } from './pattern-naming.js';
 
 export type SequenceEditTarget =
   | { kind: 'seq'; seqName: string }
@@ -39,6 +40,14 @@ export interface SequenceEditResult {
   requiresFlattenConfirm: boolean;
   statementKey: string;
   sharedConsumers: number[];
+}
+
+/** Result of forking one sequence slot into a new `pat` definition (spec 113). */
+export interface ClonePatternSlotResult extends SequenceEditResult {
+  /** New `pat` name written into the forked slot, or `''` when the edit failed. */
+  newPatternName: string;
+  /** Index of the forked item in the rewritten sequence item list. */
+  itemIndex: number;
 }
 
 function formatSeqItem(item: SequenceEditItem): string {
@@ -404,4 +413,101 @@ export function deleteItem(
   const nextItems = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
   nextItems.splice(index, 1);
   return rewriteSequenceSource(source, model, nextItems);
+}
+
+function findPatSpan(source: string, patternName: string): Extract<StatementSpan, { kind: 'pat' }> | null {
+  let found: Extract<StatementSpan, { kind: 'pat' }> | null = null;
+  for (const s of listStatementSpans(source)) {
+    if (s.kind === 'pat' && s.name === patternName) found = s;
+  }
+  return found;
+}
+
+function extractPatRhs(source: string, patternName: string): string | null {
+  const span = findPatSpan(source, patternName);
+  if (!span) return null;
+  const stmtText = extractStatementText(source, span);
+  const eqIdx = stmtText.indexOf('=');
+  if (eqIdx < 0) return null;
+  return stmtText.slice(eqIdx + 1).trim() || '.';
+}
+
+function existingPatNames(source: string): string[] {
+  const names: string[] = [];
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'pat') names.push(span.name);
+  }
+  return names;
+}
+
+function failClone(
+  source: string,
+  model: SequenceEditorModel,
+  index: number,
+  reason: string,
+): ClonePatternSlotResult {
+  return {
+    ok: false,
+    reason,
+    model,
+    nextSource: source,
+    requiresFlattenConfirm: false,
+    statementKey: model.statementKey,
+    sharedConsumers: model.sharedConsumers,
+    newPatternName: '',
+    itemIndex: index,
+  };
+}
+
+/**
+ * Fork one classic `seq` / `channel` slot into a new `pat` with the same RHS,
+ * rewriting only that slot (spec 113 Clone Unique). Compact parent statements
+ * still require the 105 flatten confirmation before the expanded item list is kept.
+ */
+export function clonePatternSlot(
+  source: string,
+  model: SequenceEditorModel,
+  index: number,
+  options?: { newName?: string },
+): ClonePatternSlotResult {
+  if (model.readOnly) {
+    return failClone(source, model, index, model.readOnlyReason ?? 'Sequence target is read-only.');
+  }
+  if (index < 0 || index >= model.items.length) {
+    return failClone(source, model, index, `Index ${index} out of range.`);
+  }
+
+  const item = model.items[index];
+  const rhs = extractPatRhs(source, item.name);
+  if (rhs === null) {
+    return failClone(source, model, index, `Pattern '${item.name}' is not a classic pat definition.`);
+  }
+
+  const existing = existingPatNames(source);
+  const newPatternName = (options?.newName?.trim() && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(options.newName.trim())
+    ? options.newName.trim()
+    : suggestClonePatternName(item.name, existing));
+  if (existing.includes(newPatternName)) {
+    return failClone(source, model, index, `Pattern '${newPatternName}' already exists.`);
+  }
+
+  const nextItems = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+  nextItems[index] = { name: newPatternName, modifiers: [...item.modifiers] };
+
+  // Rewrite the sequence first so original span offsets stay valid, then place the
+  // new `pat` after the last existing pattern (before seq / channel / section / form).
+  const rewritten = rewriteSequenceSource(source, model, nextItems);
+  if (!rewritten.ok) {
+    return {
+      ...rewritten,
+      newPatternName: '',
+      itemIndex: index,
+    };
+  }
+  return {
+    ...rewritten,
+    nextSource: insertPatternDefinition(rewritten.nextSource, newPatternName, rhs),
+    newPatternName,
+    itemIndex: index,
+  };
 }

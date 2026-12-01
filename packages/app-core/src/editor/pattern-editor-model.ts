@@ -145,6 +145,53 @@ function fallbackPatternInstrument(patternName: string, ast: AST): string | null
 }
 
 /**
+ * Instrument that would sound a new note written at `stepIndex`
+ * (inline / temporary `inst(name, N)` / channel / first instrument in the file).
+ * Ignores whether the cell currently holds a rest or note.
+ */
+export function resolveTrackerInstrumentAtStep(
+  model: PatternEditorModel,
+  stepIndex: number,
+  ast: AST,
+): string | null {
+  const step = model.steps[stepIndex];
+  if (!step || step.stepIndex !== stepIndex) return null;
+
+  let current = fallbackPatternInstrument(model.patternName, ast);
+  let tempName: string | undefined;
+  let tempLeft = 0;
+
+  const instrumentNow = (): string | null => (tempLeft > 0 && tempName ? tempName : current);
+
+  for (const s of model.steps) {
+    if (s.stepIndex > stepIndex) break;
+    for (const marker of model.instMarkers) {
+      if (marker.stepIndex !== s.stepIndex) continue;
+      if (marker.kind === 'temp-inst' && marker.duration && marker.duration > 0) {
+        tempName = marker.name;
+        tempLeft = marker.duration;
+      } else {
+        current = marker.name;
+      }
+    }
+
+    if (s.stepIndex === stepIndex) {
+      return instrumentNow();
+    }
+
+    // Match resolveTrackerCellAudition: temp duration counts note/hit steps only.
+    if (s.kind === 'note' || s.kind === 'hit') {
+      if (tempLeft > 0) {
+        tempLeft -= 1;
+        if (tempLeft <= 0) tempName = undefined;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
  * Note, continued sustain, or named hit at `stepIndex`.
  * The instrument is the latest inline change at or before the step, including a
  * temporary `inst(name, N)` that still covers it; otherwise the channel instrument;
@@ -888,7 +935,112 @@ export function describeTrackerPatternContext(
   };
 }
 
-/** Append `pat name = .` when `name` is a new pattern identifier. */
+/** 0-based offset just after line `lineIndex` (0-based), including its trailing newline when present. */
+function offsetAfterLineIndex(source: string, lineIndex: number): number {
+  if (lineIndex < 0) return 0;
+  let line = 0;
+  let i = 0;
+  while (i < source.length && line <= lineIndex) {
+    if (source[i] === '\r') {
+      i += source[i + 1] === '\n' ? 2 : 1;
+      line += 1;
+    } else if (source[i] === '\n') {
+      i += 1;
+      line += 1;
+    } else {
+      i += 1;
+    }
+  }
+  return i;
+}
+
+/** 0-based offset at the start of line `lineIndex` (0-based). */
+function offsetAtLineIndex(source: string, lineIndex: number): number {
+  if (lineIndex <= 0) return 0;
+  let line = 0;
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '\r') {
+      const step = source[i + 1] === '\n' ? 2 : 1;
+      line += 1;
+      if (line === lineIndex) return i + step;
+      i += step - 1;
+    } else if (source[i] === '\n') {
+      line += 1;
+      if (line === lineIndex) return i + 1;
+    }
+  }
+  return source.length;
+}
+
+/**
+ * Insert `pat name = rhs` after the last existing `pat` (before `seq` / `channel` /
+ * arrangement). Falls back to before the first seq/channel/section/form, after the
+ * last `inst` line, then end of file.
+ */
+export function insertPatternDefinition(source: string, name: string, rhs: string): string {
+  const patternName = name.trim();
+  const body = rhs.trim().length > 0 ? rhs.trim() : '.';
+  const block = `pat ${patternName} = ${body}`;
+
+  let lastPatEnd: number | null = null;
+  let firstArrangementStart: number | null = null;
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'pat') {
+      lastPatEnd = lineColToOffset(source, span.loc.end.line, span.loc.end.column);
+    } else if (
+      firstArrangementStart === null
+      && (span.kind === 'seq' || span.kind === 'channel' || span.kind === 'channel-auto')
+    ) {
+      firstArrangementStart = lineColToOffset(source, span.loc.start.line, span.loc.start.column);
+    }
+  }
+
+  // `inst` / `section` / `form` are not in StatementSpan — scan lines for fallbacks.
+  const lines = source.split(/\r\n|\r|\n/);
+  let lastInstIdx = -1;
+  let firstCompIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (/^inst\b/i.test(t)) lastInstIdx = i;
+    if (firstCompIdx < 0 && /^(section|form)\b/i.test(t)) firstCompIdx = i;
+  }
+
+  let insertAt: number | null = null;
+  let afterStatement = false;
+  if (lastPatEnd !== null) {
+    insertAt = lastPatEnd;
+    afterStatement = true;
+  } else if (firstArrangementStart !== null) {
+    insertAt = firstArrangementStart;
+  } else if (firstCompIdx >= 0) {
+    insertAt = offsetAtLineIndex(source, firstCompIdx);
+  } else if (lastInstIdx >= 0) {
+    // Already points past the inst line's trailing newline.
+    insertAt = offsetAfterLineIndex(source, lastInstIdx);
+  }
+
+  if (insertAt === null) {
+    const base = source.length === 0 || /(?:\r?\n)$/.test(source) ? source : `${source}\n`;
+    return `${base}${block}\n`;
+  }
+
+  let at = insertAt;
+  if (afterStatement) {
+    if (source[at] === '\r') at += 1;
+    if (source[at] === '\n') at += 1;
+  }
+
+  const before = source.slice(0, at);
+  const after = source.slice(at);
+  const lead = before.length > 0 && !/(?:\r?\n)$/.test(before) ? '\n' : '';
+  return `${before}${lead}${block}\n${after}`;
+}
+
+/**
+ * Append `pat name = .` when `name` is free.
+ * New Pattern / form placement still appends at EOF so later section edits can use
+ * the current AST locations. Clone Unique uses {@link insertPatternDefinition} instead.
+ */
 export function appendPattern(source: string, name: string): AppendPatternResult {
   const patternName = name.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(patternName)) {
@@ -907,7 +1059,7 @@ export function appendPattern(source: string, name: string): AppendPatternResult
       patternName,
     };
   }
-  const base = source.length === 0 || source.endsWith('\n') ? source : `${source}\n`;
+  const base = source.length === 0 || /(?:\r?\n)$/.test(source) ? source : `${source}\n`;
   return {
     ok: true,
     nextSource: `${base}pat ${patternName} = .\n`,

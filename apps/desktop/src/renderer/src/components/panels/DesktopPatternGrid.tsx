@@ -20,6 +20,7 @@ import {
 } from '@beatbax/app-core/stores/channel.store';
 import type { ArrangementSectionBlock, SectionFocusInfo } from '@beatbax/app-core/editor/arrangement-slice';
 import {
+  clonePatternSlot,
   deleteItem,
   duplicateItem,
   inspectSequenceTarget,
@@ -130,7 +131,6 @@ interface DesktopPatternGridProps {
   /** Ruler loop drag; owns setting the range, Loop (`enableLoop` for a new range) and seeking playback. */
   onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
   onApplySource?: (nextSource: string) => void;
-  onToggleTracker?: () => void;
   /** Reveal a 1-based source line in the editor (read-only lanes point at the text). */
   onJumpToLine?: (line: number) => void;
 }
@@ -148,6 +148,8 @@ export interface DesktopPatternGridHandle {
   setSectionFocus: (info: SectionFocusInfo | null) => void;
   /** When true, map playback progress into the focused section column (slice playback only). */
   setSlicePlaybackRemap: (remap: boolean) => void;
+  /** Retarget the selected block after Clone Unique (or clear). */
+  setSelectedBlock: (block: SelectedPatternBlock | null) => void;
   /** Clear same-name pattern selection (grid + editor highlight). */
   clearPatternSelection: () => void;
   /** Sync Pattern Tracker open state and active pattern for grid tether indicators. */
@@ -303,7 +305,6 @@ function DesktopPatternGrid({
   onPickStart,
   onPickLoop,
   onApplySource,
-  onToggleTracker,
   onJumpToLine,
 }: DesktopPatternGridProps): React.JSX.Element {
   const [rows, setRows] = useState<PatternGridRow[]>([]);
@@ -329,6 +330,8 @@ function DesktopPatternGrid({
     statementKey: string;
     label: string;
     nextSource: string;
+    /** When set, retarget selection after Expand confirms a Clone Unique rewrite. */
+    retargetBlock?: SelectedPatternBlock;
   } | null>(null);
   const confirmedSeqFlattenRef = useRef<Set<string>>(new Set());
   const lastSourceRef = useRef<string>('');
@@ -752,6 +755,21 @@ function DesktopPatternGrid({
       setSelectedSeg(null);
       onSelectBlockRef.current?.(null);
     },
+    setSelectedBlock: (block) => {
+      if (!block) {
+        if (selectedPatNameRef.current) onNavigateRef.current?.(null);
+        selectedPatNameRef.current = null;
+        setSelectedPatName(null);
+        setSelectedSeg(null);
+        onSelectBlockRef.current?.(null);
+        return;
+      }
+      selectedPatNameRef.current = block.patName;
+      setSelectedPatName(block.patName);
+      setSelectedSeg(block);
+      onNavigateRef.current?.(block.patName);
+      onSelectBlockRef.current?.(block);
+    },
     setTrackerState: (next) => {
       setTrackerState(next);
     },
@@ -1137,6 +1155,17 @@ function DesktopPatternGrid({
                   const tailEvents = globalEventTotal - row.displayTotal;
                   const patternToneByName = new Map<string, number>();
                   const toneLevels = [0.80, 0.64, 0.48, 0.32];
+                  const primaryStartByPat = new Map<string, number>();
+                  const patCountOnLane = new Map<string, number>();
+                  {
+                    let probe = 0;
+                    for (const seg of row.segs) {
+                      const units = Math.max(1, seg.count);
+                      if (!primaryStartByPat.has(seg.patName)) primaryStartByPat.set(seg.patName, probe);
+                      patCountOnLane.set(seg.patName, (patCountOnLane.get(seg.patName) ?? 0) + 1);
+                      probe += units;
+                    }
+                  }
                   let stepCursor = 0;
                   return (
                     <div className="bb-pgrid__row" role="group" aria-label={`Channel ${row.channelId}`} key={row.channelId}>
@@ -1168,6 +1197,10 @@ function DesktopPatternGrid({
                               && sliceWindow.startStep < endStep;
                           const selected = selectedPatName === seg.patName;
                           const trackerOpenHere = trackerState.open && trackerState.patName === seg.patName;
+                          const hasLinkedCopies = (patCountOnLane.get(seg.patName) ?? 0) > 1;
+                          const isPrimaryInstance = primaryStartByPat.get(seg.patName) === startStep;
+                          const isLinkedGhost = hasLinkedCopies && !isPrimaryInstance;
+                          const isMasterInstance = hasLinkedCopies && isPrimaryInstance;
                           const itemIndexInSeq = seg.seqName
                             ? row.segs
                                 .slice(0, index)
@@ -1211,9 +1244,14 @@ function DesktopPatternGrid({
                             }
                           };
                           const compact = displayUnits <= 1 || displayUnits * pxPerStep < COMPACT_LABEL_PX;
+                          const linkHint = isLinkedGhost
+                            ? `\nLinked copy of ${seg.patName} — edits change the Master and every Linked block`
+                            : isMasterInstance
+                              ? `\nMaster ${seg.patName} — later Linked blocks share this pattern`
+                              : '';
                           return (
                             <div
-                              aria-label={`Pattern block: ${blockLabel}. Click to highlight all uses and go to pattern; double-click to edit in Pattern Tracker.`}
+                              aria-label={`Pattern block: ${blockLabel}${isMasterInstance ? ' (Master)' : isLinkedGhost ? ' (Linked)' : ''}. Click to highlight all uses and go to pattern; double-click to edit in Pattern Tracker.`}
                               aria-pressed={selected}
                               className={[
                                 'bb-pgrid__block',
@@ -1221,12 +1259,17 @@ function DesktopPatternGrid({
                                 inSlice ? 'bb-pgrid__block--slice' : '',
                                 selected ? 'bb-pgrid__block--selected' : '',
                                 trackerOpenHere ? 'bb-pgrid__block--tracker-open' : '',
+                                isMasterInstance ? 'bb-pgrid__block--master' : '',
+                                isLinkedGhost ? 'bb-pgrid__block--linked-ghost' : '',
                               ].filter(Boolean).join(' ')}
                               data-label={seg.patName}
                               data-start-step={startStep}
                               data-end-step={endStep}
                               data-active-instance={isSameSeg ? 'true' : undefined}
                               data-tracker-open={trackerOpenHere ? 'true' : undefined}
+                              data-linked-ghost={isLinkedGhost ? 'true' : undefined}
+                              data-primary-instance={isPrimaryInstance ? 'true' : undefined}
+                              data-master={isMasterInstance ? 'true' : undefined}
                               key={`${row.channelId}-${seg.seqName ?? 'pat'}-${seg.patName}-${index}`}
                               onClick={(event) => selectAndNavigate(event.detail >= 2)}
                               onDoubleClick={() => {
@@ -1242,8 +1285,16 @@ function DesktopPatternGrid({
                                 flex: `0 0 ${flexBasis}`,
                               }}
                               tabIndex={0}
-                              title={`${blockLabel}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to clear`}
+                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to clear`}
                             >
+                              {(isMasterInstance || isLinkedGhost) && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`bb-pgrid__link-badge${isMasterInstance ? ' bb-pgrid__link-badge--master' : ' bb-pgrid__link-badge--linked'}`}
+                                >
+                                  {isMasterInstance ? 'Master' : 'Linked'}
+                                </span>
+                              )}
                               <span aria-hidden="true" className="bb-pgrid__block-label">{chipLabel}</span>
                             </div>
                           );
@@ -1352,18 +1403,6 @@ function DesktopPatternGrid({
                 >
                   +
                 </button>
-                {onToggleTracker && (
-                  <button
-                    aria-label="Toggle Pattern Tracker"
-                    aria-pressed={trackerState.open}
-                    className={`bb-pgrid__btn${trackerState.open ? ' bb-pgrid__btn--active' : ''}`}
-                    onClick={onToggleTracker}
-                    title="Open or close the Pattern Tracker drawer"
-                    type="button"
-                  >
-                    Tracker
-                  </button>
-                )}
               </div>
             </div>
             {selectedSeg && (onApplySource || onOpenInTracker) && (
@@ -1382,7 +1421,15 @@ function DesktopPatternGrid({
                       onClick={() => {
                         confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
                         const next = pendingSeqFlatten.nextSource;
+                        const retarget = pendingSeqFlatten.retargetBlock;
                         setPendingSeqFlatten(null);
+                        if (retarget) {
+                          selectedPatNameRef.current = retarget.patName;
+                          setSelectedPatName(retarget.patName);
+                          setSelectedSeg(retarget);
+                          onNavigate?.(retarget.patName);
+                          onSelectBlock?.(retarget);
+                        }
                         onApplySource(next);
                       }}
                     >
@@ -1409,12 +1456,67 @@ function DesktopPatternGrid({
                     Edit
                   </button>
                 )}
+                {onApplySource && (
+                  <button
+                    type="button"
+                    className="bb-pgrid__btn bb-pgrid__btn--bar"
+                    aria-label={`Clone Unique ${selectedSeg.patName}`}
+                    title="Fork this block into a new pattern (unlink from other uses)"
+                    onClick={() => {
+                      const src = lastSourceRef.current;
+                      const ast = lastAstRef.current;
+                      if (!src || !ast) return;
+                      const target: SequenceEditTarget = selectedSeg.seqName
+                        ? { kind: 'seq', seqName: selectedSeg.seqName }
+                        : { kind: 'channel', channelId: selectedSeg.channelId };
+                      const model = inspectSequenceTarget(src, ast, target);
+                      if (model.readOnly) {
+                        setArrangeStatus(model.readOnlyReason ?? 'Read-only arrangement lane; edit in Monaco.');
+                        setArrangeJumpLine(
+                          model.span?.loc.start.line
+                            ?? findComposedLaneLine(src, selectedSeg.seqName),
+                        );
+                        return;
+                      }
+                      const idx = selectedSeg.itemIndexInSeq;
+                      const res = clonePatternSlot(src, model, idx);
+                      if (!res.ok) {
+                        setPendingSeqFlatten(null);
+                        setArrangeStatus(res.reason ?? 'Clone Unique cannot be applied.');
+                        return;
+                      }
+                      const retarget: SelectedPatternBlock = {
+                        ...selectedSeg,
+                        patName: res.newPatternName,
+                      };
+                      if (res.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(res.statementKey)) {
+                        setArrangeStatus(null);
+                        setPendingSeqFlatten({
+                          statementKey: res.statementKey,
+                          label: selectedSeg.seqName ?? `channel ${selectedSeg.channelId}`,
+                          nextSource: res.nextSource,
+                          retargetBlock: retarget,
+                        });
+                        return;
+                      }
+                      selectedPatNameRef.current = res.newPatternName;
+                      setSelectedPatName(res.newPatternName);
+                      setSelectedSeg(retarget);
+                      onNavigate?.(res.newPatternName);
+                      onSelectBlock?.(retarget);
+                      setArrangeStatus(`Cloned as ${res.newPatternName}`);
+                      onApplySource(res.nextSource);
+                    }}
+                  >
+                    Clone Unique
+                  </button>
+                )}
                 {onApplySource && (['left', 'right', 'dup', 'del'] as const).map((op) => {
                   const labels = { left: '◀', right: '▶', dup: 'Dup', del: 'Del' };
                   const titles = {
                     left: 'Move this block earlier in the sequence',
                     right: 'Move this block later in the sequence',
-                    dup: 'Duplicate this block in the sequence',
+                    dup: 'Duplicate this block in the sequence (linked — same pattern)',
                     del: 'Delete this block from the sequence',
                   };
                   const applyArrangeSelectionUpdate = (itemCount: number) => {
@@ -1543,7 +1645,6 @@ export function createDesktopPatternGrid(
     onPickStart?: (startStep: number) => void;
     onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
     onApplySource?: (nextSource: string) => void;
-    onToggleTracker?: () => void;
     onJumpToLine?: (line: number) => void;
   } = {},
 ): DesktopPatternGridHandle {
@@ -1572,7 +1673,6 @@ export function createDesktopPatternGrid(
       onPickStart={options.onPickStart}
       onPickLoop={options.onPickLoop}
       onApplySource={options.onApplySource}
-      onToggleTracker={options.onToggleTracker}
       onJumpToLine={options.onJumpToLine}
     />,
   );
@@ -1593,6 +1693,7 @@ export function createDesktopPatternGrid(
     setSlicePlaybackRemap: (remap) => call((handle) => handle.setSlicePlaybackRemap(remap)),
     setSectionFocus: (info) => call((handle) => handle.setSectionFocus(info)),
     clearPatternSelection: () => call((handle) => handle.clearPatternSelection()),
+    setSelectedBlock: (block) => call((handle) => handle.setSelectedBlock(block)),
     setTrackerState: (state) => call((handle) => handle.setTrackerState(state)),
     dispose: () => {
       handleRef.current?.dispose();

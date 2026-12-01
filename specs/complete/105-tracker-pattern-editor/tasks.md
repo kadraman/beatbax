@@ -30,7 +30,7 @@ Implementation slices (GitHub issues under the parent):
 
 - [x] T010 [US1] Mount tracker UI under `apps/desktop/src/renderer/src/components/panels/` (panel or split host) with step grid, effect field, `inst` markers, note palette, and zoomed cell targets
 - [x] T011 [US1] [US4] Wire `parse:success`, pattern selection (Pattern Grid + Monaco), and `applyUndoableReplace(..., 'pattern-editor', …)` in `apps/desktop/src/renderer/src/lib/desktop-workspace.ts`; preserve selection as pattern name + step index; do not steal focus on refresh
-- [x] T012 [US2] Flatten confirmation dialog (session memory of confirm per statement); Cancel leaves source unchanged
+- [x] T012 [US2] Compact `pat` expands on first tracker edit without a confirm dialog (header notice + Undo); compact classic `seq` arrangement still confirms (session memory per statement)
 - [x] T013 [US5] Tracker-focused keyboard entry only; `touch-action` on grid; button equivalents for paint gestures; View / shortcut / feature flag as needed (`apps/desktop/src/renderer/src/lib/desktop-menu-bar.ts`, shortcuts catalog under `packages/app-core/src/shortcuts/` if a new command is required)
 - [x] T014 [US1] Invalid parse keeps last good model; surface existing diagnostics only
 - [x] T015 [US6] Tracker Play / Loop audition only the open pattern (same instrument resolution as CodeLens pattern preview) and highlight the sounding step, including rests and sustains, in `apps/desktop/src/renderer/src/components/panels/DesktopTrackerPanel.tsx`
@@ -48,7 +48,7 @@ Implementation slices (GitHub issues under the parent):
 - [x] T020 [US3] Add grip + Move / Duplicate / Delete on `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx` without changing ruler seek/loop (014)
 - [x] T021 [US3] Call `sequence-editor-writeback` via `applyUndoableReplace(..., 'sequence-editor', …)`; keep item modifiers; shared-seq warning copy
 - [x] T022 [US3] Compact `seq` RHS flatten confirm on first structural edit; composition / `cat` / `alias` / `section` / `form` / `channel auto` lanes stay read-only with jump-to-text
-- [x] T022a [US3] [US4] [US6] Tighten Pattern Grid ↔ Tracker coupling: immediate `parseNow` on `sequence-editor` writeback, instance-aware block selection + double-click / **Edit** open, active-pattern tether outline + **Tracker** button pressed state on `DesktopPatternGrid.tsx`, song-context badges + **Slice** playback button on `DesktopTrackerPanel.tsx`, wired in `desktop-workspace.ts`
+- [x] T022a [US3] [US4] [US6] Tighten Pattern Grid ↔ Tracker coupling: immediate `parseNow` on `sequence-editor` writeback, instance-aware block selection + double-click / **Edit** open, active-pattern tether outline on `DesktopPatternGrid.tsx`, song-context badges + **Slice** playback button on `DesktopTrackerPanel.tsx`, wired in `desktop-workspace.ts` (drawer toggle via View/Panels/shortcut/Close—no Pattern Grid zoom **Tracker** button)
 - [x] T023 [US3] Manual or e2e check that click-to-navigate and seek/loop still match 014/100
 
 **Checkpoint**: classic seq/channel arrange edits write source. Maps to implementation issue “Pattern Grid arrangement handles”.

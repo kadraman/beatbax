@@ -1,10 +1,10 @@
 # Implementation Plan: Hybrid song arranger and multi-channel step workspace
 
-**Spec**: [spec.md](spec.md) | **Date**: 2026-11-29 | **Branch**: `feat/113-hybrid-arranger-step-workspace`
+**Spec**: [spec.md](spec.md) | **Date**: 2026-12-01 | **Branch**: `feat/113-hybrid-arranger-step-workspace`
 
 ## Summary
 
-Build on Spec 105’s writeback and Pattern Grid ↔ Tracker tether to deliver a unified horizontal song arranger + multi-channel step workspace. Add pure source-rewrite helpers in `packages/app-core` for slot-level pattern assembly (`clonePatternSlot`, `swapSequenceItem`, `insertSequenceItem`) and `section`/`form` arrangement (`moveFormSection`, `duplicateFormSection`, `deleteFormSection`, `cloneSectionInForm`), plus a pure multi-channel slice projector (`projectSliceStepMatrix`) that maps an arrangement window `[startStep, endStep)` onto aligned per-channel step rows with primary/ghost/read-only cell provenance. Host the Pattern Bank, block Swap/Clone/Insert menus, `form` grips, and `1 Lane` / `All Channels` tracker mode in `apps/desktop`.
+Build on Spec 105’s writeback and Pattern Grid ↔ Tracker tether to deliver a unified horizontal song arranger + multi-channel step workspace. **Phase 0** ships `clonePatternSlot`, linked-Dup ghosting on the Pattern Grid, explicit **Clone Unique**, and a first-edit **Make unique / Edit all ×N** intercept (Dup stays linked). Later phases add `swapSequenceItem` / `insertSequenceItem`, `section`/`form` arrangement, Pattern Bank, and `projectSliceStepMatrix` for **All Channels** mode.
 
 ## Technical context
 
@@ -30,16 +30,16 @@ GATE: must pass before implementation. Re-check after design changes.
 
 ### `packages/app-core` (platform-agnostic model & writeback)
 
-- `packages/app-core/src/editor/sequence-editor-writeback.ts` — add `swapSequenceItem`, `insertSequenceItem`, and `clonePatternSlot` (composing `suggestPatternName` + `pat` copy + single-slot swap)
+- `packages/app-core/src/editor/sequence-editor-writeback.ts` — Phase 0: `clonePatternSlot` (composing `suggestPatternName` / `patternNameStem` + copied `pat` RHS + single-slot rewrite); later `swapSequenceItem` / `insertSequenceItem`
 - `packages/app-core/src/editor/section-form-writeback.ts` (new) — `inspectFormTarget`, `moveFormSection`, `duplicateFormSection`, `deleteFormSection`, `cloneSectionInForm`, and `section` role-line item `move` / `swap` / `insert` / `delete` / `clone` (sharing Beginner `use` → block conversion with `tracker-new-pattern.ts`)
 - `packages/app-core/src/editor/slice-step-matrix.ts` (new) — `projectSliceStepMatrix(source, song, ast, window)`: maps `[startStep, endStep)` across channels into aligned step cells with `{ patName, localStep, passIndex, isGhostRepeat, transforms, readOnlyReason }`
 - `packages/app-core/tests/section-form-writeback.test.ts`, `packages/app-core/tests/slice-step-matrix.test.ts` (new), plus additions to `sequence-editor-writeback.test.ts`
 
 ### `apps/desktop` (Desktop UI)
 
-- `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx` — collapsible **Pattern Bank** strip (with `Unused` filter/badge + click/insert), selected-block **Swap ▾** / **Clone Unique** / **+ Insert** controls, and `Form` section header arrangement controls
-- `apps/desktop/src/renderer/src/components/panels/DesktopTrackerPanel.tsx` — header **Clone Unique** shortcut when `usageCount > 1`, **`1 Lane` / `All Channels`** toggle, stacked multi-channel step matrix with channel mute/solo dots, ghost-cell action popover, and row-click pattern switching
-- `apps/desktop/src/renderer/src/lib/desktop-workspace.ts` — pass resolved `song` alongside `ast` into tracker slice projection and wire Pattern Bank / Clone Unique selection handoff
+- `apps/desktop/src/renderer/src/components/panels/DesktopPatternGrid.tsx` — Phase 0: linked-ghost styling for non-primary same-`patName` blocks, **Clone Unique** on the selected-block bar (Dup stays linked); later Pattern Bank, **Swap ▾** / **+ Insert**, and `Form` grips
+- `apps/desktop/src/renderer/src/components/panels/DesktopTrackerPanel.tsx` — Phase 0: **Clone Unique** beside `Used ×N`, first-edit **Make unique / Edit all ×N** dialog before Expand; later **`1 Lane` / `All Channels`** and slice matrix
+- `apps/desktop/src/renderer/src/lib/desktop-workspace.ts` — Phase 0: Clone Unique selection handoff + immediate parse; later Pattern Bank / slice `song` wiring
 
 ## Implementation
 

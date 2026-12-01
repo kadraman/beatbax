@@ -6,11 +6,13 @@ import {
   playingPatternStep,
   projectPatternModel,
   resolveTrackerCellAudition,
+  resolveTrackerInstrumentAtStep,
   setEffect,
   setEffectsOnNotes,
   setInstrumentAtStep,
   instrumentMarkerCoveringStep,
   appendPattern,
+  insertPatternDefinition,
   describeTrackerPatternContext,
   setStep,
 } from '../src/editor/pattern-editor-model.js';
@@ -177,6 +179,9 @@ describe('pattern-editor-model', () => {
 
     expect(appendPattern(src, 'hook').nextSource).toBe('pat lead = C4 D4 E4\npat hook = .\n');
     expect(appendPattern(src, 'lead').ok).toBe(false);
+    expect(
+      insertPatternDefinition('pat lead = C4\nseq main = lead\nchannel 1 => seq main\n', 'hook', '.'),
+    ).toBe('pat lead = C4\npat hook = .\nseq main = lead\nchannel 1 => seq main\n');
     expect(insertNamedEffect('chip gameboy\npat lead = C4', 'wobble', 'vib:4,6')).toBe(
       'chip gameboy\neffect wobble = vib:4,6\npat lead = C4',
     );
@@ -215,6 +220,11 @@ describe('pattern-editor-model', () => {
     const drums = projectPatternModel(src, ast, 'drums');
     expect(resolveTrackerCellAudition(drums, 0, ast)).toEqual({ mode: 'hit', instrument: 'kick', note: 'kick' });
     expect(resolveTrackerCellAudition(drums, 1, ast)).toBeNull();
+
+    expect(resolveTrackerInstrumentAtStep(melody, 2, ast)).toBe('lead');
+    expect(resolveTrackerInstrumentAtStep(switched, 1, ast)).toBe('bass');
+    expect(resolveTrackerInstrumentAtStep(temporary, 0, ast)).toBe('bass');
+    expect(resolveTrackerInstrumentAtStep(temporary, 1, ast)).toBe('lead');
   });
 
   test('describeTrackerPatternContext reports usage counts, tethered block window, and sequence item modifiers', () => {

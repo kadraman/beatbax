@@ -174,6 +174,7 @@ export {
   setInstrumentAtStep,
   instrumentMarkerCoveringStep,
   appendPattern,
+  insertPatternDefinition,
   describeTrackerPatternContext,
 } from './pattern-editor-model.js';
 export type {
@@ -204,17 +205,22 @@ export {
   moveItem,
   duplicateItem,
   deleteItem,
+  clonePatternSlot,
 } from './sequence-editor-writeback.js';
 export type {
   SequenceEditTarget,
   SequenceEditItem,
   SequenceEditorModel,
   SequenceEditResult,
+  ClonePatternSlotResult,
 } from './sequence-editor-writeback.js';
 export {
-  listNewPatternChannels,
   suggestPatternName,
   patternNameStem,
+  suggestClonePatternName,
+} from './pattern-naming.js';
+export {
+  listNewPatternChannels,
   createPatternOnChannel,
 } from './tracker-new-pattern.js';
 export type {

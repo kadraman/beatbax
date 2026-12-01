@@ -27,7 +27,7 @@ related:
 
 ## Summary
 
-Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest, sustain, hit, effect) and **arrangement grips** on the existing Pattern Grid that reorder classic `seq` / `channel` pattern references. Both surfaces keep the `.bax` text as the source of truth and write through Monaco’s undo stack. Compact repeats stay visible until the first mutating edit of that statement, which expands the RHS to a flat token list after confirmation. No new language syntax. Web-lite UI is out of scope; shared edit logic is specified for `app-core` so a later client can reuse it.
+Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest, sustain, hit, effect) and **arrangement grips** on the existing Pattern Grid that reorder classic `seq` / `channel` pattern references. Both surfaces keep the `.bax` text as the source of truth and write through Monaco’s undo stack. Compact repeats stay visible until the first mutating edit of that statement, which expands the RHS to a flat token list (tracker patterns apply immediately; compact classic `seq` arrangement edits still confirm). No new language syntax. Web-lite UI is out of scope; shared edit logic is specified for `app-core` so a later client can reuse it.
 
 ## Problem
 
@@ -47,7 +47,7 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 
 1. **Given** a parseable song and a selected `pat` without declaration modifiers, **When** the tracker is shown, **Then** each step is one sixteenth (duration-1 token or expanded sustain) and cells show note, rest (`.`), sustain (`_`), hit tokens, and effect suffixes already legal on that atom.
 2. **Given** an `inst name` or `inst(name,N)` in the pattern, **When** the tracker renders, **Then** those appear as row markers that do not consume a step.
-3. **Given** a focused tracker cell, **When** the user sets a note, rest, sustain, hit, or effect via keyboard (tracker focused only) or the visible note palette, **Then** the `pat` statement in the editor buffer is rewritten as one Monaco undo step and a subsequent successful parse refreshes the tracker. Tracker writebacks parse straight away instead of waiting for the editor's autosave and parse delays, so the change shows at once and a quick second edit (for example `C`, `→`, `E`) builds on the first rather than undoing it.
+3. **Given** a focused tracker cell, **When** the user sets a note, rest, sustain, hit, or effect via keyboard (tracker focused only) or the visible note palette, **Then** the `pat` statement in the editor buffer is rewritten as one Monaco undo step and a subsequent successful parse refreshes the tracker. Tracker writebacks parse straight away instead of waiting for the editor's autosave and parse delays, so the change shows at once and a quick second edit (for example `C`, `→`, `E`) builds on the first rather than undoing it. Keyboard note entry uses letter keys for pitch class, **Shift+letter** for sharps that exist in the chromatic palette (`C#` `D#` `F#` `G#` `A#`), digit keys `2`–`6` to set the octave preference and—when the selected cell already holds a note—retune that note’s octave (letter then digit, or digit alone on an existing pitch), **↑**/**↓** for octave preference only, and (when **Hear on click** is enabled) auditions the entered or retuned pitch on the instrument active at that step—the same preview path as clicking a note cell.
 4. **Given** a pattern declared with a name modifier (`pat bass:oct(-1) = …`), **When** the tracker opens it, **Then** the surface is read-only and points the author to Monaco so the declaration modifier is not dropped.
 5. **Given** pitches that would only appear after a `seq` transform (`:oct`, `:rev`, …), **When** the tracker shows a pattern, **Then** it shows the pattern definition tokens, not the transformed pitches.
 6. **Given** invalid song text after a Monaco edit, **When** parse fails, **Then** the tracker keeps the last good model, existing diagnostics remain visible, and the UI does not invent a fallback song.
@@ -58,14 +58,14 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 
 **Why this priority**: Without an explicit policy, visual edits would silently destroy repeats and in-RHS comments.
 
-**Independent test**: Open `pat hook = (C4 E4)*2`, edit one cell, confirm a prompt; accept and see `C4 E4 C4 E4` (or equivalent flat form); cancel and see source unchanged.
+**Independent test**: Open `pat hook = (C4 E4)*2`, edit one cell, see `C4 E4 C4 E4` (or equivalent flat form) written immediately; Undo restores the compact RHS.
 
 **Acceptance scenarios**:
 
-1. **Given** a `pat` RHS that contains `*`, parentheses, or a quoted token list, **When** the tracker displays it, **Then** steps show the expanded timeline and the file is not rewritten by viewing alone.
-2. **Given** such a pattern, **When** the user makes the first mutating edit, **Then** a confirmation explains that repeats/quotes expand and comments inside that pattern RHS are dropped; Cancel leaves source unchanged.
-3. **Given** confirmation accepted, **When** the rewrite applies, **Then** the whole `pat` statement body becomes the current flat steps; durations stay as `:N` unless the user edited inside that span; comments outside the statement, other statements, and `pat name =` vs shorthand `name =` are preserved.
-4. **Given** an already-flat `pat`, **When** a cell is edited, **Then** no flatten confirmation is required; the statement span is patched as one undo step.
+1. **Given** a `pat` RHS that contains `*`, parentheses, or a quoted token list, **When** the tracker displays it, **Then** steps show the expanded timeline, a compact-pattern notice is shown, and the file is not rewritten by viewing alone.
+2. **Given** such a pattern, **When** the user makes the first mutating edit, **Then** the rewrite applies immediately as one Monaco undo step: repeats/quotes expand and comments inside that pattern RHS are dropped (no confirm dialog). Undo restores the previous compact text.
+3. **Given** that rewrite, **When** it applies, **Then** the whole `pat` statement body becomes the current flat steps; durations stay as `:N` unless the user edited inside that span; comments outside the statement, other statements, and `pat name =` vs shorthand `name =` are preserved.
+4. **Given** an already-flat `pat`, **When** a cell is edited, **Then** the statement span is patched as one undo step with no expand side effects.
 
 ### User Story 3 — Arrangement grips rewrite classic seq/channel (Priority: P1)
 
@@ -130,7 +130,7 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 10. **Given** the author turns **Hear on click** off, **When** they click a cell, **Then** the cell is selected and nothing is auditioned. The choice is remembered on this machine. Turning the control back on restores click audition.
 11. **Given** song transport is playing, **When** the user clicks a note cell with **Hear on click** enabled, **Then** that note is auditioned and song playback continues. **Given** pattern Play or Loop is running, **When** the user clicks a note cell, **Then** that pattern audition stops and the cell is auditioned instead.
 12. **Given** the tracker is open on pattern `P` and `P` appears on at least one channel timeline, **When** the user presses **Slice** in the tracker toolbar, **Then** Desktop plays the multi-channel arrangement slice ([087](../../complete/087-pattern-combination-preview/spec.md)) at the tethered Pattern Grid block (or at the first channel occurrence of `P` when no block was clicked) while highlighting `P`’s sounding step in the tracker. Pressing **Stop slice** stops slice playback without modifying the editor buffer. When `P` is unused on every channel timeline, **Slice** is disabled.
-13. **Given** the tracker is open on pattern `P`, **When** `P` is selected from a Pattern Grid block, the tracker dropdown, CodeLens **Edit**, or the Monaco caret, **Then** the Pattern Grid’s **Tracker** button shows active state, matching Pattern Grid blocks carry a non-dimming active-pattern tether outline even if block selection was cleared, and the tracker header shows compact song context (tethered channel, sequence, 1-based step window, instrument, and any sequence item modifier such as `:oct(-1)`, plus total channel usage count `Used ×N` or `Unused`).
+13. **Given** the tracker is open on pattern `P`, **When** `P` is selected from a Pattern Grid block, the tracker dropdown, CodeLens **Edit**, or the Monaco caret, **Then** matching Pattern Grid blocks carry a non-dimming active-pattern tether outline even if block selection was cleared, and the tracker header shows compact song context (tethered channel, sequence, 1-based step window, instrument, and any sequence item modifier such as `:oct(-1)`, plus total channel usage count `Used ×N` or `Unused`).
 
 ### Edge cases
 
@@ -147,7 +147,7 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 - **FR-001**: System MUST treat the `.bax` editor buffer as the sole durable song source; visual editors MUST NOT maintain a parallel persisted song model.
 - **FR-002**: System MUST project parsed `patternEvents` into a step model for the tracker without changing language semantics.
 - **FR-003**: System MUST write pattern and sequence mutations through undoable Monaco edits that re-parse immediately via the existing Desktop pipeline (bypassing typing/autosave debounces for both `pattern-editor` and `sequence-editor` writes).
-- **FR-004**: System MUST confirm before the first mutating rewrite that expands `*`, parentheses, or quoted lists on a given `pat` or `seq` statement; Cancel MUST leave source unchanged.
+- **FR-004**: Viewing a compact RHS MUST NOT rewrite the file. The first mutating rewrite that expands `*`, parentheses, or quoted lists on a tracker `pat` MUST apply immediately as one undoable Monaco edit (header notice warns; Undo restores). The first mutating rewrite that expands a classic compact `seq` from Pattern Grid arrangement MUST confirm first; Cancel MUST leave source unchanged.
 - **FR-005**: System MUST preserve statement keyword form (`pat` vs shorthand), comments outside the rewritten statement, and sequence item modifiers when rewriting.
 - **FR-006**: System MUST keep composition constructs (`cat`, `alias`, `section`, `form`, `channel auto`) and declaration-modified patterns read-only in the visual surfaces.
 - **FR-007**: System MUST preserve Pattern Grid seek/loop and click-to-navigate when arrangement grips are unused.
@@ -155,10 +155,10 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 - **FR-009**: System MUST NOT invent new directives, effects, note syntax, or chip-specific pattern columns.
 - **FR-010**: Shared projection and serialization logic MUST live in platform-agnostic `app-core` (or engine read-only helpers); Desktop hosts the v1 UI.
 - **FR-011**: The tracker MUST audition the open pattern alone and highlight the sixteenth step that is sounding, including rests and sustains, without modifying the editor buffer. While the tracker is open, song transport (full song, play-from, loop range, or a Pattern Grid section) MUST highlight the same way when playback is inside an occurrence of that pattern.
-- **FR-012**: The tracker MUST audition a clicked cell when **Hear on click** is enabled. The control defaults to on, and the author’s choice MUST be remembered on this machine. A click MUST select the cell and MUST NOT modify the editor buffer. Rests and sustains that do not continue a note MUST stay silent. Song transport MUST keep playing. The instrument is the one active at that step (User Story 6, scenario 9).
+- **FR-012**: The tracker MUST audition a clicked cell when **Hear on click** is enabled. The control defaults to on, and the author’s choice MUST be remembered on this machine. A click MUST select the cell and MUST NOT modify the editor buffer. Rests and sustains that do not continue a note MUST stay silent. Song transport MUST keep playing. The instrument is the one active at that step (User Story 6, scenario 9). When **Hear on click** is enabled, entering a note from the keyboard or note palette MUST audition that pitch on the same instrument resolution.
 - **FR-013**: Effect and instrument edits MUST use the existing language forms. A note MAY carry several effect suffixes. An instrument override is `inst name` from that step on, or `inst(name, N)` for the next N notes. A named effect is an `effect name = ...` statement referenced as `<name>`. The tracker MUST be able to append a new `pat` and MUST open from a CodeLens **Edit** action on a `pat` line. That action appears only where the tracker can open (Desktop with the Pattern Grid feature enabled) and does not depend on the pattern preview CodeLens setting. **New** MUST ask which channel the pattern is for when the song has channels, suggest a free `name_pat` from that channel’s patterns and instrument, and append the name to that channel’s classic `seq` or `pat` list without expanding repeats. For a channel driven by `section` / `form`, **New** MUST ask whether to add the name to an existing section’s role line or to a new section listed in the form. This create path is the only place the tracker writes `section` or `form` text; Pattern Grid arrangement edits on those lanes stay read-only (FR-006). Effect and instrument editing MUST use a modal popup. Effect text MUST NOT resize the cell; a corner mark opens the popup. Whether the tracker is open MUST be remembered for the next Desktop session.
 
-- **FR-014**: Pattern Grid and Pattern Tracker MUST stay visibly tethered while open: double-clicking a Pattern Grid block (or using the selected-block **Edit** button) MUST open the tracker tethered to that block occurrence; the Pattern Grid **Tracker** toggle MUST reflect open state and outline blocks matching the open tracker pattern without dimming unselected blocks; the tracker header MUST display channel/sequence/instrument/usage context (and any sequence item modifier badge on the tethered slot); and the tracker toolbar MUST offer **Slice** playback ([087](../../complete/087-pattern-combination-preview/spec.md)) alongside solo pattern Play/Loop when the pattern is used on a channel timeline.
+- **FR-014**: Pattern Grid and Pattern Tracker MUST stay visibly tethered while open: double-clicking a Pattern Grid block (or using the selected-block **Edit** button) MUST open the tracker tethered to that block occurrence; Pattern Grid blocks matching the open tracker pattern MUST show a non-dimming tether outline without dimming unselected blocks; the tracker header MUST display channel/sequence/instrument/usage context (and any sequence item modifier badge on the tethered slot); and the tracker toolbar MUST offer **Slice** playback ([087](../../complete/087-pattern-combination-preview/spec.md)) alongside solo pattern Play/Loop when the pattern is used on a channel timeline. Toggle the drawer from **View > Pattern Tracker**, the Panels menu, `Ctrl/Cmd+Shift+T`, block **Edit**/double-click (open), or the tracker Close control (close)—not from a Pattern Grid zoom-toolbar button.
 
 ### Non-goals
 
@@ -173,13 +173,13 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 ## Success criteria
 
 - **SC-001**: A flat pattern can be fully note-edited in the tracker with round-trip to text and Undo.
-- **SC-002**: A compact pattern’s first edit either flattens after confirm or leaves source unchanged on cancel.
+- **SC-002**: A compact pattern’s first tracker edit flattens immediately as one undo step; a compact classic `seq` arrangement edit still confirms (Cancel leaves source unchanged).
 - **SC-003**: Classic `seq` reorder/duplicate/delete updates source; shared-seq impact is visible; composition lanes stay read-only.
 - **SC-004**: Seek/loop and click-to-navigate regressions are absent relative to 014/100.
 - **SC-005**: Unit tests cover projection, flatten serialization, and seq/channel rewrite before Desktop UI is considered complete.
 - **SC-006**: User-facing docs state flatten-on-edit and the read-only cases.
 - **SC-007**: Play and Loop audition only the open pattern; the sounding step is highlighted, including rests and sustains; Stop clears the highlight; the editor buffer is unchanged. With the tracker open, song and section playback highlight the open pattern’s cell at the playhead.
-- **SC-008**: With **Hear on click** on, clicking a note, a sustain that continues that note, or a named hit auditions it and leaves the buffer unchanged. Rests stay silent. Turning the control off selects the cell without a sound, and that choice is still off the next time the tracker opens.
+- **SC-008**: With **Hear on click** on, clicking a note, a sustain that continues that note, or a named hit auditions it and leaves the buffer unchanged; keyboard/palette note entry auditions the written pitch the same way. Rests stay silent. Turning the control off selects the cell without a sound (and skips entry audition), and that choice is still off the next time the tracker opens.
 
 ## Assumptions
 
@@ -191,7 +191,7 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 ## Open questions
 
 - Exact chrome for hosting the tracker (dedicated panel vs modal vs split under the Pattern Grid) can be resolved in `plan.md` without changing FR-001–FR-010.
-- Whether flatten confirmation is remembered per statement for the session only, or also across file reload, defaults to **session only** unless product review chooses otherwise.
+- Compact classic `seq` flatten confirmation remains session-remembered per statement; tracker `pat` edits no longer prompt.
 
 ## References
 

@@ -23,7 +23,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   let onSelectBlock: jest.Mock;
   let onOpenInTracker: jest.Mock;
   let onApplySource: jest.Mock;
-  let onToggleTracker: jest.Mock;
   let onPickStart: jest.Mock;
   let onPickLoop: jest.Mock;
 
@@ -46,7 +45,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     onSelectBlock = jest.fn();
     onOpenInTracker = jest.fn();
     onApplySource = jest.fn();
-    onToggleTracker = jest.fn();
     onPickStart = jest.fn();
     onPickLoop = jest.fn();
     await act(async () => {
@@ -55,7 +53,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
         onSelectBlock,
         onOpenInTracker,
         onApplySource,
-        onToggleTracker,
         onPickStart,
         onPickLoop,
       });
@@ -131,13 +128,52 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(onOpenInTracker).toHaveBeenCalledTimes(2);
   });
 
-  it('reflects Tracker open state on the toolbar button and outlines blocks matching the open Tracker pattern', async () => {
+  it('marks Master vs Linked instances of the same pattern on a channel lane', async () => {
+    const melodyBlocks = Array.from(
+      container.querySelectorAll<HTMLElement>('.bb-pgrid__block[data-label="melody"]'),
+    );
+    expect(melodyBlocks).toHaveLength(2);
+    expect(melodyBlocks[0].getAttribute('data-master')).toBe('true');
+    expect(melodyBlocks[0].getAttribute('data-linked-ghost')).toBeNull();
+    expect(melodyBlocks[0].classList.contains('bb-pgrid__block--master')).toBe(true);
+    expect(melodyBlocks[0].querySelector('.bb-pgrid__link-badge--master')?.textContent).toBe('Master');
+    expect(melodyBlocks[1].getAttribute('data-linked-ghost')).toBe('true');
+    expect(melodyBlocks[1].classList.contains('bb-pgrid__block--linked-ghost')).toBe(true);
+    expect(melodyBlocks[1].querySelector('.bb-pgrid__link-badge--linked')?.textContent).toBe('Linked');
+    expect(melodyBlocks[1].title).toContain('Linked copy');
+  });
+
+  it('Clone Unique forks only the selected slot into a new pattern name', async () => {
+    const melodyBlocks = Array.from(
+      container.querySelectorAll<HTMLElement>('.bb-pgrid__block[data-label="melody"]'),
+    );
+    await act(async () => {
+      melodyBlocks[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+
+    const cloneBtn = Array.from(container.querySelectorAll('button')).find(
+      (el) => el.textContent === 'Clone Unique',
+    ) as HTMLButtonElement | undefined;
+    expect(cloneBtn).toBeTruthy();
+    await act(async () => cloneBtn!.click());
+
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    const next = onApplySource.mock.calls[0][0] as string;
+    // `melody` → free name `melody_pat` via suggestClonePatternName.
+    expect(next).toContain('pat melody_pat = C4 D4 E4 F4');
+    expect(next).toContain('seq main = melody melody_pat fill');
+    expect(onSelectBlock).toHaveBeenLastCalledWith(expect.objectContaining({
+      itemIndexInSeq: 1,
+      patName: 'melody_pat',
+    }));
+  });
+
+  it('outlines blocks matching the open Tracker pattern without dimming unselected blocks', async () => {
     await act(async () => {
       grid.setTrackerState({ open: true, patName: 'melody' });
     });
 
-    const toggleBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Toggle Pattern Tracker"]')!;
-    expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('button[aria-label="Toggle Pattern Tracker"]')).toBeNull();
 
     const melodyBlocks = Array.from(
       container.querySelectorAll<HTMLElement>('.bb-pgrid__block[data-label="melody"]'),

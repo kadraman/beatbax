@@ -300,11 +300,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         monacoEditor.revealLineInCenter(line);
         monacoEditor.focus();
       },
-      onToggleTracker: () => {
-        if (!trackerPanel) return;
-        if (trackerVisible) trackerPanel.hide();
-        else trackerPanel.show();
-      },
     });
   }
 
@@ -371,6 +366,18 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     },
     onStopSlice: () => {
       playbackManager.stop();
+    },
+    onPatternCloned: ({ newPatternName, anchor }) => {
+      patternGrid?.setSelectedBlock({
+        channelId: anchor.channelId,
+        patName: newPatternName,
+        seqName: anchor.seqName,
+        startStep: anchor.startStep,
+        endStep: anchor.endStep,
+        channelItemIndex: anchor.channelItemIndex ?? null,
+        repeatIndex: anchor.repeatIndex ?? 0,
+        itemIndexInSeq: anchor.itemIndexInSeq ?? 0,
+      });
     },
     onAuditionCell: (audition) => {
       triggerInstNotePreview(
