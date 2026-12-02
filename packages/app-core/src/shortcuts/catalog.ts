@@ -209,6 +209,16 @@ export const SHORTCUT_CATALOG: readonly ShortcutDefinition[] = [
     requiresFeatureFlag: 'feature.patternGrid',
   },
   {
+    id: 'view.togglePatternTracker',
+    description: 'Toggle Pattern Tracker',
+    category: 'View',
+    profiles: ['desktop-full'],
+    binding: { key: 't', ctrl: true, shift: true },
+    allowInInput: true,
+    requiresCapability: 'patternGrid',
+    requiresFeatureFlag: 'feature.patternGrid',
+  },
+  {
     id: 'view.toggleInstrumentEditor',
     description: 'Toggle Instrument Editor',
     category: 'View',

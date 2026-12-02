@@ -270,6 +270,87 @@ export function listTopLevelDefinitions(source: string): TopLevelDefinition[] {
   return out;
 }
 
+export type StatementSpan =
+  | {
+      kind: 'pat';
+      name: string;
+      hasDeclarationModifier: boolean;
+      shorthand: boolean;
+      loc: SourceLocation;
+    }
+  | {
+      kind: 'seq';
+      name: string;
+      isCat: boolean;
+      loc: SourceLocation;
+    }
+  | {
+      kind: 'channel';
+      channel: number;
+      loc: SourceLocation;
+    }
+  | {
+      kind: 'channel-auto';
+      loc: SourceLocation;
+    };
+
+/**
+ * Read-only list of `pat` (including shorthand `name = …`), `seq`, `channel`,
+ * and `channel auto` statement spans in source order.
+ * `loc` positions refer to the LF-normalized input; returns `[]` on parse failure.
+ */
+export function listStatementSpans(source: string): StatementSpan[] {
+  const normalized = source.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  let program: ProgramNode;
+  try {
+    program = peggyParse(normalized, {}) as ProgramNode;
+  } catch {
+    return [];
+  }
+  const out: StatementSpan[] = [];
+  for (const stmt of program.body) {
+    if (!stmt.loc) continue;
+    switch (stmt.nodeType) {
+      case 'PatStmt': {
+        const rawHead = normalized.slice(stmt.loc.start.offset, stmt.loc.start.offset + 4);
+        const shorthand = !/^pat(?![A-Za-z0-9_-])/.test(rawHead);
+        out.push({
+          kind: 'pat',
+          name: patternBaseName(stmt.name),
+          hasDeclarationModifier: stmt.name.includes(':'),
+          shorthand,
+          loc: stmt.loc,
+        });
+        break;
+      }
+      case 'SeqStmt':
+        out.push({
+          kind: 'seq',
+          name: stmt.name,
+          isCat: Boolean(stmt.catOperands),
+          loc: stmt.loc,
+        });
+        break;
+      case 'ChannelStmt':
+        out.push({
+          kind: 'channel',
+          channel: stmt.channel,
+          loc: stmt.loc,
+        });
+        break;
+      case 'ChannelAutoStmt':
+        out.push({
+          kind: 'channel-auto',
+          loc: stmt.loc,
+        });
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
 const warnProblematicPatternName = (name: string, loc?: SourceLocation | null): void => {
   const isSingleLetterNote = /^[A-Ga-g]$/.test(name);
   const isNoteWithOctave = /^[A-Ga-g][#b]?-?\d+$/.test(name);

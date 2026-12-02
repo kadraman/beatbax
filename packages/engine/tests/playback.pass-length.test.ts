@@ -104,4 +104,54 @@ describe('Player pass length', () => {
     await player.playAST(songWithTrailingRests(true));
     expect(player._completionTimeoutMs).toBe(250);
   });
+
+  test('the pass clock reports step 0, the sixteenth, and the fixed length', async () => {
+    await player.playAST(songWithTrailingRests(true), { lengthSteps: 4 });
+    expect(player.getPlaybackPass()).toEqual({
+      startTime: 0.1,
+      stepSeconds: 0.125,
+      lengthSteps: 4,
+    });
+    expect(player.getAudioCurrentTime()).toBe(0);
+
+    player._fireRepeat(player._currentAST);
+    // Pre-schedule arms the next pass in the future; the sounding pass stays active.
+    player.ctx.currentTime = 0.2;
+    const mid = player.getPlaybackPass();
+    expect(mid.startTime).toBeCloseTo(0.1, 6);
+    expect(mid.lengthSteps).toBe(4);
+    expect(Math.floor((0.2 - mid.startTime) / mid.stepSeconds)).toBe(0);
+
+    // Last step of the sounding pass — still before the pending loop boundary.
+    player.ctx.currentTime = 0.55;
+    const late = player.getPlaybackPass();
+    expect(late.startTime).toBeCloseTo(0.1, 6);
+    expect(Math.floor((0.55 - late.startTime) / late.stepSeconds)).toBe(3);
+
+    player.ctx.currentTime = 0.6;
+    expect(player.getPlaybackPass().startTime).toBeCloseTo(0.6, 6);
+    expect(player.getPlaybackPass().lengthSteps).toBe(4);
+
+    player.stop();
+    expect(player.getPlaybackPass()).toBeNull();
+  });
+
+  test('promotes an elapsed pending pass before a later pre-schedule replaces it', async () => {
+    await player.playAST(songWithTrailingRests(true), { lengthSteps: 4 });
+    expect(player.getPlaybackPass().startTime).toBeCloseTo(0.1, 6);
+
+    // Arm pass @ 0.6 without polling the clock past the boundary.
+    player._fireRepeat(player._currentAST);
+    player.ctx.currentTime = 0.7;
+    // Arm pass @ 1.1; must promote the elapsed 0.6 pass first.
+    player._fireRepeat(player._currentAST);
+
+    const sounding = player.getPlaybackPass();
+    expect(sounding.startTime).toBeCloseTo(0.6, 6);
+    expect(sounding.lengthSteps).toBe(4);
+    expect(Math.floor((0.7 - sounding.startTime) / sounding.stepSeconds)).toBe(0);
+
+    player.ctx.currentTime = 1.1;
+    expect(player.getPlaybackPass().startTime).toBeCloseTo(1.1, 6);
+  });
 });

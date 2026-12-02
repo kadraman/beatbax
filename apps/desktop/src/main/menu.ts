@@ -163,6 +163,7 @@ function buildMacViewMenu(
       toggle('Channel Mixer', 'view:toggle-channel-mixer', accel('view.toggleChannelMixer')),
       toggle('Song Visualizer', 'view:toggle-song-visualizer', accel('view.showSongVisualizer')),
       toggle('Pattern Grid', 'view:toggle-pattern-grid', accel('view.togglePatternGrid')),
+      toggle('Pattern Tracker', 'view:toggle-pattern-tracker', accel('view.togglePatternTracker')),
       { type: 'separator' },
       toggle('AI Assistant', 'view:toggle-ai-assistant', accel('tools.toggleCopilot')),
       { type: 'separator' },

@@ -40,6 +40,8 @@ import {
   settingCodeLensEffects,
 } from '../stores/settings.store.js';
 import { INSTRUMENT_EDITOR_EDIT_SOURCE } from './editor-change-origin.js';
+import { patternStepCount, playingPatternStep } from './pattern-editor-model.js';
+import type { PatternPreviewPlayhead } from '../utils/event-bus.js';
 
 export interface CodeLensCategoryFlags {
   patterns: boolean;
@@ -207,17 +209,17 @@ async function startPatternPreview(
   let player: Player;
   try {
     player = new Player(_sharedCtx ?? undefined);
-    await player.playAST(songModel as any);
+    const steps = patternStepCount(rawAst.patternEvents?.[patternName]);
+    await player.playAST(songModel as any, steps > 0 ? { lengthSteps: steps } : {});
   } catch {
     return null;
   }
 
-  const bpm: number = rawAst.bpm ?? 120;
-  const stepsPerBar: number = rawAst.stepsPerBar ?? rawAst.time ?? 4;
-  const rawTokens: string[] = rawAst.pats?.[patternName] ?? [];
-  const barDurationMs = (60_000 / bpm) * stepsPerBar;
-  const barsNeeded = Math.max(1, Math.ceil(rawTokens.length / stepsPerBar));
-  const durationMs = barDurationMs * barsNeeded + 500; // 0.5 s decay tail
+  const pass = player.getPlaybackPass();
+  const remainSec = pass
+    ? Math.max(0, pass.startTime - player.getAudioCurrentTime()) + pass.lengthSteps * pass.stepSeconds
+    : 1;
+  const durationMs = remainSec * 1000 + 500; // 0.5 s decay tail after the last step
 
   const stopTimer = window.setTimeout(() => {
     try { player.stop(); } catch (_e) { /* ignore */ }
@@ -808,6 +810,7 @@ let _effectSlowPreviewTrigger: ((effectName: string) => void) | null = null;
 let _effectLoopTrigger: ((effectName: string) => void) | null = null;
 let _stopTrigger: (() => void) | null = null;
 let _editInstrumentTrigger: ((instName: string) => void) | null = null;
+let _editPatternTrigger: ((patternName: string) => void) | null = null;
 let _commandsRegistered = false;
 let _codeLensSetupDispose: (() => void) | null = null;
 
@@ -873,6 +876,9 @@ function ensureCommandsRegistered(): void {
   monaco.editor.registerCommand('beatbax.editInstrument', (_acc: any, instName: string) => {
     _editInstrumentTrigger?.(instName);
   });
+  monaco.editor.registerCommand('beatbax.editPattern', (_acc: any, patternName: string) => {
+    _editPatternTrigger?.(patternName);
+  });
   monaco.editor.registerCommand('beatbax.previewEffect', (_acc: any, effectName: string) => {
     _effectPreviewTrigger?.(effectName);
   });
@@ -899,10 +905,16 @@ function ensureCommandsRegistered(): void {
  */
 let lastEditorParseHadAst = false;
 
+export interface CodeLensPreviewOptions {
+  /** Show the `pat` **Edit** lens. Omit on hosts with no Pattern Tracker. */
+  canEditPattern?: () => boolean;
+}
+
 export function setupCodeLensPreview(
   _editor: monaco.editor.IStandaloneCodeEditor,
   eventBus: EventBus,
   getSource: () => string,
+  options: CodeLensPreviewOptions = {},
 ): () => void {
   _codeLensSetupDispose?.();
   _codeLensSetupDispose = null;
@@ -964,9 +976,88 @@ export function setupCodeLensPreview(
     notifyChange();
   }
 
+  // ── Pattern playhead (tracker cells + CodeLens pattern preview) ──────────
+  let playheadEpoch = 0;
+  let playheadPattern: string | null = null;
+  let playheadMode: 'once' | 'loop' = 'once';
+  let playheadLastStep: number | null | undefined;
+  let playheadFrame: { kind: 'raf' | 'timeout'; id: number } | null = null;
+
+  function cancelPlayheadFrame(): void {
+    if (!playheadFrame) return;
+    if (playheadFrame.kind === 'raf') cancelAnimationFrame(playheadFrame.id);
+    else window.clearTimeout(playheadFrame.id);
+    playheadFrame = null;
+  }
+
+  function schedulePlayheadFrame(cb: () => void): void {
+    if (typeof requestAnimationFrame === 'function') {
+      const id = requestAnimationFrame(() => cb());
+      playheadFrame = { kind: 'raf', id };
+      return;
+    }
+    playheadFrame = { kind: 'timeout', id: window.setTimeout(cb, 32) };
+  }
+
+  function emitPatternPlayhead(stepIndex: number | null, active: boolean): void {
+    if (!playheadPattern) return;
+    const payload: PatternPreviewPlayhead = {
+      patternName: playheadPattern,
+      stepIndex: active ? stepIndex : null,
+      active,
+      mode: playheadMode,
+    };
+    eventBus.emit('preview:pattern-step', payload);
+  }
+
+  function stopPatternPlayhead(): void {
+    playheadEpoch += 1;
+    cancelPlayheadFrame();
+    const name = playheadPattern;
+    playheadLastStep = undefined;
+    if (!name) {
+      playheadPattern = null;
+      return;
+    }
+    emitPatternPlayhead(null, false);
+    playheadPattern = null;
+  }
+
+  function startPatternPlayhead(player: Player, patternName: string, mode: 'once' | 'loop'): void {
+    stopPatternPlayhead();
+    const epoch = playheadEpoch;
+    playheadPattern = patternName;
+    playheadMode = mode;
+    playheadLastStep = undefined;
+
+    const publish = (): void => {
+      if (epoch !== playheadEpoch || playheadPattern !== patternName) return;
+      const pass = player.getPlaybackPass();
+      if (!pass) {
+        stopPatternPlayhead();
+        return;
+      }
+      const stepIndex = playingPatternStep(
+        player.getAudioCurrentTime(),
+        pass.startTime,
+        pass.stepSeconds,
+        pass.lengthSteps,
+      );
+      if (stepIndex !== playheadLastStep) {
+        playheadLastStep = stepIndex;
+        emitPatternPlayhead(stepIndex, true);
+      }
+      if (epoch !== playheadEpoch) return;
+      schedulePlayheadFrame(publish);
+    };
+
+    publish();
+  }
+
   // ── Stop any running preview ──────────────────────────────────────────────
   function stopPreview(): void {
     previewGeneration += 1;
+    stopPatternPlayhead();
     if (!previewState) return;
     clearTimeout(previewState.stopTimer);
     previewState.cancelLoop?.();
@@ -1018,6 +1109,7 @@ export function setupCodeLensPreview(
       state,
       `Preview unavailable: no instrument found for pattern '${patternName}'.`,
     );
+    if (state && previewState === state) startPatternPlayhead(state.player, patternName, 'once');
   };
 
   _instNotePreviewTrigger = async (instName: string, note: string, options?: InstNotePreviewOptions) => {
@@ -1137,6 +1229,7 @@ export function setupCodeLensPreview(
       state.cancelLoop = cancel;
       previewState = state;
       notifyChange();
+      startPatternPlayhead(state.player, patternName, 'loop');
     }
 
     await playNext();
@@ -1376,6 +1469,9 @@ export function setupCodeLensPreview(
   _editInstrumentTrigger = (instName: string) => {
     eventBus.emit('instrument-editor:open', { name: instName });
   };
+  _editPatternTrigger = (patternName: string) => {
+    eventBus.emit('pattern-tracker:open', { name: patternName });
+  };
 
   // ── EventBus subscriptions ────────────────────────────────────────────────
   const unsubParseSuccess = eventBus.on('parse:success', (payload) => {
@@ -1541,8 +1637,15 @@ export function setupCodeLensPreview(
         // ── pat definitions ──────────────────────────────────────────────
         const patMatch = line.match(/^\s*pat\s+([A-Za-z0-9_-]+)\s*=/);
         if (patMatch) {
-          if (!categories.patterns) continue;
           const patternName = patMatch[1];
+          if (options.canEditPattern?.()) {
+            lenses.push({
+              range: new monaco.Range(ln, 1, ln, 1),
+              id: `bb-pat-edit-${patternName}`,
+              command: { id: 'beatbax.editPattern', title: 'Edit', arguments: [patternName] },
+            });
+          }
+          if (!categories.patterns) continue;
           const activeKey = previewState?.key;
           const isActive = activeKey === `pat:${patternName}` || activeKey === `loop:${patternName}`;
           if (isActive) {
@@ -1717,6 +1820,7 @@ export function setupCodeLensPreview(
       _effectLoopTrigger = null;
       _stopTrigger = null;
       _editInstrumentTrigger = null;
+      _editPatternTrigger = null;
       _codeLensSetupDispose = null;
     }
   };
@@ -1734,6 +1838,17 @@ export function triggerInstNotePreview(
 }
 
 export function stopInstPreview(): void {
+  _stopTrigger?.();
+}
+
+/** Play one `pat` on the CodeLens preview player. No-op until CodeLens preview is set up. */
+export function previewNamedPattern(patternName: string, mode: 'once' | 'loop' = 'once'): void {
+  if (mode === 'loop') _loopTrigger?.(patternName);
+  else _previewTrigger?.(patternName);
+}
+
+/** Stop the CodeLens / tracker pattern audition. */
+export function stopNamedPatternPreview(): void {
   _stopTrigger?.();
 }
 

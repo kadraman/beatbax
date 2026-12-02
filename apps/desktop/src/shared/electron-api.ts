@@ -65,6 +65,7 @@ export type MenuAction =
   | 'view:toggle-channel-mixer'
   | 'view:toggle-song-visualizer'
   | 'view:toggle-pattern-grid'
+  | 'view:toggle-pattern-tracker'
   | 'view:toggle-instrument-editor'
   | 'view:toggle-ai-assistant'
   | 'view:toggle-wrap-text'

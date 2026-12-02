@@ -17,6 +17,7 @@ module.exports = {
           // Keep in sync with moduleNameMapper so ts-jest typecheck can resolve
           // app-core sources pulled in outside the desktop package root.
           '@beatbax/app-core/*': ['../../packages/app-core/src/*'],
+          '@beatbax/ui-tokens/*': ['../../packages/ui-tokens/src/*'],
           '@beatbax/engine/util/logger': ['tests/__mocks__/logger.ts'],
           '@beatbax/engine/*': ['../../packages/engine/src/*'],
         },
@@ -27,6 +28,7 @@ module.exports = {
   resolver: '<rootDir>/../../scripts/jest-resolver.cjs',
   moduleNameMapper: {
     '^@beatbax/app-core(.*)$': '<rootDir>/../../packages/app-core/src$1',
+    '^@beatbax/ui-tokens(.*)$': '<rootDir>/../../packages/ui-tokens/src$1',
     '^@beatbax/engine/util/logger$': '<rootDir>/tests/__mocks__/logger.ts',
     '^electron$': '<rootDir>/tests/__mocks__/electron.ts',
     '^monaco-editor$': '<rootDir>/tests/__mocks__/monaco-editor.ts',

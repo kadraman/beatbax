@@ -159,3 +159,74 @@ export {
   suggestTransformReplacement,
 } from './code-actions.js';
 export type { QuickFixSuggestion, QuickFixTextEdit } from './code-actions.js';
+export {
+  lineColToOffset,
+  extractStatementText,
+  isCompactPatternRhs,
+  projectPatternModel,
+  serializeFlatPatternRhs,
+  patternStepCount,
+  playingPatternStep,
+  resolveTrackerCellAudition,
+  setStep,
+  setEffect,
+  setEffectsOnNotes,
+  setInstrumentAtStep,
+  instrumentMarkerCoveringStep,
+  appendPattern,
+  insertPatternDefinition,
+  describeTrackerPatternContext,
+} from './pattern-editor-model.js';
+export type {
+  TrackerStepKind,
+  TrackerInstMarker,
+  TrackerStep,
+  TrackerCellAudition,
+  PatternEditorModel,
+  StepInput,
+  PatternEditResult,
+  AppendPatternResult,
+  TrackerBlockAnchor,
+  TrackerPatternContext,
+} from './pattern-editor-model.js';
+export {
+  EFFECT_CATALOG,
+  formatEffectBody,
+  insertNamedEffect,
+  parseEffectBody,
+} from './tracker-effect-catalog.js';
+export type {
+  EffectCatalogEntry,
+  EffectParamField,
+  ParsedEffectBody,
+} from './tracker-effect-catalog.js';
+export {
+  inspectSequenceTarget,
+  moveItem,
+  duplicateItem,
+  deleteItem,
+  clonePatternSlot,
+} from './sequence-editor-writeback.js';
+export type {
+  SequenceEditTarget,
+  SequenceEditItem,
+  SequenceEditorModel,
+  SequenceEditResult,
+  ClonePatternSlotResult,
+} from './sequence-editor-writeback.js';
+export {
+  suggestPatternName,
+  patternNameStem,
+  suggestClonePatternName,
+} from './pattern-naming.js';
+export {
+  listNewPatternChannels,
+  createPatternOnChannel,
+} from './tracker-new-pattern.js';
+export type {
+  NewPatternChannel,
+  NewPatternFormInfo,
+  PatternPlacement,
+  CreatePatternOnChannelResult,
+  PatternCreateNotice,
+} from './tracker-new-pattern.js';

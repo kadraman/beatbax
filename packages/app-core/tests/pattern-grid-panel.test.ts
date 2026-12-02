@@ -2,6 +2,7 @@ jest.mock('../src/utils/local-storage', () => ({
   StorageKey: {
     FEATURE_PATTERN_GRID: 'feature.patternGrid',
     PANEL_VIS_PATTERN_GRID: 'panel.pattern-grid',
+    PANEL_VIS_PATTERN_TRACKER: 'panel.pattern-tracker',
   },
   storage: {
     get: (key: string) => {
@@ -19,7 +20,7 @@ jest.mock('../src/utils/local-storage', () => ({
 
 import { getCapabilities } from '../src/client-profile';
 import { FeatureFlag, setFeatureEnabled } from '../src/utils/feature-flags';
-import { isPatternGridAllowed, shouldShowPatternGrid } from '../src/utils/pattern-grid-panel';
+import { isPatternGridAllowed, shouldShowPatternGrid, shouldShowPatternTracker } from '../src/utils/pattern-grid-panel';
 
 const desktop = getCapabilities('desktop-full');
 const webLite = getCapabilities('web-lite');
@@ -71,5 +72,25 @@ describe('shouldShowPatternGrid', () => {
     expect(shouldShowPatternGrid(webLite)).toBe(false);
     localStorage.setItem('beatbax:panel.pattern-grid', 'true');
     expect(shouldShowPatternGrid(webLite)).toBe(true);
+  });
+});
+
+describe('shouldShowPatternTracker', () => {
+  beforeEach(() => {
+    setFeatureEnabled(FeatureFlag.PATTERN_GRID, true);
+  });
+
+  it('stays closed until the author has opened it', () => {
+    expect(shouldShowPatternTracker(desktop)).toBe(false);
+    localStorage.setItem('beatbax:panel.pattern-tracker', 'true');
+    expect(shouldShowPatternTracker(desktop)).toBe(true);
+    localStorage.setItem('beatbax:panel.pattern-tracker', 'false');
+    expect(shouldShowPatternTracker(desktop)).toBe(false);
+  });
+
+  it('stays closed when the Pattern Grid feature flag is off', () => {
+    localStorage.setItem('beatbax:panel.pattern-tracker', 'true');
+    setFeatureEnabled(FeatureFlag.PATTERN_GRID, false);
+    expect(shouldShowPatternTracker(desktop)).toBe(false);
   });
 });

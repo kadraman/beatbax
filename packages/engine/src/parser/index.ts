@@ -1,8 +1,8 @@
 import { AST } from './ast.js';
 import { parseWithPeggy } from './peggy/index.js';
 
-export { parseWithPeggy, listTopLevelDefinitions } from './peggy/index.js';
-export type { DefinitionKeyword, TopLevelDefinition } from './peggy/index.js';
+export { parseWithPeggy, listTopLevelDefinitions, listStatementSpans } from './peggy/index.js';
+export type { DefinitionKeyword, TopLevelDefinition, StatementSpan } from './peggy/index.js';
 export {
   buildScalePitchClasses,
   buildLockPitchClasses,

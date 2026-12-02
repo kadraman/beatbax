@@ -277,6 +277,22 @@ describe('CodeLens Preview provider', () => {
       expect(lensKinds()).toEqual({ pat: 0, seq: 0, inst: 0, effect: 0 });
     });
 
+    it('adds the pat Edit lens only when the host can open the tracker, independent of preview categories', () => {
+      const editLenses = () => provider.provideCodeLenses(model).lenses
+        .filter((lens: any) => lens.command?.id === 'beatbax.editPattern');
+      expect(editLenses()).toHaveLength(0);
+
+      dispose();
+      dispose = setupCodeLensPreview({} as any, eventBus as any, () => source, {
+        canEditPattern: () => true,
+      });
+      eventBus.emit('parse:success', { ast: {}, valid: true });
+      expect(editLenses().map((lens: any) => lens.command.arguments)).toEqual([['melody']]);
+
+      settingCodeLensPatterns.set(false);
+      expect(editLenses()).toHaveLength(1);
+    });
+
     it('asks Monaco to refresh lenses when a category changes', () => {
       const listener = jest.fn();
       provider.onDidChange(listener);
