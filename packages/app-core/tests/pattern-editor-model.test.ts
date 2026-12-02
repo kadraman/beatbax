@@ -196,6 +196,7 @@ describe('pattern-editor-model', () => {
       'channel 1 => inst lead seq main',
       'seq main = melody',
       'pat melody = C4 D4 . C4:2 _',
+      'pat held = C4 _ _',
       'pat switched = C4 inst bass D4',
       'pat temporary = inst(bass,1) C4 D4',
       'pat drums = kick .',
@@ -207,7 +208,13 @@ describe('pattern-editor-model', () => {
     expect(resolveTrackerCellAudition(melody, 0, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
     expect(resolveTrackerCellAudition(melody, 2, ast)).toBeNull();
     expect(resolveTrackerCellAudition(melody, 4, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
-    expect(resolveTrackerCellAudition(melody, 5, ast)).toBeNull();
+    // Explicit `_` after a duration-generated sustain still holds C4.
+    expect(resolveTrackerCellAudition(melody, 5, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
+
+    const held = projectPatternModel(src, ast, 'held');
+    expect(held.steps.map((s) => s.token)).toEqual(['C4', '_', '_']);
+    expect(resolveTrackerCellAudition(held, 1, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
+    expect(resolveTrackerCellAudition(held, 2, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });
 
     const switched = projectPatternModel(src, ast, 'switched');
     expect(resolveTrackerCellAudition(switched, 0, ast)).toEqual({ mode: 'note', instrument: 'lead', note: 'C4' });

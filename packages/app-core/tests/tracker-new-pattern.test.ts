@@ -30,6 +30,13 @@ describe('tracker-new-pattern', () => {
     expect(suggestPatternName('lead', ['lead_pat', 'lead2_pat'])).toBe('lead3_pat');
   });
 
+  test('size-based fallback keeps searching until the name is free', () => {
+    const existing = ['lead_pat', ...Array.from({ length: 998 }, (_, i) => `lead${i + 2}_pat`), 'lead_1000_pat'];
+    expect(existing).toHaveLength(1000);
+    expect(suggestPatternName('lead', existing)).toBe('lead_1001_pat');
+    expect(existing.includes(suggestPatternName('lead', existing))).toBe(false);
+  });
+
   test('suggests a name from the channel patterns and instrument', () => {
     const ast = parse(SONG);
     const channels = listNewPatternChannels(SONG, ast);

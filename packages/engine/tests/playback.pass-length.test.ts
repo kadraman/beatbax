@@ -115,6 +115,20 @@ describe('Player pass length', () => {
     expect(player.getAudioCurrentTime()).toBe(0);
 
     player._fireRepeat(player._currentAST);
+    // Pre-schedule arms the next pass in the future; the sounding pass stays active.
+    player.ctx.currentTime = 0.2;
+    const mid = player.getPlaybackPass();
+    expect(mid.startTime).toBeCloseTo(0.1, 6);
+    expect(mid.lengthSteps).toBe(4);
+    expect(Math.floor((0.2 - mid.startTime) / mid.stepSeconds)).toBe(0);
+
+    // Last step of the sounding pass — still before the pending loop boundary.
+    player.ctx.currentTime = 0.55;
+    const late = player.getPlaybackPass();
+    expect(late.startTime).toBeCloseTo(0.1, 6);
+    expect(Math.floor((0.55 - late.startTime) / late.stepSeconds)).toBe(3);
+
+    player.ctx.currentTime = 0.6;
     expect(player.getPlaybackPass().startTime).toBeCloseTo(0.6, 6);
     expect(player.getPlaybackPass().lengthSteps).toBe(4);
 

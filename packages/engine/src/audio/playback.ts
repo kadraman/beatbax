@@ -224,6 +224,8 @@ export class Player {
   private _loopEndTime: number = 0; // Absolute AudioContext time when current loop iteration ends
   private _passLengthSteps: number = 0; // Fixed pass length from PlayASTOptions.lengthSteps (0 = last note)
   private _playbackPass: PlaybackPassClock | null = null;
+  /** Next loop pass, armed by pre-schedule before its startTime is reached. */
+  private _pendingPlaybackPass: PlaybackPassClock | null = null;
   // ─── Per-channel analyser state ─────────────────────────────────────────────
   private _enableAnalyser: boolean = false;
   private _analyserFftSize: number = 512;
@@ -1718,6 +1720,11 @@ export class Player {
 
   /** Clock for the pass that is sounding, or null when nothing is playing. */
   getPlaybackPass(): PlaybackPassClock | null {
+    const now = this.ctx.currentTime;
+    if (this._pendingPlaybackPass && now >= this._pendingPlaybackPass.startTime) {
+      this._playbackPass = this._pendingPlaybackPass;
+      this._pendingPlaybackPass = null;
+    }
     return this._playbackPass ? { ...this._playbackPass } : null;
   }
 
@@ -1733,11 +1740,19 @@ export class Player {
       return Array.isArray(events) ? events.length : 0;
     });
     const fromEvents = eventLengths.length > 0 ? Math.max(...eventLengths) : 0;
-    this._playbackPass = {
+    const pass: PlaybackPassClock = {
       startTime,
       stepSeconds: 60 / bpm / 4,
       lengthSteps: this._passLengthSteps > 0 ? this._passLengthSteps : fromEvents,
     };
+    // Pre-schedule arms the next loop before the boundary; keep the sounding
+    // pass until the audio clock reaches the pending startTime.
+    if (this._playbackPass && startTime > this.ctx.currentTime) {
+      this._pendingPlaybackPass = pass;
+      return;
+    }
+    this._playbackPass = pass;
+    this._pendingPlaybackPass = null;
   }
 
   stop() {
@@ -1766,6 +1781,7 @@ export class Player {
     this._currentAST = null;
     this._passLengthSteps = 0;
     this._playbackPass = null;
+    this._pendingPlaybackPass = null;
 
     if (this.scheduler) {
       this.scheduler.clear();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   EFFECT_CATALOG,
@@ -27,6 +27,15 @@ const buttonStyle = {
   cursor: 'pointer',
 } as const;
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
 function DialogFrame({
   title,
   children,
@@ -38,13 +47,73 @@ function DialogFrame({
   footer?: ReactNode;
   onCancel: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+
   useEffect(() => {
+    const previous = document.activeElement;
+    triggerRef.current = previous instanceof HTMLElement ? previous : null;
+
+    const inerted: Array<{ el: HTMLElement; wasInert: boolean }> = [];
+    for (const child of Array.from(document.body.children)) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (child.classList.contains('bb-tracker-dialog-backdrop')) continue;
+      inerted.push({ el: child, wasInert: child.inert });
+      child.inert = true;
+    }
+
+    const focusFirst = (): void => {
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+        .filter((el) => !el.hasAttribute('disabled') && el.tabIndex !== -1);
+      (focusables[0] ?? root).focus();
+    };
+    focusFirst();
+
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancelRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+        .filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        root.focus();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !root.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !root.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      for (const { el, wasInert } of inerted) {
+        el.inert = wasInert;
+      }
+      const trigger = triggerRef.current;
+      if (trigger && document.contains(trigger)) {
+        trigger.focus();
+      }
+    };
+  }, []);
 
   return createPortal(
     <div
@@ -55,10 +124,12 @@ function DialogFrame({
       }}
     >
       <div
+        ref={dialogRef}
         className="bb-tracker-dialog"
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
       >
         <div className="bb-tracker-dialog__header">
           <div className="bb-tracker-dialog__title">{title}</div>

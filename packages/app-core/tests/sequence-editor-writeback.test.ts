@@ -79,6 +79,30 @@ describe('sequence-editor-writeback', () => {
     expect(res.nextSource).toContain('channel 1 => inst lead speed 2 seq b a');
   });
 
+  test('expands spaced channel repeats before exposing editable slots', () => {
+    const cases: Array<{ rhs: string; names: string[] }> = [
+      { rhs: 'lead_seq*3', names: ['lead_seq', 'lead_seq', 'lead_seq'] },
+      { rhs: 'lead_seq * 3', names: ['lead_seq', 'lead_seq', 'lead_seq'] },
+      { rhs: 'lead_seq *3', names: ['lead_seq', 'lead_seq', 'lead_seq'] },
+      { rhs: 'lead_seq* 3', names: ['lead_seq', 'lead_seq', 'lead_seq'] },
+    ];
+    for (const { rhs, names } of cases) {
+      const src = [
+        'pat lead_seq = C4 D4',
+        `channel 1 => seq ${rhs}`,
+      ].join('\n');
+      const ast = parse(src);
+      const model = inspectSequenceTarget(src, ast, { kind: 'channel', channelId: 1 });
+      expect(model.readOnly).toBe(false);
+      expect(model.isCompact).toBe(true);
+      expect(model.items.map((i) => i.name)).toEqual(names);
+
+      const dup = duplicateItem(src, model, 0);
+      expect(dup.ok).toBe(true);
+      expect(dup.nextSource).toContain('channel 1 => seq lead_seq lead_seq lead_seq lead_seq');
+    }
+  });
+
   test('keeps cat(), missing/composition seqs, and channel auto read-only', () => {
     const src = [
       'pat a = C4 D4',

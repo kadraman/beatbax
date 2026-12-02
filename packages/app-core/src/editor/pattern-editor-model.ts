@@ -249,7 +249,9 @@ export function resolveTrackerCellAudition(
       continue;
     }
 
-    if (s.kind === 'sustain' && held && held.spanId === s.spanId) {
+    // Duration-generated sustains share the note's spanId; explicit `_` tokens
+    // get their own span but still hold the preceding note during playback.
+    if (s.kind === 'sustain' && held) {
       if (s.stepIndex === stepIndex) {
         return { mode: 'note', instrument: held.instrument, note: held.note };
       }

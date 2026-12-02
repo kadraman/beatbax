@@ -108,6 +108,25 @@ describe('DesktopTrackerPanel', () => {
     expect(applySource.mock.calls[0][0]).toContain('C4 G4 E4 .');
   });
 
+  it('disables tracker writeback while the current source fails to parse', async () => {
+    await open('pat melody = C4 D4 E4 .\n');
+    await act(async () => {
+      panel.setParseState('pat melody = C4 ???\n', null);
+    });
+    // Last-valid cells may still be visible, but palette writeback must not fire.
+    expect(button('G')).toBeUndefined();
+    await act(async () => cell('02')?.click());
+    expect(applySource).not.toHaveBeenCalled();
+
+    await act(async () => {
+      panel.setParseState('pat melody = C4 D4 E4 .\n', parse('pat melody = C4 D4 E4 .\n'));
+    });
+    await act(async () => cell('02')?.click());
+    await act(async () => button('G')?.click());
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('C4 G4 E4 .');
+  });
+
   it('expands a compact pattern on first edit without a confirm dialog', async () => {
     await open('pat hook = (C4 E4)*2\n');
     expect(container.textContent).toContain('Repeats — first edit writes every step');

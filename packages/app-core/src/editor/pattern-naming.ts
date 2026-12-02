@@ -31,7 +31,11 @@ export function suggestPatternName(stem: string, existing: Iterable<string>): st
     const candidate = `${stem}${n}_pat`;
     if (!taken.has(candidate)) return candidate;
   }
-  return `${stem}_${taken.size}_pat`;
+  // Keep searching past the compact numeric forms; never return a taken name.
+  for (let n = taken.size; ; n++) {
+    const candidate = `${stem}_${n}_pat`;
+    if (!taken.has(candidate)) return candidate;
+  }
 }
 
 /** Suggest a free clone name for an existing pattern (`melody_pat` → `melody2_pat`). */

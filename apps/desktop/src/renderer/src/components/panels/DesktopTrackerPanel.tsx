@@ -249,7 +249,8 @@ function DesktopTrackerPanelView({
 
   useImperativeHandle(panelRef, () => ({
     setParseState(nextSource, nextAst) {
-      if (!nextAst) return;
+      // Always keep the latest source. Clear the editable AST on parse failure so
+      // tracker writeback cannot rewrite from a stale last-valid snapshot.
       setSource(nextSource);
       setAst(nextAst);
     },

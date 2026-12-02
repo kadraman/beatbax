@@ -332,6 +332,11 @@ function DesktopPatternGrid({
     nextSource: string;
     /** When set, retarget selection after Expand confirms a Clone Unique rewrite. */
     retargetBlock?: SelectedPatternBlock;
+    /**
+     * Selection to apply after Expand confirms a move/delete.
+     * `null` clears selection (final block deleted); omit when unchanged.
+     */
+    selectionAfterExpand?: SelectedPatternBlock | null;
   } | null>(null);
   const confirmedSeqFlattenRef = useRef<Set<string>>(new Set());
   const lastSourceRef = useRef<string>('');
@@ -1422,6 +1427,7 @@ function DesktopPatternGrid({
                         confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
                         const next = pendingSeqFlatten.nextSource;
                         const retarget = pendingSeqFlatten.retargetBlock;
+                        const selectionAfter = pendingSeqFlatten.selectionAfterExpand;
                         setPendingSeqFlatten(null);
                         if (retarget) {
                           selectedPatNameRef.current = retarget.patName;
@@ -1429,6 +1435,19 @@ function DesktopPatternGrid({
                           setSelectedSeg(retarget);
                           onNavigate?.(retarget.patName);
                           onSelectBlock?.(retarget);
+                        } else if (selectionAfter !== undefined) {
+                          if (selectionAfter === null) {
+                            selectedPatNameRef.current = null;
+                            setSelectedPatName(null);
+                            setSelectedSeg(null);
+                            onNavigate?.(null);
+                            onSelectBlock?.(null);
+                          } else {
+                            selectedPatNameRef.current = selectionAfter.patName;
+                            setSelectedPatName(selectionAfter.patName);
+                            setSelectedSeg(selectionAfter);
+                            onSelectBlock?.(selectionAfter);
+                          }
                         }
                         onApplySource(next);
                       }}
@@ -1519,29 +1538,35 @@ function DesktopPatternGrid({
                     dup: 'Duplicate this block in the sequence (linked — same pattern)',
                     del: 'Delete this block from the sequence',
                   };
-                  const applyArrangeSelectionUpdate = (itemCount: number) => {
+                  const nextArrangeSelection = (itemCount: number): SelectedPatternBlock | null | undefined => {
                       const idx = selectedSeg.itemIndexInSeq;
                       if (op === 'left' && idx > 0) {
-                        const updated = { ...selectedSeg, itemIndexInSeq: idx - 1 };
-                        setSelectedSeg(updated);
-                        onSelectBlock?.(updated);
-                      } else if (op === 'right' && idx + 1 < itemCount) {
-                        const updated = { ...selectedSeg, itemIndexInSeq: idx + 1 };
-                        setSelectedSeg(updated);
-                        onSelectBlock?.(updated);
-                      } else if (op === 'del') {
-                        if (itemCount <= 1) {
-                          selectedPatNameRef.current = null;
-                          setSelectedPatName(null);
-                          setSelectedSeg(null);
-                          onNavigate?.(null);
-                          onSelectBlock?.(null);
-                        } else if (idx >= itemCount - 1) {
-                          const updated = { ...selectedSeg, itemIndexInSeq: Math.max(0, itemCount - 2) };
-                          setSelectedSeg(updated);
-                          onSelectBlock?.(updated);
+                        return { ...selectedSeg, itemIndexInSeq: idx - 1 };
+                      }
+                      if (op === 'right' && idx + 1 < itemCount) {
+                        return { ...selectedSeg, itemIndexInSeq: idx + 1 };
+                      }
+                      if (op === 'del') {
+                        if (itemCount <= 1) return null;
+                        if (idx >= itemCount - 1) {
+                          return { ...selectedSeg, itemIndexInSeq: Math.max(0, itemCount - 2) };
                         }
                       }
+                      return undefined;
+                    };
+                    const applyArrangeSelectionUpdate = (itemCount: number) => {
+                      const updated = nextArrangeSelection(itemCount);
+                      if (updated === undefined) return;
+                      if (updated === null) {
+                        selectedPatNameRef.current = null;
+                        setSelectedPatName(null);
+                        setSelectedSeg(null);
+                        onNavigate?.(null);
+                        onSelectBlock?.(null);
+                        return;
+                      }
+                      setSelectedSeg(updated);
+                      onSelectBlock?.(updated);
                     };
                     const runArrange = () => {
                       const src = lastSourceRef.current;
@@ -1587,6 +1612,7 @@ function DesktopPatternGrid({
                           statementKey: res.statementKey,
                           label: selectedSeg.seqName ?? `channel ${selectedSeg.channelId}`,
                           nextSource: res.nextSource,
+                          selectionAfterExpand: nextArrangeSelection(model.items.length),
                         });
                         return;
                       }

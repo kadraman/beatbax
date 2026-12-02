@@ -1152,6 +1152,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }),
     eventBus.on('parse:error', ({ message }) => {
       toolbar.setExportEnabled(false);
+      // Keep tracker source current but clear its AST so cell edits cannot
+      // write back from the previous valid snapshot over the broken text.
+      trackerPanel?.setParseState(getSource(), null);
       if (verifyPending) {
         verifyPending = false;
         problemsPanel.addMessage({
@@ -1424,7 +1427,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       const pos = editor.editor.getPosition();
       if (!pos) return;
       const name = findPatNameAtPosition(getSource(), pos.lineNumber, pos.column);
-      if (!name || name === lastCaretPat) return;
+      if (!name) {
+        lastCaretPat = null;
+        return;
+      }
+      // Re-sync when selection changed elsewhere (tracker/grid) even if the caret
+      // returns to the same pattern name we last drove from this handler.
+      if (name === lastCaretPat && trackerPanel?.getSelectedPattern() === name) return;
       lastCaretPat = name;
       trackerPanel?.selectPattern(name);
     };

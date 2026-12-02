@@ -129,15 +129,65 @@ function parseChannelClauses(rhs: string): {
   };
 }
 
+/**
+ * Expand a classic flat seq/pat list, including engine RepeatSuffix spellings
+ * (`name*3`, `name * 3`, `name *3`, `name* 3`) and `:mod` suffixes.
+ */
 function parseFlatTokenList(rhs: string): SequenceEditItem[] {
-  const tokens = rhs.trim().split(/\s+/).filter(Boolean);
+  const text = rhs.trim();
+  if (!text) return [];
   const out: SequenceEditItem[] = [];
-  for (const tok of tokens) {
-    const repeatMatch = tok.match(/^(.+)\*(\d+)$/);
-    const baseAndMods = repeatMatch ? repeatMatch[1] : tok;
-    const rep = repeatMatch ? Math.max(1, parseInt(repeatMatch[2], 10)) : 1;
+  let i = 0;
+  const isSep = (c: string): boolean => c === ' ' || c === '\t' || c === ',' || c === '\n' || c === '\r';
+  while (i < text.length) {
+    while (i < text.length && isSep(text[i]!)) i++;
+    if (i >= text.length || text[i] === '#') break;
+    if (text[i] === '(') {
+      // Grouped RHS stays compact/read-mostly elsewhere; skip balanced group + optional *N.
+      let depth = 0;
+      while (i < text.length) {
+        const ch = text[i]!;
+        if (ch === '(') depth++;
+        else if (ch === ')') {
+          depth--;
+          i++;
+          if (depth === 0) break;
+          continue;
+        }
+        i++;
+      }
+      while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
+      if (i < text.length && text[i] === '*') {
+        i++;
+        while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
+        while (i < text.length && /[0-9]/.test(text[i]!)) i++;
+      }
+      continue;
+    }
+    if (!/[A-Za-z_]/.test(text[i]!)) {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < text.length && /[A-Za-z0-9_-]/.test(text[i]!)) i++;
+    while (i < text.length && text[i] === ':') {
+      i++;
+      while (i < text.length && /[A-Za-z0-9_()-]/.test(text[i]!)) i++;
+    }
+    const baseAndMods = text.slice(start, i);
+    while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
+    let rep = 1;
+    if (i < text.length && text[i] === '*') {
+      i++;
+      while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
+      const numStart = i;
+      while (i < text.length && /[0-9]/.test(text[i]!)) i++;
+      if (i > numStart) {
+        rep = Math.max(1, parseInt(text.slice(numStart, i), 10) || 1);
+      }
+    }
     const parts = baseAndMods.split(':');
-    const name = parts[0];
+    const name = parts[0]!;
     const modifiers = parts.slice(1);
     for (let r = 0; r < rep; r++) {
       out.push({ name, modifiers: [...modifiers] });
