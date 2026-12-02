@@ -1720,17 +1720,21 @@ export class Player {
 
   /** Clock for the pass that is sounding, or null when nothing is playing. */
   getPlaybackPass(): PlaybackPassClock | null {
-    const now = this.ctx.currentTime;
-    if (this._pendingPlaybackPass && now >= this._pendingPlaybackPass.startTime) {
-      this._playbackPass = this._pendingPlaybackPass;
-      this._pendingPlaybackPass = null;
-    }
+    this._promoteElapsedPendingPass();
     return this._playbackPass ? { ...this._playbackPass } : null;
   }
 
   /** Current time on the audio clock this player schedules against. */
   getAudioCurrentTime(): number {
     return this.ctx.currentTime;
+  }
+
+  /** Move a pending pass into `_playbackPass` once its startTime is reached. */
+  private _promoteElapsedPendingPass(): void {
+    if (this._pendingPlaybackPass && this.ctx.currentTime >= this._pendingPlaybackPass.startTime) {
+      this._playbackPass = this._pendingPlaybackPass;
+      this._pendingPlaybackPass = null;
+    }
   }
 
   private _rememberPlaybackPass(ast: AST, startTime: number): void {
@@ -1745,6 +1749,9 @@ export class Player {
       stepSeconds: 60 / bpm / 4,
       lengthSteps: this._passLengthSteps > 0 ? this._passLengthSteps : fromEvents,
     };
+    // Promote any elapsed pending pass first so a later pre-schedule cannot
+    // discard the pass that is already sounding when getPlaybackPass was not polled.
+    this._promoteElapsedPendingPass();
     // Pre-schedule arms the next loop before the boundary; keep the sounding
     // pass until the audio clock reaches the pending startTime.
     if (this._playbackPass && startTime > this.ctx.currentTime) {

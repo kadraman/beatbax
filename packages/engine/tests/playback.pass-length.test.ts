@@ -135,4 +135,23 @@ describe('Player pass length', () => {
     player.stop();
     expect(player.getPlaybackPass()).toBeNull();
   });
+
+  test('promotes an elapsed pending pass before a later pre-schedule replaces it', async () => {
+    await player.playAST(songWithTrailingRests(true), { lengthSteps: 4 });
+    expect(player.getPlaybackPass().startTime).toBeCloseTo(0.1, 6);
+
+    // Arm pass @ 0.6 without polling the clock past the boundary.
+    player._fireRepeat(player._currentAST);
+    player.ctx.currentTime = 0.7;
+    // Arm pass @ 1.1; must promote the elapsed 0.6 pass first.
+    player._fireRepeat(player._currentAST);
+
+    const sounding = player.getPlaybackPass();
+    expect(sounding.startTime).toBeCloseTo(0.6, 6);
+    expect(sounding.lengthSteps).toBe(4);
+    expect(Math.floor((0.7 - sounding.startTime) / sounding.stepSeconds)).toBe(0);
+
+    player.ctx.currentTime = 1.1;
+    expect(player.getPlaybackPass().startTime).toBeCloseTo(1.1, 6);
+  });
 });
