@@ -1,48 +1,73 @@
 ## Contributing to BeatBax
 
-Thanks for your interest in contributing! This short guide explains the preferred workflow and expectations to make reviews smooth.
+Thanks for your interest in contributing. Keep changes small and focused — one feature or bug fix per PR.
 
-- Keep changes small and focused. One feature or bugfix per PR.
-- Add unit tests for parser/expansion behavior when changing parsing or pattern code.
-- Ensure all tests pass locally before opening a PR: `npm test`.
-- For quick iterative testing while developing, prefer `npm run cli:dev` (fast, no-build runner).
+## Local development
 
-Spec-driven development
+```bash
+git clone https://github.com/kadraman/beatbax.git
+cd beatbax
+npm install
+npm run build-all
+npm test
+```
 
-- Engineering behavior is specified under [`specs/`](specs/README.md). Read the [constitution](specs/constitution.md) before changing language, AST, ISM, scheduler, or plugins.
-- Workflow: GitHub Feature or Spec issue → `specs/features/NNN-slug/spec.md` → `plan.md` (Constitution Check) → `tasks.md` → implementation PR.
-- Assign the next `NNN` from [`specs/STATUS.md`](specs/STATUS.md). Link the issue in spec frontmatter before implementation.
-- User-facing composer docs stay in [`docs/`](docs/). Do not add new feature specs under `docs/features/`.
-- Templates: [`specs/_templates/`](specs/_templates/). GitHub issue forms: `.github/ISSUE_TEMPLATE/`.
+Useful commands:
 
-Branching and PRs
+| Command | Purpose |
+| --- | --- |
+| `npm run desktop:dev` | BeatBax Desktop IDE |
+| `npm run web-ui:dev` | Web-lite client at http://localhost:5173 |
+| `npm run cli:dev` | Fast CLI iteration (rebuilds engine, then runs CLI) |
+| `npm run engine:build` | Rebuild `@beatbax/engine` after engine source changes |
+| `npm test` | Full test suite (runs package builds via `pretest`) |
 
-- Create feature branches off `main`: `feat/<short-desc>` or `fix/<short-desc>`.
-- Open a Pull Request against `main` with a clear description, rationale, and testing notes.
-- Include small code examples or file snippets if the change affects the language or exports.
+Package map:
 
-Testing and quality
+| Path | Role |
+| --- | --- |
+| `packages/engine` | Language, parser, playback, export/import |
+| `packages/app-core` | Shared client logic (editor, playback, stores) |
+| `packages/cli` | `@beatbax/cli` |
+| `packages/plugins` | Chip and exporter plugins |
+| `apps/desktop` | Desktop IDE (`desktop-full`) |
+| `apps/web-ui` | Browser try/edit/play (`web-lite`) |
+| `specs/` | Spec-driven engineering source of truth |
+| `docs/` | In-repo technical notes (user docs: [beatbax.com/docs](https://beatbax.com/docs/intro)) |
 
-- Unit tests use Jest and live in `tests/`. Run them with `npm test`.
-- When changing code, add tests that verify expected behavior and edge cases.
-- Keep the public API of modules stable; prefer additive changes.
+After changing `packages/engine/src/`, rebuild with `npm run engine:build`. For web-ui, restart the Vite server (or `npm run web-ui:dev` with a clean cache if deps look stale). For CLI outside `cli:dev`, link the built engine with `node scripts/link-local-engine.cjs`.
 
-Formatting and style
+Maintainer pitfalls and deeper wiring notes live in [DEVNOTES.md](DEVNOTES.md). Site toolchain docs: [Development overview](https://beatbax.com/docs/development/overview).
 
-- Follow existing TypeScript style in the repository. Keep changes consistent.
-- Avoid extraneous reformatting in files unrelated to your change.
+## Spec-driven development
 
-Review
+Engineering behaviour is specified under [`specs/`](specs/README.md). Read the [constitution](specs/constitution.md) before changing language, AST, ISM, scheduler, or plugins.
 
-- A reviewer will request changes or approve; address feedback in the same PR when practical.
+1. Open a GitHub Feature or Spec issue.
+2. Add `specs/features/NNN-slug/spec.md` → `plan.md` → `tasks.md` (next `NNN` from [`specs/STATUS.md`](specs/STATUS.md)).
+3. Implement from `tasks.md` and open a PR that links the spec.
 
-License
+User-facing composer docs stay in [`docs/`](docs/) and on beatbax.com. Do not add new feature specs under `docs/features/`. Templates: [`specs/_templates/`](specs/_templates/).
 
-- By contributing you agree your changes will be included under the project's existing license.
+## Branching and PRs
 
-Releasing
+- Branch from `main`: `feat/<short-desc>` or `fix/<short-desc>`.
+- Open a PR against `main` with rationale and testing notes.
+- Include small examples when the change affects language or exports.
+- Prefer additive public API changes; avoid unrelated reformatting.
 
-- npm packages: see [docs/releasing.md](docs/releasing.md) (`changeset` → `version-packages` → `release`).
-- Desktop installers: tag `desktop-v*` for a stable GitHub Release, or merge desktop-related changes to `main` for the rolling Development pre-release; see [docs/releasing.md](docs/releasing.md).
+## Testing
 
-Thanks — we appreciate your help improving BeatBax!
+- Add unit tests for parser/expansion behaviour when those areas change.
+- Package tests live under `packages/*/tests/` and `apps/*/tests/` (Jest + `ts-jest`).
+- Run `npm test` before opening a PR. For quick CLI loops, prefer `npm run cli:dev`.
+
+## Releasing
+
+- npm packages (`@beatbax/engine`, `@beatbax/cli`, …): add a [changeset](https://github.com/changesets/changesets) on the feature branch when a **published** package changes, then follow [docs/release/releasing.md](docs/release/releasing.md) (`changeset` → `version-packages` → `release`).
+- Private packages (`@beatbax/app-core`, `@beatbax/desktop`, `@beatbax/web-ui`) are ignored by Changesets — no npm changeset required for Desktop-only UI work.
+- Desktop installers: tag `desktop-v*` for a stable GitHub Release, or merge desktop changes to `main` for the rolling Development pre-release — see [docs/release/releasing.md](docs/release/releasing.md).
+
+## License
+
+By contributing you agree your changes are included under the project's existing license.

@@ -79,7 +79,7 @@ Build a complete song step by step in the [Tutorial](https://beatbax.com/docs/tu
 |------|------|
 | Docs | [beatbax.com/docs](https://beatbax.com/docs/intro) |
 | Tutorial | [Tutorial Groove walkthrough](https://beatbax.com/docs/tutorial/overview) |
-| Desktop IDE | [Download](https://beatbax.com/download) |
+| Desktop | [Download](https://beatbax.com/download) |
 | Browser | [app.beatbax.com](https://app.beatbax.com) |
 | CLI | `npm install -g @beatbax/cli` — then `beatbax --help` |
 
@@ -135,7 +135,8 @@ Contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md) · toolchain docs: [Develo
 | Tools (CLI / Desktop / Web) | [Tools](https://beatbax.com/docs/tools/cli) |
 | Roadmap | [ROADMAP.md](ROADMAP.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| Releasing | [docs/releasing.md](docs/releasing.md) |
+| Releasing | [docs/release/releasing.md](docs/release/releasing.md) |
+| Maintainer notes | [DEVNOTES.md](DEVNOTES.md) |
 
 ## Use of AI
 
