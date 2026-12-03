@@ -2909,6 +2909,50 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: #222;
 }
 
+
+/* ─── MIDI Import Wizard ──────────────────────────────────────────────────── */
+.bb-midi-import {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(660px, 92vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--panel-bg);
+  color: var(--text-color);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 55%);
+  font-size: 13px;
+  -webkit-app-region: no-drag;
+}
+.bb-midi-import::backdrop { background: rgb(0 0 0 / 55%); }
+.bb-midi-import form { display: grid; gap: 12px; }
+.bb-midi-import h2 { font-size: 16px; font-weight: 600; }
+.bb-midi-import p { overflow-wrap: anywhere; }
+.bb-midi-import small { color: var(--text-muted); }
+.bb-midi-import fieldset { display: grid; gap: 12px; min-width: 0; }
+.bb-midi-import__config { display: flex; align-items: flex-start; gap: 8px; }
+.bb-midi-import__config > div { flex: 1; min-width: 0; }
+.bb-midi-import__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.bb-midi-import__field { display: grid; justify-items: start; gap: 3px; }
+.bb-midi-import :is(select, input:not([type="checkbox"]), button) {
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  padding: 4px 8px;
+}
+.bb-midi-import :is(select, input:not([type="checkbox"])) { width: 100%; }
+.bb-midi-import :is(button, summary) { cursor: pointer; }
+.bb-midi-import button:disabled { opacity: 0.55; cursor: default; }
+.bb-midi-import .bb-midi-import__primary { background: var(--bb-accent-btn); color: #fff; }
+.bb-midi-import__error { color: var(--error-color); white-space: pre-wrap; }
+.bb-midi-import__tracks { overflow: auto; margin: 8px 0; }
+.bb-midi-import__tracks table { width: 100%; margin-top: 6px; font-size: 12px; }
+.bb-midi-import__tracks :is(th, td) { text-align: left; vertical-align: top; padding: 4px; border-bottom: 1px solid var(--border-color); }
+.bb-midi-import__actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* ─── New Song Wizard ─────────────────────────────────────────────────────── */
 .bb-new-song-wizard-backdrop {
   display: none;
