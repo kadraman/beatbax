@@ -194,6 +194,13 @@ const HELP_SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'midi-import',
+    title: 'Import MIDI',
+    content: [
+      { kind: 'text', text: 'File → Import MIDI… converts a .mid or .midi file into a new unsaved BeatBax song. Choose a chip and arrangement, or let a sibling <filename>.import.json set up the import. Expand Tracks to inspect the MIDI before converting.' },
+    ],
+  },
+  {
     id: 'shortcuts',
     title: 'Keyboard Shortcuts',
     content: [

@@ -65,6 +65,16 @@ describe('desktop native menu', () => {
     expect(recentItems[0].toolTip).toBe('/home/runner/music/silver_orbit.bax');
   });
 
+  it('dispatches Import MIDI immediately after Open Recent', () => {
+    const template = createMenuTemplate([], handlers());
+    const fileMenu = findTopLevelMenu(template, 'File').submenu as MenuItemConstructorOptions[];
+    const recentIndex = fileMenu.findIndex((item) => item.label === 'Open Recent');
+    const item = fileMenu[recentIndex + 1]!;
+    expect(item.label).toBe('Import MIDI…');
+    item.click?.({} as never, undefined, {} as never);
+    expect(onMenuAction).toHaveBeenCalledWith('file:import-midi');
+  });
+
   it('opens recent files via the provided callback', () => {
     const onOpenRecent = jest.fn();
     const template = createMenuTemplate(

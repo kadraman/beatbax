@@ -3,11 +3,15 @@ import { createAppContext, type ParsePipelineHooks, isParseSuccessValid } from '
 import type { BeatBaxEditor } from '@beatbax/app-core/editor';
 import { editorContent, editorDirty, documentSaveState } from '@beatbax/app-core/stores/editor.store';
 import { getEffectiveAutoSaveDelay, settingAutoSave, settingDefaultBpm, settingFileReload } from '@beatbax/app-core/stores/settings.store';
-import type { DesktopDocumentChangedPayload, MenuAction } from '../../shared/electron-api';
+import { midiImportBasename, nextRememberedValues, type MidiDialogEdits, type RememberedMidiValues } from '@beatbax/app-core/import/midi-import-options';
+import type { MidiConvertResult } from '@beatbax/engine/import';
+import type { DesktopDocumentChangedPayload, DesktopFilePayload, DesktopMidiImportPayload, MenuAction } from '../../shared/electron-api';
 import { decideFileReload, editorTextEqualsDisk } from '../../shared/file-reload-policy';
 import { filePathsMatch } from '../../shared/file-watcher-logic';
+import { stripIpcErrorPrefix } from '../../shared/ipc-error';
 import { DesktopWorkspaceShell, mapMenuActionToExport } from './components/DesktopWorkspaceShell';
 import { DesktopTitleBar } from './components/DesktopTitleBar';
+import { MidiImportDialog } from './components/shell/MidiImportDialog';
 import { useStoreValue } from './hooks/useStoreValue';
 import { getInitialContent, getStarterSong } from './lib/bootstrap';
 import { autoSaveDocumentToDisk, isAbsoluteFilePath, saveDocumentToDisk } from './lib/desktop-document-save';
@@ -20,6 +24,11 @@ import type { DesktopWorkspaceHandle } from './lib/desktop-workspace';
 interface OpenDocument {
   path: string | null;
   name: string;
+  suggestedSavePath?: string;
+}
+
+function midiDirectory(midi: DesktopFilePayload): string {
+  return midi.path.slice(0, -midi.name.length);
 }
 
 interface PendingAutoPlay {
@@ -56,6 +65,9 @@ export default function App(): React.JSX.Element {
       : { path: null, name: 'untitled.bax' }
   ));
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [midiImport, setMidiImport] = useState<DesktopMidiImportPayload | null>(null);
+  const [rememberedMidi, setRememberedMidi] = useState<RememberedMidiValues>({});
+  const midiImportActive = useRef(false);
 
   const defaultBpm = useStoreValue(settingDefaultBpm);
   const initialContent = useMemo(() => (
@@ -82,8 +94,8 @@ export default function App(): React.JSX.Element {
   const syncDocumentStatusRef = useRef(syncDocumentStatus);
   syncDocumentStatusRef.current = syncDocumentStatus;
 
-  const runParse = useCallback((content: string) => {
-    workspaceRef.current?.runParse(content);
+  const runParse = useCallback((content: string, showOutputOnSuccess = false) => {
+    workspaceRef.current?.runParse(content, { showOutputOnSuccess });
   }, []);
 
   const applyDiskContent = useCallback((content: string) => {
@@ -180,7 +192,7 @@ export default function App(): React.JSX.Element {
       editor.setAutoSaveDelay(getEffectiveAutoSaveDelay());
       editorContent.set(content);
       editorDirty.set(false);
-      runParse(content);
+      runParse(content, !!documentStateRef.current.suggestedSavePath);
     } else {
       editor.cancelPendingChangeNotification();
       editorDirty.set(false);
@@ -188,13 +200,13 @@ export default function App(): React.JSX.Element {
     tryPendingAutoPlay();
   }, [runParse, tryPendingAutoPlay]);
 
-  const loadDocument = useCallback((name: string, content: string, filePath: string | null) => {
+  const loadDocument = useCallback((name: string, content: string, filePath: string | null, suggestedSavePath?: string) => {
     stopPlayback();
     requestAutoPlayAfterParse(content);
     dismissedDiskContentRef.current = null;
     dismissedUnlinkRef.current = false;
     dismissFileReloadBanner();
-    const nextDoc = { path: filePath, name };
+    const nextDoc = { path: filePath, name, suggestedSavePath };
     setDocumentState(nextDoc);
     persistDocumentSession(filePath, name);
     syncDocumentStatus(nextDoc);
@@ -208,7 +220,7 @@ export default function App(): React.JSX.Element {
       editorRef.current.setAutoSaveDelay(getEffectiveAutoSaveDelay());
       editorContent.set(content);
       editorDirty.set(false);
-      runParse(content);
+      runParse(content, !!suggestedSavePath);
       workspaceRef.current?.refreshEditorViewPrefs();
     } else {
       pendingEditorContentRef.current = content;
@@ -228,6 +240,58 @@ export default function App(): React.JSX.Element {
     const payload = await window.electronAPI.openFile();
     if (payload) decodePayload(payload);
   }, [decodePayload, stopPlayback]);
+
+  const handleOpenMidi = useCallback(async () => {
+    if (midiImportActive.current) return;
+    midiImportActive.current = true;
+    stopPlayback();
+    try {
+      const payload = await window.electronAPI.openMidiFile();
+      if (payload) setMidiImport(payload);
+      else midiImportActive.current = false;
+    } catch (error) {
+      midiImportActive.current = false;
+      const message = stripIpcErrorPrefix(error instanceof Error ? error.message : String(error));
+      const workspace = workspaceRef.current;
+      workspace?.outputPanel.addMessage({
+        type: 'error', source: 'midi-import', timestamp: new Date(), message: `Could not open MIDI file: ${message}`,
+      });
+      workspace?.showOutput();
+    }
+  }, [stopPlayback]);
+
+  const closeMidiImport = useCallback(() => {
+    setMidiImport(null);
+    midiImportActive.current = false;
+  }, []);
+
+  const handleMidiImported = useCallback((result: MidiConvertResult, userSet: MidiDialogEdits) => {
+    if (!midiImport) return;
+    const { midi } = midiImport;
+    const filename = `${midiImportBasename(midi.name)}.bax`;
+    loadDocument(filename, result.source, null, `${midiDirectory(midi)}${filename}`);
+    setRememberedMidi((previous) => nextRememberedValues(previous, userSet));
+    closeMidiImport();
+
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const timestamp = new Date();
+    const s = result.summary;
+    workspace.outputPanel.addMessage({
+      type: 'info', source: 'midi-import', timestamp,
+      message: `${midi.name}: MIDI import: ${s.notesImported} notes, ${s.patternsEmitted} pats, `
+        + `${s.channelsPacked} channels, dropped ${s.notesDropped}, bpm ${s.bpm}, chip ${s.chip}`,
+    });
+    for (const diagnostic of result.diagnostics) {
+      const type = diagnostic.level === 'warn' ? 'warning' : diagnostic.level;
+      const severity = type === 'warning' ? 'Warning' : type === 'error' ? 'Error' : 'Info';
+      workspace.outputPanel.addMessage({
+        type, source: 'midi-import', timestamp,
+        message: `${midi.name}: ${severity}: [${diagnostic.code}] ${diagnostic.message}`,
+      });
+    }
+    workspace.showOutput();
+  }, [closeMidiImport, loadDocument, midiImport]);
 
   const handleSave = useCallback(async (saveAs = false) => {
     const api = window.electronAPI;
@@ -299,6 +363,7 @@ export default function App(): React.JSX.Element {
     switch (action) {
       case 'file:new': handleNew(); break;
       case 'file:open': void handleOpen(); break;
+      case 'file:import-midi': void handleOpenMidi(); break;
       case 'file:save': void handleSave(false); break;
       case 'file:save-as': void handleSave(true); break;
       case 'file:toggle-auto-save':
@@ -329,7 +394,7 @@ export default function App(): React.JSX.Element {
         break;
       }
     }
-  }, [handleNew, handleOpen, handleSave]);
+  }, [handleNew, handleOpen, handleOpenMidi, handleSave]);
 
   handleMenuActionRef.current = handleMenuAction;
   const decodePayloadRef = useRef(decodePayload);
@@ -570,12 +635,22 @@ export default function App(): React.JSX.Element {
         getEditor={getEditor}
         onEditorReady={handleEditorReady}
         onOpen={handleOpen}
+        onImportMidi={handleOpenMidi}
         onOpenRecent={handleOpenRecent}
         onSave={handleSave}
         onLoadDocument={handleLoadDocument}
         onCreateFromWizard={handleCreateFromWizard}
         onWorkspaceReady={handleWorkspaceReady}
       />
+      {midiImport && (
+        <MidiImportDialog
+          payload={midiImport}
+          remembered={rememberedMidi}
+          chooseConfig={() => window.electronAPI.openImportConfig(midiDirectory(midiImport.midi))}
+          onCancel={closeMidiImport}
+          onImport={handleMidiImported}
+        />
+      )}
     </div>
   );
 }

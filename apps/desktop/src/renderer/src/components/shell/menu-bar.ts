@@ -63,6 +63,7 @@ export interface MenuBarOptions {
   onOpen?: () => void;
   /** Open a recent file by absolute path (desktop). */
   onOpenRecent?: (filePath: string) => void;
+  onImportMidi?: () => void;
   /** Clear the recent files list. */
   onClearRecent?: () => void;
   /** Called immediately when an example load is initiated. */
@@ -623,6 +624,10 @@ export class MenuBar {
         lazyChildren: () => this.recentFileItems(),
       },
     ];
+
+    if (this.opts.onImportMidi) {
+      items.push({ type: 'item', label: 'Import MIDI…', action: () => this.opts.onImportMidi?.() });
+    }
 
     if (shouldShowDesktopExitItem()) {
       items.push(
