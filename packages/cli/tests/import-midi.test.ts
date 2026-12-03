@@ -57,6 +57,35 @@ describe('CLI import midi', () => {
   });
 });
 
+describe('CLI MIDI arrangement output', () => {
+  test.each(['gameboy', 'nes'])('writes and verifies a %s form import', (chip) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-midi-'));
+    const config = join(dir, 'config.json');
+    const out = join(dir, 'out.bax');
+    writeFileSync(config, JSON.stringify({ arrangement: 'beginner' }));
+
+    // The fixture only packs noise; the flag must override the ineligible config.
+    const res = run('import', 'midi', FIXTURE, out, '--chip', chip, '--config', config, '--arrangement', 'form');
+    expect(res.status).toBe(0);
+    expect(readFileSync(out, 'utf8')).toMatch(/^channel 4 => inst \S+ role perc form main$/m);
+    const verify = run('verify', out);
+    expect(verify.stderr).toBe('');
+    expect(verify.status).toBe(0);
+  });
+
+  test.each([
+    ['unknown', /seqs\|form\|beginner/],
+    ['beginner', /gameboy.*use arrangement 'form'/],
+  ] as const)('rejects the %s request without writing', (mode, diagnostic) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-midi-'));
+    const out = join(dir, 'out.bax');
+    const res = run('convert', 'midi2bax', FIXTURE, out, '--chip', 'gameboy', '--arrangement', mode);
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(diagnostic);
+    expect(existsSync(out)).toBe(false);
+  });
+});
+
 describe('CLI import midi: feature 089', () => {
   const F14 = join(REPO, 'packages/engine/tests/fixtures/midi/f14-dup-unmapped.mid');
   const F10 = join(REPO, 'packages/engine/tests/fixtures/midi/f10-lanes.mid');

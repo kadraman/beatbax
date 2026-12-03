@@ -2,6 +2,7 @@
  * Deterministic .bax source emitter for MIDI conversion.
  */
 import { emitKitLines, type MelodicKitNeed } from './kit.js';
+import { beginnerRolesFor } from '../../expand/compositionExpand.js';
 import { compressPlaylist } from './reuse.js';
 import type {
   MidiConvertOptions,
@@ -10,8 +11,10 @@ import type {
   ChipRole,
   GmFamily,
 } from './types.js';
-import type { ReuseResult } from './reuse.js';
+import type { ChannelPlan, ReuseResult, SectionSlice } from './reuse.js';
 import type { AnnotationSource, ArrangementAnnotation } from './arrangement.js';
+
+type EmitReuse = Omit<ReuseResult, 'sections'> & Partial<Pick<ReuseResult, 'sections'>>;
 
 function formatPatBody(tokens: string[]): string {
   return tokens.join(' ');
@@ -22,7 +25,7 @@ function familyFromInstName(name: string): GmFamily {
   return (m?.[1] as GmFamily | undefined) ?? 'lead';
 }
 
-function collectMelodicNeeds(reuse: ReuseResult): MelodicKitNeed[] {
+function collectMelodicNeeds(reuse: EmitReuse): MelodicKitNeed[] {
   const needs: MelodicKitNeed[] = [];
   const seen = new Set<string>();
 
@@ -59,11 +62,141 @@ function collectMelodicNeeds(reuse: ReuseResult): MelodicKitNeed[] {
   return needs;
 }
 
-/** Parse `_sNN_seq` suffix; monolithic `*_seq` → section 0. */
-function sectionIndexOfSeqName(name: string): number {
-  const m = /_s(\d+)_seq$/.exec(name);
-  if (m) return Math.max(0, parseInt(m[1]!, 10) - 1);
-  return 0;
+const COMPOSITION_ROLES = {
+  pulse1: 'mel',
+  tone1: 'mel',
+  pulse2: 'harm',
+  tone2: 'harm',
+  wave: 'bass',
+  triangle: 'bass',
+  tone3: 'bass',
+  noise: 'perc',
+  dmc: 'dmc',
+} as const satisfies Record<ChipRole, string> & Record<string, string>;
+
+/** Match physical lanes as well as Spec 008's accepted role arity. */
+export function requireBeginnerProfile(chip: string, channels: readonly { role: string; channelIndex: number }[]): void {
+  const expected = chip === 'gameboy' ? ['pulse1', 'pulse2', 'wave', 'noise']
+    : chip === 'nes' ? ['pulse1', 'pulse2', 'triangle', 'noise']
+    : chip === 'sms' ? ['tone1', 'tone2', 'tone3', 'noise']
+    : [];
+  if (chip === 'nes' && channels.length === 5) expected.push('dmc');
+
+  if (!beginnerRolesFor(chip, channels.length) || channels.length !== expected.length ||
+    !channels.every((channel, i) => channel.channelIndex === i + 1 && channel.role === expected[i])) {
+    throw new Error(`Beginner arrangement is not available for the packed ${chip} channels; use arrangement 'form' instead.`);
+  }
+}
+
+function sectionName(section: SectionSlice): string {
+  return `bars_${section.barStart}_${section.barEnd}`;
+}
+
+function sectionHeader(section: SectionSlice, index: number): string {
+  return `# --- Section ${index + 1}: Bars ${section.barStart}-${section.barEnd} ---`;
+}
+
+function validateCompositionNames(reuse: EmitReuse, sections: SectionSlice[], beginner: boolean): void {
+  const used = new Set(reuse.patterns.map((pattern) => pattern.name));
+  if (beginner) {
+    for (const sequence of reuse.sequences) used.add(sequence.name);
+  }
+
+  const reserve = (name: string) => {
+    if (used.has(name)) throw new Error(`MIDI arrangement name collision: '${name}' is already in use.`);
+    used.add(name);
+  };
+  for (const section of sections) {
+    const name = sectionName(section);
+    reserve(name);
+    for (const { channel } of section.lanes) reserve(`${name}_${COMPOSITION_ROLES[channel.role]}`);
+  }
+}
+
+/** Classic emit keeps its ordering, whitespace, and original reuse input shape. */
+function emitClassicArrangement(
+  lines: string[],
+  options: MidiConvertOptions,
+  reuse: EmitReuse,
+  channels: ChannelPlan[],
+): void {
+  lines.push('# --- sequences ---');
+  const sectionCount = Math.max(1, reuse.sectionCount);
+  const chunkSize = sectionCount === 1
+    ? reuse.barsGenerated
+    : Math.max(1, options.sectionBars > 0 ? options.sectionBars : reuse.barsGenerated);
+  const bySection = new Map<number, SequenceDef[]>();
+  for (const sequence of reuse.sequences) {
+    const suffix = sectionCount > 1 ? /_s(\d+)_seq$/.exec(sequence.name) : null;
+    const index = suffix ? Math.max(0, parseInt(suffix[1]!, 10) - 1) : 0;
+    const entries = bySection.get(index) ?? [];
+    entries.push(sequence);
+    bySection.set(index, entries);
+  }
+  for (let index = 0; index < sectionCount; index++) {
+    if (sectionCount > 1) {
+      const barStart = index * chunkSize + 1;
+      const barEnd = Math.min(reuse.barsGenerated, (index + 1) * chunkSize);
+      lines.push(`# --- Section ${index + 1}: Bars ${barStart}-${barEnd} ---`);
+    }
+    const sequences = (bySection.get(index) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+    for (const sequence of sequences) lines.push(`seq ${sequence.name} = ${compressPlaylist(sequence.playlist).join(' ')}`);
+    lines.push('');
+  }
+  lines.push('# --- channels ---');
+  for (const ch of channels) {
+    lines.push(`channel ${ch.channelIndex} => inst ${ch.defaultInstrument} seq ${ch.sequenceNames.join(' ')}`);
+  }
+}
+
+function emitCompositionArrangement(
+  lines: string[],
+  options: MidiConvertOptions,
+  reuse: EmitReuse,
+  channels: ChannelPlan[],
+): void {
+  const beginner = options.arrangement === 'beginner';
+  if (beginner) requireBeginnerProfile(options.chip, channels);
+  if (channels.length === 0) throw new Error("Cannot emit arrangement 'form' without any packed channels.");
+  const { sections } = reuse;
+  if (!sections) throw new Error('MIDI composition arrangements require section slices from buildPatternsAndSequences.');
+  validateCompositionNames(reuse, sections, beginner);
+
+  if (beginner) {
+    lines.push('# --- sequences ---');
+    for (const section of sections) {
+      const sorted = [...section.lanes].sort((a, b) => a.sequence.name.localeCompare(b.sequence.name));
+      for (const lane of sorted) {
+        lines.push(`seq ${lane.sequence.name} = ${lane.compressedPlaylist.join(' ')}`);
+      }
+    }
+    lines.push('');
+  }
+
+  sections.forEach((section, index) => {
+    const name = sectionName(section);
+    lines.push(sectionHeader(section, index));
+    if (beginner) {
+      lines.push(`section ${name} use ${section.lanes.map(({ sequence }) => sequence.name).join(' ')}`);
+    } else {
+      lines.push(`section ${name} {`);
+      for (const { channel, compressedPlaylist } of section.lanes) {
+        lines.push(`  ${COMPOSITION_ROLES[channel.role]} = ${compressedPlaylist.join(' ')}`);
+      }
+      lines.push('}');
+    }
+    lines.push('');
+  });
+  lines.push(`form main = ${sections.map(sectionName).join(beginner ? ' > ' : ', ')}`, '');
+
+  lines.push('# --- channels ---');
+  if (beginner) {
+    lines.push(`channel auto form main inst=${channels.map((ch) => ch.defaultInstrument).join('|')}`);
+  } else {
+    for (const ch of channels) {
+      lines.push(`channel ${ch.channelIndex} => inst ${ch.defaultInstrument} role ${COMPOSITION_ROLES[ch.role]} form main`);
+    }
+  }
 }
 
 export const ARRANGEMENT_NOTES_BEGIN = '# >>> arrangement notes';
@@ -124,7 +257,7 @@ export function emitBaxSource(args: {
   options: MidiConvertOptions;
   bpm: number;
   title: string;
-  reuse: ReuseResult;
+  reuse: EmitReuse;
   midiBarComments?: boolean;
   annotation?: ArrangementAnnotation;
 }): string {
@@ -158,47 +291,11 @@ export function emitBaxSource(args: {
   }
   lines.push('');
 
-  lines.push('# --- sequences ---');
-  const sectionCount = Math.max(1, reuse.sectionCount);
-  const chunkSize =
-    sectionCount === 1
-      ? reuse.barsGenerated
-      : Math.max(1, options.sectionBars > 0 ? options.sectionBars : reuse.barsGenerated);
-
-  if (sectionCount <= 1) {
-    const seqs = [...reuse.sequences].sort((a, b) => a.name.localeCompare(b.name));
-    for (const s of seqs) {
-      const compressed = compressPlaylist(s.playlist);
-      lines.push(`seq ${s.name} = ${compressed.join(' ')}`);
-    }
-  } else {
-    const bySection = new Map<number, SequenceDef[]>();
-    for (const s of reuse.sequences) {
-      const idx = sectionIndexOfSeqName(s.name);
-      const list = bySection.get(idx) ?? [];
-      list.push(s);
-      bySection.set(idx, list);
-    }
-    for (let si = 0; si < sectionCount; si++) {
-      const barStart = si * chunkSize + 1;
-      const barEnd = Math.min(reuse.barsGenerated, (si + 1) * chunkSize);
-      lines.push(`# --- Section ${si + 1}: Bars ${barStart}-${barEnd} ---`);
-      const seqs = (bySection.get(si) ?? []).sort((a, b) => a.name.localeCompare(b.name));
-      for (const s of seqs) {
-        const compressed = compressPlaylist(s.playlist);
-        lines.push(`seq ${s.name} = ${compressed.join(' ')}`);
-      }
-      lines.push('');
-    }
-  }
-  if (sectionCount <= 1) lines.push('');
-
-  lines.push('# --- channels ---');
   const chans = [...reuse.channelPlans].sort((a, b) => a.channelIndex - b.channelIndex);
-  for (const ch of chans) {
-    lines.push(
-      `channel ${ch.channelIndex} => inst ${ch.defaultInstrument} seq ${ch.sequenceNames.join(' ')}`,
-    );
+  if (options.arrangement === 'form' || options.arrangement === 'beginner') {
+    emitCompositionArrangement(lines, options, reuse, chans);
+  } else {
+    emitClassicArrangement(lines, options, reuse, chans);
   }
   lines.push('');
   lines.push('play');

@@ -2,11 +2,11 @@
 title: "MIDI import section/form and Beginner Mode output"
 id: 104
 slug: "midi-import-section-form"
-status: "specified"
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-11-04"
-updated: "2026-11-04"
+updated: "2026-12-03"
 issue: "https://github.com/kadraman/beatbax/issues/238"
 area: "engine"
 related:
@@ -15,7 +15,7 @@ related:
   - "specs/complete/089-midi-import-arrangement/spec.md"
   - "specs/complete/090-midi-import-naming/spec.md"
   - "specs/features/094-midi-import-sms-spectrum/spec.md"
-  - "specs/features/096-desktop-midi-import/spec.md"
+  - "specs/complete/096-desktop-midi-import/spec.md"
 ---
 
 # Feature Specification: MIDI import section/form and Beginner Mode output
@@ -124,7 +124,7 @@ Equivalence and diagnostics
 - Naming sections after musical form (intro, verse, chorus) or inferring form from `trackMappings` bar ranges.
 - Padding missing lanes so `beginner` succeeds.
 - A new Beginner Mode profile for Spectrum 128 or any chip spec 008 does not already accept.
-- Desktop File → Import MIDI (spec 096). That wizard may pass `arrangement` later; this spec does not add UI.
+- Desktop File → Import MIDI is specified separately in [spec 096](../096-desktop-midi-import/spec.md).
 - Changes to the parser, AST, scheduler, ISM, or chip plugins.
 - Rewriting the 089 arrangement-notes comment block.
 

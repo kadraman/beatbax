@@ -112,6 +112,8 @@ export interface DmcReinforcementConfig {
   snareSample?: string;
 }
 
+export type MidiArrangement = 'seqs' | 'form' | 'beginner';
+
 /** Optional JSON `--config` override (and CLI-merged options). */
 export interface MidiImportConfig {
   chip?: MidiChipId;
@@ -135,9 +137,11 @@ export interface MidiImportConfig {
   maxBars?: number;
   /**
    * Bars per arrangement section for Pattern Grid–compatible emit (default 8).
-   * `0` keeps a single monolithic seq per channel.
+   * `0` keeps a single monolithic section.
    */
   sectionBars?: number;
+  /** Source arrangement syntax. Default `seqs`. */
+  arrangement?: MidiArrangement;
   /** `lanes` packs mappings that share a target in config order (gap fill). Default `streams`. */
   packing?: PackingMode;
   /** `drop` excludes notes that match no mapping. Default `auto`. */
@@ -167,9 +171,11 @@ export interface MidiConvertOptions {
   drumFlamTicks: number;
   maxBars?: number;
   /**
-   * Bars per arrangement section (default 8). `0` = monolithic one-seq-per-channel.
+   * Bars per arrangement section (default 8). `0` = one monolithic section.
    */
   sectionBars: number;
+  /** Source arrangement syntax. Default `seqs`. */
+  arrangement?: MidiArrangement;
   strict: boolean;
   trackMappings?: TrackMapping[];
   dmcReinforcement: DmcReinforcementConfig;
@@ -196,7 +202,7 @@ export interface MidiConvertOptions {
 
 /** `MidiConvertOptions` with the optional arrangement fields filled with their defaults. */
 export type ResolvedMidiConvertOptions = MidiConvertOptions &
-  Required<Pick<MidiConvertOptions, 'packing' | 'unmappedTracks' | 'tempo' | 'nudge' | 'annotate'>>;
+  Required<Pick<MidiConvertOptions, 'arrangement' | 'packing' | 'unmappedTracks' | 'tempo' | 'nudge' | 'annotate'>>;
 
 export interface MidiRawNote {
   /** Absolute start in MIDI PPQ ticks. */

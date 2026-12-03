@@ -21,6 +21,7 @@ export interface MidiImportCliOptions {
   maxBars?: string;
   maxOverlapTicks?: string;
   sectionBars?: string;
+  arrangement?: string;
   dryRun?: boolean;
   strict?: boolean;
   title?: string;
@@ -169,6 +170,7 @@ export function runMidiImport(
       maxBars,
       maxOverlapTicks,
       sectionBars,
+      arrangement: options.arrangement,
       strict: options.strict === true,
       title: options.title,
       annotate: options.annotate === true ? true : undefined,
@@ -219,8 +221,9 @@ export function midiImportOptionDefs(): { flags: string; description: string; de
     { flags: '--max-overlap-ticks <N>', description: 'Allow up to N ticks of overlap when multiplexing' },
     {
       flags: '--section-bars <N>',
-      description: 'Bars per Pattern Grid section (default 8; 0 = monolithic one seq per channel)',
+      description: 'Bars per Pattern Grid section (default 8; 0 = one monolithic section)',
     },
+    { flags: '--arrangement <mode>', description: 'Output arrangement: seqs | form | beginner (default: seqs)' },
     { flags: '--dry-run', description: 'Print conversion summary only; do not write .bax' },
     { flags: '--strict', description: 'Fail on strict quantize / conversion errors' },
     { flags: '--title <name>', description: 'Override song name metadata' },
