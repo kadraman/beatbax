@@ -9,16 +9,30 @@ BeatBax Desktop includes a **Pattern Tracker** drawer (toggled from **View > Pat
   - When a `seq` is shared by multiple channels, the Pattern Grid displays which channels are affected.
   - When the tracker is tethered to a block whose pattern is used more than once (`Used ×N`), the first step edit asks **Make unique for this block** vs **Edit all ×N**. **Make unique** runs Clone Unique and applies your edit only to the new pattern. Choosing **Edit all** is remembered for that pattern for the rest of the Desktop session; **Clone Unique** remains available beside `Used ×N`.
 
+## Assemble patterns and sections
+
+- **Swap ▾** replaces the selected pattern reference with another defined pattern. It keeps modifiers on that slot, such as `:oct(-1)`.
+- **+ Insert** places an existing pattern after the selected block without creating a new definition. To append instead, clear the block selection and click a channel’s colored dot to choose the lane. If that lane contains several sequences or sections, this targets the last one; select a block or Form header to target an earlier one.
+- Expand **Pattern Bank** to see every authored `pat`, its placement count, and any **Unused** patterns. Click a pattern name to open it in the tracker without changing the placement target. Use that pattern’s **+ Insert** button to place it on the active lane or section role.
+- On the **Form** lane, select a section header to move it earlier or later, **Dup** the linked reference, **Del** the reference, or **Clone** it. Clone copies the section’s role assignments to a new section and switches the selected slot to it; the referenced `pat` definitions are still shared. Delete refuses to remove the last section in a form.
+- On a section-backed channel, the block bar changes the section’s role line. **Swap**, **Clone Unique**, **+ Insert**, move, and delete work there; other form references to that section also use the resulting role line. Inserting into a one-line Beginner `section … use …` may expand it to a block. The bar warns when role step counts differ. The last pattern in a role cannot be deleted.
+
+## See all channels in the tracker
+
+Open a block in the tracker or focus a section, then choose **All Channels**. The stacked rows share one 16th-note ruler across that window. Channel colors, Mute and Solo, and the playhead show the song context. An **End** marker shows where a shorter channel runs out. Click an editable cell to select its pattern and local step; the editing controls below the matrix work on that pattern without moving the slice.
+
+Dashed cells mark repeat passes. Click one to choose **Edit primary step** (changes the shared pattern) or **Clone / Unroll** (forks the selected slot, with an **Expand** confirmation when needed). If the channel repeats an entire named sequence, split that repeat in Monaco before forking an individual pass. Transform badges show what the arrangement applies: pitch offsets still display and edit the raw notes, while time-reordered steps such as `:rev` and `:rot` cannot be edited from this view. **1 Lane** restores the single-pattern view. Opening an unused pattern also returns you to **1 Lane** because it has no timeline placement.
+
 ## Flatten-on-Edit
 
 Viewing a compact pattern or sequence (using `*` repeats, `(...)` grouping, or quoted token lists) never rewrites your `.bax` source.
 
 On the **first mutating edit** to a compact **`pat`** in the Pattern Tracker, BeatBax expands that pattern into one step per box immediately (the header chip warns beforehand). Repeats and groups are written out, comments inside that pattern are removed, and the rewrite is one Monaco undo step—**Undo** restores the compact form.
 
-On the **first mutating arrangement edit** to a compact classic **`seq`** in the Pattern Grid, BeatBax still asks before expanding. Confirming rewrites an explicit token list; Cancel leaves source unchanged. That confirmation is remembered per statement for the current Desktop session.
+On the **first mutating arrangement edit** that would flatten a compact sequence or section role, BeatBax asks before expanding. Confirming writes the explicit item list; Cancel leaves source unchanged. The confirmation is remembered per statement while editing the song.
 
 ## Read-Only Cases
 
 Some constructs cannot be safely rewritten from a flat visual grid and remain **read-only** in the Tracker and Arrangement Grips (edit them directly in Monaco):
 - Patterns with declaration modifiers (`pat bass:oct(-1) = ...`)
-- Composition forms (`cat(...)`, `alias`, `section`, `form`, and `channel auto`). When an arrangement grip is used on such a lane, the Pattern Grid explains why and offers **Go to text** to reveal the statement in the editor.
+- Arrangements driven by `cat(...)`, `alias`, or a block that cannot be mapped to one authored section role. Select the block and use **Go to text** to reveal the relevant statement in Monaco.

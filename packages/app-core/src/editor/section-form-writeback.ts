@@ -1,0 +1,644 @@
+/**
+ * Platform-agnostic writeback for authored `form` section lists and `section`
+ * role item lines (spec 113). Uses AST `loc` spans (listStatementSpans does not
+ * cover section/form). Shares Beginner `use` → block conversion with
+ * tracker-new-pattern placement.
+ */
+
+import type { AST, SequenceItem } from '@beatbax/engine';
+import { listStatementSpans } from '@beatbax/engine/parser';
+import { insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
+import { suggestClonePatternName } from './pattern-naming.js';
+
+/** Minimal source span used by section/form AST nodes. */
+export interface SourceSpan {
+  start: { line: number; column: number; offset?: number };
+  end: { line: number; column: number; offset?: number };
+}
+
+export interface FormEditItem {
+  name: string;
+}
+
+export interface FormEditorModel {
+  formName: string;
+  readOnly: boolean;
+  readOnlyReason?: string;
+  statementKey: string;
+  loc: SourceSpan | null;
+  /** Authored separator style between section names (`", "` or `" > "` etc.). */
+  separator: string;
+  items: FormEditItem[];
+}
+
+export interface FormEditResult {
+  ok: boolean;
+  reason?: string;
+  model: FormEditorModel;
+  nextSource: string;
+  statementKey: string;
+}
+
+export interface SectionRoleEditItem {
+  name: string;
+  modifiers: string[];
+}
+
+export interface SectionRoleEditorModel {
+  sectionName: string;
+  role: string;
+  readOnly: boolean;
+  readOnlyReason?: string;
+  statementKey: string;
+  /** Whole `section` statement location. */
+  loc: SourceSpan | null;
+  roleLoc?: SourceSpan;
+  /** True when the authored form is `section name use …`. */
+  isBeginnerUse: boolean;
+  items: SectionRoleEditItem[];
+  /** All roles in declaration order (needed when converting `use` → block). */
+  allRoles: Array<{ role: string; items: SectionRoleEditItem[] }>;
+}
+
+export interface SectionRoleEditResult {
+  ok: boolean;
+  reason?: string;
+  model: SectionRoleEditorModel;
+  nextSource: string;
+  statementKey: string;
+  newPatternName?: string;
+}
+
+function rangeOf(source: string, loc: SourceSpan): { start: number; end: number } {
+  return {
+    start: lineColToOffset(source, loc.start.line, loc.start.column),
+    end: lineColToOffset(source, loc.end.line, loc.end.column),
+  };
+}
+
+function lineStartOf(source: string, offset: number): number {
+  if (offset <= 0) return 0;
+  return source.lastIndexOf('\n', offset - 1) + 1;
+}
+
+function extractByLoc(source: string, loc: SourceSpan): string {
+  const { start, end } = rangeOf(source, loc);
+  return source.slice(start, end);
+}
+
+function serializeSeqModifier(mod: NonNullable<SequenceItem['transforms']>[number]): string {
+  if (mod.raw) return mod.raw;
+  if (mod.value !== undefined && mod.value !== null && String(mod.value).length > 0) {
+    return `${mod.kind}(${mod.value})`;
+  }
+  return mod.kind;
+}
+
+function expandRoleItems(rawItems: SequenceItem[] | undefined): SectionRoleEditItem[] {
+  const out: SectionRoleEditItem[] = [];
+  for (const item of rawItems ?? []) {
+    const mods = (item.transforms ?? []).map(serializeSeqModifier);
+    const rep = Math.max(1, Math.floor(item.repeat ?? 1));
+    for (let r = 0; r < rep; r++) {
+      out.push({ name: item.name, modifiers: [...mods] });
+    }
+  }
+  return out;
+}
+
+function formatRoleItem(item: SectionRoleEditItem): string {
+  return item.modifiers.length > 0
+    ? `${item.name}:${item.modifiers.join(':')}`
+    : item.name;
+}
+
+/** Split `a > b, c` into names and the separators between them. */
+function parseFormList(listText: string): { names: string[]; seps: string[] } {
+  const names: string[] = [];
+  const seps: string[] = [];
+  const re = /([A-Za-z_][A-Za-z0-9_-]*)|([ \t]*[,>][ \t]*)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(listText)) !== null) {
+    if (match[1]) names.push(match[1]);
+    else if (match[2]) seps.push(match[2]);
+  }
+  return { names, seps };
+}
+
+function emptyFormModel(formName: string, reason: string, loc: SourceSpan | null = null): FormEditorModel {
+  return {
+    formName,
+    readOnly: true,
+    readOnlyReason: reason,
+    statementKey: `form:${formName}`,
+    loc,
+    separator: ', ',
+    items: [],
+  };
+}
+
+function failForm(
+  source: string,
+  model: FormEditorModel,
+  reason: string,
+): FormEditResult {
+  return {
+    ok: false,
+    reason,
+    model,
+    nextSource: source,
+    statementKey: model.statementKey,
+  };
+}
+
+function rebuildFormList(names: string[], seps: string[], fallbackSep: string): string {
+  if (names.length === 0) return '';
+  let out = names[0]!;
+  for (let i = 1; i < names.length; i++) {
+    out += (seps[i - 1] ?? fallbackSep) + names[i];
+  }
+  return out;
+}
+
+function rewriteFormList(
+  source: string,
+  model: FormEditorModel,
+  nextNames: string[],
+  nextSeps?: string[],
+): FormEditResult {
+  if (!model.loc) {
+    return failForm(source, model, model.readOnlyReason ?? 'Form location unavailable.');
+  }
+  const { start, end } = rangeOf(source, model.loc);
+  const text = source.slice(start, end);
+  const head = /^form\s+[A-Za-z_][A-Za-z0-9_-]*\s*=\s*/.exec(text);
+  if (!head) {
+    return failForm(source, model, `Form ${model.formName} could not be read.`);
+  }
+  const afterHead = text.slice(head[0].length);
+  const lineEnd = afterHead.search(/\n|#|\/\//);
+  const listText = (lineEnd >= 0 ? afterHead.slice(0, lineEnd) : afterHead).replace(/\s+$/, '');
+  const trailing = lineEnd >= 0 ? afterHead.slice(lineEnd) : '';
+  const { seps } = parseFormList(listText);
+  const rebuilt = rebuildFormList(nextNames, nextSeps ?? seps, model.separator);
+  const replacement = text.slice(0, head[0].length) + rebuilt + trailing;
+  return {
+    ok: true,
+    model: {
+      ...model,
+      items: nextNames.map((name) => ({ name })),
+    },
+    nextSource: source.slice(0, start) + replacement + source.slice(end),
+    statementKey: model.statementKey,
+  };
+}
+
+export function inspectFormTarget(source: string, ast: AST, formName: string): FormEditorModel {
+  const statementKey = `form:${formName}`;
+  const form = ast.forms?.[formName];
+  if (!form?.loc) {
+    return emptyFormModel(formName, `Form '${formName}' is missing or has no source location.`);
+  }
+  const stmtText = extractByLoc(source, form.loc);
+  const eqIdx = stmtText.indexOf('=');
+  if (eqIdx < 0) {
+    return emptyFormModel(formName, `Form '${formName}' has no section list.`, form.loc);
+  }
+  const afterEq = stmtText.slice(eqIdx + 1);
+  const lineEnd = afterEq.search(/\n|#|\/\//);
+  const listText = (lineEnd >= 0 ? afterEq.slice(0, lineEnd) : afterEq).replace(/\s+$/, '');
+  const { names, seps } = parseFormList(listText);
+  const separator = seps[0] ?? (listText.includes('>') ? ' > ' : ', ');
+  const fromAst = form.sectionNames ?? [];
+  const items = (names.length > 0 ? names : fromAst).map((name) => ({ name }));
+  return {
+    formName,
+    readOnly: false,
+    statementKey,
+    loc: form.loc,
+    separator,
+    items,
+  };
+}
+
+export function moveFormSection(
+  source: string,
+  model: FormEditorModel,
+  fromIndex: number,
+  toIndex: number,
+): FormEditResult {
+  if (model.readOnly) return failForm(source, model, model.readOnlyReason ?? 'Form is read-only.');
+  if (
+    fromIndex < 0 || fromIndex >= model.items.length
+    || toIndex < 0 || toIndex >= model.items.length
+    || fromIndex === toIndex
+  ) {
+    return failForm(source, model, 'Move indices out of range or unchanged.');
+  }
+  const names = model.items.map((it) => it.name);
+  const [moved] = names.splice(fromIndex, 1);
+  names.splice(toIndex, 0, moved!);
+  return rewriteFormList(source, model, names);
+}
+
+export function duplicateFormSection(
+  source: string,
+  model: FormEditorModel,
+  index: number,
+): FormEditResult {
+  if (model.readOnly) return failForm(source, model, model.readOnlyReason ?? 'Form is read-only.');
+  if (index < 0 || index >= model.items.length) {
+    return failForm(source, model, `Index ${index} out of range.`);
+  }
+  const names = model.items.map((it) => it.name);
+  names.splice(index + 1, 0, names[index]!);
+  return rewriteFormList(source, model, names);
+}
+
+export function deleteFormSection(
+  source: string,
+  model: FormEditorModel,
+  index: number,
+): FormEditResult {
+  if (model.readOnly) return failForm(source, model, model.readOnlyReason ?? 'Form is read-only.');
+  if (index < 0 || index >= model.items.length) {
+    return failForm(source, model, `Index ${index} out of range.`);
+  }
+  if (model.items.length <= 1) {
+    return failForm(source, model, 'Cannot delete the last section in a form.');
+  }
+  const names = model.items.map((it) => it.name);
+  names.splice(index, 1);
+  return rewriteFormList(source, model, names);
+}
+
+function existingPatNames(source: string): string[] {
+  const names: string[] = [];
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'pat') names.push(span.name);
+  }
+  return names;
+}
+
+function existingSectionNames(ast: AST): string[] {
+  return Object.keys(ast.sections ?? {});
+}
+
+function suggestSectionCloneName(base: string, existing: string[]): string {
+  const taken = new Set(existing);
+  if (!taken.has(`${base}_copy`)) return `${base}_copy`;
+  for (let n = 2; n < 1000; n++) {
+    const candidate = `${base}_copy${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}_copy_${existing.length + 1}`;
+}
+
+/**
+ * Copy an authored `section` block (or convert `use` to a block), insert the copy
+ * above the form, and reference it after the selected form slot (spec 113 Clone Section).
+ */
+export function cloneSectionInForm(
+  source: string,
+  ast: AST,
+  formModel: FormEditorModel,
+  index: number,
+  options?: { newSectionName?: string; replaceSlot?: boolean },
+): FormEditResult {
+  if (formModel.readOnly) {
+    return failForm(source, formModel, formModel.readOnlyReason ?? 'Form is read-only.');
+  }
+  if (index < 0 || index >= formModel.items.length) {
+    return failForm(source, formModel, `Index ${index} out of range.`);
+  }
+  if (!formModel.loc) {
+    return failForm(source, formModel, 'Form location unavailable.');
+  }
+
+  const sourceSection = formModel.items[index]!.name;
+  const sectionAst = ast.sections?.[sourceSection];
+  if (!sectionAst?.loc) {
+    return failForm(source, formModel, `Section '${sourceSection}' is missing or has no location.`);
+  }
+
+  const existing = existingSectionNames(ast);
+  const roles = (sectionAst.roles ?? []).map((entry) => entry.role);
+  const requested = options?.newSectionName?.trim();
+  const newName = requested && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(requested)
+    ? requested
+    : suggestSectionCloneName(sourceSection, existing);
+  if (existing.includes(newName)) {
+    return failForm(source, formModel, `Section '${newName}' already exists.`);
+  }
+  const clash = roles.find((role) => {
+    const generated = `${newName}_${role}`;
+    return generated in (ast.seqs ?? {}) || generated in (ast.sequenceItems ?? {});
+  });
+  if (clash) {
+    return failForm(source, formModel, `'${newName}_${clash}' is already a sequence name.`);
+  }
+
+  const body = extractByLoc(source, sectionAst.loc);
+  let clonedBlock: string;
+  if (/^section\s+[A-Za-z_][A-Za-z0-9_-]*\s+use\b/.test(body)) {
+    const hash = body.search(/#|\/\//);
+    const code = hash >= 0 ? body.slice(0, hash) : body;
+    const comment = hash >= 0 ? body.slice(hash).trim() : '';
+    const names = code.replace(/^section\s+\S+\s+use\s+/, '').trim().split(/\s+/).filter(Boolean);
+    if (names.length !== roles.length) {
+      return failForm(source, formModel, `Section '${sourceSection}' could not be cloned as a block.`);
+    }
+    const lines = roles.map((role, i) => `  ${role} = ${names[i]}`);
+    clonedBlock = `section ${newName} {\n${lines.join('\n')}\n}${comment ? ` ${comment}` : ''}`;
+  } else {
+    clonedBlock = body.replace(
+      /^section\s+[A-Za-z_][A-Za-z0-9_-]*/,
+      `section ${newName}`,
+    );
+  }
+
+  const formRange = rangeOf(source, formModel.loc);
+  const insertAt = lineStartOf(source, formRange.start);
+  const names = formModel.items.map((it) => it.name);
+  if (options?.replaceSlot) names[index] = newName;
+  else names.splice(index + 1, 0, newName);
+  const result = rewriteFormList(source, formModel, names);
+  if (!result.ok) return result;
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  return {
+    ...result,
+    nextSource: result.nextSource.slice(0, insertAt)
+      + `${clonedBlock.replace(/\r?\n/g, eol)}${eol}${eol}` + result.nextSource.slice(insertAt),
+  };
+}
+
+function emptyRoleModel(
+  sectionName: string,
+  role: string,
+  reason: string,
+  loc: SourceSpan | null = null,
+): SectionRoleEditorModel {
+  return {
+    sectionName,
+    role,
+    readOnly: true,
+    readOnlyReason: reason,
+    statementKey: `section:${sectionName}:${role}`,
+    loc,
+    isBeginnerUse: false,
+    items: [],
+    allRoles: [],
+  };
+}
+
+function failRole(
+  source: string,
+  model: SectionRoleEditorModel,
+  reason: string,
+): SectionRoleEditResult {
+  return {
+    ok: false,
+    reason,
+    model,
+    nextSource: source,
+    statementKey: model.statementKey,
+  };
+}
+
+export function inspectSectionRoleTarget(
+  source: string,
+  ast: AST,
+  sectionName: string,
+  role: string,
+): SectionRoleEditorModel {
+  const statementKey = `section:${sectionName}:${role}`;
+  const section = ast.sections?.[sectionName];
+  if (!section?.loc) {
+    return emptyRoleModel(sectionName, role, `Section '${sectionName}' is missing or has no location.`);
+  }
+  const text = extractByLoc(source, section.loc);
+  const isBeginnerUse = /^section\s+[A-Za-z_][A-Za-z0-9_-]*\s+use\b/.test(text);
+  const roleLoc = section.roles.find((entry) => entry.role === role)?.loc;
+  const allRoles = (section.roles ?? []).map((entry) => ({
+    role: entry.role,
+    items: expandRoleItems(entry.items),
+  }));
+  const roleEntry = allRoles.find((entry) => entry.role === role);
+  if (!roleEntry) {
+    return emptyRoleModel(sectionName, role, `Section '${sectionName}' has no '${role}' role.`, section.loc);
+  }
+  return {
+    sectionName,
+    role,
+    readOnly: false,
+    statementKey,
+    loc: section.loc,
+    roleLoc,
+    isBeginnerUse,
+    items: roleEntry.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })),
+    allRoles,
+  };
+}
+
+function rewriteSectionRoles(
+  source: string,
+  model: SectionRoleEditorModel,
+  nextRoles: Array<{ role: string; items: SectionRoleEditItem[] }>,
+): SectionRoleEditResult {
+  if (!model.loc) {
+    return failRole(source, model, model.readOnlyReason ?? 'Section location unavailable.');
+  }
+  const nextItems = nextRoles.find((entry) => entry.role === model.role)?.items
+    ?? model.items;
+  const keepUse = model.isBeginnerUse && nextRoles.every(({ items }) =>
+    items.length === 1 && items[0]!.modifiers.length === 0);
+  const loc = model.isBeginnerUse ? model.loc : model.roleLoc;
+  if (!loc) return failRole(source, model, 'Section role location unavailable.');
+  const { start, end } = rangeOf(source, loc);
+  const original = source.slice(start, end);
+  let replacement: string;
+  if (keepUse) {
+    const header = /^section\s+\S+\s+use\s+/.exec(original)?.[0];
+    if (!header) return failRole(source, model, 'Beginner section header unavailable.');
+    replacement = header + nextRoles.map(({ items }) => items[0]!.name).join(' ');
+  } else if (model.isBeginnerUse) {
+    const eol = source.includes('\r\n') ? '\r\n' : '\n';
+    const lines = nextRoles.map(({ role, items }) => `  ${role} = ${items.map(formatRoleItem).join(' ')}`);
+    replacement = [`section ${model.sectionName} {`, ...lines, '}'].join(eol);
+  } else {
+    const header = /^[^=]+=\s*/.exec(original)?.[0];
+    if (!header) return failRole(source, model, 'Section role header unavailable.');
+    replacement = header + nextItems.map(formatRoleItem).join(' ');
+  }
+  return {
+    ok: true,
+    model: {
+      ...model,
+      isBeginnerUse: keepUse,
+      items: nextItems.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })),
+      allRoles: nextRoles.map((entry) => ({
+        role: entry.role,
+        items: entry.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })),
+      })),
+    },
+    nextSource: source.slice(0, start) + replacement + source.slice(end),
+    statementKey: model.statementKey,
+  };
+}
+
+function withMutatedRoleItems(
+  model: SectionRoleEditorModel,
+  mutate: (items: SectionRoleEditItem[]) => SectionRoleEditItem[] | { error: string },
+): { roles?: Array<{ role: string; items: SectionRoleEditItem[] }>; error?: string } {
+  const roles = model.allRoles.map((entry) => ({
+    role: entry.role,
+    items: entry.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })),
+  }));
+  const target = roles.find((entry) => entry.role === model.role);
+  if (!target) return { error: `Role '${model.role}' not found.` };
+  const result = mutate(target.items);
+  if ('error' in result) return { error: result.error };
+  target.items = result;
+  return { roles };
+}
+
+export function moveSectionRoleItem(
+  source: string,
+  model: SectionRoleEditorModel,
+  fromIndex: number,
+  toIndex: number,
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  const mutated = withMutatedRoleItems(model, (items) => {
+    if (
+      fromIndex < 0 || fromIndex >= items.length
+      || toIndex < 0 || toIndex >= items.length
+      || fromIndex === toIndex
+    ) {
+      return { error: 'Move indices out of range or unchanged.' };
+    }
+    const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved!);
+    return next;
+  });
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  return rewriteSectionRoles(source, model, mutated.roles);
+}
+
+export function swapSectionRoleItem(
+  source: string,
+  model: SectionRoleEditorModel,
+  index: number,
+  newPatternName: string,
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  const name = newPatternName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
+    return failRole(source, model, 'Pattern name must start with a letter or underscore.');
+  }
+  if (!existingPatNames(source).includes(name)) {
+    return failRole(source, model, `Pattern '${name}' is not defined.`);
+  }
+  const mutated = withMutatedRoleItems(model, (items) => {
+    if (index < 0 || index >= items.length) return { error: `Index ${index} out of range.` };
+    const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+    next[index] = { name, modifiers: [...next[index]!.modifiers] };
+    return next;
+  });
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  return rewriteSectionRoles(source, model, mutated.roles);
+}
+
+export function insertSectionRoleItem(
+  source: string,
+  model: SectionRoleEditorModel,
+  patternName: string,
+  afterIndex: number | null = null,
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  const name = patternName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
+    return failRole(source, model, 'Pattern name must start with a letter or underscore.');
+  }
+  if (!existingPatNames(source).includes(name)) {
+    return failRole(source, model, `Pattern '${name}' is not defined.`);
+  }
+  const mutated = withMutatedRoleItems(model, (items) => {
+    const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+    const insertAt = afterIndex == null || afterIndex < 0
+      ? next.length
+      : Math.min(afterIndex + 1, next.length);
+    next.splice(insertAt, 0, { name, modifiers: [] });
+    return next;
+  });
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  return rewriteSectionRoles(source, model, mutated.roles);
+}
+
+export function deleteSectionRoleItem(
+  source: string,
+  model: SectionRoleEditorModel,
+  index: number,
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  const mutated = withMutatedRoleItems(model, (items) => {
+    if (index < 0 || index >= items.length) return { error: `Index ${index} out of range.` };
+    if (items.length <= 1) return { error: 'Cannot delete the last item in a section role.' };
+    const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+    next.splice(index, 1);
+    return next;
+  });
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  return rewriteSectionRoles(source, model, mutated.roles);
+}
+
+function extractPatRhs(source: string, patternName: string): string | null {
+  for (const span of listStatementSpans(source)) {
+    if (span.kind !== 'pat' || span.name !== patternName) continue;
+    const { start, end } = rangeOf(source, span.loc);
+    const stmtText = source.slice(start, end);
+    const eqIdx = stmtText.indexOf('=');
+    if (eqIdx < 0) return null;
+    return stmtText.slice(eqIdx + 1).trim() || '.';
+  }
+  return null;
+}
+
+export function cloneSectionRoleItem(
+  source: string,
+  model: SectionRoleEditorModel,
+  index: number,
+  options?: { newName?: string },
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  if (index < 0 || index >= model.items.length) {
+    return failRole(source, model, `Index ${index} out of range.`);
+  }
+  const item = model.items[index]!;
+  const rhs = extractPatRhs(source, item.name);
+  if (rhs === null) {
+    return failRole(source, model, `Pattern '${item.name}' is not a classic pat definition.`);
+  }
+  const existing = existingPatNames(source);
+  const newPatternName = (options?.newName?.trim() && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(options.newName.trim())
+    ? options.newName.trim()
+    : suggestClonePatternName(item.name, existing));
+  if (existing.includes(newPatternName)) {
+    return failRole(source, model, `Pattern '${newPatternName}' already exists.`);
+  }
+
+  const mutated = withMutatedRoleItems(model, (items) => {
+    const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+    next[index] = { name: newPatternName, modifiers: [...item.modifiers] };
+    return next;
+  });
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  const rewritten = rewriteSectionRoles(source, model, mutated.roles);
+  if (!rewritten.ok) return rewritten;
+  return {
+    ...rewritten,
+    nextSource: insertPatternDefinition(rewritten.nextSource, newPatternName, rhs),
+    newPatternName,
+  };
+}

@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { parse } from '@beatbax/engine/parser';
+import { resolveSong } from '@beatbax/engine';
 import {
   createDesktopTrackerPanel,
   type DesktopTrackerPanelHandle,
@@ -77,6 +78,74 @@ describe('DesktopTrackerPanel', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
   }
+
+  it('aligns the slice, switches channel at the local step, and falls back for an unused pattern', async () => {
+    const source = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=pulse2',
+      'pat lead_pat = C5 D5 E5 F5 G5 A5 B5 C6',
+      'pat bass_pat = C3 D3',
+      'pat reverse_pat = E3 F3',
+      'pat spare = .',
+      'seq bass_seq = bass_pat:oct(-1) reverse_pat:rev',
+      'channel 1 => inst lead seq lead_pat',
+      'channel 2 => inst bass seq bass_seq',
+      '',
+    ].join('\n');
+    const ast = parse(source);
+    await act(async () => {
+      panel.setParseState(source, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'lead_pat', seqName: null, startStep: 0, endStep: 8 });
+      panel.show();
+    });
+    await act(async () => button('All Channels')!.click());
+    const matrix = container.querySelector('[aria-label="All Channels step matrix"]')!;
+    expect(matrix.querySelectorAll('.bb-tracker-slice__step')).toHaveLength(8);
+    expect(matrix.textContent).toContain(':oct(-1):rev');
+    expect(byLabel('Channel 2, song step 3: reverse_pat, pattern step 1, read-only')?.disabled).toBe(true);
+    expect(matrix.querySelector('[aria-label="Channel 2 ends here"]')).not.toBeNull();
+    await act(async () => panel.setSongStep(1));
+    expect(matrix.querySelectorAll('[data-playhead="true"]')).toHaveLength(2);
+    await act(async () => byLabel('Channel 2, song step 2: bass_pat, pattern step 2')!.click());
+    expect(panel.getSelectedPattern()).toBe('bass_pat');
+    expect(container.querySelectorAll('.bb-tracker-slice__step')).toHaveLength(8);
+    await act(async () => button('G')!.click());
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('pat bass_pat = C3 G4');
+    await act(async () => panel.selectPattern('spare'));
+    expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
+    expect(container.textContent).toContain('Not yet placed on the timeline');
+  });
+
+  it('asks before unrolling a ghost repeat and clones just the chosen pass', async () => {
+    const source = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=pulse2',
+      'pat lead_pat = C5 D5 E5 F5',
+      'pat bass_pat = C3 D3',
+      'channel 1 => inst lead seq lead_pat',
+      'channel 2 => inst bass seq bass_pat*2',
+      '',
+    ].join('\n');
+    const ast = parse(source);
+    await act(async () => {
+      panel.setParseState(source, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'lead_pat', seqName: null, startStep: 0, endStep: 4 });
+      panel.show();
+    });
+    await act(async () => button('All Channels')!.click());
+    await act(async () => byLabel('Channel 2, song step 3: bass_pat, pattern step 1, repeat')!.click());
+    expect(button('Edit primary step')).toBeDefined();
+    expect(applySource).not.toHaveBeenCalled();
+    await act(async () => button('Clone / Unroll')!.click());
+    expect(applySource).not.toHaveBeenCalled();
+    await act(async () => button('Expand')!.click());
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('pat bass2_pat = C3 D3');
+    expect(applySource.mock.calls[0][0]).toContain('channel 2 => inst bass seq bass_pat bass2_pat');
+  });
 
   it('renders nothing until shown and reports visibility changes', async () => {
     expect(container.querySelector('[data-testid="desktop-tracker-panel"]')).toBeNull();
@@ -257,7 +326,7 @@ describe('DesktopTrackerPanel', () => {
     await act(async () => {
       panelEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'F', bubbles: true }));
     });
-    expect(applySource).toHaveBeenLastCalledWith(expect.stringContaining('C#3 F3 E4 .'));
+    expect(applySource.mock.lastCall?.[0]).toContain('C#3 F3 E4 .');
     expect(onAuditionCell).toHaveBeenCalledWith({ mode: 'note', instrument: 'lead', note: 'F3' });
   });
 

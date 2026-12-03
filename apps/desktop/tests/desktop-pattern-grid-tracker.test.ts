@@ -22,6 +22,8 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   let onNavigate: jest.Mock;
   let onSelectBlock: jest.Mock;
   let onOpenInTracker: jest.Mock;
+  let onOpenBankPattern: jest.Mock;
+  let onJumpToLine: jest.Mock;
   let onApplySource: jest.Mock;
   let onPickStart: jest.Mock;
   let onPickLoop: jest.Mock;
@@ -44,6 +46,8 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     onNavigate = jest.fn();
     onSelectBlock = jest.fn();
     onOpenInTracker = jest.fn();
+    onOpenBankPattern = jest.fn();
+    onJumpToLine = jest.fn();
     onApplySource = jest.fn();
     onPickStart = jest.fn();
     onPickLoop = jest.fn();
@@ -52,6 +56,8 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
         onNavigate,
         onSelectBlock,
         onOpenInTracker,
+        onOpenBankPattern,
+        onJumpToLine,
         onApplySource,
         onPickStart,
         onPickLoop,
@@ -65,6 +71,136 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   afterEach(async () => {
     await act(async () => grid.dispose());
     container.remove();
+  });
+
+  const load = async (source: string) => {
+    const ast = parse(source);
+    await act(async () => grid.setSong(resolveSong(ast), ast, source));
+  };
+  const click = async (selector: string) => {
+    const target = container.querySelector<HTMLElement>(selector);
+    expect(target).not.toBeNull();
+    await act(async () => target!.click());
+  };
+  const clickText = async (text: string) => {
+    const target = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === text);
+    expect(target).toBeDefined();
+    await act(async () => target!.click());
+  };
+  const choose = async (label: string, value: string) => {
+    const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  const applyAndReload = async (): Promise<string> => {
+    const source = onApplySource.mock.calls.at(-1)?.[0] as string;
+    expect(source).toBeTruthy();
+    await load(source);
+    return source;
+  };
+
+  it('opens unused bank patterns without moving the placement target and inserts them only as references', async () => {
+    await load(SONG.replace('seq main', 'pat spare = C3\nseq main'));
+    await clickText('Pattern Bank ▸');
+    expect(container.querySelector('[aria-label="Pattern Bank patterns"]')?.textContent).toContain('melody Used ×2');
+    await clickText('spare Unused');
+    expect(onOpenBankPattern).toHaveBeenCalledWith('spare');
+    expect(onApplySource).not.toHaveBeenCalled();
+    await click('[aria-label="Insert spare onto active lane"]');
+    const next = await applyAndReload();
+    expect(next).toContain('seq main = melody melody fill spare');
+    expect(next.match(/^pat spare/gm)).toHaveLength(1);
+    expect(container.querySelector('[aria-label="Pattern Bank patterns"]')?.textContent).toContain('spare Used ×1');
+  });
+
+  it('asks before swapping a compact pass, preserves modifiers, and inserts after that slot', async () => {
+    await load(SONG.replace('melody melody fill', 'melody:oct(-1)*2 fill'));
+    await click('[data-label="melody"][data-start-step="4"]');
+    await clickText('Swap ▾');
+    await choose('Swap pattern', 'fill');
+    expect(onApplySource).not.toHaveBeenCalled();
+    await clickText('Expand');
+    expect(await applyAndReload()).toContain('seq main = melody:oct(-1) fill:oct(-1) fill');
+    await clickText('+ Insert');
+    await choose('Insert pattern', 'melody');
+    expect(onApplySource.mock.calls.at(-1)?.[0]).toContain('seq main = melody:oct(-1) fill:oct(-1) melody fill');
+  });
+
+  const FORM_SONG = SONG.replace('seq main = melody melody fill\nchannel 1 => inst lead seq main', [
+    'section intro {',
+    '  mel = melody',
+    '  harm = melody',
+    '}',
+    'section theme {',
+    '  mel = fill',
+    '  harm = fill',
+    '}',
+    'form main = intro > theme # keep this',
+    'channel 1 => inst lead role mel form main',
+    'channel 2 => inst lead role harm form main',
+  ].join('\n'));
+
+  it('moves and clones a Form slot then edits only the cloned role', async () => {
+    await load(FORM_SONG);
+    await click('[aria-label="Focus sequence section theme"]');
+    await click('[aria-label="Move section earlier"]');
+    expect(await applyAndReload()).toContain('form main = theme > intro # keep this');
+    await click('[aria-label="Clone Section"]');
+    const cloned = await applyAndReload();
+    expect(cloned).toContain('section theme_copy {');
+    expect(cloned).toContain('form main = theme_copy > intro # keep this');
+    await click('[aria-label="Channel 2"] [data-label="fill"]');
+    await clickText('Swap ▾');
+    await choose('Swap pattern', 'melody');
+    const swapped = await applyAndReload();
+    expect(swapped).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody/);
+    expect(swapped).toMatch(/section theme\s*\{\s*mel = fill\s+harm = fill/);
+    await clickText('+ Insert');
+    await choose('Insert pattern', 'fill');
+    expect(await applyAndReload()).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody fill/);
+    expect(container.textContent).toContain('Section roles have different lengths');
+  });
+
+  it('keeps cat lanes read-only and navigates to the declaration', async () => {
+    await load(SONG.replace('seq main = melody melody fill', 'seq main = cat(melody, fill)'));
+    await click('[data-label="fill"]');
+    expect(container.textContent).toContain('uses cat()');
+    await clickText('Go to text');
+    expect(onJumpToLine).toHaveBeenCalledWith(6);
+    expect(onApplySource).not.toHaveBeenCalled();
+  });
+
+  it('inserts into a Beginner role and prevents removing the last section or role item', async () => {
+    const source = SONG.replace('seq main = melody melody fill\nchannel 1 => inst lead seq main', [
+      'inst harm2 type=pulse2',
+      'inst bass type=wave',
+      'inst drums type=noise',
+      'section intro use melody fill melody fill',
+      'form main = intro',
+      'channel auto => form main inst=lead|harm2|bass|drums',
+    ].join('\n'));
+    await load(source);
+    await click('[aria-label="Focus sequence section intro"]');
+    await click('[aria-label="Delete section reference"]');
+    expect(container.textContent).toMatch(/last section/i);
+    await click('[aria-label="Channel 2"] [data-label="fill"]');
+    await click('[aria-label="Delete this block from the sequence"]');
+    expect(container.textContent).toMatch(/last item in a section role/i);
+    expect(onApplySource).not.toHaveBeenCalled();
+    await clickText('+ Insert');
+    await choose('Insert pattern', 'melody');
+    expect(await applyAndReload()).toMatch(/section intro\s*\{[^}]*= fill melody[^}]*\}/);
+  });
+
+  it('leaves alias-driven arrangements in the editor', async () => {
+    await load(SONG.replace('seq main = melody melody fill', 'alias linked = melody fill\nseq main = linked'));
+    await click('[data-label="fill"]');
+    expect(container.textContent).toContain('uses an alias');
+    await clickText('Go to text');
+    expect(onJumpToLine).toHaveBeenCalledWith(6);
+    expect(onApplySource).not.toHaveBeenCalled();
   });
 
   it('moves active selection across repeated occurrences of the same pattern and clears only on re-clicking the same block', async () => {

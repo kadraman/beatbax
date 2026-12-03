@@ -10,6 +10,7 @@ import { sanitizeFilename } from '@beatbax/app-core/export/download-helper';
 import { TransportControls } from '@beatbax/app-core/playback/transport-controls';
 import { playNewSongWizardPreview } from '@beatbax/app-core/playback/new-song-wizard-preview';
 import { ensureChannels } from '@beatbax/app-core/stores/channel.store';
+import { parseStatus } from '@beatbax/app-core/stores/editor.store';
 import { songStepCount } from '@beatbax/app-core/playback/playback-range';
 import {
   clampPlaybackRangeToSong,
@@ -101,6 +102,7 @@ export interface DesktopWorkspaceOptions {
   getEditor: () => BeatBaxEditor | null;
   onOpen: () => void | Promise<void>;
   onOpenRecent?: (filePath: string) => void;
+  onImportMidi?: () => void | Promise<void>;
   onSave: (saveAs?: boolean) => void | Promise<void>;
   onLoadDocument: (name: string, content: string) => void;
   onCreateFromWizard: (source: string, songName: string) => void;
@@ -112,6 +114,7 @@ export interface DesktopWorkspaceHandle {
   transportBar: DesktopTransportBarHandle;
   problemsPanel: DesktopOutputPanelHandle;
   outputPanel: DesktopOutputPanelHandle;
+  showOutput: () => void;
   helpPanel: DesktopHelpPanelHandle | null;
   settingsModal: DesktopSettingsModalHandle;
   shortcutsModal: ShortcutsModalController;
@@ -121,7 +124,7 @@ export interface DesktopWorkspaceHandle {
   statusBar: StatusBar | null;
   newSongWizard: NewSongWizardController | null;
   copilot: DesktopCopilotHandle | null;
-  runParse: (content: string) => void;
+  runParse: (content: string, options?: { showOutputOnSuccess?: boolean }) => void;
   handleExport: (format: ExportFormat) => Promise<void>;
   setupEditor: (editor: BeatBaxEditor) => void;
   openNewSongWizard: () => void;
@@ -217,6 +220,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let trackerPanel: DesktopTrackerPanelHandle | null = null;
   /** Synchronous mirror of tracker visibility (the React handle updates after commit). */
   let trackerVisible = false;
+  let applyingVisualEdit = false;
   let lastSongContext: { song: unknown; ast?: unknown } | null = null;
   const sectionFocusEditor = setupSectionFocusEditor(getEditor);
   const sectionFocusOverlay = setupSectionFocusOverlay(editorPane, {
@@ -254,6 +258,33 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       patName: trackerVisible ? lastTrackerActivePattern : null,
     });
   };
+  const applyVisualEdit = (origin: 'sequence-editor' | 'pattern-editor', next: string, previous: string): boolean => {
+    const monacoEditor = getEditor()?.editor;
+    if (!monacoEditor || monacoEditor.getValue() !== previous) return false;
+    const scrollTop = monacoEditor.getScrollTop();
+    const position = monacoEditor.getPosition();
+    applyingVisualEdit = true;
+    try {
+      if (next === previous) return true;
+      monacoEditor.pushUndoStop();
+      if (!applyUndoableReplace(monacoEditor, origin, next)) return false;
+      monacoEditor.pushUndoStop();
+      monacoEditor.setScrollTop(scrollTop);
+      if (position) {
+        const model = monacoEditor.getModel();
+        if (model) {
+          const line = Math.min(position.lineNumber, model.getLineCount());
+          const column = Math.min(position.column, model.getLineMaxColumn(line));
+          monacoEditor.setPosition({ lineNumber: line, column });
+        }
+      }
+    } finally {
+      applyingVisualEdit = false;
+    }
+    // Both visual editors must reparse immediately so the next edit uses the new source.
+    parseNow(monacoEditor.getValue());
+    return true;
+  };
 
   if (capabilities.patternGrid) {
     const showGrid = shouldShowPatternGrid(capabilities);
@@ -269,30 +300,23 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       },
       onOpenInTracker: (block) => {
         if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
+        trackerPanel?.setSectionWindow(null);
         trackerPanel?.setBlockAnchor(block);
         trackerPanel?.selectPattern(block.patName);
+        trackerPanel?.show();
+      },
+      onOpenBankPattern: (name) => {
+        if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
+        trackerPanel?.setBlockAnchor(null);
+        trackerPanel?.setSectionWindow(null);
+        trackerPanel?.selectPattern(name);
+        patternNavFlash.setPat(name);
         trackerPanel?.show();
       },
       onPlaySlice: enterSectionSlice,
       onPickStart: (startStep) => pickTimelineStart(startStep, timelinePickDeps),
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
-      onApplySource: (next) => {
-        const monacoEditor = getEditor()?.editor;
-        if (!monacoEditor) return;
-        const scrollTop = monacoEditor.getScrollTop();
-        const position = monacoEditor.getPosition();
-        if (!applyUndoableReplace(monacoEditor, 'sequence-editor', next)) return;
-        monacoEditor.setScrollTop(scrollTop);
-        if (position) {
-          const model = monacoEditor.getModel();
-          if (model) {
-            const line = Math.min(position.lineNumber, model.getLineCount());
-            const column = Math.min(position.column, model.getLineMaxColumn(line));
-            monacoEditor.setPosition({ lineNumber: line, column });
-          }
-        }
-        parseNow(monacoEditor.getValue());
-      },
+      onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
       onJumpToLine: (line) => {
         const monacoEditor = getEditor()?.editor;
         if (!monacoEditor) return;
@@ -304,26 +328,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   }
 
   trackerPanel = createDesktopTrackerPanel(trackerPanelContainer, {
-    applySource: (next) => {
-      const monacoEditor = getEditor()?.editor;
-      if (!monacoEditor) return;
-      const scrollTop = monacoEditor.getScrollTop();
-      const position = monacoEditor.getPosition();
-      if (!applyUndoableReplace(monacoEditor, 'pattern-editor', next)) return;
-      monacoEditor.setScrollTop(scrollTop);
-      if (position) {
-        const model = monacoEditor.getModel();
-        if (model) {
-          const line = Math.min(position.lineNumber, model.getLineCount());
-          const column = Math.min(position.column, model.getLineMaxColumn(line));
-          monacoEditor.setPosition({ lineNumber: line, column });
-        }
-      }
-      // The tracker redraws only from parse:success. Waiting for the autosave and
-      // parse debounces (~1.8 s) delays every edit and lets a quick second edit
-      // build on stale text and undo the first.
-      parseNow(monacoEditor.getValue());
-    },
+    applySource: (next, previous) => applyVisualEdit('pattern-editor', next, previous),
     onVisibilityChange: (visible) => {
       trackerVisible = visible;
       trackerPanelContainer.style.display = visible ? '' : 'none';
@@ -377,7 +382,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         channelItemIndex: anchor.channelItemIndex ?? null,
         repeatIndex: anchor.repeatIndex ?? 0,
         itemIndexInSeq: anchor.itemIndexInSeq ?? 0,
-      });
+      }, false);
+      patternNavFlash.setPat(newPatternName);
     },
     onAuditionCell: (audition) => {
       triggerInstNotePreview(
@@ -396,20 +402,23 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let songTimelines: ReturnType<typeof buildChannelTimelines> | null = null;
   const clearSongPlayhead = (): void => {
     lastSongPlayheadKey = null;
+    trackerPanel?.setSongStep(null);
     if (!isolatedPatternPreview) trackerPanel?.setPlayhead(null);
   };
   const followSongPlayhead = (localStep: number | null): void => {
     if (isolatedPatternPreview || !trackerPanel?.isVisible()) return;
     const patternName = trackerPanel.getSelectedPattern();
     const ctx = lastSongContext;
-    if (localStep == null || !patternName || !ctx?.song) {
-      if (lastSongPlayheadKey !== null) clearSongPlayhead();
+    if (localStep == null || !ctx?.song) {
+      clearSongPlayhead();
       return;
     }
     let songStep = localStep;
     if (sectionFocusController?.isSlicePlaybackActive()) {
       songStep += sectionFocusController.getFocusInfo()?.window.startStep ?? 0;
     }
+    trackerPanel.setSongStep(songStep);
+    if (!patternName) return;
     if (songTimelineSong !== ctx.song || !songTimelines) {
       songTimelines = buildChannelTimelines(getEditor()?.getValue() ?? '', ctx.song, ctx.ast);
       songTimelineSong = ctx.song;
@@ -460,7 +469,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     getTextModel: () => getEditor()?.editor.getModel() ?? null,
     copilotActions: capabilities.copilot,
   });
-  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, { singleTab: 'output' });
+  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, {
+    singleTab: 'output',
+    onOutputWarningsChange: bottomTabs.updateOutputBadge,
+  });
 
   const panelMenuBridge = {
     getState(): PanelMenuState {
@@ -723,10 +735,16 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   let parseTimeout: number | null = null;
   let verifyPending = false;
-  const runParse = (content: string) => {
+  const runParse: DesktopWorkspaceHandle['runParse'] = (content, options) => {
     if (parseTimeout !== null) window.clearTimeout(parseTimeout);
     parseTimeout = window.setTimeout(() => {
-      void appContext.emitParse(content);
+      void appContext.emitParse(content).then(() => {
+        // A validation warning normally selects Problems. After a successful
+        // MIDI import, keep its summary visible without suppressing the warning.
+        if (options?.showOutputOnSuccess && parseStatus.get() === 'success' && getSource() === content) {
+          bottomTabs.show('output');
+        }
+      });
     }, 180);
   };
   const parseNow = (content: string) => {
@@ -926,6 +944,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       openNewSongWizard,
       onOpen: options.onOpen,
       onOpenRecent: options.onOpenRecent,
+      onImportMidi: options.onImportMidi,
       onClearRecent: () => {
         void window.electronAPI?.clearRecentFiles().then(refreshRecentFiles);
       },
@@ -967,6 +986,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       onFocusChange: (info) => {
         sectionFocusOverlay.setFocus(!!info);
         statusBar?.setSectionFocus(info);
+        trackerPanel?.setSectionWindow(info?.window ?? null);
       },
     });
   }
@@ -1082,6 +1102,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       lastSongContext = null;
       patternGrid?.clearPatternSelection();
       trackerPanel?.setBlockAnchor(null);
+      trackerPanel?.setSectionWindow(null);
+      trackerPanel?.setSongStep(null);
       trackerPanel?.setSlicePlaying(false);
       patternNavFlash.setPat(null);
     }),
@@ -1110,6 +1132,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         toolbar.setChip(chipName);
         menuBar?.setChip(chipName);
         if (!isParseSuccessValid({ valid })) {
+          patternGrid?.invalidateSource();
+          trackerPanel?.setParseState(getSource(), null);
           toolbar.setExportEnabled(false);
           if (verifyPending) {
             verifyPending = false;
@@ -1127,7 +1151,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         if (song) clampPlaybackRangeToSong(songStepCount(song));
         if (song && patternGrid) patternGrid.setSong(song, layoutAst, getSource());
         const trackerAst = pickTrackerParseAst({ ast, resolvedAst, layoutAst });
-        if (trackerAst) trackerPanel?.setParseState(getSource(), trackerAst as any);
+        if (trackerAst) trackerPanel?.setParseState(getSource(), trackerAst as any, song ?? lastSongContext?.song);
         // Instrument editor needs merged imports (spec 021 read-only imported list).
         instrumentEditor?.setAst(resolvedAst ?? ast ?? layoutAst);
         if (song) lastSongContext = { song, ast: layoutAst };
@@ -1155,6 +1179,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       // Keep tracker source current but clear its AST so cell edits cannot
       // write back from the previous valid snapshot over the broken text.
       trackerPanel?.setParseState(getSource(), null);
+      patternGrid?.invalidateSource();
       if (verifyPending) {
         verifyPending = false;
         problemsPanel.addMessage({
@@ -1423,7 +1448,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     // Caret inside a `pat` statement selects that pattern in the tracker (spec 105 US4).
     let lastCaretPat: string | null = null;
     const syncTrackerFromCaret = (): void => {
-      if (!trackerVisible) return;
+      if (!trackerVisible || applyingVisualEdit) return;
       const pos = editor.editor.getPosition();
       if (!pos) return;
       const name = findPatNameAtPosition(getSource(), pos.lineNumber, pos.column);
@@ -1584,6 +1609,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     transportBar,
     problemsPanel,
     outputPanel,
+    showOutput: () => bottomTabs.show('output'),
     helpPanel,
     settingsModal,
     shortcutsModal,
