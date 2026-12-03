@@ -435,6 +435,16 @@ describe('DesktopTrackerPanel', () => {
     expect(applySource.mock.calls[0][0]).toContain('pat hook = .');
   });
 
+  it('keeps the new-pattern dialog open when applySource rejects', async () => {
+    applySource.mockReturnValue(false);
+    await open('pat melody = C4\n');
+    await act(async () => byLabel('New pattern')?.click());
+    await setField('New pattern name', 'hook');
+    await act(async () => button('Create')?.click());
+    expect(document.querySelector('input[aria-label="New pattern name"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/text changed/i);
+  });
+
   it('suggests a channel pattern name and places the pattern on that channel', async () => {
     await open([
       'chip gameboy',

@@ -1274,6 +1274,9 @@ function DesktopTrackerPanelView({
             if (!res.ok) {
               return res.reason ?? 'Could not create the pattern.';
             }
+            if (applySource(res.nextSource, source) === false) {
+              return 'The text changed. Wait for the song to reparse before trying again.';
+            }
             if (res.notice) {
               setStatusMessage({ tone: 'notice', title: res.notice.title, detail: res.notice.detail });
             } else {
@@ -1282,7 +1285,6 @@ function DesktopTrackerPanelView({
             setSelectedPattern(res.patternName);
             setSelectedStep(0);
             setNewPatternOpen(false);
-            if (applySource(res.nextSource, source) === false) return 'The text changed. Wait for the song to reparse before trying again.';
             return null;
           }}
         />
