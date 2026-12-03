@@ -1,6 +1,8 @@
-# CLI MIDI → .bax import
+# MIDI → .bax import
 
 Convert Standard MIDI Files into editable BeatBax source.
+
+## CLI
 
 ```bash
 beatbax import midi song.mid song.bax --chip gameboy
@@ -24,7 +26,8 @@ beatbax import midi song.mid --inspect
 | `--grid <grid>` | `1/4`, `1/8`, `1/16` (default), `1/32` |
 | `--max-bars <N>` | Clamp generated bar count |
 | `--max-overlap-ticks <N>` | Allow N ticks of overlap when multiplexing with `inst()` (default 0) |
-| `--section-bars <N>` | Bars per Pattern Grid section (default **8**; **0** = monolithic one `seq` per channel) |
+| `--section-bars <N>` | Bars per Pattern Grid section (default **8**; **0** = one monolithic section) |
+| `--arrangement <mode>` | Output syntax: `seqs` (default), `form`, or `beginner`. Overrides the config key `arrangement`. |
 | `--dry-run` | Print summary only; do not write `.bax` |
 | `--strict` | Fail on strict-quantize / conversion errors |
 | `--title <name>` | Override `song name` metadata |
@@ -65,7 +68,8 @@ beatbax import midi song.mid --inspect
   },
   "maxOverlapTicks": 0,
   "drumFlamTicks": 0,
-  "sectionBars": 8
+  "sectionBars": 8,
+  "arrangement": "seqs"
 }
 ```
 
@@ -75,9 +79,44 @@ beatbax import midi song.mid --inspect
 
 `drumFlamTicks` (default `0`) optionally nudges losing drum tokens forward into empty ticks. Leave at `0` for clean backbeats; set `≥1` only if you want hats flammed after a kick/snare. Flams never overwrite a native hit.
 
-`sectionBars` (default `8`) chunks each channel playlist into fixed-size arrangement sections with `# --- Section N: Bars A-B ---` headers and `channel … seq lead_s01_seq lead_s02_seq …` bindings so Desktop Pattern Grid is not stuck in monolithic mode. Set `0` for a single seq per channel (legacy). Songs with `bars ≤ sectionBars` stay one section.
-
 - Without `--config`, tracks are auto-mapped from GM program, track name, channel 10 (drums), and pitch-range heuristics. Track names prefer chiptune/producer labels (`bassline`, `pluck`, `chords`, `saw lead`, `kick`/…) before orchestral ones (`violin`, `cello`, …).
+
+## Choose the output syntax
+
+Set `--arrangement` or the JSON config key `arrangement` to `seqs`, `form`, or `beginner`. The default `seqs` keeps the classic output unchanged: it writes `seq` definitions and lists them on each `channel` line.
+
+All three modes use the same patterns and bar boundaries. `sectionBars` (default `8`) sets the number of bars per section; the last section can be shorter. Set it to `0` to keep one section regardless of length. Songs no longer than `sectionBars` also stay in one section. Classic output uses one `seq` per channel and no section headers for a single section.
+
+`beatbax import midi song.mid song.bax --chip gameboy --arrangement form` writes named sections with one pattern list per packed role. A lead-and-bass import might look like this (instrument and pattern definitions omitted):
+
+```bax
+# --- Section 1: Bars 1-8 ---
+section bars_1_8 {
+  mel = lead_01_pat*8
+  bass = bass_01_pat*8
+}
+
+# --- Section 2: Bars 9-12 ---
+section bars_9_12 {
+  mel = lead_02_pat*4
+  bass = bass_02_pat*4
+}
+
+form main = bars_1_8, bars_9_12
+channel 1 => inst lead_p1_inst role mel form main
+channel 3 => inst bass_inst role bass form main
+```
+
+`--arrangement beginner` keeps the `seq` definitions and uses `section … use`, ` > ` between form entries, and a single `channel auto` line. For example, excerpted from a four-lane Game Boy import:
+
+```bax
+section bars_1_8 use lead_s01_seq arp_s01_seq bass_s01_seq drums_s01_seq
+section bars_9_12 use lead_s02_seq arp_s02_seq bass_s02_seq drums_s02_seq
+form main = bars_1_8 > bars_9_12
+channel auto form main inst=lead_p1_inst|lead_p2_inst|bass_inst|kick
+```
+
+Beginner Mode requires both pulse lanes, the Game Boy wave or NES triangle lane, and noise. NES also accepts a fifth DMC lane at the end. A partial import fails without writing a file; use `--arrangement form` for those songs. Neither mode fills missing channels with silence.
 
 ## Arrangement options
 
