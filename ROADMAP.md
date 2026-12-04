@@ -64,3 +64,12 @@ JSON writes the internal song model. FamiTracker export is the text format, not 
 |---|---|---|---|---|
 | <a id="goattracker"></a>[GoatTracker](http://covertbitops.c64.org/) | Planned | Song data | [Commodore 64](#chip-c64) | Main homebrew export. [Spec 010](specs/features/010-c64-sid-goattracker-exporter/spec.md) — `@beatbax/plugin-exporter-goattracker` |
 | <a id="psid"></a>[PSID / RSID](https://en.wikipedia.org/wiki/High_Voltage_SID_Collection) | Planned | `.sid` | [Commodore 64](#chip-c64) | Playback and archival export. [Spec 011](specs/features/011-c64-sid-psid-rsid-exporter/spec.md) — `@beatbax/plugin-exporter-sid` |
+
+## Desktop tooling (related)
+
+Engineering specs live under [`specs/`](specs/). These Desktop items are not chip/exporter rows but are tracked here for product visibility:
+
+| Work | Status | Spec |
+|---|---|---|
+| MIDI Import four-step wizard (with confirm) | In progress | [114](specs/features/114-desktop-midi-import-wizard/spec.md) |
+| Copilot-authored MIDI `.import.json` | Deferred (draft) | [115](specs/features/115-copilot-midi-import-config/spec.md) |

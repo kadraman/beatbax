@@ -1,13 +1,15 @@
 import { app, dialog, ipcMain, safeStorage, shell } from 'electron'
-import { existsSync as fsExistsSync, readFileSync as fsReadFileSync } from 'node:fs'
+import { constants as fsConstants, existsSync as fsExistsSync, readFileSync as fsReadFileSync } from 'node:fs'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { companionConfigName } from '@beatbax/app-core/import/midi-import-filenames'
 import { resolveHostEngineVersion as resolveHostEngineVersionFromRoots } from './resolve-host-engine-version'
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc'
 import type {
   DesktopDocumentChangedPayload,
   DesktopFilePayload,
+  DesktopMidiImportPayload,
   DesktopOpenFileOptions,
   DesktopRemoteAssetRequest,
   DesktopSaveFileOptions,
@@ -835,6 +837,61 @@ async function chooseOpenFile(
   return readFilePayload(selectedPath)
 }
 
+const COMPANION_CONFIG_LIMIT = 1024 * 1024
+
+async function chooseMidiFile(browserWindow: BrowserWindow): Promise<DesktopMidiImportPayload | null> {
+  const midi = await chooseOpenFile(browserWindow, {
+    title: 'Import MIDI',
+    filters: [
+      { name: 'MIDI Files', extensions: ['mid', 'midi'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  })
+  if (!midi) return null
+
+  const companionPath = path.join(path.dirname(midi.path), companionConfigName(midi.name))
+  try {
+    // Only auto-read a small, regular sibling file. Links can still be browsed explicitly.
+    const stat = await fs.lstat(companionPath)
+    if (stat.isFile() && stat.size < COMPANION_CONFIG_LIMIT) {
+      const handle = await fs.open(companionPath, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0) | (fsConstants.O_NONBLOCK ?? 0))
+      try {
+        const opened = await handle.stat()
+        if (opened.isFile() && opened.dev === stat.dev && opened.ino === stat.ino && opened.size < COMPANION_CONFIG_LIMIT) {
+          // A concurrent writer must not turn a bounded auto-read into an unbounded one.
+          const bytes = new Uint8Array(COMPANION_CONFIG_LIMIT)
+          let length = 0
+          while (length < bytes.length) {
+            const { bytesRead } = await handle.read(bytes, length, bytes.length - length, length)
+            if (bytesRead === 0) {
+              return { midi, companionConfig: { path: companionPath, name: path.basename(companionPath), data: bytes.slice(0, length) } }
+            }
+            length += bytesRead
+          }
+        }
+      } finally {
+        await handle.close()
+      }
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'ENOENT' && code !== 'ELOOP') throw error
+  }
+  return { midi }
+}
+
+async function chooseImportConfigFile(browserWindow: BrowserWindow, defaultDir: string): Promise<DesktopFilePayload | null> {
+  // The renderer's directory is only a picker hint; the native selection authorizes the read.
+  const result = await dialog.showOpenDialog(browserWindow, {
+    title: 'Open MIDI Import Config',
+    defaultPath: typeof defaultDir === 'string' && path.isAbsolute(defaultDir) ? defaultDir : undefined,
+    properties: ['openFile'],
+    filters: [{ name: 'JSON Files', extensions: ['json'] }],
+  })
+  const selectedPath = result.canceled ? null : result.filePaths[0]
+  return selectedPath ? readFilePayload(selectedPath) : null
+}
+
 /** Load a bundled example by virtual path (`/songs/gameboy/foo.bax`). */
 async function openBundledExample(virtualPath: string): Promise<DesktopFilePayload | null> {
   const absolutePath = resolveBundledSongFile(__dirname, app.isPackaged, virtualPath)
@@ -919,6 +976,11 @@ export function registerDesktopIpcHandlers(options: DesktopIpcHandlersOptions): 
       }
       return payload
     }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.OPEN_MIDI_FILE, () => chooseMidiFile(requireMainWindow(getWindow)))
+  ipcMain.handle(IPC_CHANNELS.OPEN_IMPORT_CONFIG, (_event, defaultDir: string) =>
+    chooseImportConfigFile(requireMainWindow(getWindow), defaultDir)
   )
 
   ipcMain.handle(
@@ -1246,4 +1308,4 @@ export function attachWindowStateEvents(window: BrowserWindow): () => void {
   }
 }
 
-export { assertAbsoluteFilePath, chooseOpenFile, openBundledExample, persistFile, readRecentFiles, toFileBuffer }
+export { assertAbsoluteFilePath, chooseOpenFile, chooseMidiFile, chooseImportConfigFile, openBundledExample, persistFile, readRecentFiles, toFileBuffer }

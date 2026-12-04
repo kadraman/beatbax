@@ -62,6 +62,8 @@ Confirm these remain covered (or note gaps):
 | Native Open / Save / Save As | | |
 | Session restore (`LAST_DOCUMENT_PATH`) | | |
 | File → Open Recent | | |
+| File → Import → MIDI… (specs 096 / 114) | | Import an example from `songs/midi` with its `.import.json`; step through the wizard (incl. Confirm); repeat with Clear and Browse. Check Tracks, Arrangement, Output warnings, and that Save As suggests the MIDI folder without writing during import. |
+| MIDI import error recovery | | Select an invalid JSON config and verify Import stays disabled until it is cleared or replaced. Try an invalid MIDI and verify the current editor is unchanged. |
 | IDE panels: Settings, Copilot, Help, Output/Problems | | Native React desktop shell |
 | Settings → Editor → View (spec 108) | | Font family, tab size, minimap, line numbers, whitespace, indent guides, cursor, fold comments, font size 8–32. Change one, reload, then Reset section. View → Zoom In/Out/Reset stays on that size. Mouse-wheel zoom is off unless enabled; then Ctrl/Cmd + wheel changes it and plain scroll does not |
 | IDE panels: channel mixer, song visualizer, pattern grid | | |

@@ -2,17 +2,18 @@
 title: "Desktop MIDI import"
 id: 96
 slug: "desktop-midi-import"
-status: "specified"
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-10-08"
-updated: "2026-10-11"
+updated: "2026-12-03"
 issue: "https://github.com/kadraman/beatbax/issues/210"
 area: "desktop"
 related:
   - "specs/complete/006-midi-importer/spec.md"
   - "specs/complete/089-midi-import-arrangement/spec.md"
   - "specs/complete/090-midi-import-naming/spec.md"
+  - "specs/complete/104-midi-import-section-form/spec.md"
   - "specs/features/094-midi-import-sms-spectrum/spec.md"
   - "specs/features/095-midi-import-chord-arp/spec.md"
 ---
@@ -96,11 +97,11 @@ Conversion
 
 Dialog options
 
-- **FR-020**: The dialog MUST offer: chip (required), config (auto-detected / Browse… / Clear), quantize mode (`nearest` | `floor` | `ceil` | `strict`), grid (`1/4` | `1/8` | `1/16` | `1/32`), section bars, title, strict, annotate, and (once spec 095 ships) chords (`flatten` | `arp`). Which value each field shows, and which values are passed to `resolveConvertOptions`, is defined in FR-022.
+- **FR-020**: The dialog MUST offer: chip (required), config (auto-detected / Browse… / Clear), quantize mode (`nearest` | `floor` | `ceil` | `strict`), grid (`1/4` | `1/8` | `1/16` | `1/32`), section bars, arrangement (`seqs` | `form` | `beginner`, spec 104), title, strict, annotate, and (once spec 095 ships) chords (`flatten` | `arp`). Which value each field shows, and which values are passed to `resolveConvertOptions`, is defined in FR-022.
 - **FR-021**: When an import succeeds, the dialog MUST remember, for the rest of the app session (not per file), the chip and option values the user set in that dialog. Values that came from a config are not remembered. The config choice and the title are never remembered across files. Remembered values are fallbacks, not overrides: they apply only where neither the user nor the selected config sets the field (FR-022).
 - **FR-022**: Each field's value comes from the first of these sources that has one. The dialog shows the value and its source, and recomputes it whenever the config is detected, browsed or cleared:
   1. **Set in this dialog**: the user chose a value since the dialog opened. Passed, and overrides the config.
-  2. **From config**: the selected config sets this field (`chip`, `quantize.mode`, `quantize.grid`, `sectionBars`, `title`, `annotate`, `chords`). Not passed, so the config applies as in the CLI.
+  2. **From config**: the selected config sets this field (`chip`, `quantize.mode`, `quantize.grid`, `sectionBars`, `arrangement`, `title`, `annotate`, `chords`). Not passed, so the config applies as in the CLI.
   3. **Last used**: a value remembered under FR-021. Passed. The config does not set this field, so passing it does not override the config.
   4. **Default**: the engine default. Not passed. For the chip there is no default: the selector stays empty and Import is disabled.
 
@@ -132,15 +133,15 @@ Results and diagnostics
 - `@beatbax/engine/import` stays browser-safe (`@tonejs/midi` reader, no Node APIs), so conversion can run in the renderer.
 - MIDI files of interest convert in well under a second.
 
-## Open questions
+## Resolved questions
 
-- **OQ-1**: Should the dialog also offer "Save .bax next to the MIDI" (write immediately) in addition to opening an unsaved document? Proposed: no; Save As already suggests that location.
-- **OQ-2**: Web parity. Proposed: a separate spec once Desktop ships.
+- **OQ-1**: No immediate “Save .bax next to the MIDI” option. The import opens an unsaved document and Save As suggests that location.
+- **OQ-2**: Web parity is a separate future spec.
 
 ## References
 
 - [#210](https://github.com/kadraman/beatbax/issues/210)
 - [Spec 006 — MIDI importer](../../complete/006-midi-importer/spec.md), [Spec 089](../../complete/089-midi-import-arrangement/spec.md), [Spec 090](../../complete/090-midi-import-naming/spec.md)
-- [Spec 094 — SMS / Spectrum profiles](../094-midi-import-sms-spectrum/spec.md), [Spec 095 — chords as arpeggios](../095-midi-import-chord-arp/spec.md)
+- [Spec 094 — SMS / Spectrum profiles](../../features/094-midi-import-sms-spectrum/spec.md), [Spec 095 — chords as arpeggios](../../features/095-midi-import-chord-arp/spec.md), [Spec 104 — arrangement output](../104-midi-import-section-form/spec.md)
 - `packages/cli/src/import-midi.ts` (option precedence), `apps/desktop/src/main/ipc-handlers.ts` (`chooseOpenFile`), `apps/desktop/src/renderer/src/App.tsx` (`handleCreateFromWizard`)
 - [MIDI importer docs](../../../docs/features/midi-importer.md)

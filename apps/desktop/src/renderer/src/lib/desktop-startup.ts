@@ -7,6 +7,7 @@ function isMenuAction(value: string): value is MenuAction {
   return [
     'file:new',
     'file:open',
+    'file:import-midi',
     'file:save',
     'file:save-as',
     'file:export-json',

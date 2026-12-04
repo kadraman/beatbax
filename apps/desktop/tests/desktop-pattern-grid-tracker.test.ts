@@ -248,4 +248,20 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(onPickStart).not.toHaveBeenCalled();
     expect(onApplySource).not.toHaveBeenCalled();
   });
+
+  it('paints the global playhead via DOM without needing a React state flush', () => {
+    const cursor = container.querySelector<HTMLElement>('.bb-pgrid__cursor--global');
+    expect(cursor).not.toBeNull();
+    // Imperative progress ticks must move left immediately — a React re-render of
+    // every pattern block on each ~33ms tick stalls the indicator on long songs.
+    grid.setGlobalProgress(0.25);
+    expect(cursor!.style.display).toBe('block');
+    expect(cursor!.style.left).toBe('25%');
+    grid.setGlobalProgress(0.75);
+    expect(cursor!.style.left).toBe('75%');
+    grid.pausePositions();
+    expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(true);
+    grid.resumePositions();
+    expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(false);
+  });
 });

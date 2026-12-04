@@ -10,6 +10,7 @@ import { sanitizeFilename } from '@beatbax/app-core/export/download-helper';
 import { TransportControls } from '@beatbax/app-core/playback/transport-controls';
 import { playNewSongWizardPreview } from '@beatbax/app-core/playback/new-song-wizard-preview';
 import { ensureChannels } from '@beatbax/app-core/stores/channel.store';
+import { parseStatus } from '@beatbax/app-core/stores/editor.store';
 import { songStepCount } from '@beatbax/app-core/playback/playback-range';
 import {
   clampPlaybackRangeToSong,
@@ -101,6 +102,7 @@ export interface DesktopWorkspaceOptions {
   getEditor: () => BeatBaxEditor | null;
   onOpen: () => void | Promise<void>;
   onOpenRecent?: (filePath: string) => void;
+  onImportMidi?: () => void | Promise<void>;
   onSave: (saveAs?: boolean) => void | Promise<void>;
   onLoadDocument: (name: string, content: string) => void;
   onCreateFromWizard: (source: string, songName: string) => void;
@@ -112,6 +114,7 @@ export interface DesktopWorkspaceHandle {
   transportBar: DesktopTransportBarHandle;
   problemsPanel: DesktopOutputPanelHandle;
   outputPanel: DesktopOutputPanelHandle;
+  showOutput: () => void;
   helpPanel: DesktopHelpPanelHandle | null;
   settingsModal: DesktopSettingsModalHandle;
   shortcutsModal: ShortcutsModalController;
@@ -121,7 +124,7 @@ export interface DesktopWorkspaceHandle {
   statusBar: StatusBar | null;
   newSongWizard: NewSongWizardController | null;
   copilot: DesktopCopilotHandle | null;
-  runParse: (content: string) => void;
+  runParse: (content: string, options?: { showOutputOnSuccess?: boolean }) => void;
   handleExport: (format: ExportFormat) => Promise<void>;
   setupEditor: (editor: BeatBaxEditor) => void;
   openNewSongWizard: () => void;
@@ -460,7 +463,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     getTextModel: () => getEditor()?.editor.getModel() ?? null,
     copilotActions: capabilities.copilot,
   });
-  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, { singleTab: 'output' });
+  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, {
+    singleTab: 'output',
+    onOutputWarningsChange: (warnings) => bottomTabs.updateOutputBadge(warnings),
+  });
 
   const panelMenuBridge = {
     getState(): PanelMenuState {
@@ -723,10 +729,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   let parseTimeout: number | null = null;
   let verifyPending = false;
-  const runParse = (content: string) => {
+  const runParse: DesktopWorkspaceHandle['runParse'] = (content, options) => {
     if (parseTimeout !== null) window.clearTimeout(parseTimeout);
     parseTimeout = window.setTimeout(() => {
-      void appContext.emitParse(content);
+      void appContext.emitParse(content).then(() => {
+        // After a successful MIDI import, keep the Output summary visible.
+        if (options?.showOutputOnSuccess && parseStatus.get() === 'success' && getSource() === content) {
+          bottomTabs.show('output');
+        }
+      });
     }, 180);
   };
   const parseNow = (content: string) => {
@@ -926,6 +937,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       openNewSongWizard,
       onOpen: options.onOpen,
       onOpenRecent: options.onOpenRecent,
+      onImportMidi: options.onImportMidi,
       onClearRecent: () => {
         void window.electronAPI?.clearRecentFiles().then(refreshRecentFiles);
       },
@@ -1584,6 +1596,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     transportBar,
     problemsPanel,
     outputPanel,
+    showOutput: () => bottomTabs.show('output'),
     helpPanel,
     settingsModal,
     shortcutsModal,
