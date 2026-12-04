@@ -33,9 +33,12 @@ import {
   listNewPatternChannels,
 } from '@beatbax/app-core/editor/tracker-new-pattern';
 import {
-  clonePatternSlot,
-  inspectSequenceTarget,
-} from '@beatbax/app-core/editor/sequence-editor-writeback';
+  projectSliceStepMatrix, type SliceStepCell, type SliceWindow,
+} from '@beatbax/app-core/editor/slice-step-matrix';
+import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
+import { channelStates } from '@beatbax/app-core/stores/channel.store';
+import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
+import { DesktopSliceMatrix } from './DesktopSliceMatrix';
 import type { PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
 import { parse } from '@beatbax/engine/parser';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
@@ -47,7 +50,7 @@ import {
 } from './DesktopTrackerDialogs';
 
 export interface DesktopTrackerPanelHandle {
-  setParseState: (source: string, ast: AST | null) => void;
+  setParseState: (source: string, ast: AST | null, song?: unknown) => void;
   selectPattern: (patternName: string | null) => void;
   /** Pattern currently shown, or null when the tracker has none. */
   getSelectedPattern: () => string | null;
@@ -55,6 +58,8 @@ export interface DesktopTrackerPanelHandle {
   setPlayhead: (playhead: PatternPreviewPlayhead | null) => void;
   /** Tether the tracker header and Slice action to a clicked Pattern Grid block. */
   setBlockAnchor: (anchor: TrackerBlockAnchor | null) => void;
+  setSectionWindow: (window: SliceWindow | null) => void;
+  setSongStep: (step: number | null) => void;
   /** Reflect whether multi-channel arrangement slice playback is active. */
   setSlicePlaying: (playing: boolean) => void;
   show: () => void;
@@ -64,7 +69,7 @@ export interface DesktopTrackerPanelHandle {
 }
 
 export interface DesktopTrackerPanelOptions {
-  applySource: (nextSource: string) => void;
+  applySource: (nextSource: string, previousSource: string) => boolean | void;
   onVisibilityChange?: (visible: boolean) => void;
   /** Notifies when the tracker's visible active pattern changes (`null` when hidden or empty). */
   onActivePatternChange?: (patternName: string | null) => void;
@@ -160,24 +165,14 @@ function DesktopTrackerPanelView({
   onStopSlice,
   onAuditionCell,
   onPatternCloned,
-}: {
-  panelRef: RefCallback<DesktopTrackerPanelHandle>;
-  applySource: (nextSource: string) => void;
-  onVisibilityChange?: (visible: boolean) => void;
-  onActivePatternChange?: (patternName: string | null) => void;
-  onPlayPattern?: (patternName: string, mode: 'once' | 'loop') => void;
-  onStopPattern?: () => void;
-  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null) => void;
-  onStopSlice?: () => void;
-  onAuditionCell?: (audition: TrackerCellAudition) => void;
-  onPatternCloned?: (info: { newPatternName: string; anchor: TrackerBlockAnchor }) => void;
-}) {
+}: DesktopTrackerPanelOptions & { panelRef: RefCallback<DesktopTrackerPanelHandle> }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const confirmedEditAllKeysRef = useRef<Set<string>>(new Set());
 
   const [visible, setVisible] = useState(false);
   const [source, setSource] = useState('');
   const [ast, setAst] = useState<AST | null>(null);
+  const [song, setSong] = useState<unknown>(null);
   const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
   const [selectedStep, setSelectedStep] = useState<number>(0);
   const [octave, setOctave] = useState<number>(4);
@@ -186,6 +181,15 @@ function DesktopTrackerPanelView({
   const [statusMessage, setStatusMessage] = useState<TrackerStatus | null>(null);
   const [playhead, setPlayhead] = useState<PatternPreviewPlayhead | null>(null);
   const [blockAnchor, setBlockAnchor] = useState<TrackerBlockAnchor | null>(null);
+  const [blockWindow, setBlockWindow] = useState<SliceWindow | null>(null);
+  const [sectionWindow, setSectionWindow] = useState<SliceWindow | null>(null);
+  const [allChannels, setAllChannels] = useState(false);
+  const [songStep, setSongStep] = useState<number | null>(null);
+  const [slicePick, setSlicePick] = useState<SliceStepCell | null>(null);
+  const [ghostPick, setGhostPick] = useState<SliceStepCell | null>(null);
+  const [channelInfo, setChannelInfo] = useState(channelStates.get());
+  const [confirmClone, setConfirmClone] = useState<(() => void) | null>(null);
+  const confirmedCloneKeys = useRef(new Set<string>());
   const [slicePlaying, setSlicePlaying] = useState(false);
   const [auditionOnClick, setAuditionOnClick] = useState(readAuditionOnClick);
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
@@ -219,10 +223,44 @@ function DesktopTrackerPanelView({
     () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
     [ast, activePattern, blockAnchor],
   );
+  const window = sectionWindow ?? blockWindow;
+  const canShowMatrix = !!(song && ast && window && window.endStep > window.startStep
+    && activePattern && patternContext.usageCount > 0);
+  const matrix = useMemo(
+    () => allChannels && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
+    [allChannels, canShowMatrix, source, song, ast, window],
+  );
+  const sliceModels = useMemo(() => {
+    const models = new Map<string, PatternEditorModel>();
+    if (!ast || !matrix) return models;
+    for (const row of matrix.rows) {
+      for (const cell of row.cells) {
+        if (!models.has(cell.patName)) models.set(cell.patName, projectPatternModel(source, ast, cell.patName));
+      }
+    }
+    return models;
+  }, [source, ast, matrix]);
+  const timelineBlocks = useMemo(() => matrix
+    ? new Map(buildChannelTimelines(source, song, ast).map((row) => [row.channelId, arrangementBlocks(row.segments)]))
+    : null, [matrix, source, song, ast]);
+  const validSlicePick = matrix && slicePick && matrix.rows.some((row) => row.channelId === slicePick.channelId
+    && row.cells.some((cell) => cell.songStep === slicePick.songStep && cell.patName === activePattern
+      && !cell.readOnlyReason));
+  const editingEnabled = !matrix || (!!slicePick && !!validSlicePick);
+  useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
+  useEffect(() => {
+    if (allChannels && !canShowMatrix) setAllChannels(false);
+  }, [allChannels, canShowMatrix]);
 
   useEffect(() => {
     onActivePatternChange?.(visible ? activePattern : null);
   }, [visible, activePattern, onActivePatternChange]);
+
+  useEffect(() => {
+    if (!statusMessage || statusMessage.tone !== 'notice') return;
+    const timer = globalThis.setTimeout(() => setStatusMessage(null), 4000);
+    return () => globalThis.clearTimeout(timer);
+  }, [statusMessage]);
 
   useEffect(() => {
     if (!model) return;
@@ -235,12 +273,12 @@ function DesktopTrackerPanelView({
   }, [model, selectedStep]);
 
   useEffect(() => {
-    if (!visible || playhead?.stepIndex == null) return;
+    if (!visible || (playhead?.stepIndex == null && songStep == null)) return;
     const el = rootRef.current?.querySelector('[data-playhead="true"]');
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-  }, [visible, playhead]);
+  }, [visible, playhead, songStep]);
 
   const updateVisibility = useCallback((next: boolean) => {
     setVisible(next);
@@ -248,16 +286,26 @@ function DesktopTrackerPanelView({
   }, [onVisibilityChange]);
 
   useImperativeHandle(panelRef, () => ({
-    setParseState(nextSource, nextAst) {
+    setParseState(nextSource, nextAst, nextSong) {
       // Always keep the latest source. Clear the editable AST on parse failure so
       // tracker writeback cannot rewrite from a stale last-valid snapshot.
       setSource(nextSource);
       setAst(nextAst);
+      setSong(nextSong ?? null);
+      if (nextSource !== source) {
+        setPendingSharedEdit(null);
+        setGhostPick(null);
+        setConfirmClone(null);
+      }
     },
     selectPattern(patternName) {
       if (patternName) {
         setSelectedPattern(patternName);
         setSelectedStep(0);
+        setSlicePick(null);
+        setGhostPick(null);
+        setPendingSharedEdit(null);
+        setConfirmClone(null);
       }
     },
     getSelectedPattern() {
@@ -268,7 +316,13 @@ function DesktopTrackerPanelView({
     },
     setBlockAnchor(anchor) {
       setBlockAnchor(anchor);
+      setBlockWindow((prev) => anchor && prev?.startStep === anchor.startStep && prev.endStep === anchor.endStep
+        ? prev : anchor ? { startStep: anchor.startStep, endStep: anchor.endStep } : null);
     },
+    setSectionWindow(next) {
+      setSectionWindow((prev) => next && prev?.startStep === next.startStep && prev.endStep === next.endStep ? prev : next);
+    },
+    setSongStep,
     setSlicePlaying(playing) {
       setSlicePlaying(playing);
     },
@@ -284,7 +338,7 @@ function DesktopTrackerPanelView({
     dispose() {
       // handled by unmountReactRoot
     },
-  }), [updateVisibility, visible, activePattern]);
+  }), [updateVisibility, visible, activePattern, source]);
 
   const retargetAfterClone = useCallback((newPatternName: string, anchor: TrackerBlockAnchor) => {
     const nextAnchor = { ...anchor, patName: newPatternName };
@@ -307,38 +361,59 @@ function DesktopTrackerPanelView({
     setStatusMessage(null);
     // Compact `pat` RHS expands on first edit without a confirm dialog: the header chip
     // already warns, and Monaco Undo restores the compact form.
-    applySource(res.nextSource);
+    if (applySource(res.nextSource, source) === false) {
+      setStatusMessage({ tone: 'error', title: 'The text changed. Wait for the song to reparse before editing again.' });
+      return;
+    }
+    // Monaco already has nextSource; adopt it locally so the next cell edit does not
+    // race async parse:success and fail the previous-match gate.
+    setSource(res.nextSource);
+    try {
+      setAst(parse(res.nextSource));
+    } catch {
+      setAst(null);
+    }
     if (options?.retargetPattern && options.retargetAnchor) {
       retargetAfterClone(options.retargetPattern, options.retargetAnchor);
     }
-  }, [applySource, retargetAfterClone]);
+  }, [applySource, retargetAfterClone, source]);
 
   const runCloneUnique = useCallback((
     replay?: (source: string, model: PatternEditorModel) => PatternEditResult,
+    anchor = blockAnchor,
+    picked?: SliceStepCell,
   ): boolean => {
-    if (!source || !ast || !activePattern || !blockAnchor) {
+    if (!source || !ast || !anchor) {
       setStatusMessage({ tone: 'error', title: 'Select a Pattern Grid block to clone.' });
       return false;
     }
-    if (blockAnchor.patName !== activePattern) {
+    if (anchor === blockAnchor && anchor.patName !== activePattern && replay) {
       setStatusMessage({ tone: 'error', title: 'Tether a grid block that matches this pattern first.' });
       return false;
     }
-    if (typeof blockAnchor.itemIndexInSeq !== 'number') {
+    if (typeof anchor.itemIndexInSeq !== 'number') {
       setStatusMessage({ tone: 'error', title: 'This block cannot be forked from the arrangement yet.' });
       return false;
     }
-    const target = blockAnchor.seqName
-      ? { kind: 'seq' as const, seqName: blockAnchor.seqName }
-      : { kind: 'channel' as const, channelId: blockAnchor.channelId };
-    const seqModel = inspectSequenceTarget(source, ast, target);
-    const clone = clonePatternSlot(source, seqModel, blockAnchor.itemIndexInSeq);
-    if (!clone.ok) {
+    const target = inspectArrangementTarget(source, ast, { ...anchor, channelItemIndex: anchor.channelItemIndex ?? null });
+    if (target.reason || target.model.items[anchor.itemIndexInSeq]?.name !== anchor.patName) {
+      setStatusMessage({ tone: 'error', title: target.reason ?? 'This block does not map to a single editable item.' });
+      return false;
+    }
+    // A repeat of an entire named seq still shares the same authored items.
+    // Editing one of those items cannot fork a single pass.
+    if (anchor.seqName && (anchor.repeatIndex ?? 0) > 0) {
+      setStatusMessage({ tone: 'error', title: 'Expand the channel’s repeated sequence in text to clone a single pass.' });
+      return false;
+    }
+    const clone = editArrangement(source, target, 'clone', anchor.itemIndexInSeq);
+    if (!clone.ok || !clone.newPatternName) {
       setStatusMessage({ tone: 'error', title: clone.reason ?? 'Clone Unique failed.' });
       return false;
     }
 
-    let workingSource = clone.nextSource;
+    const workingSource = clone.nextSource;
+    const newName = clone.newPatternName;
     let workingAst: AST;
     try {
       workingAst = parse(workingSource);
@@ -347,25 +422,65 @@ function DesktopTrackerPanelView({
       return false;
     }
 
-    if (replay) {
-      const clonedModel = projectPatternModel(workingSource, workingAst, clone.newPatternName);
-      const edited = replay(workingSource, clonedModel);
-      if (!edited.ok) {
-        setStatusMessage({ tone: 'error', title: edited.reason ?? 'Edit failed after Clone Unique.' });
-        return false;
+    const apply = () => {
+      const rebound = song && typeof song === 'object'
+        ? buildChannelTimelines(workingSource, { ...song, pats: workingAst.pats }, workingAst)
+          .find((row) => row.channelId === anchor.channelId)
+        : null;
+      const nextAnchor = (rebound && arrangementBlocks(rebound.segments).find((block) =>
+        block.patName === newName && block.startStep === anchor.startStep)) || anchor;
+      setSlicePick((prev) => picked || prev ? { ...(picked ?? prev!), patName: newName } : null);
+      if (picked) setSelectedStep(picked.localStep);
+      if (replay) {
+        const clonedModel = projectPatternModel(workingSource, workingAst, newName);
+        const edited = replay(workingSource, clonedModel);
+        if (!edited.ok) {
+          setStatusMessage({ tone: 'error', title: edited.reason ?? 'Edit failed after Clone Unique.' });
+          return;
+        }
+        commitEdit(edited, { retargetPattern: newName, retargetAnchor: nextAnchor });
+      } else {
+        if (applySource(workingSource, source) === false) {
+          setStatusMessage({ tone: 'error', title: 'The text changed. Wait for the song to reparse before editing again.' });
+          return;
+        }
+        setSource(workingSource);
+        setAst(workingAst);
+        retargetAfterClone(newName, nextAnchor);
+        setStatusMessage({ tone: 'notice', title: `Cloned as ${newName}` });
       }
-      commitEdit(edited, {
-        retargetPattern: clone.newPatternName,
-        retargetAnchor: blockAnchor,
+    };
+    if (clone.requiresFlattenConfirm && !confirmedCloneKeys.current.has(clone.statementKey)) {
+      setConfirmClone(() => () => {
+        confirmedCloneKeys.current.add(clone.statementKey);
+        setConfirmClone(null);
+        apply();
       });
-      return true;
+    } else {
+      apply();
     }
-
-    applySource(workingSource);
-    retargetAfterClone(clone.newPatternName, blockAnchor);
-    setStatusMessage({ tone: 'notice', title: `Cloned as ${clone.newPatternName}` });
     return true;
-  }, [source, ast, activePattern, blockAnchor, applySource, commitEdit, retargetAfterClone]);
+  }, [source, ast, song, activePattern, blockAnchor, applySource, commitEdit, retargetAfterClone]);
+
+  const activateSliceCell = (cell: SliceStepCell, shared = false) => {
+    const cellModel = sliceModels.get(cell.patName);
+    if (!ast || !cellModel || cell.readOnlyReason) return null;
+    const anchor = timelineBlocks?.get(cell.channelId)?.find((block) =>
+      block.patName === cell.patName && block.startStep <= cell.songStep && cell.songStep < block.endStep) ?? null;
+    setSlicePick(cell);
+    setSelectedPattern(cell.patName);
+    setSelectedStep(cell.localStep);
+    setBlockAnchor(anchor);
+    setPendingSharedEdit(null);
+    setStatusMessage(null);
+    if (shared) confirmedEditAllKeysRef.current.add(cellModel.statementKey);
+    if (auditionOnClick && onAuditionCell) {
+      const audition = resolveTrackerCellAudition(cellModel, cell.localStep, ast);
+      if (audition) onAuditionCell(audition);
+    }
+    rootRef.current?.focus({ preventScroll: true });
+    return anchor;
+  };
 
   const gateSharedEdit = useCallback((
     res: PatternEditResult,
@@ -414,7 +529,7 @@ function DesktopTrackerPanelView({
   }, [auditionOnClick, model, ast, onAuditionCell]);
 
   const enterNoteAtSelected = useCallback((pitchClass: string) => {
-    if (!model) return;
+    if (!model || !editingEnabled || ghostPick || confirmClone) return;
     const value = `${pitchClass}${octave}`;
     handleSetStep(selectedStep, { kind: 'note', value });
     auditionEnteredNote(value, selectedStep);
@@ -485,7 +600,7 @@ function DesktopTrackerPanelView({
       const sharp = e.shiftKey && upper !== 'E' && upper !== 'B';
       enterNoteAtSelected(`${upper}${sharp ? '#' : ''}`);
     }
-  }, [model, selectedStep, handleSetStep, enterNoteAtSelected, auditionEnteredNote]);
+  }, [model, editingEnabled, ghostPick, confirmClone, selectedStep, handleSetStep, enterNoteAtSelected, auditionEnteredNote]);
 
   if (!visible) return null;
 
@@ -532,6 +647,10 @@ function DesktopTrackerPanelView({
             onChange={(e) => {
               setSelectedPattern(e.target.value || null);
               setSelectedStep(0);
+              setSlicePick(null);
+              setGhostPick(null);
+              setPendingSharedEdit(null);
+              setConfirmClone(null);
             }}
           >
             {patternNames.length === 0 ? (
@@ -543,6 +662,20 @@ function DesktopTrackerPanelView({
             )}
           </select>
         </label>
+
+        <div className="bb-tracker-panel__actions" role="group" aria-label="Tracker view">
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={!matrix} onClick={() => {
+            setAllChannels(false);
+            setGhostPick(null);
+            setConfirmClone(null);
+          }}>1 Lane</button>
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={!!matrix} disabled={!canShowMatrix}
+            title={canShowMatrix ? 'Show the aligned song channels' : 'Open a placed block or focus a section to see All Channels'}
+            onClick={() => setAllChannels(true)}>All Channels</button>
+        </div>
+        {song && activePattern && patternContext.usageCount === 0 ? (
+          <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
+        ) : null}
 
         <div className="bb-tracker-panel__actions">
           <button
@@ -661,7 +794,7 @@ function DesktopTrackerPanelView({
                 {patternContext.usageCount === 0 ? 'Unused' : `Used ×${patternContext.usageCount}`}
               </span>
             )}
-            {patternContext.usageCount > 1 && patternContext.tethered && blockAnchor && (
+            {editingEnabled && patternContext.usageCount > 1 && patternContext.tethered && blockAnchor && (
               <button
                 type="button"
                 className="bb-tracker-panel__btn"
@@ -714,6 +847,53 @@ function DesktopTrackerPanelView({
           />
         </div>
       </div>
+
+      {matrix && (
+        <DesktopSliceMatrix matrix={matrix}
+          chip={(song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy'}
+          channels={channelInfo}
+          selected={validSlicePick ? slicePick : null}
+          playhead={songStep}
+          patternPlayhead={audition && audition.mode !== 'song' && audition.stepIndex != null && audition.patternName
+            ? { patName: audition.patternName, localStep: audition.stepIndex }
+            : null}
+          cellWidth={minW}
+          tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
+          onPick={(cell) => {
+            setConfirmClone(null);
+            if (cell.isGhostRepeat) {
+              setPendingSharedEdit(null);
+              setGhostPick(cell);
+            } else {
+              setGhostPick(null);
+              activateSliceCell(cell);
+            }
+          }} />
+      )}
+      {matrix && ghostPick && (
+        <div className="bb-tracker-slice__prompt" role="group" aria-label="Repeat editing options">
+          <span>{ghostPick.patName} · repeat pass {ghostPick.passIndex + 1}</span>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => {
+            setGhostPick(null);
+            activateSliceCell(ghostPick, true);
+          }}>Edit primary step</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => {
+            setGhostPick(null);
+            const anchor = timelineBlocks?.get(ghostPick.channelId)?.find((block) =>
+              block.patName === ghostPick.patName && block.startStep <= ghostPick.songStep && ghostPick.songStep < block.endStep);
+            if (!anchor) return;
+            runCloneUnique(undefined, anchor, ghostPick);
+          }}>Clone / Unroll</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => setGhostPick(null)}>Cancel</button>
+        </div>
+      )}
+      {confirmClone && (
+        <div className="bb-tracker-slice__prompt" role="group" aria-label="Expand repeated arrangement">
+          <span>Expand repeated blocks to clone this slot?</span>
+          <button type="button" className="bb-tracker-panel__btn" onClick={confirmClone}>Expand</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => setConfirmClone(null)}>Cancel</button>
+        </div>
+      )}
 
       {pendingSharedEdit && (
         <div
@@ -796,6 +976,9 @@ function DesktopTrackerPanelView({
         <div
           role={statusMessage.tone === 'error' ? 'alert' : 'status'}
           style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px',
             padding: '6px 8px',
             borderRadius: '4px',
             fontSize: '12px',
@@ -805,12 +988,34 @@ function DesktopTrackerPanelView({
             border: `1px solid ${statusMessage.tone === 'error' ? '#f85149' : '#2f6fad'}`,
           }}
         >
-          <div style={{ fontWeight: 600 }}>{statusMessage.title}</div>
-          {statusMessage.detail && <div>{statusMessage.detail}</div>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>{statusMessage.title}</div>
+            {statusMessage.detail && <div>{statusMessage.detail}</div>}
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss status"
+            title="Dismiss"
+            onClick={() => setStatusMessage(null)}
+            style={{
+              flexShrink: 0,
+              marginTop: '-1px',
+              padding: '0 4px',
+              border: 'none',
+              background: 'transparent',
+              color: 'inherit',
+              opacity: 0.75,
+              cursor: 'pointer',
+              fontSize: '14px',
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
-      {model ? (
+      {model && editingEnabled && !ghostPick && !confirmClone ? (
         <>
           <div
             style={{
@@ -1054,7 +1259,7 @@ function DesktopTrackerPanelView({
           )}
         </>
       ) : (
-        <div style={{ color: T.muted }}>Select or parse a pattern to edit steps.</div>
+        <div style={{ color: T.muted }}>{matrix ? 'Select an editable cell to edit its pattern.' : 'Select or parse a pattern to edit steps.'}</div>
       )}
 
       {model && effectDialogStep != null && (
@@ -1115,6 +1320,15 @@ function DesktopTrackerPanelView({
             if (!res.ok) {
               return res.reason ?? 'Could not create the pattern.';
             }
+            if (applySource(res.nextSource, source) === false) {
+              return 'The text changed. Wait for the song to reparse before trying again.';
+            }
+            setSource(res.nextSource);
+            try {
+              setAst(parse(res.nextSource));
+            } catch {
+              setAst(null);
+            }
             if (res.notice) {
               setStatusMessage({ tone: 'notice', title: res.notice.title, detail: res.notice.detail });
             } else {
@@ -1123,7 +1337,6 @@ function DesktopTrackerPanelView({
             setSelectedPattern(res.patternName);
             setSelectedStep(0);
             setNewPatternOpen(false);
-            applySource(res.nextSource);
             return null;
           }}
         />
@@ -1138,12 +1351,14 @@ export function createDesktopTrackerPanel(
 ): DesktopTrackerPanelHandle {
   let root: Root | null = null;
   let currentHandle: DesktopTrackerPanelHandle | null = null;
-  const queuedParse: { source: string; ast: AST | null }[] = [];
+  const queuedParse: { source: string; ast: AST | null; song?: unknown }[] = [];
   let queuedSelect: string | null = null;
   let queuedVisible: boolean | null = null;
   let queuedPlayhead: PatternPreviewPlayhead | null | undefined;
   let queuedBlockAnchor: TrackerBlockAnchor | null | undefined;
   let queuedSlicePlaying: boolean | undefined;
+  let queuedSectionWindow: SliceWindow | null | undefined;
+  let queuedSongStep: number | null | undefined;
 
   const refCallback: RefCallback<DesktopTrackerPanelHandle> = (handle) => {
     currentHandle = handle;
@@ -1155,7 +1370,7 @@ export function createDesktopTrackerPanel(
     }
     while (queuedParse.length > 0) {
       const next = queuedParse.shift()!;
-      handle.setParseState(next.source, next.ast);
+      handle.setParseState(next.source, next.ast, next.song);
     }
     if (queuedSelect !== null) {
       handle.selectPattern(queuedSelect);
@@ -1172,6 +1387,14 @@ export function createDesktopTrackerPanel(
     if (queuedSlicePlaying !== undefined) {
       handle.setSlicePlaying(queuedSlicePlaying);
       queuedSlicePlaying = undefined;
+    }
+    if (queuedSectionWindow !== undefined) {
+      handle.setSectionWindow(queuedSectionWindow);
+      queuedSectionWindow = undefined;
+    }
+    if (queuedSongStep !== undefined) {
+      handle.setSongStep(queuedSongStep);
+      queuedSongStep = undefined;
     }
   };
 
@@ -1192,9 +1415,9 @@ export function createDesktopTrackerPanel(
   );
 
   return {
-    setParseState(source, ast) {
-      if (currentHandle) currentHandle.setParseState(source, ast);
-      else queuedParse.push({ source, ast });
+    setParseState(source, ast, song) {
+      if (currentHandle) currentHandle.setParseState(source, ast, song);
+      else queuedParse.push({ source, ast, song });
     },
     selectPattern(patternName) {
       if (currentHandle) currentHandle.selectPattern(patternName);
@@ -1210,6 +1433,14 @@ export function createDesktopTrackerPanel(
     setBlockAnchor(anchor) {
       if (currentHandle) currentHandle.setBlockAnchor(anchor);
       else queuedBlockAnchor = anchor;
+    },
+    setSectionWindow(window) {
+      if (currentHandle) currentHandle.setSectionWindow(window);
+      else queuedSectionWindow = window;
+    },
+    setSongStep(step) {
+      if (currentHandle) currentHandle.setSongStep(step);
+      else queuedSongStep = step;
     },
     setSlicePlaying(playing) {
       if (currentHandle) currentHandle.setSlicePlaying(playing);

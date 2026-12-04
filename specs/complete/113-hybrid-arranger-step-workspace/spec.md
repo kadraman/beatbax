@@ -2,12 +2,12 @@
 title: "Hybrid song arranger and multi-channel step workspace"
 id: 113
 slug: "hybrid-arranger-step-workspace"
-status: "planned"
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-11-29"
 updated: "2026-12-01"
-issue: "_none_"
+issue: "https://github.com/kadraman/beatbax/issues/283"
 area: "desktop"
 related:
   - "specs/global/language.md"

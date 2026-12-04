@@ -5,8 +5,10 @@ import {
   clonePatternSlot,
   deleteItem,
   duplicateItem,
+  insertSequenceItem,
   inspectSequenceTarget,
   moveItem,
+  swapSequenceItem,
 } from '../src/editor/sequence-editor-writeback.js';
 
 describe('sequence-editor-writeback', () => {
@@ -42,6 +44,16 @@ describe('sequence-editor-writeback', () => {
 
     const del = deleteItem(src, model, 0);
     expect(del.nextSource).toContain('seq main = b:oct(-1) a');
+
+    const oneLeft = inspectSequenceTarget(del.nextSource, parse(del.nextSource), { kind: 'seq', seqName: 'main' });
+    const cleared = deleteItem(del.nextSource, oneLeft, 0);
+    expect(cleared.ok).toBe(true);
+    expect(cleared.nextSource).toContain('seq main = a');
+    const last = inspectSequenceTarget(cleared.nextSource, parse(cleared.nextSource), { kind: 'seq', seqName: 'main' });
+    const refused = deleteItem(cleared.nextSource, last, 0);
+    expect(refused.ok).toBe(false);
+    expect(refused.reason).toMatch(/last item/i);
+    expect(refused.nextSource).toBe(cleared.nextSource);
   });
 
   test('flags compact seq RHS for flatten confirm and expands on edit', () => {
@@ -183,5 +195,51 @@ describe('sequence-editor-writeback', () => {
     expect(res.nextSource).toContain('pat a_pat = C4 D4');
     expect(res.nextSource).toContain('channel 1 => inst lead seq a a_pat');
     expect(res.nextSource).toMatch(/pat a = C4 D4\npat a_pat = C4 D4\nchannel 1 =>/);
+  });
+
+  test('swapSequenceItem replaces one slot name and keeps modifiers', () => {
+    const src = [
+      'pat a = C4 D4',
+      'pat b = E4 F4',
+      'pat c = G4 A4',
+      'seq main = a b:oct(-1) a',
+      'channel 1 => seq main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSequenceTarget(src, ast, { kind: 'seq', seqName: 'main' });
+    const res = swapSequenceItem(src, model, 1, 'c');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('seq main = a c:oct(-1) a');
+  });
+
+  test('insertSequenceItem inserts after the selected index or at the end', () => {
+    const src = [
+      'pat a = C4 D4',
+      'pat b = E4 F4',
+      'pat unused = G4',
+      'seq main = a b',
+      'channel 1 => seq main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSequenceTarget(src, ast, { kind: 'seq', seqName: 'main' });
+    const afterFirst = insertSequenceItem(src, model, 'unused', 0);
+    expect(afterFirst.ok).toBe(true);
+    expect(afterFirst.nextSource).toContain('seq main = a unused b');
+
+    const atEnd = insertSequenceItem(src, model, 'unused', null);
+    expect(atEnd.ok).toBe(true);
+    expect(atEnd.nextSource).toContain('seq main = a b unused');
+  });
+
+  test('swapSequenceItem rejects undefined pattern names', () => {
+    const src = [
+      'pat a = C4',
+      'seq main = a',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSequenceTarget(src, ast, { kind: 'seq', seqName: 'main' });
+    const res = swapSequenceItem(src, model, 0, 'missing');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/not defined/i);
   });
 });
