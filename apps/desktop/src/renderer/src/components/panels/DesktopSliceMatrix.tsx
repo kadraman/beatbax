@@ -5,17 +5,31 @@ import {
 import type { SliceStepCell, SliceStepMatrix } from '@beatbax/app-core/editor/slice-step-matrix';
 
 export function DesktopSliceMatrix({
-  matrix, chip, channels, selected, playhead, cellWidth, onPick, tokenAt,
+  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, onPick, tokenAt,
 }: {
   matrix: SliceStepMatrix;
   chip: string;
   channels: Record<number, ChannelInfo>;
   selected: { channelId: number; songStep: number } | null;
+  /** Absolute song step under the transport playhead. */
   playhead: number | null;
+  /**
+   * Local pattern step that is sounding (pattern preview, or the cell under
+   * `playhead`). Matching cells — including later linked / ghost passes — light up too.
+   */
+  patternPlayhead?: { patName: string; localStep: number } | null;
   cellWidth: number;
   onPick: (cell: SliceStepCell) => void;
   tokenAt: (cell: SliceStepCell) => string;
 }) {
+  const songHeadByChannel = new Map<number, SliceStepCell>();
+  if (playhead != null) {
+    for (const row of matrix.rows) {
+      const cell = row.cells.find((entry) => entry.songStep === playhead);
+      if (cell) songHeadByChannel.set(row.channelId, cell);
+    }
+  }
+
   return (
     <div className="bb-tracker-slice" role="region" aria-label="All Channels step matrix">
       <div className="bb-tracker-slice__grid" style={{ gridTemplateColumns: `max-content repeat(${matrix.steps.length}, ${cellWidth}px)` }}>
@@ -30,6 +44,7 @@ export function DesktopSliceMatrix({
           const transforms = [...new Set(row.cells.flatMap((cell) => cell.transforms))];
           const audible = isChannelAudible(channels, row.channelId);
           const color = getChannelColor(chip, row.channelId);
+          const songHead = songHeadByChannel.get(row.channelId);
           return [
             <div className="bb-tracker-slice__label" key={`label-${row.channelId}`} style={{ borderInlineStart: `3px solid ${color}` }}>
               <span title={row.instrument ?? undefined}>Ch {row.channelId}</span>
@@ -53,7 +68,15 @@ export function DesktopSliceMatrix({
                 return <span key={key} className="bb-tracker-slice__tail" aria-label={firstTail ? `Channel ${row.channelId} ends here` : undefined}>{firstTail ? 'End' : '—'}</span>;
               }
               const isSelected = selected?.channelId === row.channelId && selected.songStep === step;
-              const playing = playhead === step;
+              const playingSong = playhead === step;
+              // Echo the sounding local step onto later linked / ghost passes of the same pat.
+              const playingLinked = songHead != null
+                && cell.patName === songHead.patName
+                && cell.localStep === songHead.localStep;
+              const playingPattern = patternPlayhead != null
+                && cell.patName === patternPlayhead.patName
+                && cell.localStep === patternPlayhead.localStep;
+              const playing = playingSong || playingLinked || playingPattern;
               return (
                 <button key={key} type="button" className="bb-tracker-slice__cell"
                   aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}`}

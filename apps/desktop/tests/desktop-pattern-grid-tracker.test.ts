@@ -160,7 +160,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await clickText('+ Insert');
     await choose('Insert pattern', 'fill');
     expect(await applyAndReload()).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody fill/);
-    expect(container.textContent).toContain('Section roles have different lengths');
+    expect(container.textContent).toMatch(/Section roles differ \(mel \d+, harm \d+\)/);
   });
 
   it('keeps cat lanes read-only and navigates to the declaration', async () => {
@@ -231,12 +231,16 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       itemIndexInSeq: 1,
     }));
 
-    // Clicking the same second block again clears selection.
+    // Clicking the same second block again drops the active instance / grips
+    // but keeps the pattern-name highlight (so other channels stay dimmed).
     await act(async () => {
       melodyBlocks[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
-    expect(onNavigate).toHaveBeenLastCalledWith(null);
+    expect(melodyBlocks[1].getAttribute('data-active-instance')).toBeNull();
+    expect(melodyBlocks[1].getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('.bb-pgrid')?.getAttribute('data-pat-select')).toBe('true');
     expect(onSelectBlock).toHaveBeenLastCalledWith(null);
+    expect(onNavigate).not.toHaveBeenLastCalledWith(null);
   });
 
   it('opens the Pattern Tracker on double-click without clearing selection, and via the Edit grip button', async () => {
@@ -304,6 +308,35 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     }));
   });
 
+  it('accepts a second arrange delete before the workspace parse refresh', async () => {
+    let live = SONG;
+    onApplySource.mockImplementation((next: string, previous: string) => {
+      if (previous !== live) return false;
+      live = next;
+      return true;
+    });
+
+    const melodyBlocks = () => Array.from(
+      container.querySelectorAll<HTMLElement>('.bb-pgrid__block[data-label="melody"]'),
+    );
+    await act(async () => {
+      melodyBlocks()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    await click('[aria-label="Delete this block from the sequence"]');
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    expect(live).toContain('seq main = melody fill');
+
+    // No setSong/reload — the grid must adopt the written source locally.
+    await act(async () => {
+      melodyBlocks()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    await click('[aria-label="Delete this block from the sequence"]');
+    expect(onApplySource).toHaveBeenCalledTimes(2);
+    expect(onApplySource.mock.calls[1][1]).toBe(onApplySource.mock.calls[0][0]);
+    expect(live).toContain('seq main = fill');
+    expect(container.textContent).not.toMatch(/text changed/i);
+  });
+
   it('outlines blocks matching the open Tracker pattern without dimming unselected blocks', async () => {
     await act(async () => {
       grid.setTrackerState({ open: true, patName: 'melody' });
@@ -319,6 +352,33 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(fillBlock.getAttribute('data-tracker-open')).toBeNull();
     // Non-dimming tether: data-pat-select stays unset when no block was clicked.
     expect(container.querySelector('.bb-pgrid')?.getAttribute('data-pat-select')).toBeNull();
+  });
+
+  it('name-select highlights only matching pattern blocks, not other Master/Linked lanes', async () => {
+    const multi = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=pulse2',
+      'pat melody = C4 D4',
+      'pat fill = E4 F4',
+      'pat bass = C2 D2',
+      'seq lead_seq = melody melody fill',
+      'seq bass_seq = bass bass',
+      'channel 1 => inst lead seq lead_seq',
+      'channel 2 => inst bass seq bass_seq',
+      '',
+    ].join('\n');
+    await load(multi);
+    await act(async () => {
+      container.querySelector<HTMLElement>('.bb-pgrid__block[data-label="melody"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(container.querySelector('.bb-pgrid')?.getAttribute('data-pat-select')).toBe('true');
+    const selected = Array.from(container.querySelectorAll('.bb-pgrid__block--selected'));
+    expect(selected.length).toBeGreaterThan(0);
+    expect(selected.every((el) => el.getAttribute('data-label') === 'melody')).toBe(true);
+    expect(container.querySelector('.bb-pgrid__block[data-label="bass"]')?.classList.contains('bb-pgrid__block--selected')).toBe(false);
+    expect(container.querySelector('.bb-pgrid__block[data-label="bass"]')?.getAttribute('data-master')).toBe('true');
   });
 
   it('navigates to the pattern on the first block click without rewriting source', async () => {

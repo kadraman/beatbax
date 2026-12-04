@@ -22,7 +22,8 @@ import type { ArrangementSectionBlock, SectionFocusInfo } from '@beatbax/app-cor
 import {
   cloneSectionInForm, deleteFormSection, duplicateFormSection, inspectFormTarget, moveFormSection,
 } from '@beatbax/app-core/editor/section-form-writeback';
-import { listStatementSpans } from '@beatbax/engine/parser';
+import { listStatementSpans, parse } from '@beatbax/engine/parser';
+import { resolveSong } from '@beatbax/engine';
 import { patternStepCount } from '@beatbax/app-core/editor/pattern-editor-model';
 import {
   arrangementBlocks, editArrangement, formBinding, inspectArrangementTarget, type ArrangementOperation,
@@ -131,7 +132,8 @@ interface DesktopPatternGridProps {
 
 export interface DesktopPatternGridHandle {
   setSong: (song: unknown, ast?: unknown, source?: string) => void;
-  invalidateSource: () => void;
+  /** Clear the editable AST after a failed parse. Pass the live editor text so the next writeback previous-check can resync. */
+  invalidateSource: (liveSource?: string) => void;
   setPosition: (channelId: number, progress: number) => void;
   setGlobalProgress: (progress: number) => void;
   pausePositions: () => void;
@@ -309,6 +311,7 @@ function DesktopPatternGrid({
   const [snapshot, setSnapshot] = useState<{ source: string; ast: AST | null }>({ source: '', ast: null });
   const selectedSegRef = useRef<SelectedPatternBlock | null>(null);
   const expectedSourceRef = useRef<string | null>(null);
+  const arrangeStatusTimerRef = useRef<number | null>(null);
   const [pendingSeqFlatten, setPendingSeqFlatten] = useState<{
     statementKey: string;
     label: string;
@@ -694,7 +697,13 @@ function DesktopPatternGrid({
     setSong: (song, ast, source) => {
       setSnapshot({ source: source ?? '', ast: (ast as AST | undefined) ?? null });
       setPendingSeqFlatten(null);
-      if (expectedSourceRef.current !== source) setArrangeStatus(null);
+      if (expectedSourceRef.current !== source) {
+        if (arrangeStatusTimerRef.current != null) {
+          window.clearTimeout(arrangeStatusTimerRef.current);
+          arrangeStatusTimerRef.current = null;
+        }
+        setArrangeStatus(null);
+      }
       expectedSourceRef.current = null;
       const next = buildRows(song, ast, source ?? '');
       setRows(next.rows);
@@ -715,9 +724,20 @@ function DesktopPatternGrid({
         setPaused(false);
       }
     },
-    invalidateSource: () => {
-      setSnapshot({ source: '', ast: null });
+    invalidateSource: (liveSource) => {
+      // Keep the live buffer (same as the tracker) so a later successful parse can
+      // replace this snapshot. Emptying source made every arrange edit fail the
+      // previous-match gate with "The text changed…" until the app was reloaded.
+      if (arrangeStatusTimerRef.current != null) {
+        window.clearTimeout(arrangeStatusTimerRef.current);
+        arrangeStatusTimerRef.current = null;
+      }
+      setSnapshot({ source: liveSource ?? '', ast: null });
       setPendingSeqFlatten(null);
+      setArrangeStatus(liveSource
+        ? 'Song has errors. Fix them in the editor before arranging.'
+        : null);
+      expectedSourceRef.current = null;
     },
     setPosition: (channelId, progress) => {
       const window = slicePlaybackRemapRef.current ? sectionFocusRef.current?.window : null;
@@ -843,15 +863,57 @@ function DesktopPatternGrid({
     && arrangeTarget.model.items[selectedSeg.itemIndexInSeq]?.name !== selectedSeg.patName;
   const targetReason = arrangeTarget?.reason
     ?? (blockTargetMismatch ? 'This block does not map to a single editable item; edit it in Monaco.' : null);
+  const adoptSourceLocally = (next: string): boolean => {
+    try {
+      const nextAst = parse(next);
+      const nextSong = resolveSong(nextAst);
+      const built = buildRows(nextSong, nextAst, next);
+      setSnapshot({ source: next, ast: nextAst });
+      setRows(built.rows);
+      setSectionBlocks(built.sectionBlocks);
+      globalEventTotalRef.current = built.globalEventTotal;
+      setGlobalEventTotal(built.globalEventTotal);
+      return true;
+    } catch {
+      setSnapshot({ source: next, ast: null });
+      return false;
+    }
+  };
+  const clearArrangeStatus = () => {
+    if (arrangeStatusTimerRef.current != null) {
+      window.clearTimeout(arrangeStatusTimerRef.current);
+      arrangeStatusTimerRef.current = null;
+    }
+    setArrangeStatus(null);
+  };
+  const showArrangeStatus = (message: string | null, ephemeral = false) => {
+    if (arrangeStatusTimerRef.current != null) {
+      window.clearTimeout(arrangeStatusTimerRef.current);
+      arrangeStatusTimerRef.current = null;
+    }
+    setArrangeStatus(message);
+    if (message && ephemeral) {
+      arrangeStatusTimerRef.current = window.setTimeout(() => {
+        arrangeStatusTimerRef.current = null;
+        setArrangeStatus(null);
+      }, 4000);
+    }
+  };
   const commitArrangement = (next: string) => {
     setPendingSeqFlatten(null);
     if (next === source) return false;
     expectedSourceRef.current = next;
     if (onApplySource?.(next, source) === false) {
       expectedSourceRef.current = null;
-      setArrangeStatus('The text changed. Wait for the song to reparse before editing again.');
+      showArrangeStatus('The text changed. Wait for the song to reparse before editing again.');
       return false;
     }
+    // Monaco already has `next`. Refresh the grid snapshot immediately so the next
+    // arrange edit does not race the async parse:success and trip the previous-match gate.
+    if (!adoptSourceLocally(next)) {
+      showArrangeStatus('Song text no longer parses. Undo in the editor or fix the text.');
+    }
+    expectedSourceRef.current = null;
     return true;
   };
   const runArrange = (op: ArrangementOperation, pattern?: string) => {
@@ -861,7 +923,7 @@ function DesktopPatternGrid({
     const result = editArrangement(source, arrangeTarget, op, idx, pattern);
     if (!result.ok) {
       const last = arrangeTarget.model.items.length - 1;
-      setArrangeStatus(op === 'left' && idx === 0 ? 'This block is already first in the sequence.'
+      showArrangeStatus(op === 'left' && idx === 0 ? 'This block is already first in the sequence.'
         : op === 'right' && idx === last ? 'This block is already last in the sequence.'
         : result.reason ?? 'This arrangement edit cannot be applied.');
       return;
@@ -878,25 +940,33 @@ function DesktopPatternGrid({
         selectBlock(nextIndex == null ? null : { ...selectedSeg, itemIndexInSeq: nextIndex, patName: nextName });
       }
       const consumers = result.sharedConsumers;
-      setArrangeStatus(result.newPatternName ? `Cloned as ${result.newPatternName}`
-        : consumers.length > 1 ? `This sequence is shared, so channels ${consumers.join(', ')} all change.` : null);
+      showArrangeStatus(result.newPatternName ? `Cloned as ${result.newPatternName}`
+        : consumers.length > 1 ? `This sequence is shared, so channels ${consumers.join(', ')} all change.` : null,
+      !!result.newPatternName || consumers.length > 1);
     };
     if (result.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(result.statementKey)) {
-      setArrangeStatus(null);
+      clearArrangeStatus();
       setPendingSeqFlatten({ statementKey: result.statementKey, label: arrangeBlock.seqName ?? `channel ${arrangeBlock.channelId}`, apply });
     } else {
       apply();
     }
   };
   const selectLane = (channelId: number) => {
+    const hadNameHighlight = selectedPatNameRef.current != null;
     selectBlock(null);
     setLaneId(channelId);
     if (formSelection && ast && formBinding(ast, source, channelId)?.formName !== refForm?.formName) {
       setFormSelection(null);
     }
-    setArrangeStatus(null);
     setChooser(null);
     setPendingSeqFlatten(null);
+    // The brightness jump is only name-highlight clearing — not a multi-select.
+    showArrangeStatus(
+      hadNameHighlight
+        ? `Ch ${channelId} ready for + Insert (pattern highlight cleared)`
+        : `Ch ${channelId} ready for + Insert`,
+      true,
+    );
   };
   const runForm = (op: 'left' | 'right' | 'dup' | 'del' | 'clone') => {
     if (!ast || !formModel || !formSelection || formIndex == null) return;
@@ -906,11 +976,11 @@ function DesktopPatternGrid({
       : op === 'del' ? deleteFormSection(source, formModel, formIndex)
       : cloneSectionInForm(source, ast, formModel, formIndex, { replaceSlot: true });
     if (!result.ok) {
-      setArrangeStatus(result.reason ?? 'This form edit cannot be applied.');
+      showArrangeStatus(result.reason ?? 'This form edit cannot be applied.');
       return;
     }
     if (commitArrangement(result.nextSource)) {
-      setArrangeStatus(null);
+      clearArrangeStatus();
       setFormSelection({ ...formSelection, index: Math.min(nextIndex, result.model.items.length - 1) });
     }
   };
@@ -1023,6 +1093,16 @@ function DesktopPatternGrid({
       data-zoom-mode={zoomMode}
       style={{ ['--bb-pgrid-px-per-step' as string]: `${pxPerStep}px` }}
     >
+      {empty ? (
+        <div className="bb-pgrid__arrange" role="status">
+          <span className="bb-pgrid__arrange-status">
+            {arrangeStatus
+              ?? (snapshot.source
+                ? 'Song has errors. Fix them in the editor — the arrangement lanes will return after a successful parse.'
+                : 'Parse a song with channels to show the Pattern Grid.')}
+          </span>
+        </div>
+      ) : null}
       {empty ? null : (
         <>
           <div className="bb-pgrid__body">
@@ -1073,7 +1153,8 @@ function DesktopPatternGrid({
                     </div>
                     <button
                       type="button"
-                      aria-label={`Select channel ${row.channelId} for arrangement`}
+                      aria-label={`Select channel ${row.channelId} for + Insert`}
+                      title={`Select channel ${row.channelId} as the + Insert target (append on this lane). Does not select pattern blocks.`}
                       aria-pressed={lane?.channelId === row.channelId}
                       className="bb-pgrid__dot bb-pgrid__lane-target"
                       onClick={() => selectLane(row.channelId)}
@@ -1319,10 +1400,19 @@ function DesktopPatternGrid({
                               && selectedSeg.startStep === blockInfo.startStep,
                           );
                           const selectAndNavigate = (forceSelect = false) => {
-                            selectBlock(!forceSelect && isSameSeg ? null : blockInfo);
+                            if (!forceSelect && isSameSeg) {
+                              // Drop the block grips (Lane / Insert) but keep the pattern-name
+                              // highlight so every Master on other channels does not suddenly
+                              // light up when dimming lifts.
+                              selectedSegRef.current = null;
+                              setSelectedSeg(null);
+                              onSelectBlockRef.current?.(null);
+                            } else {
+                              selectBlock(blockInfo);
+                            }
                             setLaneId(row.channelId);
                             setFormSelection(null);
-                            setArrangeStatus(null);
+                            clearArrangeStatus();
                             setChooser(null);
                             setPendingSeqFlatten(null);
                           };
@@ -1374,7 +1464,7 @@ function DesktopPatternGrid({
                                 flex: `0 0 ${flexBasis}`,
                               }}
                               tabIndex={0}
-                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to clear`}
+                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
                             >
                               {(isMasterInstance || isLinkedGhost) && (
                                 <span
@@ -1575,13 +1665,27 @@ function DesktopPatternGrid({
                         )}
                         {hasSectionMismatch && (
                           <span className="bb-pgrid__arrange-status"
-                            title={sectionLengths.map(({ role, length }) => `${role}: ${length} steps`).join(', ')}>
-                            Section roles have different lengths
+                            title={'Roles in this section do not share the same step count, so channels drift out of alignment. '
+                              + sectionLengths.map(({ role, length }) => `${role}: ${length}`).join(', ')}>
+                            Section roles differ ({sectionLengths.map(({ role, length }) => `${role} ${length}`).join(', ')})
                           </span>
                         )}
                       </>
                     )}
-                    {arrangeStatus && <span className="bb-pgrid__arrange-status" role="status">{arrangeStatus}</span>}
+                    {arrangeStatus && (
+                      <span className="bb-pgrid__arrange-status" role="status">
+                        {arrangeStatus}
+                        <button
+                          type="button"
+                          className="bb-pgrid__btn bb-pgrid__btn--bar"
+                          aria-label="Dismiss arrangement status"
+                          title="Dismiss"
+                          onClick={() => clearArrangeStatus()}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -1671,7 +1775,7 @@ export function createDesktopPatternGrid(
 
   return {
     setSong: (song, ast, source) => call((handle) => handle.setSong(song, ast, source)),
-    invalidateSource: () => call((handle) => handle.invalidateSource()),
+    invalidateSource: (liveSource) => call((handle) => handle.invalidateSource(liveSource)),
     setPosition: (channelId, progress) => call((handle) => handle.setPosition(channelId, progress)),
     setGlobalProgress: (progress) => call((handle) => handle.setGlobalProgress(progress)),
     pausePositions: () => call((handle) => handle.pausePositions()),

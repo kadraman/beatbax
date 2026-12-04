@@ -331,16 +331,26 @@ function rewriteSequenceSource(
     };
   }
 
+  if (nextItems.length === 0) {
+    return {
+      ok: false,
+      reason: 'Cannot delete the last item in the sequence.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+
   const formattedItems = nextItems.map(formatSeqItem).join(' ');
   let replacement: string;
   if (model.target.kind === 'seq') {
-    replacement = formattedItems.length > 0
-      ? `seq ${model.target.seqName} = ${formattedItems}`
-      : `seq ${model.target.seqName} =`;
+    replacement = `seq ${model.target.seqName} = ${formattedItems}`;
   } else {
     const prefix = (model.channelPrefixClauses ?? []).filter(Boolean).join(' ');
     const kw = model.channelListKeyword ?? 'seq';
-    const listPart = formattedItems.length > 0 ? `${kw} ${formattedItems}` : kw;
+    const listPart = `${kw} ${formattedItems}`;
     const body = prefix ? `${prefix} ${listPart}` : listPart;
     replacement = `channel ${model.target.channelId} => ${body}`;
   }
@@ -452,6 +462,19 @@ export function deleteItem(
     return {
       ok: false,
       reason: `Index ${index} out of range.`,
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  // Empty `seq name =` / bare channel lists fail to parse; refuse the last item
+  // (same posture as section-role delete in section-form-writeback).
+  if (model.items.length <= 1) {
+    return {
+      ok: false,
+      reason: 'Cannot delete the last item in the sequence.',
       model,
       nextSource: source,
       requiresFlattenConfirm: false,

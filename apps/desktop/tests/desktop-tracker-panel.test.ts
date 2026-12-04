@@ -136,6 +136,10 @@ describe('DesktopTrackerPanel', () => {
       panel.show();
     });
     await act(async () => button('All Channels')!.click());
+    await act(async () => panel.setSongStep(0));
+    // Primary pass (step 1) and linked ghost pass (step 3) share local pattern step 1.
+    expect(byLabel('Channel 2, song step 1: bass_pat, pattern step 1')?.getAttribute('data-playhead')).toBe('true');
+    expect(byLabel('Channel 2, song step 3: bass_pat, pattern step 1, repeat')?.getAttribute('data-playhead')).toBe('true');
     await act(async () => byLabel('Channel 2, song step 3: bass_pat, pattern step 1, repeat')!.click());
     expect(button('Edit primary step')).toBeDefined();
     expect(applySource).not.toHaveBeenCalled();
@@ -443,6 +447,37 @@ describe('DesktopTrackerPanel', () => {
     await act(async () => button('Create')?.click());
     expect(document.querySelector('input[aria-label="New pattern name"]')).not.toBeNull();
     expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/text changed/i);
+  });
+
+  it('lets the user dismiss a clone notice', async () => {
+    jest.useFakeTimers();
+    const song = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat melody_pat = C5',
+      'seq lead_seq = melody_pat melody_pat',
+      'channel 1 => inst lead seq lead_seq',
+      '',
+    ].join('\n');
+    await act(async () => {
+      panel.setParseState(song, parse(song));
+      panel.setBlockAnchor({
+        channelId: 1,
+        patName: 'melody_pat',
+        seqName: 'lead_seq',
+        startStep: 1,
+        endStep: 2,
+        channelItemIndex: 0,
+        repeatIndex: 0,
+        itemIndexInSeq: 1,
+      });
+      panel.show();
+    });
+    await act(async () => byLabel('Clone Unique')?.click());
+    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Cloned as/i);
+    await act(async () => byLabel('Dismiss status')?.click());
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    jest.useRealTimers();
   });
 
   it('suggests a channel pattern name and places the pattern on that channel', async () => {

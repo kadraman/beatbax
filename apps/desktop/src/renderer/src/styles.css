@@ -4339,6 +4339,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 11px;
 }
 .bb-pgrid__arrange-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -4701,12 +4704,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   filter: saturate(0.7);
 }
 
-/* Keep Master/Linked readable while other patterns are dimmed for name selection. */
-.bb-pgrid[data-pat-select="true"] .bb-pgrid__block--master:not(.bb-pgrid__block--selected),
-.bb-pgrid[data-pat-select="true"] .bb-pgrid__block--linked-ghost:not(.bb-pgrid__block--selected) {
-  opacity: 0.78;
-  filter: saturate(0.85);
-}
+/* Selected-name blocks (including that pattern's Master/Linked copies) keep full
+   opacity via --selected. Do not exempt other patterns' Master/Linked badges —
+   that made unrelated channels look highlighted when clicking mel_a. */
 
 .bb-pgrid[data-section-focus="true"] .bb-pgrid__section-block:not(.bb-pgrid__section-block--focus) {
   opacity: 0.55;
@@ -4881,15 +4881,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
     0 0 0 1px rgba(10, 110, 180, 0.22);
 }
 
-/* Master vs Linked shared-pat instances on a lane (spec 113). */
+/* Master vs Linked shared-pat instances on a lane (spec 113).
+   Left edge only — a full inset gold frame reads as "selected" once
+   name-select dimming lifts (re-click clear), lighting every Master on every channel. */
 .bb-pgrid__block--master {
-  box-shadow:
-    inset 3px 0 0 0 rgba(255, 214, 102, 0.95),
-    inset 0 0 0 1px rgba(255, 214, 102, 0.35);
-}
-
-.bb-pgrid__block--master:not(.bb-pgrid__block--selected) {
-  filter: brightness(1.08) saturate(1.05);
+  box-shadow: inset 3px 0 0 0 rgba(255, 214, 102, 0.95);
 }
 
 .bb-pgrid__block--linked-ghost {
@@ -4919,9 +4915,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 [data-theme=light] .bb-pgrid__block--master {
-  box-shadow:
-    inset 3px 0 0 0 #c48a00,
-    inset 0 0 0 1px rgba(160, 100, 0, 0.35);
+  box-shadow: inset 3px 0 0 0 #c48a00;
 }
 
 [data-theme=light] .bb-pgrid__block--linked-ghost::before {

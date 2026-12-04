@@ -257,6 +257,12 @@ function DesktopTrackerPanelView({
   }, [visible, activePattern, onActivePatternChange]);
 
   useEffect(() => {
+    if (!statusMessage || statusMessage.tone !== 'notice') return;
+    const timer = globalThis.setTimeout(() => setStatusMessage(null), 4000);
+    return () => globalThis.clearTimeout(timer);
+  }, [statusMessage]);
+
+  useEffect(() => {
     if (!model) return;
     if (model.steps.length === 0) {
       if (selectedStep !== 0) setSelectedStep(0);
@@ -359,6 +365,14 @@ function DesktopTrackerPanelView({
       setStatusMessage({ tone: 'error', title: 'The text changed. Wait for the song to reparse before editing again.' });
       return;
     }
+    // Monaco already has nextSource; adopt it locally so the next cell edit does not
+    // race async parse:success and fail the previous-match gate.
+    setSource(res.nextSource);
+    try {
+      setAst(parse(res.nextSource));
+    } catch {
+      setAst(null);
+    }
     if (options?.retargetPattern && options.retargetAnchor) {
       retargetAfterClone(options.retargetPattern, options.retargetAnchor);
     }
@@ -430,6 +444,8 @@ function DesktopTrackerPanelView({
           setStatusMessage({ tone: 'error', title: 'The text changed. Wait for the song to reparse before editing again.' });
           return;
         }
+        setSource(workingSource);
+        setAst(workingAst);
         retargetAfterClone(newName, nextAnchor);
         setStatusMessage({ tone: 'notice', title: `Cloned as ${newName}` });
       }
@@ -836,7 +852,12 @@ function DesktopTrackerPanelView({
         <DesktopSliceMatrix matrix={matrix}
           chip={(song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy'}
           channels={channelInfo}
-          selected={validSlicePick ? slicePick : null} playhead={songStep} cellWidth={minW}
+          selected={validSlicePick ? slicePick : null}
+          playhead={songStep}
+          patternPlayhead={audition && audition.mode !== 'song' && audition.stepIndex != null && audition.patternName
+            ? { patName: audition.patternName, localStep: audition.stepIndex }
+            : null}
+          cellWidth={minW}
           tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
           onPick={(cell) => {
             setConfirmClone(null);
@@ -955,6 +976,9 @@ function DesktopTrackerPanelView({
         <div
           role={statusMessage.tone === 'error' ? 'alert' : 'status'}
           style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px',
             padding: '6px 8px',
             borderRadius: '4px',
             fontSize: '12px',
@@ -964,8 +988,30 @@ function DesktopTrackerPanelView({
             border: `1px solid ${statusMessage.tone === 'error' ? '#f85149' : '#2f6fad'}`,
           }}
         >
-          <div style={{ fontWeight: 600 }}>{statusMessage.title}</div>
-          {statusMessage.detail && <div>{statusMessage.detail}</div>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>{statusMessage.title}</div>
+            {statusMessage.detail && <div>{statusMessage.detail}</div>}
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss status"
+            title="Dismiss"
+            onClick={() => setStatusMessage(null)}
+            style={{
+              flexShrink: 0,
+              marginTop: '-1px',
+              padding: '0 4px',
+              border: 'none',
+              background: 'transparent',
+              color: 'inherit',
+              opacity: 0.75,
+              cursor: 'pointer',
+              fontSize: '14px',
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -1276,6 +1322,12 @@ function DesktopTrackerPanelView({
             }
             if (applySource(res.nextSource, source) === false) {
               return 'The text changed. Wait for the song to reparse before trying again.';
+            }
+            setSource(res.nextSource);
+            try {
+              setAst(parse(res.nextSource));
+            } catch {
+              setAst(null);
             }
             if (res.notice) {
               setStatusMessage({ tone: 'notice', title: res.notice.title, detail: res.notice.detail });

@@ -259,7 +259,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   };
   const applyVisualEdit = (origin: 'sequence-editor' | 'pattern-editor', next: string, previous: string): boolean => {
     const monacoEditor = getEditor()?.editor;
-    if (!monacoEditor || monacoEditor.getValue() !== previous) return false;
+    if (!monacoEditor || monacoEditor.getValue() !== previous) {
+      // Panel snapshot lagged the buffer — kick a parse so Pattern Grid / Tracker can resync.
+      if (monacoEditor) parseNow(monacoEditor.getValue());
+      return false;
+    }
     const scrollTop = monacoEditor.getScrollTop();
     const position = monacoEditor.getPosition();
     applyingVisualEdit = true;
@@ -1127,7 +1131,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         toolbar.setChip(chipName);
         menuBar?.setChip(chipName);
         if (!isParseSuccessValid({ valid })) {
-          patternGrid?.invalidateSource();
+          patternGrid?.invalidateSource(getSource());
           trackerPanel?.setParseState(getSource(), null);
           toolbar.setExportEnabled(false);
           if (verifyPending) {
@@ -1174,7 +1178,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       // Keep tracker source current but clear its AST so cell edits cannot
       // write back from the previous valid snapshot over the broken text.
       trackerPanel?.setParseState(getSource(), null);
-      patternGrid?.invalidateSource();
+      patternGrid?.invalidateSource(getSource());
       if (verifyPending) {
         verifyPending = false;
         problemsPanel.addMessage({

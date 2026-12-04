@@ -44,6 +44,16 @@ describe('sequence-editor-writeback', () => {
 
     const del = deleteItem(src, model, 0);
     expect(del.nextSource).toContain('seq main = b:oct(-1) a');
+
+    const oneLeft = inspectSequenceTarget(del.nextSource, parse(del.nextSource), { kind: 'seq', seqName: 'main' });
+    const cleared = deleteItem(del.nextSource, oneLeft, 0);
+    expect(cleared.ok).toBe(true);
+    expect(cleared.nextSource).toContain('seq main = a');
+    const last = inspectSequenceTarget(cleared.nextSource, parse(cleared.nextSource), { kind: 'seq', seqName: 'main' });
+    const refused = deleteItem(cleared.nextSource, last, 0);
+    expect(refused.ok).toBe(false);
+    expect(refused.reason).toMatch(/last item/i);
+    expect(refused.nextSource).toBe(cleared.nextSource);
   });
 
   test('flags compact seq RHS for flatten confirm and expands on edit', () => {
