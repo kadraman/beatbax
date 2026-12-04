@@ -1,0 +1,165 @@
+jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/parser/index.ts'));
+
+import { parse } from '@beatbax/engine/parser';
+import {
+  cloneSectionInForm,
+  cloneSectionRoleItem,
+  deleteFormSection,
+  deleteSectionRoleItem,
+  duplicateFormSection,
+  insertSectionRoleItem,
+  inspectFormTarget,
+  inspectSectionRoleTarget,
+  moveFormSection,
+  moveSectionRoleItem,
+  swapSectionRoleItem,
+} from '../src/editor/section-form-writeback.js';
+
+describe('section-form-writeback', () => {
+  const song = [
+    'chip gameboy',
+    'inst lead type=pulse1',
+    'inst bass type=wave',
+    'pat mel_a = C5 E5',
+    'pat mel_b = G5 C6',
+    'pat bass_a = C2 G2',
+    'pat bass_b = E2 B2',
+    'section intro {',
+    '  mel = mel_a',
+    '  bass = bass_a',
+    '}',
+    'section theme {',
+    '  mel = mel_b:oct(-1)',
+    '  bass = bass_b',
+    '}',
+    'form main = intro > theme',
+    'channel 1 => inst lead role mel form main',
+    'channel 2 => inst bass role bass form main',
+  ].join('\n');
+
+  test('moves, duplicates, and refuses deleting the last form section', () => {
+    const ast = parse(song);
+    const model = inspectFormTarget(song, ast, 'main');
+    expect(model.readOnly).toBe(false);
+    expect(model.items.map((i) => i.name)).toEqual(['intro', 'theme']);
+    expect(model.separator).toContain('>');
+
+    const moved = moveFormSection(song, model, 1, 0);
+    expect(moved.ok).toBe(true);
+    expect(moved.nextSource).toContain('form main = theme > intro');
+
+    const dup = duplicateFormSection(song, model, 0);
+    expect(dup.ok).toBe(true);
+    expect(dup.nextSource).toMatch(/form main = intro\s*>\s*intro\s*>\s*theme/);
+
+    const del = deleteFormSection(song, model, 0);
+    expect(del.ok).toBe(true);
+    expect(del.nextSource).toContain('form main = theme');
+
+    const only = inspectFormTarget(del.nextSource, parse(del.nextSource), 'main');
+    expect(deleteFormSection(del.nextSource, only, 0).ok).toBe(false);
+  });
+
+  test('cloneSectionInForm copies a section block and inserts it into the form', () => {
+    const ast = parse(song);
+    const model = inspectFormTarget(song, ast, 'main');
+    const res = cloneSectionInForm(song, ast, model, 1);
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('section theme_copy {');
+    expect(res.nextSource).toContain('mel = mel_b:oct(-1)');
+    expect(res.nextSource).toMatch(/form main = intro\s*>\s*theme\s*>\s*theme_copy/);
+  });
+
+  test('rewrites section role items including Beginner use → block', () => {
+    const beginner = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst harm type=pulse2',
+      'inst bass type=wave',
+      'inst drum type=noise',
+      'pat mel_a = C5',
+      'pat harm_a = E5',
+      'pat bass_a = C2',
+      'pat perc_a = C4',
+      'pat mel_b = D5',
+      'section intro use mel_a harm_a bass_a perc_a',
+      'form main = intro',
+      'channel auto => form main',
+    ].join('\n');
+    const ast = parse(beginner);
+    const model = inspectSectionRoleTarget(beginner, ast, 'intro', 'mel');
+    expect(model.readOnly).toBe(false);
+    expect(model.isBeginnerUse).toBe(true);
+    expect(model.items.map((i) => i.name)).toEqual(['mel_a']);
+
+    const swapped = swapSectionRoleItem(beginner, model, 0, 'mel_b');
+    expect(swapped.ok).toBe(true);
+    expect(swapped.nextSource).toContain('section intro use mel_b harm_a bass_a perc_a');
+
+    const inserted = insertSectionRoleItem(beginner, model, 'mel_b', 0);
+    expect(inserted.ok).toBe(true);
+    expect(inserted.nextSource).toContain('mel = mel_a mel_b');
+
+    const blockSong = song;
+    const blockAst = parse(blockSong);
+    const themeMel = inspectSectionRoleTarget(blockSong, blockAst, 'theme', 'mel');
+    expect(themeMel.items[0]?.modifiers).toEqual(['oct(-1)']);
+    const moved = moveSectionRoleItem(
+      blockSong,
+      {
+        ...themeMel,
+        items: [
+          { name: 'mel_b', modifiers: ['oct(-1)'] },
+          { name: 'mel_a', modifiers: [] },
+        ],
+        allRoles: themeMel.allRoles.map((role) =>
+          role.role === 'mel'
+            ? {
+                role: 'mel',
+                items: [
+                  { name: 'mel_b', modifiers: ['oct(-1)'] },
+                  { name: 'mel_a', modifiers: [] },
+                ],
+              }
+            : role,
+        ),
+      },
+      1,
+      0,
+    );
+    // Force a two-item role via insert first for a cleaner path:
+    const withTwo = insertSectionRoleItem(blockSong, themeMel, 'mel_a', 0);
+    expect(withTwo.ok).toBe(true);
+    const twoAst = parse(withTwo.nextSource);
+    const twoModel = inspectSectionRoleTarget(withTwo.nextSource, twoAst, 'theme', 'mel');
+    expect(twoModel.items.map((i) => i.name)).toEqual(['mel_b', 'mel_a']);
+    const reordered = moveSectionRoleItem(withTwo.nextSource, twoModel, 1, 0);
+    expect(reordered.ok).toBe(true);
+    expect(reordered.nextSource).toContain('mel = mel_a mel_b:oct(-1)');
+
+    expect(deleteSectionRoleItem(withTwo.nextSource, twoModel, 0).ok).toBe(true);
+    expect(deleteSectionRoleItem(blockSong, themeMel, 0).ok).toBe(false);
+    expect(moved.ok).toBe(true);
+  });
+
+  test('cloneSectionRoleItem forks one role slot into a new pat', () => {
+    const ast = parse(song);
+    const model = inspectSectionRoleTarget(song, ast, 'theme', 'mel');
+    const res = cloneSectionRoleItem(song, model, 0);
+    expect(res.ok).toBe(true);
+    expect(res.newPatternName).toBeTruthy();
+    expect(res.nextSource).toContain(`pat ${res.newPatternName} = G5 C6`);
+    expect(res.nextSource).toContain(`mel = ${res.newPatternName}:oct(-1)`);
+  });
+
+  test('preserves section comments, separators, and untouched compact role lines', () => {
+    const source = song.replace('  mel = mel_b:oct(-1)', '  # lead variation\n  mel = mel_b:oct(-1) # keep lead')
+      .replace('  bass = bass_b', '  bass = bass_b*2 # keep bass');
+    const ast = parse(source);
+    const model = inspectSectionRoleTarget(source, ast, 'theme', 'mel');
+    const result = insertSectionRoleItem(source, model, 'mel_a', 0);
+    expect(result.ok).toBe(true);
+    expect(result.nextSource).toBe(source.replace('mel_b:oct(-1) # keep lead', 'mel_b:oct(-1) mel_a # keep lead'));
+    expect(parse(result.nextSource).sections?.theme?.roles).toHaveLength(2);
+  });
+});

@@ -261,7 +261,7 @@ function groupChannelSeqTokens(tokens: string[]): string[] {
   return items;
 }
 
-function getAstChannelSpecTokens(astChannel: any): string[] {
+export function getAstChannelSpecTokens(astChannel: any): string[] {
   const seqSpec: string[] | undefined = astChannel?.seqSpecTokens;
   if (Array.isArray(seqSpec) && seqSpec.length > 0) {
     return groupChannelSeqTokens(seqSpec.map((s) => String(s)).map((s) => s.trim()).filter(Boolean));

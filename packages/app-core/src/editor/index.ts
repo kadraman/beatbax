@@ -206,6 +206,8 @@ export {
   duplicateItem,
   deleteItem,
   clonePatternSlot,
+  swapSequenceItem,
+  insertSequenceItem,
 } from './sequence-editor-writeback.js';
 export type {
   SequenceEditTarget,
@@ -214,6 +216,35 @@ export type {
   SequenceEditResult,
   ClonePatternSlotResult,
 } from './sequence-editor-writeback.js';
+export {
+  inspectFormTarget,
+  moveFormSection,
+  duplicateFormSection,
+  deleteFormSection,
+  cloneSectionInForm,
+  inspectSectionRoleTarget,
+  moveSectionRoleItem,
+  swapSectionRoleItem,
+  insertSectionRoleItem,
+  deleteSectionRoleItem,
+  cloneSectionRoleItem,
+} from './section-form-writeback.js';
+export type {
+  SourceSpan,
+  FormEditItem,
+  FormEditorModel,
+  FormEditResult,
+  SectionRoleEditItem,
+  SectionRoleEditorModel,
+  SectionRoleEditResult,
+} from './section-form-writeback.js';
+export { projectSliceStepMatrix } from './slice-step-matrix.js';
+export type {
+  SliceWindow,
+  SliceStepCell,
+  SliceChannelRow,
+  SliceStepMatrix,
+} from './slice-step-matrix.js';
 export {
   suggestPatternName,
   patternNameStem,

@@ -104,6 +104,10 @@ export function createAppContext(options: CreateAppContextOptions = {}): AppCont
       if (parseResult.hasErrors) {
         publishValidation();
         parseStatus.set('error');
+        // Mirror resolve/throw failures so Pattern Grid / Tracker can drop a stale
+        // editable AST and keep the live buffer for the previous-match writeback gate.
+        const message = parseResult.errors[0]?.message ?? 'Parse failed';
+        eventBus.emit('parse:error', { error: new Error(message), message });
         return;
       }
 

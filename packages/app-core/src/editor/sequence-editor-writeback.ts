@@ -331,16 +331,26 @@ function rewriteSequenceSource(
     };
   }
 
+  if (nextItems.length === 0) {
+    return {
+      ok: false,
+      reason: 'Cannot delete the last item in the sequence.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+
   const formattedItems = nextItems.map(formatSeqItem).join(' ');
   let replacement: string;
   if (model.target.kind === 'seq') {
-    replacement = formattedItems.length > 0
-      ? `seq ${model.target.seqName} = ${formattedItems}`
-      : `seq ${model.target.seqName} =`;
+    replacement = `seq ${model.target.seqName} = ${formattedItems}`;
   } else {
     const prefix = (model.channelPrefixClauses ?? []).filter(Boolean).join(' ');
     const kw = model.channelListKeyword ?? 'seq';
-    const listPart = formattedItems.length > 0 ? `${kw} ${formattedItems}` : kw;
+    const listPart = `${kw} ${formattedItems}`;
     const body = prefix ? `${prefix} ${listPart}` : listPart;
     replacement = `channel ${model.target.channelId} => ${body}`;
   }
@@ -459,6 +469,19 @@ export function deleteItem(
       sharedConsumers: model.sharedConsumers,
     };
   }
+  // Empty `seq name =` / bare channel lists fail to parse; refuse the last item
+  // (same posture as section-role delete in section-form-writeback).
+  if (model.items.length <= 1) {
+    return {
+      ok: false,
+      reason: 'Cannot delete the last item in the sequence.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
 
   const nextItems = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
   nextItems.splice(index, 1);
@@ -507,6 +530,120 @@ function failClone(
     newPatternName: '',
     itemIndex: index,
   };
+}
+
+/**
+ * Replace the pattern name at one classic `seq` / `channel` slot while preserving
+ * that slot's modifiers (spec 113 Swap).
+ */
+export function swapSequenceItem(
+  source: string,
+  model: SequenceEditorModel,
+  index: number,
+  newPatternName: string,
+): SequenceEditResult {
+  if (model.readOnly) {
+    return {
+      ok: false,
+      reason: model.readOnlyReason ?? 'Sequence target is read-only.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  if (index < 0 || index >= model.items.length) {
+    return {
+      ok: false,
+      reason: `Index ${index} out of range.`,
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  const name = newPatternName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
+    return {
+      ok: false,
+      reason: 'Pattern name must start with a letter or underscore.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  if (!existingPatNames(source).includes(name)) {
+    return {
+      ok: false,
+      reason: `Pattern '${name}' is not defined.`,
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+
+  const nextItems = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+  nextItems[index] = { name, modifiers: [...nextItems[index].modifiers] };
+  return rewriteSequenceSource(source, model, nextItems);
+}
+
+/**
+ * Insert an existing `pat` after `afterIndex` (or at the end when `afterIndex` is
+ * null / past the last item) on a classic `seq` / `channel` list (spec 113 Insert).
+ */
+export function insertSequenceItem(
+  source: string,
+  model: SequenceEditorModel,
+  patternName: string,
+  afterIndex: number | null = null,
+): SequenceEditResult {
+  if (model.readOnly) {
+    return {
+      ok: false,
+      reason: model.readOnlyReason ?? 'Sequence target is read-only.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  const name = patternName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
+    return {
+      ok: false,
+      reason: 'Pattern name must start with a letter or underscore.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  if (!existingPatNames(source).includes(name)) {
+    return {
+      ok: false,
+      reason: `Pattern '${name}' is not defined.`,
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+
+  const nextItems = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+  const insertAt = afterIndex == null || afterIndex < 0
+    ? nextItems.length
+    : Math.min(afterIndex + 1, nextItems.length);
+  nextItems.splice(insertAt, 0, { name, modifiers: [] });
+  return rewriteSequenceSource(source, model, nextItems);
 }
 
 /**
