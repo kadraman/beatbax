@@ -75,7 +75,12 @@ function buildFileMenu(
       label: 'Open Recent',
       submenu: buildRecentSubmenu(recentFiles, handlers.onOpenRecent, handlers.onClearRecent),
     },
-    { label: 'Import MIDI…', click: () => sendMenuAction(handlers, 'file:import-midi') },
+    {
+      label: 'Import',
+      submenu: [
+        { label: 'MIDI…', click: () => sendMenuAction(handlers, 'file:import-midi') },
+      ],
+    },
     { type: 'separator' },
     { label: 'Save', accelerator: accel('file.save'), click: () => sendMenuAction(handlers, 'file:save') },
     { label: 'Save As…', accelerator: accel('file.saveAs'), click: () => sendMenuAction(handlers, 'file:save-as') },

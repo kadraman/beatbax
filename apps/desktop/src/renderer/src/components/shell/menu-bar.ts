@@ -626,7 +626,14 @@ export class MenuBar {
     ];
 
     if (this.opts.onImportMidi) {
-      items.push({ type: 'item', label: 'Import MIDI…', action: () => this.opts.onImportMidi?.() });
+      items.push({
+        type: 'submenu',
+        label: 'Import',
+        id: 'import',
+        children: [
+          { type: 'item', label: 'MIDI…', action: () => this.opts.onImportMidi?.() },
+        ],
+      });
     }
 
     if (shouldShowDesktopExitItem()) {

@@ -197,7 +197,7 @@ const HELP_SECTIONS: Section[] = [
     id: 'midi-import',
     title: 'Import MIDI',
     content: [
-      { kind: 'text', text: 'File → Import MIDI… converts a .mid or .midi file into a new unsaved BeatBax song. Choose a chip and arrangement, or let a sibling <filename>.import.json set up the import. Expand Tracks to inspect the MIDI before converting.' },
+      { kind: 'text', text: 'File → Import → MIDI… opens a four-step wizard: pick chip and optional .import.json, choose Arrangement (Sequences, Sections + form, or Beginner Mode — same patterns, different .bax syntax), set timing options, then review and Confirm import. Fail on errors aborts on conversion errors; Add arrangement notes prepends a mapping comment. Only non-default value sources are badged (from config / last used / you changed this). Expand Tracks on step 1 to inspect the MIDI.' },
     ],
   },
   {

@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,18 +21,50 @@ async function openWizard(app: ElectronApplication, page: Page) {
   const file = page.getByRole('button', { name: 'File', exact: true });
   if (await file.isVisible()) {
     await file.click();
-    await page.getByRole('menuitem', { name: 'Import MIDI…' }).click();
+    await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'MIDI…' }).click();
   } else {
     await app.evaluate(({ Menu, BrowserWindow }) => {
       const fileMenu = Menu.getApplicationMenu()?.items.find((item) => item.label === 'File')?.submenu;
-      const item = fileMenu?.items.find((entry) => entry.label === 'Import MIDI…');
-      if (!item) throw new Error('Missing native Import MIDI menu item');
+      const importMenu = fileMenu?.items.find((entry) => entry.label === 'Import')?.submenu;
+      const item = importMenu?.items.find((entry) => entry.label === 'MIDI…');
+      if (!item) throw new Error('Missing native File → Import → MIDI… menu item');
       item.click(item, BrowserWindow.getAllWindows()[0], {} as Electron.KeyboardEvent);
     });
   }
   const wizard = page.getByRole('dialog', { name: 'Import MIDI', exact: true });
   await expect(wizard).toBeVisible();
   return wizard;
+}
+
+async function selectArrangement(wizard: Locator, value: 'seqs' | 'form' | 'beginner') {
+  await wizard.locator(`[data-field=arrangement] input[value="${value}"]`).check();
+}
+
+async function advanceToSongShape(wizard: Locator) {
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(wizard.locator('[data-field=arrangement]')).toBeVisible();
+}
+
+async function advanceToTiming(wizard: Locator) {
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(wizard.getByLabel('Quantize mode')).toBeVisible();
+}
+
+async function advanceToConfirm(wizard: Locator) {
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(wizard.locator('[data-field=review]')).toBeVisible();
+}
+
+async function confirmImport(wizard: Locator) {
+  await wizard.getByRole('button', { name: 'Confirm import', exact: true }).click();
+}
+
+async function finishImport(wizard: Locator) {
+  await advanceToSongShape(wizard);
+  await advanceToTiming(wizard);
+  await advanceToConfirm(wizard);
+  await confirmImport(wizard);
 }
 
 function editorText(page: Page) {
@@ -50,13 +82,17 @@ test('imports without config, inspects tracks, and suggests an unsaved destinati
     await stubNativePickers(electronApp, [midi]);
     const wizard = await openWizard(electronApp, page);
     await expect(wizard.getByText('None (automatic mapping)', { exact: false })).toBeVisible();
-    await expect(wizard.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+    await expect(wizard.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
     await wizard.getByText('Tracks', { exact: true }).click();
     await expect(wizard.getByRole('columnheader', { name: 'Program' })).toBeVisible();
     await expect(wizard.getByText('Tempos:', { exact: false })).toBeVisible();
     await wizard.getByLabel('Chip', { exact: true }).selectOption('gameboy');
-    await wizard.getByLabel('Arrangement', { exact: true }).selectOption('form');
-    await wizard.getByRole('button', { name: 'Import', exact: true }).click();
+    await advanceToSongShape(wizard);
+    await selectArrangement(wizard, 'form');
+    await advanceToTiming(wizard);
+    await advanceToConfirm(wizard);
+    await expect(wizard.getByText('Sections + form', { exact: true })).toBeVisible();
+    await confirmImport(wizard);
     await expect(wizard).toBeHidden();
     await expect(page.locator('.status-document-name')).toHaveText('plain.bax');
     await expect.poll(() => editorText(page)).toMatch(/^form\b/m);
@@ -93,41 +129,59 @@ test('config overrides remembered choices, clearing falls back, browse replaces,
     await stubNativePickers(electronApp, [plain, sibling, fallback, fallback, explicit]);
     let wizard = await openWizard(electronApp, page);
     await wizard.getByLabel('Chip', { exact: true }).selectOption('gameboy');
-    await wizard.getByLabel('Quantize mode').selectOption('floor');
+    await advanceToSongShape(wizard);
     await wizard.getByLabel('Title').fill('Do not remember me');
-    await wizard.getByRole('button', { name: 'Import', exact: true }).click();
+    await advanceToTiming(wizard);
+    await wizard.getByLabel('Quantize mode').selectOption('floor');
+    await advanceToConfirm(wizard);
+    await confirmImport(wizard);
     await expect(wizard).toBeHidden();
 
     wizard = await openWizard(electronApp, page);
     await expect(wizard.getByText('found next to the MIDI file')).toBeVisible();
     await expect(wizard.getByLabel('Chip', { exact: true })).toHaveValue('nes');
-    await expect(wizard.getByLabel('Quantize mode')).toHaveValue('nearest');
+    await advanceToSongShape(wizard);
     await expect(wizard.getByLabel('Title')).toHaveValue('');
+    await advanceToTiming(wizard);
+    await expect(wizard.getByLabel('Quantize mode')).toHaveValue('nearest');
     await expect(wizard.locator('[data-field=quantize]')).toContainText('from config');
-    await wizard.getByRole('button', { name: 'Import', exact: true }).click();
+    await advanceToConfirm(wizard);
+    await confirmImport(wizard);
     await expect(wizard).toBeHidden();
     await expect.poll(() => editorText(page)).toContain('@nes/kick');
 
     wizard = await openWizard(electronApp, page);
+    await advanceToSongShape(wizard);
+    await expect(wizard.locator('[data-field=arrangement] input[value="form"]')).toBeChecked();
+    await advanceToTiming(wizard);
     await expect(wizard.getByLabel('Quantize mode')).toHaveValue('floor');
     await expect(wizard.locator('[data-field=quantize]')).toContainText('last used');
-    await expect(wizard.getByLabel('Arrangement')).toHaveValue('form');
+    await wizard.getByRole('button', { name: 'Back', exact: true }).click();
+    await wizard.getByRole('button', { name: 'Back', exact: true }).click();
     await wizard.getByRole('button', { name: 'Clear' }).click();
     await expect(wizard.getByLabel('Chip', { exact: true })).toHaveValue('gameboy');
-    await expect(wizard.getByLabel('Arrangement')).toHaveValue('seqs');
-    await wizard.getByRole('button', { name: 'Import', exact: true }).click();
+    await advanceToSongShape(wizard);
+    await expect(wizard.locator('[data-field=arrangement] input[value="seqs"]')).toBeChecked();
+    await advanceToTiming(wizard);
+    await advanceToConfirm(wizard);
+    await confirmImport(wizard);
     await expect(wizard).toBeHidden();
     await expect.poll(() => editorText(page)).toMatch(/^chip gameboy\b/m);
 
     wizard = await openWizard(electronApp, page);
     await expect(wizard.getByText('found next to the MIDI file')).toBeVisible();
+    await advanceToSongShape(wizard);
     await wizard.getByLabel('Title').fill('User title');
+    await wizard.getByRole('button', { name: 'Back', exact: true }).click();
     await wizard.getByRole('button', { name: 'Browse…' }).click();
     await expect(wizard.getByText('Config: explicit.json')).toBeVisible();
+    await advanceToSongShape(wizard);
     await expect(wizard.getByLabel('Title')).toHaveValue('User title');
+    await expect(wizard.locator('[data-field=arrangement] input[value="beginner"]')).toBeChecked();
+    await advanceToTiming(wizard);
     await expect(wizard.getByLabel('Quantize mode')).toHaveValue('ceil');
-    await expect(wizard.getByLabel('Arrangement')).toHaveValue('beginner');
-    await wizard.getByRole('button', { name: 'Import', exact: true }).click();
+    await advanceToConfirm(wizard);
+    await confirmImport(wizard);
     await expect(wizard).toBeHidden();
     await expect.poll(() => editorText(page)).toContain('User title');
   } finally {
@@ -148,12 +202,15 @@ test('keeps the previous document on errors and displays successful import warni
     await stubNativePickers(electronApp, [midi, withWarnings]);
     const original = await editorText(page);
     const wizard = await openWizard(electronApp, page);
-    const importButton = wizard.getByRole('button', { name: 'Import', exact: true });
+    const nextButton = wizard.getByRole('button', { name: 'Next', exact: true });
     await expect(wizard.getByRole('alert')).toHaveText('Failed to parse config: sectionBars must be an integer >= 0 (0 = monolithic)');
-    await expect(importButton).toBeDisabled();
+    await expect(nextButton).toBeDisabled();
     await wizard.getByRole('button', { name: 'Clear' }).click();
     await wizard.getByLabel('Chip', { exact: true }).selectOption('gameboy');
-    await importButton.click();
+    await advanceToSongShape(wizard);
+    await advanceToTiming(wizard);
+    await advanceToConfirm(wizard);
+    await confirmImport(wizard);
     await expect(wizard.getByRole('alert')).toContainText('MIDI conversion failed:');
     await expect(wizard).toBeVisible();
     expect(await editorText(page)).toEqual(original);
@@ -161,7 +218,7 @@ test('keeps the previous document on errors and displays successful import warni
     const warningWizard = await openWizard(electronApp, page);
     await expect(warningWizard.getByLabel('Chip', { exact: true })).toHaveValue('');
     await warningWizard.getByLabel('Chip', { exact: true }).selectOption('gameboy');
-    await warningWizard.getByRole('button', { name: 'Import', exact: true }).click();
+    await finishImport(warningWizard);
     await expect(warningWizard).toBeHidden();
     await expect(page.getByText(/tempos\.mid: Warning: \[tempo_map_ignored\]/)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Output\b/ }).locator('.bb-tab-badge')).toHaveText(/^[1-9]\d*$/);

@@ -2,13 +2,13 @@
 
 Convert Standard MIDI Files into editable BeatBax source.
 
-## Desktop: File → Import MIDI…
+## Desktop: File → Import → MIDI…
 
-Choose a `.mid` or `.midi` file, pick a target chip, and select **Import**. The wizard opens an unsaved `<basename>.bax`. **Save As…** suggests the MIDI file’s folder; nothing is written during import. The Output panel shows the conversion summary and diagnostics.
+Choose a `.mid` or `.midi` file. A **four-step wizard** guides the import: **File & chip** → **Song shape** → **Timing** → **Confirm**. **Confirm import** on the last step opens an unsaved `<basename>.bax`. **Save As…** suggests the MIDI file’s folder; nothing is written during import. The Output panel shows the conversion summary and diagnostics.
 
-The wizard automatically selects a sibling `<basename>.import.json` (for example, `Song.import.json` next to `Song.mid`). A plain `Song.json` is not auto-detected. Use **Browse…** to select a different JSON config or **Clear** to remove it. With no config, the engine maps tracks automatically. Expand **Tracks** to inspect programs, note ranges, duplicate tracks, bars, and tempos before importing.
+Step 1 automatically selects a sibling `<basename>.import.json` (for example, `Song.import.json` next to `Song.mid`). A plain `Song.json` is not auto-detected. Use **Browse…** to select a different JSON config or **Clear** to remove it. With no config, the engine maps tracks automatically. Expand **Tracks** to inspect programs, note ranges, duplicate tracks, bars, and tempos before continuing.
 
-Each field uses the first available value: **your edit in this dialog → selected config → your last explicit choice this session → engine default**. The wizard shows the source beside each control. It never remembers the config file or title, and requires a chip when none is set by the config or remembered. The **Arrangement** selector offers `seqs` (default), `form`, and `beginner`, with the same [arrangement behavior](#arrangement-options) as the CLI.
+Each field uses the first available value: **your edit → selected config → your last explicit choice this session → engine default**. The wizard badges only non-default sources (**from config**, **last used**, **you changed this**); engine defaults have no caption. It never remembers the config file or title, and requires a chip before leaving step 1. Step 2’s **Arrangement** cards choose `seqs` (Sequences), `form` (Sections + form), or `beginner` (Beginner Mode) — same [arrangement behavior](#arrangement-options) as the CLI; all modes share the same patterns and bar slices.
 
 ## CLI
 

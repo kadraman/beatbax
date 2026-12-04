@@ -463,7 +463,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     getTextModel: () => getEditor()?.editor.getModel() ?? null,
     copilotActions: capabilities.copilot,
   });
-  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, { singleTab: 'output' });
+  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, {
+    singleTab: 'output',
+    onOutputWarningsChange: (warnings) => bottomTabs.updateOutputBadge(warnings),
+  });
 
   const panelMenuBridge = {
     getState(): PanelMenuState {
@@ -1593,6 +1596,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     transportBar,
     problemsPanel,
     outputPanel,
+    showOutput: () => bottomTabs.show('output'),
     helpPanel,
     settingsModal,
     shortcutsModal,
