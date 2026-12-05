@@ -78,7 +78,7 @@ function buildFileMenu(
     {
       label: 'Import',
       submenu: [
-        { label: 'MIDI…', click: () => sendMenuAction(handlers, 'file:import-midi') },
+        { label: 'MIDI', click: () => sendMenuAction(handlers, 'file:import-midi') },
       ],
     },
     { type: 'separator' },

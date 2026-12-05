@@ -3079,8 +3079,18 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-midi-import__field--wide { grid-column: 1 / -1; }
 .bb-midi-import__field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   font-size: 12px;
   color: #ccc;
+}
+.bb-midi-import__req {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #d29922;
 }
 .bb-midi-import__field-help {
   font-size: 11px;
@@ -3178,11 +3188,33 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 12px;
   color: #bbb;
 }
-.bb-midi-import__review {
+.bb-midi-import__review,
+.bb-midi-import__results {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+.bb-midi-import__results-lead {
+  margin: 0;
+  font-size: 13px;
+  color: #ccc;
+}
+.bb-midi-import__results-heading {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ddd;
+}
+.bb-midi-import__diagnostics ul,
+.bb-midi-import__recommendations ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #bbb;
+}
+.bb-midi-import__diagnostic--warn { color: #d29922; }
+.bb-midi-import__diagnostic--error { color: #f85149; }
+.bb-midi-import__diagnostic--info { color: #8b949e; }
 .bb-midi-import__review-list {
   margin: 0;
   display: flex;
@@ -3227,6 +3259,17 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-weight: 600;
 }
 .bb-midi-import__tracks { overflow: auto; margin: 8px 0 0; }
+.bb-midi-import__tracks-meta {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #aaa;
+  overflow-wrap: anywhere;
+}
+.bb-midi-import__tracks-table-wrap {
+  overflow: auto;
+  max-height: 220px;
+  margin-top: 6px;
+}
 .bb-midi-import__tracks p {
   margin: 0 0 4px;
   font-size: 12px;

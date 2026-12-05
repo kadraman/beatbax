@@ -11,14 +11,20 @@ import {
 import type { DesktopFilePayload, DesktopMidiImportPayload } from '../../../../shared/electron-api';
 import { stripIpcErrorPrefix } from '../../../../shared/ipc-error';
 
-type WizardStep = 1 | 2 | 3 | 4;
+type WizardStep = 1 | 2 | 3 | 4 | 5;
 
-/** Quiet badges — omit engine `default` (spec 114 FR-004). */
+/** Quiet badges — omit `default` and `user` (spec 114). */
 const SOURCE_BADGE: Partial<Record<MidiFieldSource, string>> = {
-  user: 'you changed this',
   config: 'from config',
   remembered: 'last used',
 };
+
+const SECTION_BAR_CHOICES = [
+  { value: 4, label: '4 bars' },
+  { value: 8, label: '8 bars (default)' },
+  { value: 16, label: '16 bars' },
+  { value: 0, label: 'Whole song' },
+] as const;
 
 const ARRANGEMENT_CARDS: ReadonlyArray<{
   value: NonNullable<MidiDialogValues['arrangement']>;
@@ -29,31 +35,31 @@ const ARRANGEMENT_CARDS: ReadonlyArray<{
   {
     value: 'seqs',
     title: 'Sequences',
-    promise: 'Classic BeatBax: seq lists on each channel. Safest default.',
+    promise: 'Classic BeatBax: each channel plays a seq playlist of patterns. Safest default.',
     example: 'channel 1 => inst lead seq s01 s02',
   },
   {
     value: 'form',
     title: 'Sections + form',
-    promise: 'Editable song form: section / form main / role. Same patterns, clearer structure.',
+    promise: 'Named sections and form main — best for editing song structure in the Pattern Grid.',
     example: 'form main = bars_1_8, bars_9_16',
   },
   {
     value: 'beginner',
     title: 'Beginner Mode',
-    promise: 'section … use + one channel auto. Needs a full chip profile; otherwise import fails — use Sections + form.',
+    promise: 'Beginner Mode sugar: section … use and one channel auto line. Only works when the import packs a full chip profile (e.g. Game Boy’s four lanes). Otherwise conversion fails — choose Sections + form.',
     example: 'channel auto form main inst=…|…|…|…',
   },
 ];
 
 const QUANTIZE_LABELS: Record<MidiDialogValues['quantize'], string> = {
-  nearest: 'nearest',
-  floor: 'floor',
-  ceil: 'ceil',
-  strict: 'strict (flag off-grid)',
+  nearest: 'Nearest — snap to closest grid step',
+  floor: 'Floor — snap earlier',
+  ceil: 'Ceil — snap later',
+  strict: 'Strict — snap nearest, and flag off-grid notes as errors',
 };
 
-const STEP_LABELS = ['File & chip', 'Song shape', 'Timing', 'Confirm'] as const;
+const STEP_LABELS = ['File & chip', 'Song shape', 'Timing', 'Confirm', 'Results'] as const;
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -66,30 +72,62 @@ function chipLabel(id: string): string {
     ?? id;
 }
 
+function sectionBarsLabel(value: number | undefined): string {
+  if (value === undefined) return '—';
+  return SECTION_BAR_CHOICES.find((choice) => choice.value === value)?.label ?? String(value);
+}
+
 function TracksReport({ report }: { report: MidiInspectReport }): React.JSX.Element {
   return (
     <div className="bb-midi-import__tracks">
-      <p>{report.name || '(untitled)'} — PPQ {report.ppq}, {report.trackCount} track(s), {report.bars} bar(s)</p>
-      <p>Time signatures: {report.timeSignatures.map((t) => `${t.numerator}/${t.denominator} @ bar ${t.bar}`).join(', ') || '4/4 (none in file)'}</p>
-      <p>Tempos: {report.tempos.map((t) => `${t.bpm} @ bar ${t.bar}`).join(', ') || '120 (none in file)'}</p>
-      <p>First tempo: {report.firstBpm} bpm; longest-held tempo: {report.longestBpm} bpm</p>
+      <p className="bb-midi-import__tracks-meta">
+        {report.name || '(untitled)'} — PPQ {report.ppq}, {report.trackCount} track(s), {report.bars} bar(s)
+      </p>
+      <p className="bb-midi-import__tracks-meta">
+        Time signatures: {report.timeSignatures.map((t) => `${t.numerator}/${t.denominator} @ bar ${t.bar}`).join(', ') || '4/4 (none in file)'}
+      </p>
+      <p className="bb-midi-import__tracks-meta">
+        Tempos: {report.tempos.map((t) => `${t.bpm} @ bar ${t.bar}`).join(', ') || '120 (none in file)'}
+        {' · '}First {report.firstBpm} bpm; longest-held {report.longestBpm} bpm
+      </p>
       {report.tracks.length ? (
-        <table>
-          <thead><tr>{['Track', 'Ch', 'Program', 'Name', 'Notes', 'Range', 'Bars', `Activity/${report.activityBlockBars} bars`]
-            .map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
-          <tbody>{report.tracks.map((t) => (
-            <tr key={t.id}>
-              <th scope="row">{t.id}</th><td>{t.channel}</td><td>{t.program} {t.programName}</td>
-              <td>{t.name || '–'}</td><td>{t.notes}</td>
-              <td>{t.lowPitch === t.highPitch ? t.lowNote : `${t.lowNote}–${t.highNote}`}</td>
-              <td>{t.firstBar === t.lastBar ? t.firstBar : `${t.firstBar}–${t.lastBar}`}</td>
-              <td>{t.activity.join(' ')}{t.duplicateOf ? ` (duplicate of ${t.duplicateOf})` : ''}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+        <div className="bb-midi-import__tracks-table-wrap">
+          <table>
+            <thead><tr>{['Track', 'Ch', 'Program', 'Name', 'Notes', 'Range', 'Bars', `Activity/${report.activityBlockBars} bars`]
+              .map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
+            <tbody>{report.tracks.map((t) => (
+              <tr key={t.id}>
+                <th scope="row">{t.id}</th><td>{t.channel}</td><td>{t.program} {t.programName}</td>
+                <td>{t.name || '–'}</td><td>{t.notes}</td>
+                <td>{t.lowPitch === t.highPitch ? t.lowNote : `${t.lowNote}–${t.highNote}`}</td>
+                <td>{t.firstBar === t.lastBar ? t.firstBar : `${t.firstBar}–${t.lastBar}`}</td>
+                <td>{t.activity.join(' ')}{t.duplicateOf ? ` (duplicate of ${t.duplicateOf})` : ''}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       ) : <p>No tracks with notes.</p>}
     </div>
   );
+}
+
+function resultRecommendations(result: MidiConvertResult, arrangement: string): string[] {
+  const tips: string[] = [];
+  const warnings = result.diagnostics.filter((d) => d.level === 'warn').length;
+  const errors = result.diagnostics.filter((d) => d.level === 'error').length;
+  if (warnings > 0) {
+    tips.push(`${warnings} warning${warnings === 1 ? '' : 's'} were written to the Output panel — review them if the song sounds wrong.`);
+  }
+  if (errors > 0) {
+    tips.push('Conversion reported errors but still produced a song. Re-import with Fail on errors if you want to abort instead.');
+  }
+  if (arrangement === 'beginner' && result.summary.channelsPacked < 4) {
+    tips.push('Beginner Mode needs a full chip profile. If a later import fails, switch Arrangement to Sections + form.');
+  }
+  if (!tips.length) {
+    tips.push('Song opened as an unsaved document. Use Save As… to write it next to the MIDI file if you want.');
+  }
+  return tips;
 }
 
 interface MidiImportDialogProps {
@@ -97,6 +135,7 @@ interface MidiImportDialogProps {
   remembered: RememberedMidiValues;
   chooseConfig: () => Promise<DesktopFilePayload | null>;
   onCancel: () => void;
+  /** Apply the converted song; dialog stays open for the Results step. */
   onImport: (result: MidiConvertResult, userSet: MidiDialogEdits) => void;
 }
 
@@ -109,10 +148,10 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
   const stepRef = useRef<WizardStep>(1);
   const [selectedConfig, setSelectedConfig] = useState<DesktopFilePayload | undefined>(companionConfig);
   const [userSet, setUserSet] = useState<MidiDialogEdits>({});
-  const [sectionBarsInput, setSectionBarsInput] = useState<string>();
   const [busy, setBusy] = useState<'browse' | 'import' | null>(null);
   const [error, setError] = useState<string>();
   const [tracks, setTracks] = useState<{ report: MidiInspectReport } | { error: string }>();
+  const [importResult, setImportResult] = useState<MidiConvertResult | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current!;
@@ -135,12 +174,12 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
     }
   }, [selectedConfig]);
   const fields = useMemo(() => resolveMidiDialogFields({ userSet, config, remembered }), [userSet, config, remembered]);
-  const sectionBarsValid = sectionBarsInput === undefined
-    || (sectionBarsInput !== '' && Number.isInteger(Number(sectionBarsInput)) && Number(sectionBarsInput) >= 0);
+  const sectionBarsValue = fields.sectionBars.value ?? 8;
   const canClose = busy === null;
   const chipReady = !!fields.chip.value;
-  const canImport = busy === null && chipReady && !configError && sectionBarsValid;
+  const canImport = busy === null && chipReady && !configError;
   const arrangement = fields.arrangement.value ?? 'seqs';
+  const onResults = step === 5;
 
   function edit<K extends keyof MidiDialogValues>(key: K, value: MidiDialogValues[K] | undefined) {
     setUserSet((previous) => ({ ...previous, [key]: value }));
@@ -152,14 +191,13 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
   }
 
   function goNext() {
-    if (configError) return;
+    if (configError || onResults) return;
     if (step === 1) {
       if (!chipReady) return;
       goToStep(2);
       return;
     }
     if (step === 2) {
-      if (!sectionBarsValid) return;
       goToStep(3);
       return;
     }
@@ -167,13 +205,14 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
   }
 
   function goBack() {
+    if (onResults) return;
     if (step === 2) goToStep(1);
     else if (step === 3) goToStep(2);
     else if (step === 4) goToStep(3);
   }
 
   async function browse() {
-    if (operationRef.current) return;
+    if (operationRef.current || onResults) return;
     operationRef.current = true;
     setBusy('browse');
     setError(undefined);
@@ -188,7 +227,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
     }
   }
 
-  /** Never use type=submit for Import — swapping Next→submit under the same click imports early. */
+  /** Never use type=submit for Confirm — swapping Next→submit under the same click imports early. */
   async function runImport() {
     if (stepRef.current !== 4 || operationRef.current || !canImport) return;
     operationRef.current = true;
@@ -206,12 +245,13 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
       operationRef.current = false;
       setBusy(null);
     }
+    setImportResult(result);
     onImport(result, userSet);
+    goToStep(5);
   }
 
   function onFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Enter in a field must not import until Confirm.
     if (stepRef.current === 4) void runImport();
   }
 
@@ -225,7 +265,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
   }
 
   function fieldSource(key: keyof MidiDialogValues): MidiFieldSource {
-    return key === 'sectionBars' && sectionBarsInput !== undefined ? 'user' : fields[key].source;
+    return fields[key].source;
   }
 
   function sourceBadge(key: keyof MidiDialogValues, sourceId: string) {
@@ -236,7 +276,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
 
   function field(
     key: keyof MidiDialogValues,
-    label: string,
+    label: ReactNode,
     render: (inputId: string, describedBy: string | undefined) => ReactNode,
     options?: { help?: string; wide?: boolean },
   ) {
@@ -374,30 +414,80 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
         </nav>
 
         <div className="bb-midi-import__body">
+          {onResults && importResult ? (
+            <div className="bb-midi-import__results" data-field="results">
+              <p className="bb-midi-import__results-lead">Import finished. The song is open as an unsaved document.</p>
+              <dl className="bb-midi-import__review-list">
+                <div><dt>Notes</dt><dd>{importResult.summary.notesImported} imported, {importResult.summary.notesDropped} dropped</dd></div>
+                <div><dt>Patterns</dt><dd>{importResult.summary.patternsEmitted} emitted ({importResult.summary.patternsReused} reused)</dd></div>
+                <div><dt>Channels</dt><dd>{importResult.summary.channelsPacked}</dd></div>
+                <div><dt>Bars</dt><dd>{importResult.summary.barsGenerated}</dd></div>
+                <div><dt>Tempo</dt><dd>{importResult.summary.bpm} bpm</dd></div>
+                <div><dt>Chip</dt><dd>{chipLabel(importResult.summary.chip)}</dd></div>
+              </dl>
+              {importResult.diagnostics.length ? (
+                <div className="bb-midi-import__diagnostics">
+                  <h3 className="bb-midi-import__results-heading">Diagnostics</h3>
+                  <ul>
+                    {importResult.diagnostics.map((diagnostic, index) => (
+                      <li
+                        key={`${diagnostic.code}-${index}`}
+                        className={`bb-midi-import__diagnostic bb-midi-import__diagnostic--${diagnostic.level}`}
+                      >
+                        <strong>{diagnostic.level === 'warn' ? 'Warning' : diagnostic.level === 'error' ? 'Error' : 'Info'}</strong>
+                        {' '}[{diagnostic.code}] {diagnostic.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="bb-midi-import__field-help">No conversion diagnostics.</p>
+              )}
+              <div className="bb-midi-import__recommendations">
+                <h3 className="bb-midi-import__results-heading">Next steps</h3>
+                <ul>
+                  {resultRecommendations(importResult, arrangement).map((tip) => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
           <fieldset className="bb-midi-import__fieldset" disabled={busy !== null}>
             {step === 1 ? (
               <>
                 {configBanner}
-                {field('chip', 'Chip', (inputId, describedBy) => (
-                  <select
-                    id={inputId}
-                    className="bb-midi-import__control"
-                    aria-describedby={describedBy}
-                    required
-                    value={fields.chip.value ?? ''}
-                    onChange={(e) => edit('chip', e.target.value as MidiDialogValues['chip'])}
-                  >
-                    <option value="" disabled>Select a chip</option>
-                    {SUPPORTED_MIDI_IMPORT_CHIPS.map((chip) => (
-                      <option key={chip} value={chip}>{chipLabel(chip)}</option>
-                    ))}
-                  </select>
-                ), { help: 'Required. Target chip for packing and instruments.', wide: true })}
+                {field(
+                  'chip',
+                  <>
+                    Chip
+                    {!chipReady ? <span className="bb-midi-import__req" aria-hidden="true">Required</span> : null}
+                  </>,
+                  (inputId, describedBy) => (
+                    <select
+                      id={inputId}
+                      className="bb-midi-import__control"
+                      aria-describedby={describedBy}
+                      required
+                      value={fields.chip.value ?? ''}
+                      onChange={(e) => edit('chip', e.target.value as MidiDialogValues['chip'])}
+                    >
+                      <option value="" disabled hidden>Select a chip</option>
+                      {SUPPORTED_MIDI_IMPORT_CHIPS.map((chip) => (
+                        <option key={chip} value={chip}>{chipLabel(chip)}</option>
+                      ))}
+                    </select>
+                  ),
+                  { help: 'Which console’s voices to pack this MIDI into.', wide: true },
+                )}
                 <details
                   className="bb-midi-import__tracks-details"
                   onToggle={(event) => { if (event.currentTarget.open) inspect(); }}
                 >
                   <summary>Tracks</summary>
+                  <p className="bb-midi-import__field-help">
+                    MIDI track list from the file — useful before writing a mapping config.
+                  </p>
                   {tracks && ('report' in tracks
                     ? <TracksReport report={tracks.report} />
                     : <p className="bb-midi-import__error" role="alert">{tracks.error}</p>)}
@@ -410,7 +500,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
                 <div className="bb-midi-import__field bb-midi-import__field--wide" data-field="arrangement">
                   <span className="bb-midi-import__field-label" id={`${id}-arrangement-label`}>Arrangement</span>
                   <p className="bb-midi-import__field-help">
-                    Same patterns and bar slices — only the written `.bax` syntax changes.
+                    How to write the song text. Patterns and bar slices stay the same in every option.
                   </p>
                   <div
                     className="bb-midi-import__cards"
@@ -445,27 +535,21 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
                 </div>
                 <div className="bb-midi-import__fields">
                   {field('sectionBars', 'Section bars', (inputId, describedBy) => (
-                    <input
+                    <select
                       id={inputId}
                       className="bb-midi-import__control"
                       aria-describedby={describedBy}
-                      type="number"
-                      min={0}
-                      step={1}
-                      required
-                      title="0 = one monolithic section"
-                      value={sectionBarsInput ?? fields.sectionBars.value ?? ''}
-                      onChange={(e) => {
-                        setSectionBarsInput(e.target.value);
-                        edit(
-                          'sectionBars',
-                          Number.isInteger(e.target.valueAsNumber) && e.target.valueAsNumber >= 0
-                            ? e.target.valueAsNumber
-                            : undefined,
-                        );
-                      }}
-                    />
-                  ), { help: 'Bars per section (0 = one section for the whole song).' })}
+                      value={sectionBarsValue}
+                      onChange={(e) => edit('sectionBars', Number(e.target.value))}
+                    >
+                      {SECTION_BAR_CHOICES.map((choice) => (
+                        <option key={choice.value} value={choice.value}>{choice.label}</option>
+                      ))}
+                      {!SECTION_BAR_CHOICES.some((choice) => choice.value === sectionBarsValue) ? (
+                        <option value={sectionBarsValue}>{sectionBarsValue} bars (from config)</option>
+                      ) : null}
+                    </select>
+                  ), { help: 'How many bars per arrangement section. Default 8 matches a common phrase length for Pattern Grid sections.' })}
                   {field('title', 'Title', (inputId, describedBy) => (
                     <input
                       id={inputId}
@@ -487,13 +571,19 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
                   'Quantize mode',
                   ['nearest', 'floor', 'ceil', 'strict'],
                   (choice) => QUANTIZE_LABELS[choice],
-                  'How note starts snap to the grid. “strict” records off-grid notes as errors; it does not abort by itself.',
+                  'How note starts snap onto the grid. Strict still snaps, but also records off-grid notes as errors.',
                 )}
-                {select('grid', 'Grid', ['1/4', '1/8', '1/16', '1/32'], (choice) => choice)}
+                {select(
+                  'grid',
+                  'Grid',
+                  ['1/4', '1/8', '1/16', '1/32'],
+                  (choice) => choice,
+                  'Smallest time step for snapping note starts (and durations).',
+                )}
                 {checkbox(
                   'strict',
                   'Fail on errors',
-                  'Abort import when conversion reports errors (including off-grid notes if Quantize mode is strict).',
+                  'Stop and do not open a song if conversion reports any errors.',
                 )}
                 {checkbox(
                   'annotate',
@@ -516,7 +606,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
                     <dt>Arrangement</dt>
                     <dd>{ARRANGEMENT_CARDS.find((c) => c.value === arrangement)?.title ?? arrangement}</dd>
                   </div>
-                  <div><dt>Section bars</dt><dd>{fields.sectionBars.value ?? '—'}</dd></div>
+                  <div><dt>Section bars</dt><dd>{sectionBarsLabel(sectionBarsValue)}</dd></div>
                   <div><dt>Title</dt><dd>{fields.title.value?.trim() ? fields.title.value : '(from MIDI / filename)'}</dd></div>
                   <div><dt>Quantize</dt><dd>{QUANTIZE_LABELS[fields.quantize.value ?? 'nearest']}</dd></div>
                   <div><dt>Grid</dt><dd>{fields.grid.value ?? '—'}</dd></div>
@@ -526,47 +616,55 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
               </div>
             ) : null}
           </fieldset>
+          )}
 
-          {configError && <p className="bb-midi-import__error" role="alert">{configError}</p>}
-          {error && <p className="bb-midi-import__error" role="alert">{error}</p>}
-          {step === 1 && !chipReady ? (
-            <p className="bb-midi-import__field-help">Select a chip to continue.</p>
-          ) : null}
+          {configError && !onResults ? <p className="bb-midi-import__error" role="alert">{configError}</p> : null}
+          {error && !onResults ? <p className="bb-midi-import__error" role="alert">{error}</p> : null}
         </div>
 
         <footer className="bb-midi-import__footer">
-          <button type="button" className="bb-midi-import__btn" disabled={!canClose} onClick={requestClose}>
-            Cancel
-          </button>
-          <span className="bb-midi-import__footer-gap" />
-          {step > 1 ? (
-            <button type="button" className="bb-midi-import__btn" disabled={busy !== null} onClick={goBack}>
-              Back
-            </button>
-          ) : null}
-          {step < 4 ? (
-            <button
-              type="button"
-              className="bb-midi-import__btn bb-midi-import__btn--primary"
-              disabled={
-                busy !== null
-                || !!configError
-                || (step === 1 && !chipReady)
-                || (step === 2 && !sectionBarsValid)
-              }
-              onClick={goNext}
-            >
-              Next
-            </button>
+          {onResults ? (
+            <>
+              <span className="bb-midi-import__footer-gap" />
+              <button type="button" className="bb-midi-import__btn bb-midi-import__btn--primary" onClick={requestClose}>
+                Done
+              </button>
+            </>
           ) : (
-            <button
-              type="button"
-              className="bb-midi-import__btn bb-midi-import__btn--primary"
-              disabled={!canImport}
-              onClick={() => void runImport()}
-            >
-              {busy === 'import' ? 'Importing…' : 'Confirm import'}
-            </button>
+            <>
+              <button type="button" className="bb-midi-import__btn" disabled={!canClose} onClick={requestClose}>
+                Cancel
+              </button>
+              <span className="bb-midi-import__footer-gap" />
+              {step > 1 ? (
+                <button type="button" className="bb-midi-import__btn" disabled={busy !== null} onClick={goBack}>
+                  Back
+                </button>
+              ) : null}
+              {step < 4 ? (
+                <button
+                  type="button"
+                  className="bb-midi-import__btn bb-midi-import__btn--primary"
+                  disabled={
+                    busy !== null
+                    || !!configError
+                    || (step === 1 && !chipReady)
+                  }
+                  onClick={goNext}
+                >
+                  Next
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="bb-midi-import__btn bb-midi-import__btn--primary"
+                  disabled={!canImport}
+                  onClick={() => void runImport()}
+                >
+                  {busy === 'import' ? 'Importing…' : 'Import'}
+                </button>
+              )}
+            </>
           )}
         </footer>
       </form>

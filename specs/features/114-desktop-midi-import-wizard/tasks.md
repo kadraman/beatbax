@@ -23,4 +23,5 @@
 ## Polish
 
 - [x] T900 Note Desktop wizard steps in `docs/features/midi-importer.md` if the Desktop paragraph exists
+- [x] T902 UX polish: Import → MIDI (no ellipsis); Required badge; drop user badge; section-bars select; copy rewrite; five-step Results after Confirm
 - [ ] T901 When shipped: move folder to `specs/complete/114-desktop-midi-import-wizard/` and update `specs/STATUS.md`

@@ -197,7 +197,7 @@ const HELP_SECTIONS: Section[] = [
     id: 'midi-import',
     title: 'Import MIDI',
     content: [
-      { kind: 'text', text: 'File → Import → MIDI… opens a four-step wizard: pick chip and optional .import.json, choose Arrangement (Sequences, Sections + form, or Beginner Mode — same patterns, different .bax syntax), set timing options, then review and Confirm import. Fail on errors aborts on conversion errors; Add arrangement notes prepends a mapping comment. Only non-default value sources are badged (from config / last used / you changed this). Expand Tracks on step 1 to inspect the MIDI.' },
+      { kind: 'text', text: 'File → Import → MIDI opens a five-step wizard: pick chip and optional .import.json, choose Arrangement (Sequences, Sections + form, or Beginner Mode — same patterns, different .bax syntax), set timing options, Confirm import, then review Results and Done. Fail on errors aborts before opening a song; Add arrangement notes prepends a mapping comment. Only from config / last used are badged (defaults and your edits have no caption). Expand Tracks on step 1 to inspect the MIDI.' },
     ],
   },
   {

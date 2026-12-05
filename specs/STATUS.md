@@ -4,8 +4,8 @@ Assign the next feature id as **116** (one past the highest id below). Process: 
 
 ## Active (`specs/features/`)
 
-- **114** `desktop-midi-import-wizard` (four-step Import MIDI wizard with confirm; arrangement cards; quiet source badges; amends 096 presentation only) — in-progress — desktop — issue: _none_ — [specs/features/114-desktop-midi-import-wizard/](specs/features/114-desktop-midi-import-wizard/)
-- **115** `copilot-midi-import-config` (deferred: Copilot drafts sibling `.import.json` from MIDI inspect; no implementation yet) — draft — desktop — issue: _none_ — [specs/features/115-copilot-midi-import-config/](specs/features/115-copilot-midi-import-config/)
+- **114** `desktop-midi-import-wizard` (five-step Import MIDI wizard with Confirm + Results; arrangement cards; quiet source badges; amends 096 presentation only) — in-progress — desktop — issue: _none_ — [specs/features/114-desktop-midi-import-wizard/](specs/features/114-desktop-midi-import-wizard/)
+- **115** `copilot-midi-import-config` (deferred: Copilot drafts sibling `.import.json` from MIDI inspect; no implementation yet) — draft — desktop — issue: https://github.com/kadraman/beatbax/issues/288 — [specs/features/115-copilot-midi-import-config/](specs/features/115-copilot-midi-import-config/)
 - **113** `hybrid-arranger-step-workspace` (Desktop Pattern Bank, Clone Unique / Swap / Insert, visual `section`/`form` arrangement, and aligned All-Channels slice step view; extends 105; `.bax` remains source of truth) — planned — desktop — issue: _none_ — [specs/features/113-hybrid-arranger-step-workspace/](specs/features/113-hybrid-arranger-step-workspace/)
 - **106** `cli-standalone-executable` (no-Node cross-platform CLI executables; stable assets on `desktop-v*`; rolling `cli-dev`) — planned — cli — issue: https://github.com/kadraman/beatbax/issues/244 — [specs/features/106-cli-standalone-executable/](specs/features/106-cli-standalone-executable/)
 - **001** `hot-reload` — specified — engine — issue: https://github.com/kadraman/beatbax/issues/6 — [specs/features/001-hot-reload/](specs/features/001-hot-reload/)

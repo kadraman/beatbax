@@ -631,7 +631,7 @@ export class MenuBar {
         label: 'Import',
         id: 'import',
         children: [
-          { type: 'item', label: 'MIDI…', action: () => this.opts.onImportMidi?.() },
+          { type: 'item', label: 'MIDI', action: () => this.opts.onImportMidi?.() },
         ],
       });
     }

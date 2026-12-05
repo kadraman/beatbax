@@ -7,7 +7,7 @@ authors:
   - "kadraman"
 created: "2026-12-04"
 updated: "2026-12-04"
-issue: "_none_"
+issue: "https://github.com/kadraman/beatbax/issues/288"
 area: "desktop"
 related:
   - "specs/features/114-desktop-midi-import-wizard/spec.md"

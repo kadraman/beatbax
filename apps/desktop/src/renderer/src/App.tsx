@@ -271,7 +271,7 @@ export default function App(): React.JSX.Element {
     const filename = `${midiImportBasename(midi.name)}.bax`;
     loadDocument(filename, result.source, null, `${midiDirectory(midi)}${filename}`);
     setRememberedMidi((previous) => nextRememberedValues(previous, userSet));
-    closeMidiImport();
+    // Keep the wizard open for the Results step; Done / Cancel / Close dismisses it.
 
     const workspace = workspaceRef.current;
     if (!workspace) return;
@@ -291,7 +291,7 @@ export default function App(): React.JSX.Element {
       });
     }
     workspace.showOutput();
-  }, [closeMidiImport, loadDocument, midiImport]);
+  }, [loadDocument, midiImport]);
 
   const handleSave = useCallback(async (saveAs = false) => {
     const api = window.electronAPI;

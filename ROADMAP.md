@@ -71,5 +71,5 @@ Engineering specs live under [`specs/`](specs/). These Desktop items are not chi
 
 | Work | Status | Spec |
 |---|---|---|
-| MIDI Import four-step wizard (with confirm) | In progress | [114](specs/features/114-desktop-midi-import-wizard/spec.md) |
+| MIDI Import five-step wizard (Confirm + Results) | In progress | [114](specs/features/114-desktop-midi-import-wizard/spec.md) |
 | Copilot-authored MIDI `.import.json` | Deferred (draft) | [115](specs/features/115-copilot-midi-import-config/spec.md) |

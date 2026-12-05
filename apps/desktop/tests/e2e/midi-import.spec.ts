@@ -22,13 +22,13 @@ async function openWizard(app: ElectronApplication, page: Page) {
   if (await file.isVisible()) {
     await file.click();
     await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'MIDI…' }).click();
+    await page.getByRole('menuitem', { name: 'MIDI', exact: true }).click();
   } else {
     await app.evaluate(({ Menu, BrowserWindow }) => {
       const fileMenu = Menu.getApplicationMenu()?.items.find((item) => item.label === 'File')?.submenu;
       const importMenu = fileMenu?.items.find((entry) => entry.label === 'Import')?.submenu;
-      const item = importMenu?.items.find((entry) => entry.label === 'MIDI…');
-      if (!item) throw new Error('Missing native File → Import → MIDI… menu item');
+      const item = importMenu?.items.find((entry) => entry.label === 'MIDI');
+      if (!item) throw new Error('Missing native File → Import → MIDI menu item');
       item.click(item, BrowserWindow.getAllWindows()[0], {} as Electron.KeyboardEvent);
     });
   }
@@ -65,6 +65,8 @@ async function finishImport(wizard: Locator) {
   await advanceToTiming(wizard);
   await advanceToConfirm(wizard);
   await confirmImport(wizard);
+  await expect(wizard.locator('[data-field=results]')).toBeVisible();
+  await wizard.getByRole('button', { name: 'Done', exact: true }).click();
 }
 
 function editorText(page: Page) {
@@ -93,11 +95,13 @@ test('imports without config, inspects tracks, and suggests an unsaved destinati
     await advanceToConfirm(wizard);
     await expect(wizard.getByText('Sections + form', { exact: true })).toBeVisible();
     await confirmImport(wizard);
-    await expect(wizard).toBeHidden();
+    await expect(wizard.locator('[data-field=results]')).toBeVisible();
     await expect(page.locator('.status-document-name')).toHaveText('plain.bax');
     await expect.poll(() => editorText(page)).toMatch(/^form\b/m);
     await expect(page.getByText(/plain\.mid: MIDI import:.*chip gameboy/)).toBeVisible();
     await expect(page.getByText(/plain\.mid: Info: \[summary\]/)).toBeVisible();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(wizard).toBeHidden();
 
     expect(existsSync(path.join(dir, 'plain.bax'))).toBe(false);
     await electronApp.evaluate(({ dialog }, target) => {
@@ -135,6 +139,8 @@ test('config overrides remembered choices, clearing falls back, browse replaces,
     await wizard.getByLabel('Quantize mode').selectOption('floor');
     await advanceToConfirm(wizard);
     await confirmImport(wizard);
+    await expect(wizard.locator('[data-field=results]')).toBeVisible();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(wizard).toBeHidden();
 
     wizard = await openWizard(electronApp, page);
@@ -145,8 +151,11 @@ test('config overrides remembered choices, clearing falls back, browse replaces,
     await advanceToTiming(wizard);
     await expect(wizard.getByLabel('Quantize mode')).toHaveValue('nearest');
     await expect(wizard.locator('[data-field=quantize]')).toContainText('from config');
+    await expect(wizard.locator('[data-field=quantize]')).not.toContainText('you changed this');
     await advanceToConfirm(wizard);
     await confirmImport(wizard);
+    await expect(wizard.locator('[data-field=results]')).toBeVisible();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(wizard).toBeHidden();
     await expect.poll(() => editorText(page)).toContain('@nes/kick');
 
@@ -165,6 +174,8 @@ test('config overrides remembered choices, clearing falls back, browse replaces,
     await advanceToTiming(wizard);
     await advanceToConfirm(wizard);
     await confirmImport(wizard);
+    await expect(wizard.locator('[data-field=results]')).toBeVisible();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(wizard).toBeHidden();
     await expect.poll(() => editorText(page)).toMatch(/^chip gameboy\b/m);
 
@@ -182,6 +193,8 @@ test('config overrides remembered choices, clearing falls back, browse replaces,
     await expect(wizard.getByLabel('Quantize mode')).toHaveValue('ceil');
     await advanceToConfirm(wizard);
     await confirmImport(wizard);
+    await expect(wizard.locator('[data-field=results]')).toBeVisible();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(wizard).toBeHidden();
     await expect.poll(() => editorText(page)).toContain('User title');
   } finally {
@@ -212,6 +225,8 @@ test('keeps the previous document on errors and displays successful import warni
     await advanceToConfirm(wizard);
     await confirmImport(wizard);
     await expect(wizard.getByRole('alert')).toContainText('MIDI conversion failed:');
+    await expect(wizard.locator('[data-field=review]')).toBeVisible();
+    await expect(wizard.locator('[data-field=results]')).toHaveCount(0);
     await expect(wizard).toBeVisible();
     expect(await editorText(page)).toEqual(original);
     await wizard.getByRole('button', { name: 'Cancel' }).click();
