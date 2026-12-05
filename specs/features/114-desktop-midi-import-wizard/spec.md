@@ -35,17 +35,17 @@ Replace the single-page Desktop **Import MIDI** dialog ([096](../../complete/096
 
 **Why this priority**: Makes Import MIDI usable without reading CLI docs.
 
-**Independent test**: File → Import → MIDI on a MIDI with no config; pick Game Boy on step 1; choose **Sections + form** on step 2; set timing on step 3; Confirm import on step 4; review Results on step 5 and Done; editor shows unsaved `.bax` whose text matches `beatbax import midi … --chip gameboy --arrangement form`.
+**Independent test**: File → Import → MIDI on a MIDI with no config; pick Game Boy on step 1; choose **Sections + form** on step 2; set timing on step 3; Import on step 4; review Results on step 5 and Done; editor shows unsaved `.bax` whose text matches `beatbax import midi … --chip gameboy --arrangement form`.
 
 **Acceptance scenarios**:
 
 1. **Given** Import MIDI opens, **When** the wizard shows, **Then** it starts on step **1. File & chip** with the MIDI file name, config banner (companion / none / browsed), Chip with a tracker-style **Required** badge when empty, Browse/Clear, and expandable Tracks inspect (intro help; inspect still lazy on first expand).
-2. **Given** no chip is selected, **When** the user tries Next, **Then** they remain on step 1 and Confirm import is not available.
+2. **Given** no chip is selected, **When** the user tries Next, **Then** they remain on step 1 and Import is not available.
 3. **Given** a chip is selected, **When** the user advances to step **2. Song shape**, **Then** Arrangement is three selectable cards — Sequences (`seqs`), Sections + form (`form`), Beginner Mode (`beginner`) — each with a one-line promise and a short example hint; Section bars is a select of common values (4 / 8 default / 16 / Whole song) and Title is on this step.
 4. **Given** step **3. Timing**, **When** shown, **Then** Quantize mode (human labels), Grid, Fail on errors, and Add arrangement notes appear with short help; primary action is Next (not convert).
-5. **Given** step **4. Confirm**, **When** shown, **Then** a review lists MIDI, config, chip, arrangement, section bars, title, quantize, grid, and the two toggles; primary action is **Confirm import**.
-6. **Given** conversion succeeds, **When** Confirm import finishes, **Then** behavior matches 096 for the document and Output, the wizard advances to step **5. Results** (summary, diagnostics, short recommendations), and **Done** closes the wizard; on failure the wizard stays on step 4 with the error (no Results).
-7. **Given** the user clicks Next on steps 1–3, **When** the footer primary control is replaced, **Then** that click MUST NOT start conversion (Confirm import is `type="button"` and only runs on step 4).
+5. **Given** step **4. Confirm**, **When** shown, **Then** a review lists MIDI, config, chip, arrangement, section bars, title, quantize, grid, and the two toggles; primary action is **Import**.
+6. **Given** conversion succeeds, **When** Import finishes, **Then** behavior matches 096 for the document and Output, the wizard advances to step **5. Results** (summary, diagnostics, short recommendations including that Arrangement only changes the end-of-file section/channel block), and **Done** closes the wizard; on failure the wizard stays on step 4 with the error (no Results).
+7. **Given** the user clicks Next on steps 1–3, **When** the footer primary control is replaced, **Then** that click MUST NOT start conversion (Import is `type="button"` and only runs on step 4).
 8. **Given** step **5. Results**, **When** shown, **Then** Back is hidden or disabled (document already replaced) and the primary footer action is **Done**.
 
 ### User Story 2 — Quiet value-source badges (Priority: P1)
@@ -73,14 +73,14 @@ Replace the single-page Desktop **Import MIDI** dialog ([096](../../complete/096
 
 ### Functional requirements
 
-- **FR-001**: Import MIDI MUST present five ordered steps: File & chip → Song shape → Timing → Confirm → Results, with Cancel / Back / Next before Results; Confirm import on step 4; Done on Results.
+- **FR-001**: Import MIDI MUST present five ordered steps: File & chip → Song shape → Timing → Confirm → Results, with Cancel / Back / Next before Results; **Import** on step 4; Done on Results.
 - **FR-002**: Leaving step 1 MUST require a selected chip (same as 096 Import enablement). Chip MUST show a tracker-style **Required** badge when empty (not a redundant “Select a chip to continue” footer line).
 - **FR-003**: Arrangement MUST be chosen via cards for `seqs` | `form` | `beginner` with human titles and explanatory copy; values passed to conversion are unchanged.
 - **FR-004**: Source captions MUST NOT appear for `default` or `user`. Captions for `config` / `remembered` MUST use the labels in US2. Precedence and `buildMidiConvertArgs` behavior MUST remain as 096 FR-022.
-- **FR-005**: Conversion, companion detection, Browse/Clear, Tracks inspect, session memory, and Output reporting MUST remain as 096 (engine/CLI unchanged). Successful conversion MUST load the document before Results; Output reporting may run while Results is open.
-- **FR-006**: Conversion MUST run only from step 4 via an explicit Confirm import control that is not a form `submit` button activated by replacing Next under the same pointer click.
+- **FR-005**: Conversion, companion detection, Browse/Clear, Tracks inspect, session memory, and Output reporting MUST remain as 096 (engine/CLI unchanged). Successful conversion MUST load the document before Results; Output reporting may run while Results is open. Generated source MUST include `arrangement=<mode>` on the chip/quantize header comment line.
+- **FR-006**: Conversion MUST run only from step 4 via an explicit **Import** control that is not a form `submit` button activated by replacing Next under the same pointer click.
 - **FR-007**: Desktop MUST expose the flow as **File → Import → MIDI** (no ellipsis; native menu and renderer menu bar), nesting under Import so later formats can share the submenu. The action id remains `file:import-midi`. This amends 096 FR-001’s flat **File → Import MIDI…** label.
-- **FR-008**: After a successful Confirm import, the wizard MUST show step **5. Results** with conversion summary counts, diagnostics, and short recommendations; primary action **Done** closes the wizard. Convert failure MUST remain on Confirm with an error (no Results).
+- **FR-008**: After a successful Import, the wizard MUST show step **5. Results** with conversion summary counts, diagnostics, and short recommendations (including that Arrangement changes the end-of-file section/channel block while patterns stay shared); primary action **Done** closes the wizard. Convert failure MUST remain on Confirm with an error (no Results).
 
 ### Non-goals
 

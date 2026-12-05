@@ -57,7 +57,7 @@ async function advanceToConfirm(wizard: Locator) {
 }
 
 async function confirmImport(wizard: Locator) {
-  await wizard.getByRole('button', { name: 'Confirm import', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Import', exact: true }).click();
 }
 
 async function finishImport(wizard: Locator) {

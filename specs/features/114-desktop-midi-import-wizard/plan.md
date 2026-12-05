@@ -4,7 +4,7 @@
 
 ## Summary
 
-Rework `MidiImportDialog` into a five-step wizard (File & chip → Song shape → Timing → Confirm → Results) with arrangement cards, quieter source badges (config / last used only), tracker-style Required on Chip, section-bars select, and a post-import Results step. Keep `resolveMidiDialogFields` / `buildMidiConvertArgs` precedence; change only presentation. Confirm import is a plain button so Next→primary swaps cannot submit early. App loads the document on Confirm but closes the dialog only on Done.
+Rework `MidiImportDialog` into a five-step wizard (File & chip → Song shape → Timing → Confirm → Results) with arrangement cards, quieter source badges (config / last used only), tracker-style Required on Chip, section-bars select, and a post-import Results step. Keep `resolveMidiDialogFields` / `buildMidiConvertArgs` precedence; change only presentation. Import is a plain button so Next→primary swaps cannot submit early. App loads the document on Import but closes the dialog only on Done.
 
 ## Technical context
 
@@ -42,7 +42,7 @@ GATE: must pass before implementation. Re-check after design changes.
 2. Step 1: config banner, chip + Required badge, Tracks details (lazy inspect).
 3. Step 2: arrangement radio-cards; section bars select; title.
 4. Step 3: quantize (human labels), grid, fail-on-errors, annotate.
-5. Step 4: review; Confirm import runs convert.
+5. Step 4: review; Import runs convert.
 6. Step 5: Results summary / diagnostics / recommendations; Done closes.
 7. Source badge: omit `default` and `user`; map `config` → “from config”, `remembered` → “last used”.
 

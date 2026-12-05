@@ -111,8 +111,18 @@ function TracksReport({ report }: { report: MidiInspectReport }): React.JSX.Elem
   );
 }
 
+function arrangementTip(arrangement: string): string {
+  if (arrangement === 'form') {
+    return 'Arrangement changed the section/channel block at the end of the file (section { … } + form main). Patterns above are shared with Sequences.';
+  }
+  if (arrangement === 'beginner') {
+    return 'Arrangement changed the section/channel block at the end of the file (section … use + channel auto). Patterns above are shared with Sequences.';
+  }
+  return 'Arrangement uses classic seq playlists at the end of the file. Patterns are the same if you re-import as Sections + form or Beginner Mode.';
+}
+
 function resultRecommendations(result: MidiConvertResult, arrangement: string): string[] {
-  const tips: string[] = [];
+  const tips: string[] = [arrangementTip(arrangement)];
   const warnings = result.diagnostics.filter((d) => d.level === 'warn').length;
   const errors = result.diagnostics.filter((d) => d.level === 'error').length;
   if (warnings > 0) {
@@ -124,9 +134,7 @@ function resultRecommendations(result: MidiConvertResult, arrangement: string): 
   if (arrangement === 'beginner' && result.summary.channelsPacked < 4) {
     tips.push('Beginner Mode needs a full chip profile. If a later import fails, switch Arrangement to Sections + form.');
   }
-  if (!tips.length) {
-    tips.push('Song opened as an unsaved document. Use Save As… to write it next to the MIDI file if you want.');
-  }
+  tips.push('Song opened as an unsaved document. Use Save As… to write it next to the MIDI file if you want.');
   return tips;
 }
 
@@ -605,7 +613,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
             {step === 4 ? (
               <div className="bb-midi-import__review" data-field="review">
                 <p className="bb-midi-import__field-help">
-                  Review your choices, then confirm to convert into an unsaved song.
+                  Review your choices, then Import to convert into an unsaved song.
                 </p>
                 <dl className="bb-midi-import__review-list">
                   <div><dt>MIDI</dt><dd>{midi.name}</dd></div>
@@ -670,7 +678,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
                   disabled={!canImport}
                   onClick={() => void runImport()}
                 >
-                  {busy === 'import' ? 'Importing…' : 'Confirm import'}
+                  {busy === 'import' ? 'Importing…' : 'Import'}
                 </button>
               )}
             </>

@@ -4,7 +4,7 @@ Convert Standard MIDI Files into editable BeatBax source.
 
 ## Desktop: File → Import → MIDI
 
-Choose a `.mid` or `.midi` file. A **five-step wizard** guides the import: **File & chip** → **Song shape** → **Timing** → **Confirm** → **Results**. **Confirm import** converts and opens an unsaved `<basename>.bax`, then **Results** summarizes the conversion before **Done** closes the wizard. **Save As…** suggests the MIDI file’s folder; nothing is written during import. The Output panel shows the conversion summary and diagnostics.
+Choose a `.mid` or `.midi` file. A **five-step wizard** guides the import: **File & chip** → **Song shape** → **Timing** → **Confirm** → **Results**. **Import** converts and opens an unsaved `<basename>.bax`, then **Results** summarizes the conversion (including that Arrangement only changes the end-of-file section/channel block) before **Done** closes the wizard. **Save As…** suggests the MIDI file’s folder; nothing is written during import. The Output panel shows the conversion summary and diagnostics. Generated source includes `# chip=… quantize=… arrangement=seqs|form|beginner`.
 
 Step 1 automatically selects a sibling `<basename>.import.json` (for example, `Song.import.json` next to `Song.mid`). A plain `Song.json` is not auto-detected. Use **Browse…** to select a different JSON config or **Clear** to remove it. With no config, the engine maps tracks automatically. Expand **Tracks** to inspect programs, note ranges, duplicate tracks, bars, and tempos before continuing.
 
