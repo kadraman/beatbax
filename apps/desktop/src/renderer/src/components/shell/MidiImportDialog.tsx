@@ -670,7 +670,7 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
                   disabled={!canImport}
                   onClick={() => void runImport()}
                 >
-                  {busy === 'import' ? 'Importing…' : 'Import'}
+                  {busy === 'import' ? 'Importing…' : 'Confirm import'}
                 </button>
               )}
             </>
