@@ -457,29 +457,38 @@ export function MidiImportDialog({ payload, remembered, chooseConfig, onCancel, 
             {step === 1 ? (
               <>
                 {configBanner}
-                {field(
-                  'chip',
-                  <>
-                    Chip
-                    {!chipReady ? <span className="bb-midi-import__req" aria-hidden="true">Required</span> : null}
-                  </>,
-                  (inputId, describedBy) => (
-                    <select
-                      id={inputId}
-                      className="bb-midi-import__control"
-                      aria-describedby={describedBy}
-                      required
-                      value={fields.chip.value ?? ''}
-                      onChange={(e) => edit('chip', e.target.value as MidiDialogValues['chip'])}
-                    >
-                      <option value="" disabled hidden>Select a chip</option>
-                      {SUPPORTED_MIDI_IMPORT_CHIPS.map((chip) => (
-                        <option key={chip} value={chip}>{chipLabel(chip)}</option>
-                      ))}
-                    </select>
-                  ),
-                  { help: 'Which console’s voices to pack this MIDI into.', wide: true },
-                )}
+                {(() => {
+                  const chipInputId = `${id}-chip`;
+                  const chipSourceId = `${chipInputId}-source`;
+                  const chipHelpId = `${chipInputId}-help`;
+                  const chipBadge = sourceBadge('chip', chipSourceId);
+                  const chipDescribedBy = [chipBadge ? chipSourceId : null, chipHelpId].filter(Boolean).join(' ') || undefined;
+                  return (
+                    <div className="bb-midi-import__field bb-midi-import__field--wide" data-field="chip">
+                      <div className="bb-midi-import__field-label">
+                        <label htmlFor={chipInputId}>Chip</label>
+                        {!chipReady ? <span className="bb-midi-import__req">Required</span> : null}
+                      </div>
+                      <select
+                        id={chipInputId}
+                        className="bb-midi-import__control"
+                        aria-describedby={chipDescribedBy}
+                        required
+                        value={fields.chip.value ?? ''}
+                        onChange={(e) => edit('chip', e.target.value as MidiDialogValues['chip'])}
+                      >
+                        <option value="" disabled hidden>Select a chip</option>
+                        {SUPPORTED_MIDI_IMPORT_CHIPS.map((chip) => (
+                          <option key={chip} value={chip}>{chipLabel(chip)}</option>
+                        ))}
+                      </select>
+                      <span id={chipHelpId} className="bb-midi-import__field-help">
+                        Which console’s voices to pack this MIDI into.
+                      </span>
+                      {chipBadge}
+                    </div>
+                  );
+                })()}
                 <details
                   className="bb-midi-import__tracks-details"
                   onToggle={(event) => { if (event.currentTarget.open) inspect(); }}
