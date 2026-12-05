@@ -1,6 +1,6 @@
 # Implementation Plan: Desktop MIDI import
 
-**Spec**: [spec.md](spec.md) | **Date**: 2026-10-08 | **Branch**: `feat/096-desktop-midi-import`
+**Spec**: [spec.md](spec.md) | **Date**: 2026-10-08 | **Implementation branch**: `feat/113-hybrid-arranger-step-workspace`
 
 ## Summary
 
@@ -32,9 +32,9 @@ Two new main-process dialogs (MIDI with sibling-config lookup, and JSON for Brow
 | `apps/desktop/src/main/ipc-handlers.ts` | `chooseMidiFile` (filters, sibling `.import.json` read), `chooseImportConfigFile` (JSON filter, starts in MIDI folder) |
 | `apps/desktop/src/preload/index.ts` | Bridge methods |
 | `apps/desktop/src/main/menu.ts`, `apps/desktop/src/renderer/src/components/shell/menu-bar.ts`, `apps/desktop/src/renderer/src/lib/desktop-menu-bar.ts`, `apps/desktop/src/renderer/src/lib/desktop-startup.ts` | `file:import-midi` action after Open Recent (native and renderer menus, startup action list) |
-| `apps/desktop/src/renderer/src/components/dialogs/MidiImportDialog.tsx` (new) | Dialog: file, chip, config (detected / Browse / Clear), options, Tracks (inspect), Import / Cancel |
+| `apps/desktop/src/renderer/src/components/shell/MidiImportDialog.tsx` (new) | Dialog: file, chip, config (detected / Browse / Clear), options including Arrangement, Tracks (inspect), Import / Cancel |
 | `apps/desktop/src/renderer/src/App.tsx` | `file:import-midi` handler: stop playback, open dialog, on success `loadDocument('<base>.bax', source, null)`, write summary to Output |
-| `apps/desktop/tests/midi-import-options.test.ts`, `packages/app-core/tests/midi-import-options.test.ts` | Precedence, companion name, CLI parity |
+| `apps/desktop/tests/ipc-handlers.test.ts`, `apps/desktop/tests/menu.test.ts`, `packages/app-core/tests/midi-import-options.test.ts` | Picker and menu behavior, precedence, companion name, CLI parity |
 | `apps/desktop/tests/e2e/midi-import.spec.ts` (new) | SC-001 flows with stubbed dialogs |
 | `docs/features/midi-importer.md`, Desktop help | Desktop section |
 
@@ -54,14 +54,14 @@ None. (Optionally refactor `packages/cli/src/import-midi.ts` to use `buildMidiCo
 
 ### Desktop / web UI changes
 
-- **Main process.** `chooseMidiFile` reuses `resolveOpenDialogDefaultPath` and `rememberLastFileDialogDirectory`. After a file is chosen it checks `path.join(dir, companionConfigName(name))` with `fs.stat`; if it is a regular file under 1 MiB it is read and returned. `chooseImportConfigFile` opens in the MIDI folder with a JSON filter.
+- **Main process.** `chooseMidiFile` reuses `resolveOpenDialogDefaultPath` and `rememberLastFileDialogDirectory`. After a file is chosen it checks `path.join(dir, companionConfigName(name))`; if it is a regular sibling file under 1 MiB it is read and returned. `chooseImportConfigFile` opens in the MIDI folder with a JSON filter.
 - **Dialog.** Parses the config with `parseImportConfig` whenever it changes (error shown inline, Import disabled). On Import: `resolveConvertOptions(buildMidiConvertArgs(fields, config))`, then `convertMidiToBax(bytes, resolved, midiName)`. The "Tracks" section calls `inspectMidiBytes` lazily when expanded.
 - **Field state (FR-021, FR-022).** The dialog keeps three inputs and derives everything else from them, so precedence is defined in one place:
   - `userSet`: values the user chose since the dialog opened.
   - `remembered`: session memory, held in App state and not persisted.
   - the parsed `config`, or none.
 
-  `resolveMidiDialogFields` returns `{ value, source }` per field, with `source` one of `user`, `config`, `remembered`, `default`. The dialog renders the value with a label for `config` ("from config") and `remembered` ("last used"). `buildMidiConvertArgs` passes exactly the fields whose source is `user` or `remembered`, and omits `config` and `default` fields. A field counts as "set by the config" when the parsed config has it (`chip`, `quantize.mode`, `quantize.grid`, `sectionBars`, `title`, `annotate`, `chords`). Changing or clearing the config re-runs `resolveMidiDialogFields`; `userSet` is kept. On success, App replaces `remembered` with `nextRememberedValues(remembered, userSet)`, which merges `userSet` over the old memory and leaves out `title`. Config-sourced values never enter the memory.
+  `resolveMidiDialogFields` returns `{ value, source }` per field, with `source` one of `user`, `config`, `remembered`, `default`. The dialog labels each source, including `config` ("from config") and `remembered` ("last used"). `buildMidiConvertArgs` passes exactly the fields whose source is `user` or `remembered`, and omits `config` and `default` fields. A field counts as "set by the config" when the parsed config has it (`chip`, `quantize.mode`, `quantize.grid`, `sectionBars`, `arrangement`, `title`, `annotate`). Arrangement uses spec 104; chords remains deferred until the engine ships spec 095. Changing or clearing the config re-runs `resolveMidiDialogFields`; `userSet` is kept. On success, App replaces `remembered` with `nextRememberedValues(remembered, userSet)`, which merges `userSet` over the old memory and leaves out `title`. Config-sourced values never enter the memory.
 - **Output.** Summary line matches the CLI's `MIDI import: …` text; diagnostics as `Warning: [code] message`, prefixed with the MIDI name.
 - **Chip list.** From `SUPPORTED_MIDI_IMPORT_CHIPS`; display names from the chip registry when available, else the id.
 
@@ -100,6 +100,8 @@ None.
 
 Additive; no existing Desktop flow changes.
 
-## Open implementation questions
+## Resolved questions
 
-- Where the dialog component lives (`components/dialogs/` vs next to the New Song Wizard): follow whichever folder holds the wizard.
+- OQ-1: No immediate “Save .bax next to the MIDI” action. Open an unsaved document and let Save As suggest that folder.
+- OQ-2: Web parity is a separate future spec.
+- The dialog lives in `components/shell/` next to the New Song Wizard.

@@ -1121,6 +1121,7 @@ function midiImportAction(input: string, output: string | undefined, options: an
       maxBars: options.maxBars,
       maxOverlapTicks: options.maxOverlapTicks,
       sectionBars: options.sectionBars,
+      arrangement: options.arrangement,
       dryRun: options.dryRun === true,
       strict,
       title: options.title,

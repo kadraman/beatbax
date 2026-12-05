@@ -289,11 +289,12 @@ function DesktopPatternGrid({
   const [rows, setRows] = useState<PatternGridRow[]>([]);
   const [sectionBlocks, setSectionBlocks] = useState<ArrangementSectionBlock[]>([]);
   const [globalEventTotal, setGlobalEventTotal] = useState(1);
-  const [positions, setPositions] = useState<Record<number, number>>({});
-  const [globalPct, setGlobalPct] = useState<number | null>(null);
-  const [globalLeft, setGlobalLeft] = useState<string>('0%');
   const [focusColumnRect, setFocusColumnRect] = useState<{ left: string; width: string } | null>(null);
-  const [paused, setPaused] = useState(false);
+  const globalPctRef = useRef<number | null>(null);
+  const positionsRef = useRef<Record<number, number>>({});
+  const globalCursorRef = useRef<HTMLDivElement | null>(null);
+  const channelCursorRefs = useRef(new Map<number, HTMLDivElement | null>());
+  const pausedRef = useRef(false);
   const [channelInfo, setChannelInfo] = useState<Record<number, ChannelInfo>>(channelStates.get());
   const [sliceWindow, setSliceWindow] = useState<{ startStep: number; endStep: number } | null>(null);
   const [sectionFocus, setSectionFocusState] = useState<SectionFocusInfo | null>(null);
@@ -387,6 +388,41 @@ function DesktopPatternGrid({
     [rows, globalEventTotal],
   );
 
+  const paintGlobalCursor = useCallback((pct: number | null): void => {
+    globalPctRef.current = pct;
+    const el = globalCursorRef.current;
+    if (!el) return;
+    if (pct === null) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    el.style.left = `${pct}%`;
+  }, []);
+
+  const paintChannelCursor = useCallback((channelId: number, pct: number | undefined): void => {
+    if (pct === undefined) delete positionsRef.current[channelId];
+    else positionsRef.current[channelId] = pct;
+    const el = channelCursorRefs.current.get(channelId);
+    if (!el) return;
+    if (pct === undefined) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    el.style.left = `${pct}%`;
+  }, []);
+
+  const paintPaused = useCallback((next: boolean): void => {
+    pausedRef.current = next;
+    const toggle = (el: HTMLDivElement | null | undefined) => {
+      if (!el) return;
+      el.classList.toggle('bb-pgrid__cursor--paused', next);
+    };
+    toggle(globalCursorRef.current);
+    for (const el of channelCursorRefs.current.values()) toggle(el);
+  }, []);
+
   const showIdlePlayhead = useCallback((
     gridRows: PatternGridRow[] = rowsRef.current,
     total: number = globalEventTotalRef.current,
@@ -397,10 +433,13 @@ function DesktopPatternGrid({
       startStep: playbackStartStep.get(),
     });
     const pct = Math.min(99.5, stepPct(step, total));
-    setPositions(channelPositionsAtPct(gridRows, pct));
-    setGlobalPct(pct);
-    setPaused(false);
-  }, []);
+    const nextPositions = channelPositionsAtPct(gridRows, pct);
+    positionsRef.current = nextPositions;
+    globalPctRef.current = pct;
+    paintGlobalCursor(pct);
+    for (const row of gridRows) paintChannelCursor(row.channelId, pct);
+    paintPaused(false);
+  }, [paintChannelCursor, paintGlobalCursor, paintPaused]);
 
   const rangeMountedRef = useRef(false);
   useEffect(() => {
@@ -613,11 +652,6 @@ function DesktopPatternGrid({
     }
   }, [viewportWidth]);
 
-  const updateGlobalLeft = useCallback((pct: number | null): void => {
-    if (pct === null) return;
-    setGlobalLeft(`${pct}%`);
-  }, []);
-
   const updateFocusColumnRect = useCallback((): void => {
     setFocusColumnRect(sectionWindowRect(
       sectionFocusRef.current?.window,
@@ -626,9 +660,13 @@ function DesktopPatternGrid({
   }, []);
 
   useLayoutEffect(() => {
-    updateGlobalLeft(globalPct);
+    paintGlobalCursor(globalPctRef.current);
+    for (const [channelId, pct] of Object.entries(positionsRef.current)) {
+      paintChannelCursor(Number(channelId), pct);
+    }
+    paintPaused(pausedRef.current);
     updateFocusColumnRect();
-  }, [globalPct, rows, sectionFocus, updateGlobalLeft, updateFocusColumnRect]);
+  }, [rows, sectionFocus, paintChannelCursor, paintGlobalCursor, paintPaused, updateFocusColumnRect]);
 
   const updateRangeOverlay = useCallback((): void => {
     const { loop, start } = rangeShownRef.current;
@@ -639,12 +677,13 @@ function DesktopPatternGrid({
     });
   }, []);
 
+  // Do NOT depend on globalPct — progress ticks every ~33ms and recreating the
+  // ResizeObserver + measuring on each tick stalls the playhead on long songs.
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller || typeof ResizeObserver === 'undefined') return undefined;
     const measure = (): void => {
       setViewportWidth(scroller.clientWidth);
-      updateGlobalLeft(globalPct);
       updateFocusColumnRect();
       updateRangeOverlay();
     };
@@ -652,7 +691,7 @@ function DesktopPatternGrid({
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [globalPct, rows, sectionFocus, updateGlobalLeft, updateFocusColumnRect, updateRangeOverlay]);
+  }, [rows, sectionFocus, updateFocusColumnRect, updateRangeOverlay]);
 
   useEffect(() => {
     if (!needsHScroll) {
@@ -719,9 +758,11 @@ function DesktopPatternGrid({
       if (next.rows.length > 0 && playbackStatus.get() === 'stopped') {
         showIdlePlayhead(next.rows, next.globalEventTotal);
       } else {
-        setPositions({});
-        setGlobalPct(null);
-        setPaused(false);
+        positionsRef.current = {};
+        globalPctRef.current = null;
+        paintGlobalCursor(null);
+        for (const row of next.rows) paintChannelCursor(row.channelId, undefined);
+        paintPaused(false);
       }
     },
     invalidateSource: (liveSource) => {
@@ -747,8 +788,9 @@ function DesktopPatternGrid({
         globalEventTotalRef.current,
       );
       const pct = Math.min(99.5, Math.max(0, mapped * 100));
-      setPositions((current) => ({ ...current, [channelId]: pct }));
-      setPaused(false);
+      // Paint via DOM — avoid React re-rendering every block on each audio tick.
+      paintChannelCursor(channelId, pct);
+      if (pausedRef.current) paintPaused(false);
     },
     setGlobalProgress: (progress) => {
       const window = slicePlaybackRemapRef.current ? sectionFocusRef.current?.window : null;
@@ -758,11 +800,11 @@ function DesktopPatternGrid({
         globalEventTotalRef.current,
       );
       const pct = Math.min(99.5, Math.max(0, mapped * 100));
-      setGlobalPct(pct);
-      setPaused(false);
+      paintGlobalCursor(pct);
+      if (pausedRef.current) paintPaused(false);
     },
-    pausePositions: () => setPaused(true),
-    resumePositions: () => setPaused(false),
+    pausePositions: () => paintPaused(true),
+    resumePositions: () => paintPaused(false),
     clearPositions: () => showIdlePlayhead(),
     setSliceHighlight: (window) => setSliceWindow(window),
     setSlicePlaybackRemap: (remap) => {
@@ -795,17 +837,25 @@ function DesktopPatternGrid({
       if (window && windowChanged) {
         const startPct = sectionWindowStartPct(window, globalEventTotalRef.current);
         if (startPct !== null) {
-          setGlobalPct(startPct);
-          setPositions(channelPositionsAtPct(rowsRef.current, startPct));
-          setPaused(false);
+          const nextPositions = channelPositionsAtPct(rowsRef.current, startPct);
+          positionsRef.current = nextPositions;
+          globalPctRef.current = startPct;
+          paintGlobalCursor(startPct);
+          for (const row of rowsRef.current) {
+            paintChannelCursor(row.channelId, nextPositions[row.channelId]);
+          }
+          paintPaused(false);
         }
       }
     },
     dispose: () => {
       setRows([]);
       setSectionBlocks([]);
-      setPositions({});
-      setGlobalPct(null);
+      positionsRef.current = {};
+      globalPctRef.current = null;
+      paintGlobalCursor(null);
+      channelCursorRefs.current.clear();
+      paintPaused(false);
       setSliceWindow(null);
       setSectionFocusState(null);
       setZoomMode('auto');
@@ -818,7 +868,7 @@ function DesktopPatternGrid({
       dragRef.current = null;
       setDragPreview(null);
     },
-  }), [selectBlock, showIdlePlayhead]);
+  }), [paintChannelCursor, paintGlobalCursor, paintPaused, selectBlock, showIdlePlayhead]);
 
   const empty = rows.length === 0;
 
@@ -1202,8 +1252,12 @@ function DesktopPatternGrid({
                 ) : null}
                 <div
                   aria-hidden="true"
-                  className={`bb-pgrid__cursor bb-pgrid__cursor--global${paused ? ' bb-pgrid__cursor--paused' : ''}`}
-                  style={{ display: globalPct === null ? 'none' : 'block', left: globalLeft }}
+                  className="bb-pgrid__cursor bb-pgrid__cursor--global"
+                  ref={globalCursorRef}
+                  style={{
+                    display: globalPctRef.current === null ? 'none' : 'block',
+                    left: globalPctRef.current === null ? '0%' : `${globalPctRef.current}%`,
+                  }}
                 />
                 <div className="bb-pgrid__row bb-pgrid__row--ruler" role="group" aria-label="Playback timeline">
                   <div
@@ -1486,10 +1540,13 @@ function DesktopPatternGrid({
                         ) : null}
                         <div
                           aria-hidden="true"
-                          className={`bb-pgrid__cursor bb-pgrid__cursor--channel${paused ? ' bb-pgrid__cursor--paused' : ''}`}
+                          className="bb-pgrid__cursor bb-pgrid__cursor--channel"
+                          ref={(el) => {
+                            channelCursorRefs.current.set(row.channelId, el);
+                          }}
                           style={{
-                            display: positions[row.channelId] === undefined ? 'none' : 'block',
-                            left: `${positions[row.channelId] ?? 0}%`,
+                            display: positionsRef.current[row.channelId] === undefined ? 'none' : 'block',
+                            left: `${positionsRef.current[row.channelId] ?? 0}%`,
                           }}
                         />
                       </div>

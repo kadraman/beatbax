@@ -33,6 +33,7 @@ export interface DesktopOutputPanelHandle {
 
 interface DesktopOutputPanelOptions {
   singleTab: 'problems' | 'output';
+  onOutputWarningsChange?: (warnings: number) => void;
   getTextModel?: () => monaco.editor.ITextModel | null;
   /** Desktop Copilot is available on this client (menu still respects AI feature flag). */
   copilotActions?: boolean;
@@ -293,6 +294,7 @@ function DesktopOutputPanel({
   copilotActions = false,
   eventBus,
   getTextModel,
+  onOutputWarningsChange,
   panelRef,
   singleTab,
 }: DesktopOutputPanelProps): ReactNode {
@@ -517,6 +519,10 @@ function DesktopOutputPanel({
     });
   // Output tab stores command/export/playback logs only — show every severity.
   const outputs = messagesRef.current;
+  const outputWarningCount = onOutputWarningsChange ? outputs.filter((msg) => msg.type === 'warning').length : 0;
+  useEffect(() => {
+    onOutputWarningsChange?.(outputWarningCount);
+  }, [onOutputWarningsChange, outputWarningCount]);
   const errorCount = problems.filter((msg) => msg.type === 'error').length;
   const warningCount = problems.filter((msg) => msg.type === 'warning').length;
 
@@ -578,6 +584,7 @@ export function createDesktopOutputPanel(
         copilotActions={options.copilotActions}
         eventBus={eventBus}
         getTextModel={options.getTextModel}
+        onOutputWarningsChange={options.onOutputWarningsChange}
         panelRef={(handle) => {
           handleRef.current = handle;
         }}
