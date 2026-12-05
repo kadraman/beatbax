@@ -194,6 +194,13 @@ const HELP_SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'midi-import',
+    title: 'Import MIDI',
+    content: [
+      { kind: 'text', text: 'File → Import → MIDI opens a five-step wizard: pick chip and optional .import.json, choose Arrangement (Sequences, Sections + form, or Beginner Mode — same patterns, different .bax syntax), set timing options, Confirm import, then review Results and Done. Fail on errors aborts before opening a song; Add arrangement notes prepends a mapping comment. Only from config / last used are badged (defaults and your edits have no caption). Expand Tracks on step 1 to inspect the MIDI.' },
+    ],
+  },
+  {
     id: 'shortcuts',
     title: 'Keyboard Shortcuts',
     content: [

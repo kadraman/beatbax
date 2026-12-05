@@ -18,6 +18,7 @@ export interface DesktopWorkspaceShellProps {
   onEditorReady: (editor: BeatBaxEditor) => void;
   onOpen: () => void | Promise<void>;
   onOpenRecent?: (filePath: string) => void;
+  onImportMidi: () => void | Promise<void>;
   onSave: (saveAs?: boolean) => void | Promise<void>;
   onLoadDocument: (name: string, content: string) => void;
   onCreateFromWizard: (source: string, songName: string) => void;
@@ -36,6 +37,7 @@ export function DesktopWorkspaceShell({
   onEditorReady,
   onOpen,
   onOpenRecent,
+  onImportMidi,
   onSave,
   onLoadDocument,
   onCreateFromWizard,
@@ -59,6 +61,7 @@ export function DesktopWorkspaceShell({
   const actionsRef = useRef({
     onOpen,
     onOpenRecent,
+    onImportMidi,
     onSave,
     onLoadDocument,
     onCreateFromWizard,
@@ -67,6 +70,7 @@ export function DesktopWorkspaceShell({
   actionsRef.current = {
     onOpen,
     onOpenRecent,
+    onImportMidi,
     onSave,
     onLoadDocument,
     onCreateFromWizard,
@@ -103,6 +107,7 @@ export function DesktopWorkspaceShell({
       getEditor,
       onOpen: () => actionsRef.current.onOpen(),
       onOpenRecent: (filePath) => actionsRef.current.onOpenRecent?.(filePath),
+      onImportMidi: () => actionsRef.current.onImportMidi(),
       onSave: (saveAs) => actionsRef.current.onSave(saveAs),
       onLoadDocument: (name, content) => actionsRef.current.onLoadDocument(name, content),
       onCreateFromWizard: (source, songName) => actionsRef.current.onCreateFromWizard(source, songName),

@@ -1,9 +1,11 @@
 # Specification status index
 
-Assign the next feature id as **114** (one past the highest id below). Process: [README.md](README.md).
+Assign the next feature id as **116** (one past the highest id below). Process: [README.md](README.md).
 
 ## Active (`specs/features/`)
 
+- **114** `desktop-midi-import-wizard` (five-step Import MIDI wizard with Confirm + Results; arrangement cards; quiet source badges; amends 096 presentation only) — in-progress — desktop — issue: _none_ — [specs/features/114-desktop-midi-import-wizard/](specs/features/114-desktop-midi-import-wizard/)
+- **115** `copilot-midi-import-config` (deferred: Copilot drafts sibling `.import.json` from MIDI inspect; no implementation yet) — draft — desktop — issue: https://github.com/kadraman/beatbax/issues/288 — [specs/features/115-copilot-midi-import-config/](specs/features/115-copilot-midi-import-config/)
 - **113** `hybrid-arranger-step-workspace` (Desktop Pattern Bank, Clone Unique / Swap / Insert, visual `section`/`form` arrangement, and aligned All-Channels slice step view; extends 105; `.bax` remains source of truth) — planned — desktop — issue: _none_ — [specs/features/113-hybrid-arranger-step-workspace/](specs/features/113-hybrid-arranger-step-workspace/)
 - **106** `cli-standalone-executable` (no-Node cross-platform CLI executables; stable assets on `desktop-v*`; rolling `cli-dev`) — planned — cli — issue: https://github.com/kadraman/beatbax/issues/244 — [specs/features/106-cli-standalone-executable/](specs/features/106-cli-standalone-executable/)
 - **001** `hot-reload` — specified — engine — issue: https://github.com/kadraman/beatbax/issues/6 — [specs/features/001-hot-reload/](specs/features/001-hot-reload/)
@@ -22,7 +24,6 @@ Assign the next feature id as **114** (one past the highest id below). Process: 
 - **023** `sega-mega-drive-chip-plugin` — specified — plugin — issue: https://github.com/kadraman/beatbax/issues/193 — [specs/features/023-sega-mega-drive-chip-plugin/](specs/features/023-sega-mega-drive-chip-plugin/)
 - **094** `midi-import-sms-spectrum` (MIDI import chip profiles `--chip sms` and `--chip spectrum-128`) — specified — engine — issue: https://github.com/kadraman/beatbax/issues/211 — [specs/features/094-midi-import-sms-spectrum/](specs/features/094-midi-import-sms-spectrum/)
 - **095** `midi-import-chord-arp` (opt-in MIDI chord policy `arp` → `arp:` effect) — specified — engine — issue: https://github.com/kadraman/beatbax/issues/209 — [specs/features/095-midi-import-chord-arp/](specs/features/095-midi-import-chord-arp/)
-- **096** `desktop-midi-import` (Desktop File → Import MIDI… wizard + companion `.import.json`) — specified — desktop — issue: https://github.com/kadraman/beatbax/issues/210 — [specs/features/096-desktop-midi-import/](specs/features/096-desktop-midi-import/)
 
 ## Complete (`specs/complete/`)
 
@@ -48,8 +49,10 @@ Shipped behavior. Spec-only folders (no plan/tasks required). Do not load this e
 - **006** `midi-importer` (CLI MIDI → `.bax` conversion) — complete — engine — issue: https://github.com/kadraman/beatbax/issues/101 — [specs/complete/006-midi-importer/](specs/complete/006-midi-importer/)
 - **088** `copilot-request-controls` (reply budgets, reasoning effort, out-of-budget diagnostics) — complete (live-model QA scenarios 31–36 in `docs/qa/copilot-test-scenarios.md` pending) — desktop — issue: https://github.com/kadraman/beatbax/issues/212 — [specs/complete/088-copilot-request-controls/](specs/complete/088-copilot-request-controls/)
 - **089** `midi-import-arrangement` (arrangement-aware MIDI import, follow-up to 006) — complete — engine — issue: https://github.com/kadraman/beatbax/issues/213 — [specs/complete/089-midi-import-arrangement/](specs/complete/089-midi-import-arrangement/) — operator-local `songs/covers` parity shown and `split-midi.mjs` retired 2026-10-01 ([parity.md](specs/complete/089-midi-import-arrangement/parity.md))
-- **090** `midi-import-naming` (readable `_inst` / `_pat` / `_seq` names in MIDI import output) — complete — engine — issue: https://github.com/kadraman/beatbax/issues/214 — [specs/complete/090-midi-import-naming/](specs/complete/090-midi-import-naming/)
+- **090** `midi-import-naming` (readable `_inst` / `_pat` / `_seq` names in MIDI import output) — complete — engine — issue: https://github.com/kadraman/beatbax/issues/214 — [specs/complete/090-midi-import-naming/](specs/complete/090-midi-import-naming/)
 - **104** `midi-import-section-form` (opt-in MIDI import output: canonical `section`/`form`/`role`, or Beginner Mode when the lanes match the chip profile; default stays classic `seq`/`channel`) — complete — engine — issue: https://github.com/kadraman/beatbax/issues/238 — [specs/complete/104-midi-import-section-form/](specs/complete/104-midi-import-section-form/)
+- **096** `desktop-midi-import` (File → Import MIDI… wizard, companion `.import.json`, and arrangement selection) — complete — desktop — issue: https://github.com/kadraman/beatbax/issues/210 — [specs/complete/096-desktop-midi-import/](specs/complete/096-desktop-midi-import/)
+
 
 - **092** `duplicate-definition-warnings` (parser warning for same-file `pat`/`seq`/`inst`/`effect` redefinition; Copilot repairs or blocks Edit replies that add duplicates) — complete (live-model Copilot QA scenario 37 in `docs/qa/copilot-test-scenarios.md` pending) — language — issue: https://github.com/kadraman/beatbax/issues/222 — [specs/complete/092-duplicate-definition-warnings/](specs/complete/092-duplicate-definition-warnings/)
 - **091** `desktop-devtools-and-diagnostics` (developer tools opt-in, diagnostics log, startup error screen) — complete (packaged QA on Windows/Linux pending in the release QA checklist) — desktop — issue: https://github.com/kadraman/beatbax/issues/217 — [specs/complete/091-desktop-devtools-and-diagnostics/](specs/complete/091-desktop-devtools-and-diagnostics/)
