@@ -4760,6 +4760,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 11px;
 }
 .bb-pgrid__arrange-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -4768,6 +4771,93 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: #f0b849;
 }
 
+
+.bb-pgrid__lane-target {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.bb-pgrid__lane-target[aria-pressed='true'] {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+.bb-pgrid__bank,
+.bb-pgrid__bank-pills,
+.bb-pgrid__bank-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.bb-pgrid__bank {
+  flex: 0 0 auto;
+  padding-block: 4px;
+}
+.bb-pgrid__bank > button { flex-shrink: 0; }
+.bb-pgrid__bank-pills { overflow-x: auto; }
+.bb-pgrid__bank-pill {
+  flex: 0 0 auto;
+  border: 1px solid var(--bb-color-border, #3a404a);
+  border-radius: 6px;
+}
+.bb-pgrid__bank-unused { color: #f0b849; }
+.bb-pgrid__arrange-select {
+  max-width: 12rem;
+  background: var(--bb-tracker-surface-2, #21262d);
+  color: var(--bb-tracker-fg, #c9d1d9);
+}
+.bb-tracker-slice {
+  overflow: auto;
+  padding-bottom: 4px;
+}
+.bb-tracker-slice__grid {
+  display: grid;
+  gap: 3px;
+  align-items: stretch;
+  width: max-content;
+}
+.bb-tracker-slice__label,
+.bb-tracker-slice__prompt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 5px;
+}
+.bb-tracker-slice__prompt { flex-wrap: wrap; }
+.bb-tracker-slice__label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bb-tracker-surface-2);
+}
+.bb-tracker-slice__step,
+.bb-tracker-slice__tail,
+.bb-tracker-slice__cell {
+  display: grid;
+  place-items: center;
+  font: 11px ui-monospace, Consolas, monospace;
+  border-radius: 4px;
+}
+.bb-tracker-slice__tail,
+.bb-tracker-slice__step { color: var(--bb-tracker-muted); }
+.bb-tracker-slice__tail { border: 1px dashed var(--bb-tracker-border); }
+.bb-tracker-slice__cell {
+  min-height: 28px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--bb-tracker-fg);
+  background: var(--bb-tracker-surface);
+  border: 1px solid var(--bb-tracker-border);
+  cursor: pointer;
+}
+.bb-tracker-slice__cell[data-ghost='true'] { border-style: dashed; color: var(--bb-tracker-muted); }
+.bb-tracker-slice__cell[data-muted='true'],
+.bb-tracker-slice__cell:disabled { opacity: 0.55; }
+.bb-tracker-slice__cell:disabled { cursor: not-allowed; }
+.bb-tracker-slice__cell[aria-pressed='true'] { border-color: var(--bb-tracker-accent); background: var(--bb-tracker-step-selected); }
+.bb-tracker-slice__cell[data-playhead='true'] { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
+.bb-tracker-slice__label button[aria-pressed='true'] { border-color: var(--bb-tracker-accent); }
 .bb-pgrid__gutter {
   display: flex;
   flex-direction: column;
@@ -5035,12 +5125,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   filter: saturate(0.7);
 }
 
-/* Keep Master/Linked readable while other patterns are dimmed for name selection. */
-.bb-pgrid[data-pat-select="true"] .bb-pgrid__block--master:not(.bb-pgrid__block--selected),
-.bb-pgrid[data-pat-select="true"] .bb-pgrid__block--linked-ghost:not(.bb-pgrid__block--selected) {
-  opacity: 0.78;
-  filter: saturate(0.85);
-}
+/* Selected-name blocks (including that pattern's Master/Linked copies) keep full
+   opacity via --selected. Do not exempt other patterns' Master/Linked badges —
+   that made unrelated channels look highlighted when clicking mel_a. */
 
 .bb-pgrid[data-section-focus="true"] .bb-pgrid__section-block:not(.bb-pgrid__section-block--focus) {
   opacity: 0.55;
@@ -5215,15 +5302,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
     0 0 0 1px rgba(10, 110, 180, 0.22);
 }
 
-/* Master vs Linked shared-pat instances on a lane (spec 113). */
+/* Master vs Linked shared-pat instances on a lane (spec 113).
+   Left edge only — a full inset gold frame reads as "selected" once
+   name-select dimming lifts (re-click clear), lighting every Master on every channel. */
 .bb-pgrid__block--master {
-  box-shadow:
-    inset 3px 0 0 0 rgba(255, 214, 102, 0.95),
-    inset 0 0 0 1px rgba(255, 214, 102, 0.35);
-}
-
-.bb-pgrid__block--master:not(.bb-pgrid__block--selected) {
-  filter: brightness(1.08) saturate(1.05);
+  box-shadow: inset 3px 0 0 0 rgba(255, 214, 102, 0.95);
 }
 
 .bb-pgrid__block--linked-ghost {
@@ -5253,9 +5336,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 [data-theme=light] .bb-pgrid__block--master {
-  box-shadow:
-    inset 3px 0 0 0 #c48a00,
-    inset 0 0 0 1px rgba(160, 100, 0, 0.35);
+  box-shadow: inset 3px 0 0 0 #c48a00;
 }
 
 [data-theme=light] .bb-pgrid__block--linked-ghost::before {

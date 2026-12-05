@@ -20,14 +20,14 @@ import {
 } from '@beatbax/app-core/stores/channel.store';
 import type { ArrangementSectionBlock, SectionFocusInfo } from '@beatbax/app-core/editor/arrangement-slice';
 import {
-  clonePatternSlot,
-  deleteItem,
-  duplicateItem,
-  inspectSequenceTarget,
-  moveItem,
-  type SequenceEditResult,
-  type SequenceEditTarget,
-} from '@beatbax/app-core/editor/sequence-editor-writeback';
+  cloneSectionInForm, deleteFormSection, duplicateFormSection, inspectFormTarget, moveFormSection,
+} from '@beatbax/app-core/editor/section-form-writeback';
+import { listStatementSpans, parse } from '@beatbax/engine/parser';
+import { resolveSong } from '@beatbax/engine';
+import { patternStepCount } from '@beatbax/app-core/editor/pattern-editor-model';
+import {
+  arrangementBlocks, editArrangement, formBinding, inspectArrangementTarget, type ArrangementOperation,
+} from '../../lib/desktop-arrangement-edits';
 import type { AST } from '@beatbax/engine';
 import { buildChannelTimelines, listArrangementSections, segmentMatchesSectionFocus } from '@beatbax/app-core/editor/arrangement-slice';
 import { collectStepBoundaries, type LoopRange } from '@beatbax/app-core/playback/playback-range';
@@ -76,13 +76,7 @@ function formatStepClock(step: number, bpm: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-interface Segment {
-  patName: string;
-  seqName: string | null;
-  channelItemIndex: number | null;
-  repeatIndex: number;
-  count: number;
-}
+type Segment = SelectedPatternBlock & { count: number };
 
 interface PatternGridRow {
   channelId: number;
@@ -125,18 +119,21 @@ interface DesktopPatternGridProps {
   onSelectBlock?: (block: SelectedPatternBlock | null) => void;
   /** Open the Pattern Tracker tethered to this block occurrence (double-click or Edit button). */
   onOpenInTracker?: (block: SelectedPatternBlock) => void;
+  onOpenBankPattern?: (name: string) => void;
   onPlaySlice?: (request: ArrangementSlicePlayRequest) => void;
   /** Ruler click or start-flag drop; owns setting the pending start and seeking playback. */
   onPickStart?: (startStep: number) => void;
   /** Ruler loop drag; owns setting the range, Loop (`enableLoop` for a new range) and seeking playback. */
   onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
-  onApplySource?: (nextSource: string) => void;
+  onApplySource?: (nextSource: string, previousSource: string) => boolean | void;
   /** Reveal a 1-based source line in the editor (read-only lanes point at the text). */
   onJumpToLine?: (line: number) => void;
 }
 
 export interface DesktopPatternGridHandle {
   setSong: (song: unknown, ast?: unknown, source?: string) => void;
+  /** Clear the editable AST after a failed parse. Pass the live editor text so the next writeback previous-check can resync. */
+  invalidateSource: (liveSource?: string) => void;
   setPosition: (channelId: number, progress: number) => void;
   setGlobalProgress: (progress: number) => void;
   pausePositions: () => void;
@@ -149,29 +146,12 @@ export interface DesktopPatternGridHandle {
   /** When true, map playback progress into the focused section column (slice playback only). */
   setSlicePlaybackRemap: (remap: boolean) => void;
   /** Retarget the selected block after Clone Unique (or clear). */
-  setSelectedBlock: (block: SelectedPatternBlock | null) => void;
+  setSelectedBlock: (block: SelectedPatternBlock | null, notify?: boolean) => void;
   /** Clear same-name pattern selection (grid + editor highlight). */
   clearPatternSelection: () => void;
   /** Sync Pattern Tracker open state and active pattern for grid tether indicators. */
   setTrackerState: (state: { open: boolean; patName: string | null }) => void;
   dispose: () => void;
-}
-
-/**
- * 1-based source line of the composition statement (`section`, `form`, `alias`,
- * `cat`, or `channel auto`) behind a read-only lane that has no classic statement span.
- */
-function findComposedLaneLine(source: string, seqName: string | null): number | null {
-  const lines = source.split(/\r\n|\r|\n/);
-  const escaped = seqName ? seqName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : null;
-  const named = escaped
-    ? new RegExp(`^\\s*(?:seq|section|form|alias|cat)?\\s*${escaped}(?![A-Za-z0-9_-])\\s*(?:=|:|\\()`)
-    : null;
-  const auto = /^\s*channel\s+auto\b/;
-  for (let i = 0; i < lines.length; i++) {
-    if ((named && named.test(lines[i])) || (!named && auto.test(lines[i]))) return i + 1;
-  }
-  return null;
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -258,11 +238,8 @@ function buildRows(song: any, ast?: any, source = ''): {
 
   const timelines = buildChannelTimelines(source, song, ast);
   const rowData = timelines.map((timeline) => {
-    const segs: Segment[] = timeline.segments.map((s) => ({
-      patName: s.patName,
-      seqName: s.seqName,
-      channelItemIndex: s.channelItemIndex,
-      repeatIndex: s.repeatIndex,
+    const segs: Segment[] = arrangementBlocks(timeline.segments).map((s) => ({
+      ...s,
       count: Math.max(1, s.endStep - s.startStep),
     }));
     const displayTotal = Math.max(1, segs.reduce((acc, seg) => acc + seg.count, 0));
@@ -272,9 +249,10 @@ function buildRows(song: any, ast?: any, source = ''): {
 
   const globalEventTotal = Math.max(1, ...rowData.map((row) => row.displayTotal));
   const chip: string = song?.chip ?? 'gameboy';
+  const formChannel = ast ? channels.find((ch) => formBinding(ast, source, ch.id)) : null;
   return {
     globalEventTotal,
-    sectionBlocks: listArrangementSections(source, song, ast),
+    sectionBlocks: listArrangementSections(source, formChannel ? { ...song, channels: [formChannel] } : song, ast),
     rows: rowData.map((row) => ({
       channelId: row.ch?.id ?? 0,
       color: getChannelColor(chip, row.ch?.id ?? 0),
@@ -301,6 +279,7 @@ function DesktopPatternGrid({
   onNavigate,
   onSelectBlock,
   onOpenInTracker,
+  onOpenBankPattern,
   onPlaySlice,
   onPickStart,
   onPickLoop,
@@ -325,23 +304,21 @@ function DesktopPatternGrid({
     patName: null,
   });
   const [arrangeStatus, setArrangeStatus] = useState<string | null>(null);
-  /** Source line of a read-only arrangement statement, for the "Go to text" action. */
-  const [arrangeJumpLine, setArrangeJumpLine] = useState<number | null>(null);
+  const [bankOpen, setBankOpen] = useState(false);
+  const [laneId, setLaneId] = useState<number | null>(null);
+  const [bankPattern, setBankPattern] = useState<string | null>(null);
+  const [chooser, setChooser] = useState<'swap' | 'insert' | null>(null);
+  const [formSelection, setFormSelection] = useState<{ channelId: number; index: number } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ source: string; ast: AST | null }>({ source: '', ast: null });
+  const selectedSegRef = useRef<SelectedPatternBlock | null>(null);
+  const expectedSourceRef = useRef<string | null>(null);
+  const arrangeStatusTimerRef = useRef<number | null>(null);
   const [pendingSeqFlatten, setPendingSeqFlatten] = useState<{
     statementKey: string;
     label: string;
-    nextSource: string;
-    /** When set, retarget selection after Expand confirms a Clone Unique rewrite. */
-    retargetBlock?: SelectedPatternBlock;
-    /**
-     * Selection to apply after Expand confirms a move/delete.
-     * `null` clears selection (final block deleted); omit when unchanged.
-     */
-    selectionAfterExpand?: SelectedPatternBlock | null;
+    apply: () => void;
   } | null>(null);
-  const confirmedSeqFlattenRef = useRef<Set<string>>(new Set());
-  const lastSourceRef = useRef<string>('');
-  const lastAstRef = useRef<AST | null>(null);
+  const confirmedSeqFlattenRef = useRef(new Set<string>());
   const sectionFocusRef = useRef<SectionFocusInfo | null>(null);
   const slicePlaybackRemapRef = useRef(false);
   const globalEventTotalRef = useRef(1);
@@ -355,6 +332,17 @@ function DesktopPatternGrid({
   const onSelectBlockRef = useRef(onSelectBlock);
   onSelectBlockRef.current = onSelectBlock;
   const selectedPatNameRef = useRef<string | null>(null);
+  const selectBlock = useCallback((block: SelectedPatternBlock | null, notify = true) => {
+    const name = block?.patName ?? null;
+    const changed = selectedPatNameRef.current !== name || (block && selectedSegRef.current !== block);
+    selectedPatNameRef.current = name;
+    selectedSegRef.current = block;
+    setSelectedPatName(name);
+    setSelectedSeg(block);
+    if (block) setLaneId(block.channelId);
+    if (notify && changed) onNavigateRef.current?.(name);
+    if (notify) onSelectBlockRef.current?.(block);
+  }, []);
   const onPlaySliceRef = useRef(onPlaySlice);
   onPlaySliceRef.current = onPlaySlice;
   const onPickLoopRef = useRef(onPickLoop);
@@ -728,28 +716,40 @@ function DesktopPatternGrid({
     }
   }, [maxScrollLeft]);
 
+  useLayoutEffect(() => {
+    const previous = selectedSegRef.current;
+    if (!previous) return;
+    const updated = rows.find((row) => row.channelId === previous.channelId)?.segs.find((seg) =>
+      seg.patName === previous.patName && seg.seqName === previous.seqName
+      && (!seg.seqName || (seg.channelItemIndex === previous.channelItemIndex && seg.repeatIndex === previous.repeatIndex))
+      && seg.itemIndexInSeq === previous.itemIndexInSeq);
+    if (!updated) {
+      selectBlock(null);
+    } else if (updated.startStep !== previous.startStep || updated.endStep !== previous.endStep
+      || updated.channelItemIndex !== previous.channelItemIndex || updated.repeatIndex !== previous.repeatIndex) {
+      selectBlock(updated, false);
+      onSelectBlockRef.current?.(updated);
+    }
+  }, [rows, selectBlock]);
+
   useImperativeHandle(gridRef, () => ({
     setSong: (song, ast, source) => {
-      lastSourceRef.current = source ?? '';
-      lastAstRef.current = (ast as AST | undefined) ?? null;
-      setArrangeStatus(null);
+      setSnapshot({ source: source ?? '', ast: (ast as AST | undefined) ?? null });
+      setPendingSeqFlatten(null);
+      if (expectedSourceRef.current !== source) {
+        if (arrangeStatusTimerRef.current != null) {
+          window.clearTimeout(arrangeStatusTimerRef.current);
+          arrangeStatusTimerRef.current = null;
+        }
+        setArrangeStatus(null);
+      }
+      expectedSourceRef.current = null;
       const next = buildRows(song, ast, source ?? '');
       setRows(next.rows);
       setSectionBlocks(next.sectionBlocks);
       globalEventTotalRef.current = next.globalEventTotal;
       setGlobalEventTotal(next.globalEventTotal);
       setZoomMode('auto');
-      // Keep same-name highlight across re-parse / section-focus play; drop only if gone.
-      {
-        const prev = selectedPatNameRef.current;
-        const nextSelected = prev
-          && next.rows.some((row) => row.segs.some((seg) => seg.patName === prev))
-          ? prev
-          : null;
-        selectedPatNameRef.current = nextSelected;
-        setSelectedPatName(nextSelected);
-        if (prev && !nextSelected) onNavigateRef.current?.(null);
-      }
       setSliceWindow(null);
       setSectionFocusState(null);
       sectionFocusRef.current = null;
@@ -764,6 +764,21 @@ function DesktopPatternGrid({
         for (const row of next.rows) paintChannelCursor(row.channelId, undefined);
         paintPaused(false);
       }
+    },
+    invalidateSource: (liveSource) => {
+      // Keep the live buffer (same as the tracker) so a later successful parse can
+      // replace this snapshot. Emptying source made every arrange edit fail the
+      // previous-match gate with "The text changed…" until the app was reloaded.
+      if (arrangeStatusTimerRef.current != null) {
+        window.clearTimeout(arrangeStatusTimerRef.current);
+        arrangeStatusTimerRef.current = null;
+      }
+      setSnapshot({ source: liveSource ?? '', ast: null });
+      setPendingSeqFlatten(null);
+      setArrangeStatus(liveSource
+        ? 'Song has errors. Fix them in the editor before arranging.'
+        : null);
+      expectedSourceRef.current = null;
     },
     setPosition: (channelId, progress) => {
       const window = slicePlaybackRemapRef.current ? sectionFocusRef.current?.window : null;
@@ -796,26 +811,16 @@ function DesktopPatternGrid({
       slicePlaybackRemapRef.current = remap;
     },
     clearPatternSelection: () => {
-      if (selectedPatNameRef.current) onNavigateRef.current?.(null);
-      selectedPatNameRef.current = null;
-      setSelectedPatName(null);
-      setSelectedSeg(null);
-      onSelectBlockRef.current?.(null);
+      selectBlock(null);
+      setFormSelection(null);
+      setLaneId(null);
+      setBankPattern(null);
+      setChooser(null);
+      setPendingSeqFlatten(null);
+      confirmedSeqFlattenRef.current.clear();
     },
-    setSelectedBlock: (block) => {
-      if (!block) {
-        if (selectedPatNameRef.current) onNavigateRef.current?.(null);
-        selectedPatNameRef.current = null;
-        setSelectedPatName(null);
-        setSelectedSeg(null);
-        onSelectBlockRef.current?.(null);
-        return;
-      }
-      selectedPatNameRef.current = block.patName;
-      setSelectedPatName(block.patName);
-      setSelectedSeg(block);
-      onNavigateRef.current?.(block.patName);
-      onSelectBlockRef.current?.(block);
+    setSelectedBlock: (block, notify) => {
+      selectBlock(block, notify);
     },
     setTrackerState: (next) => {
       setTrackerState(next);
@@ -863,13 +868,13 @@ function DesktopPatternGrid({
       dragRef.current = null;
       setDragPreview(null);
     },
-  }), [paintChannelCursor, paintGlobalCursor, paintPaused, showIdlePlayhead]);
+  }), [paintChannelCursor, paintGlobalCursor, paintPaused, selectBlock, showIdlePlayhead]);
 
   const empty = rows.length === 0;
 
   const sectionLane = useMemo(() => {
     if (rows.length === 0) return { blocks: [] as ArrangementSectionBlock[], tailEvents: 0, displayTotal: 0 };
-    const refRow = rows.find((row) => row.segs.some((seg) => seg.seqName)) ?? rows[0];
+    const refRow = rows.find((row) => row.channelId === sectionBlocks[0]?.channelId) ?? rows[0];
     return {
       blocks: sectionBlocks,
       tailEvents: globalEventTotal - refRow.displayTotal,
@@ -877,7 +882,165 @@ function DesktopPatternGrid({
     };
   }, [rows, globalEventTotal, sectionBlocks]);
 
-  const showSectionLane = sectionLane.blocks.length > 0 && !!onPlaySlice;
+  const { source, ast } = snapshot;
+  const bank = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      for (const seg of row.segs) counts.set(seg.patName, (counts.get(seg.patName) ?? 0) + 1);
+    }
+    const names = new Set(listStatementSpans(source).flatMap((span) => span.kind === 'pat' ? [span.name] : []));
+    return [...names].map((name) => ({ name, count: counts.get(name) ?? 0 }));
+  }, [source, rows]);
+
+  const refChannel = sectionLane.blocks[0]?.channelId;
+  const refForm = useMemo(() => ast && refChannel != null ? formBinding(ast, source, refChannel) : null,
+    [ast, source, refChannel]);
+  const formModel = useMemo(() => refForm && onApplySource ? inspectFormTarget(source, ast!, refForm.formName) : null,
+    [refForm, onApplySource, source, ast]);
+  const formIndex = refChannel === formSelection?.channelId ? formSelection?.index : undefined;
+  const sectionName = formIndex == null ? undefined : formModel?.items[formIndex]?.name;
+  const showSectionLane = sectionLane.blocks.length > 0 && (!!onPlaySlice || !!formModel);
+  const lane = rows.find((row) => row.channelId === laneId) ?? rows[0];
+  const laneForm = useMemo(() => lane && ast && refForm && formIndex != null ? formBinding(ast, source, lane.channelId) : null,
+    [lane, ast, refForm, formIndex, source]);
+  const laneEnd = laneForm?.formName === refForm?.formName && laneForm
+    ? lane?.segs.filter((seg) => seg.channelItemIndex === formIndex).at(-1)
+    : lane?.segs.at(-1);
+  const arrangeBlock = selectedSeg ?? laneEnd;
+  const arrangeTarget = useMemo(() => onApplySource && ast && arrangeBlock ? inspectArrangementTarget(source, ast, arrangeBlock) : null,
+    [onApplySource, ast, source, arrangeBlock]);
+  const blockTargetMismatch = selectedSeg && arrangeTarget
+    && arrangeTarget.model.items[selectedSeg.itemIndexInSeq]?.name !== selectedSeg.patName;
+  const targetReason = arrangeTarget?.reason
+    ?? (blockTargetMismatch ? 'This block does not map to a single editable item; edit it in Monaco.' : null);
+  const adoptSourceLocally = (next: string): boolean => {
+    try {
+      const nextAst = parse(next);
+      const nextSong = resolveSong(nextAst);
+      const built = buildRows(nextSong, nextAst, next);
+      setSnapshot({ source: next, ast: nextAst });
+      setRows(built.rows);
+      setSectionBlocks(built.sectionBlocks);
+      globalEventTotalRef.current = built.globalEventTotal;
+      setGlobalEventTotal(built.globalEventTotal);
+      return true;
+    } catch {
+      setSnapshot({ source: next, ast: null });
+      return false;
+    }
+  };
+  const clearArrangeStatus = () => {
+    if (arrangeStatusTimerRef.current != null) {
+      window.clearTimeout(arrangeStatusTimerRef.current);
+      arrangeStatusTimerRef.current = null;
+    }
+    setArrangeStatus(null);
+  };
+  const showArrangeStatus = (message: string | null, ephemeral = false) => {
+    if (arrangeStatusTimerRef.current != null) {
+      window.clearTimeout(arrangeStatusTimerRef.current);
+      arrangeStatusTimerRef.current = null;
+    }
+    setArrangeStatus(message);
+    if (message && ephemeral) {
+      arrangeStatusTimerRef.current = window.setTimeout(() => {
+        arrangeStatusTimerRef.current = null;
+        setArrangeStatus(null);
+      }, 4000);
+    }
+  };
+  const commitArrangement = (next: string) => {
+    setPendingSeqFlatten(null);
+    if (next === source) return false;
+    expectedSourceRef.current = next;
+    if (onApplySource?.(next, source) === false) {
+      expectedSourceRef.current = null;
+      showArrangeStatus('The text changed. Wait for the song to reparse before editing again.');
+      return false;
+    }
+    // Monaco already has `next`. Refresh the grid snapshot immediately so the next
+    // arrange edit does not race the async parse:success and trip the previous-match gate.
+    if (!adoptSourceLocally(next)) {
+      showArrangeStatus('Song text no longer parses. Undo in the editor or fix the text.');
+    }
+    expectedSourceRef.current = null;
+    return true;
+  };
+  const runArrange = (op: ArrangementOperation, pattern?: string) => {
+    if (!arrangeTarget || targetReason || !arrangeBlock) return;
+    const idx = selectedSeg?.itemIndexInSeq ?? null;
+    if (idx === null && op !== 'insert') return;
+    const result = editArrangement(source, arrangeTarget, op, idx, pattern);
+    if (!result.ok) {
+      const last = arrangeTarget.model.items.length - 1;
+      showArrangeStatus(op === 'left' && idx === 0 ? 'This block is already first in the sequence.'
+        : op === 'right' && idx === last ? 'This block is already last in the sequence.'
+        : result.reason ?? 'This arrangement edit cannot be applied.');
+      return;
+    }
+    setChooser(null);
+    const apply = () => {
+      if (!commitArrangement(result.nextSource)) return;
+      let nextIndex = idx;
+      if (op === 'left' && idx != null) nextIndex = idx - 1;
+      if (op === 'right' && idx != null) nextIndex = idx + 1;
+      if (op === 'del') nextIndex = null;
+      const nextName = result.newPatternName ?? (op === 'swap' ? pattern : undefined) ?? arrangeBlock.patName;
+      if (selectedSeg) {
+        selectBlock(nextIndex == null ? null : { ...selectedSeg, itemIndexInSeq: nextIndex, patName: nextName });
+      }
+      const consumers = result.sharedConsumers;
+      showArrangeStatus(result.newPatternName ? `Cloned as ${result.newPatternName}`
+        : consumers.length > 1 ? `This sequence is shared, so channels ${consumers.join(', ')} all change.` : null,
+      !!result.newPatternName || consumers.length > 1);
+    };
+    if (result.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(result.statementKey)) {
+      clearArrangeStatus();
+      setPendingSeqFlatten({ statementKey: result.statementKey, label: arrangeBlock.seqName ?? `channel ${arrangeBlock.channelId}`, apply });
+    } else {
+      apply();
+    }
+  };
+  const selectLane = (channelId: number) => {
+    const hadNameHighlight = selectedPatNameRef.current != null;
+    selectBlock(null);
+    setLaneId(channelId);
+    if (formSelection && ast && formBinding(ast, source, channelId)?.formName !== refForm?.formName) {
+      setFormSelection(null);
+    }
+    setChooser(null);
+    setPendingSeqFlatten(null);
+    // The brightness jump is only name-highlight clearing — not a multi-select.
+    showArrangeStatus(
+      hadNameHighlight
+        ? `Ch ${channelId} ready for + Insert (pattern highlight cleared)`
+        : `Ch ${channelId} ready for + Insert`,
+      true,
+    );
+  };
+  const runForm = (op: 'left' | 'right' | 'dup' | 'del' | 'clone') => {
+    if (!ast || !formModel || !formSelection || formIndex == null) return;
+    const nextIndex = op === 'left' ? formIndex - 1 : op === 'right' ? formIndex + 1 : formIndex;
+    const result = op === 'left' || op === 'right' ? moveFormSection(source, formModel, formIndex, nextIndex)
+      : op === 'dup' ? duplicateFormSection(source, formModel, formIndex)
+      : op === 'del' ? deleteFormSection(source, formModel, formIndex)
+      : cloneSectionInForm(source, ast, formModel, formIndex, { replaceSlot: true });
+    if (!result.ok) {
+      showArrangeStatus(result.reason ?? 'This form edit cannot be applied.');
+      return;
+    }
+    if (commitArrangement(result.nextSource)) {
+      clearArrangeStatus();
+      setFormSelection({ ...formSelection, index: Math.min(nextIndex, result.model.items.length - 1) });
+    }
+  };
+  const sectionLengths = arrangeTarget?.kind === 'section'
+    ? arrangeTarget.model.allRoles.map(({ role, items }) => ({
+      role,
+      length: items.reduce((total, item) => total + patternStepCount(ast?.patternEvents?.[item.name]), 0),
+    }))
+    : [];
+  const hasSectionMismatch = new Set(sectionLengths.map(({ length }) => length)).size > 1;
 
   const draggingLoop = !!dragPreview && 'loop' in dragPreview;
   const shownLoop = draggingLoop ? dragPreview.loop ?? null : loopRange;
@@ -974,12 +1137,22 @@ function DesktopPatternGrid({
       className="bb-pgrid"
       role="region"
       aria-label="Pattern grid"
-      data-empty={empty ? 'true' : undefined}
+      data-empty={empty && bank.length === 0 ? 'true' : undefined}
       data-section-focus={sectionFocus ? 'true' : undefined}
       data-pat-select={selectedPatName ? 'true' : undefined}
       data-zoom-mode={zoomMode}
       style={{ ['--bb-pgrid-px-per-step' as string]: `${pxPerStep}px` }}
     >
+      {empty ? (
+        <div className="bb-pgrid__arrange" role="status">
+          <span className="bb-pgrid__arrange-status">
+            {arrangeStatus
+              ?? (snapshot.source
+                ? 'Song has errors. Fix them in the editor — the arrangement lanes will return after a successful parse.'
+                : 'Parse a song with channels to show the Pattern Grid.')}
+          </span>
+        </div>
+      ) : null}
       {empty ? null : (
         <>
           <div className="bb-pgrid__body">
@@ -991,7 +1164,7 @@ function DesktopPatternGrid({
               {showSectionLane ? (
                 <div className="bb-pgrid__gutter-row bb-pgrid__gutter-row--sections">
                   <div className="bb-pgrid__controls bb-pgrid__controls--section">
-                    <span className="bb-pgrid__section-heading">Seq</span>
+                    <span className="bb-pgrid__section-heading">{refForm ? 'Form' : 'Seq'}</span>
                   </div>
                   <span aria-hidden="true" className="bb-pgrid__dot bb-pgrid__dot--spacer" />
                 </div>
@@ -1028,9 +1201,13 @@ function DesktopPatternGrid({
                         S
                       </button>
                     </div>
-                    <span
-                      aria-hidden="true"
-                      className="bb-pgrid__dot"
+                    <button
+                      type="button"
+                      aria-label={`Select channel ${row.channelId} for + Insert`}
+                      title={`Select channel ${row.channelId} as the + Insert target (append on this lane). Does not select pattern blocks.`}
+                      aria-pressed={lane?.channelId === row.channelId}
+                      className="bb-pgrid__dot bb-pgrid__lane-target"
+                      onClick={() => selectLane(row.channelId)}
                       style={{ background: row.color, boxShadow: `0 0 5px ${hexToRgba(row.color, 0.5)}` }}
                     />
                   </div>
@@ -1134,7 +1311,7 @@ function DesktopPatternGrid({
                   </div>
                 </div>
                 {showSectionLane ? (
-                  <div className="bb-pgrid__row bb-pgrid__row--sections" role="group" aria-label="Sequence sections">
+                  <div className="bb-pgrid__row bb-pgrid__row--sections" role="group" aria-label={refForm ? 'Form sections' : 'Sequence sections'}>
                     <div className="bb-pgrid__track bb-pgrid__track--sections" ref={firstTrackRef}>
                       {sectionLane.blocks.map((block) => {
                         const displayUnits = block.endStep - block.startStep;
@@ -1168,13 +1345,13 @@ function DesktopPatternGrid({
                             key={block.key}
                             className={[
                               'bb-pgrid__section-block',
-                              inSlice ? 'bb-pgrid__section-block--focus' : '',
+                            inSlice || (refForm && formIndex === block.channelItemIndex) ? 'bb-pgrid__section-block--focus' : '',
                               compact ? 'bb-pgrid__section-block--compact' : '',
                             ].filter(Boolean).join(' ')}
                             style={{ flex: `0 0 ${flexBasis}` }}
                             title={`${block.label}\nClick: focus section · ▶: play section`}
                           >
-                            <button
+                            {onPlaySlice && <button
                               aria-label={`Play sequence section ${block.label}`}
                               className="bb-pgrid__section-play"
                               onClick={(event) => {
@@ -1185,11 +1362,17 @@ function DesktopPatternGrid({
                               type="button"
                             >
                               ▶
-                            </button>
+                            </button>}
                             <button
                               aria-label={`Focus sequence section ${block.label}`}
+                              aria-pressed={refForm ? formIndex === block.channelItemIndex : undefined}
                               className="bb-pgrid__section-label"
                               onClick={() => {
+                                const sameForm = refForm && ast && lane
+                                  && formBinding(ast, source, lane.channelId)?.formName === refForm.formName;
+                                selectLane((sameForm ? lane?.channelId : block.channelId) ?? block.channelId);
+                                setFormSelection(refForm && block.channelItemIndex != null
+                                  ? { channelId: block.channelId, index: block.channelItemIndex } : null);
                                 onPlaySliceRef.current?.({ ...sliceRequest, autoPlay: false });
                               }}
                               title={`Focus ${block.label}`}
@@ -1260,22 +1443,7 @@ function DesktopPatternGrid({
                           const isPrimaryInstance = primaryStartByPat.get(seg.patName) === startStep;
                           const isLinkedGhost = hasLinkedCopies && !isPrimaryInstance;
                           const isMasterInstance = hasLinkedCopies && isPrimaryInstance;
-                          const itemIndexInSeq = seg.seqName
-                            ? row.segs
-                                .slice(0, index)
-                                .filter((s) => s.seqName === seg.seqName && s.channelItemIndex === seg.channelItemIndex)
-                                .length
-                            : (seg.channelItemIndex ?? index);
-                          const blockInfo: SelectedPatternBlock = {
-                            channelId: row.channelId,
-                            patName: seg.patName,
-                            seqName: seg.seqName,
-                            startStep,
-                            endStep,
-                            channelItemIndex: seg.channelItemIndex,
-                            repeatIndex: seg.repeatIndex,
-                            itemIndexInSeq,
-                          };
+                          const blockInfo: SelectedPatternBlock = seg;
                           const isSameSeg = Boolean(
                             selectedSeg
                               && selectedSeg.channelId === blockInfo.channelId
@@ -1286,15 +1454,21 @@ function DesktopPatternGrid({
                               && selectedSeg.startStep === blockInfo.startStep,
                           );
                           const selectAndNavigate = (forceSelect = false) => {
-                            const next = !forceSelect && isSameSeg ? null : seg.patName;
-                            const nextBlock = next ? blockInfo : null;
-                            selectedPatNameRef.current = next;
-                            setSelectedPatName(next);
-                            setSelectedSeg(nextBlock);
-                            setArrangeStatus(null);
-                            setArrangeJumpLine(null);
-                            onNavigate?.(next);
-                            onSelectBlock?.(nextBlock);
+                            if (!forceSelect && isSameSeg) {
+                              // Drop the block grips (Lane / Insert) but keep the pattern-name
+                              // highlight so every Master on other channels does not suddenly
+                              // light up when dimming lifts.
+                              selectedSegRef.current = null;
+                              setSelectedSeg(null);
+                              onSelectBlockRef.current?.(null);
+                            } else {
+                              selectBlock(blockInfo);
+                            }
+                            setLaneId(row.channelId);
+                            setFormSelection(null);
+                            clearArrangeStatus();
+                            setChooser(null);
+                            setPendingSeqFlatten(null);
                           };
                           const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
                             if (event.key === 'Enter' || event.key === ' ') {
@@ -1344,7 +1518,7 @@ function DesktopPatternGrid({
                                 flex: `0 0 ${flexBasis}`,
                               }}
                               tabIndex={0}
-                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to clear`}
+                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
                             >
                               {(isMasterInstance || isLinkedGhost) && (
                                 <span
@@ -1467,244 +1641,108 @@ function DesktopPatternGrid({
                 </button>
               </div>
             </div>
-            {selectedSeg && (onApplySource || onOpenInTracker) && (
-              <div className="bb-pgrid__arrange" role="toolbar" aria-label="Selected Pattern Grid block">
-                <span className="bb-pgrid__arrange-kicker">Block</span>
-                <span className="bb-pgrid__arrange-name" title="Selected block in the Pattern Grid">
-                  {selectedSeg.seqName ? `${selectedSeg.seqName} › ${selectedSeg.patName}` : `Ch ${selectedSeg.channelId} › ${selectedSeg.patName}`}
+            {sectionName && formModel && (
+              <div className="bb-pgrid__arrange" role="toolbar" aria-label="Selected Form section">
+                <span className="bb-pgrid__arrange-kicker">Form</span>
+                <span className="bb-pgrid__arrange-name">{formModel.formName} › {sectionName}</span>
+                {([
+                  ['left', '◀', 'Move section earlier'], ['right', '▶', 'Move section later'],
+                  ['dup', 'Dup', 'Duplicate section reference'], ['del', 'Del', 'Delete section reference'],
+                  ['clone', 'Clone', 'Clone Section'],
+                ] as const).map(([op, label, title]) => (
+                  <button key={op} type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                    aria-label={title} title={title} onClick={() => runForm(op)}>{label}</button>
+                ))}
+              </div>
+            )}
+            {((selectedSeg && onOpenInTracker) || arrangeTarget || pendingSeqFlatten || arrangeStatus) && (
+              <div className="bb-pgrid__arrange" role="toolbar" aria-label={selectedSeg ? 'Selected Pattern Grid block' : 'Pattern Grid lane arrangement'}>
+                <span className="bb-pgrid__arrange-kicker">{selectedSeg ? 'Block' : 'Lane'}</span>
+                <span className="bb-pgrid__arrange-name">
+                  {selectedSeg
+                    ? `${selectedSeg.seqName ?? `Ch ${selectedSeg.channelId}`} › ${selectedSeg.patName}`
+                    : `Ch ${lane?.channelId}${sectionName ? ` › ${sectionName}` : ''}`}
                 </span>
-                {pendingSeqFlatten && onApplySource ? (
+                {pendingSeqFlatten ? (
                   <>
                     <span className="bb-pgrid__arrange-status">Expand {pendingSeqFlatten.label}?</span>
-                    <button
-                      type="button"
-                      className="bb-pgrid__btn bb-pgrid__btn--bar"
-                      title="Write every repeated block into the sequence"
-                      onClick={() => {
-                        confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
-                        const next = pendingSeqFlatten.nextSource;
-                        const retarget = pendingSeqFlatten.retargetBlock;
-                        const selectionAfter = pendingSeqFlatten.selectionAfterExpand;
-                        setPendingSeqFlatten(null);
-                        if (retarget) {
-                          selectedPatNameRef.current = retarget.patName;
-                          setSelectedPatName(retarget.patName);
-                          setSelectedSeg(retarget);
-                          onNavigate?.(retarget.patName);
-                          onSelectBlock?.(retarget);
-                        } else if (selectionAfter !== undefined) {
-                          if (selectionAfter === null) {
-                            selectedPatNameRef.current = null;
-                            setSelectedPatName(null);
-                            setSelectedSeg(null);
-                            onNavigate?.(null);
-                            onSelectBlock?.(null);
-                          } else {
-                            selectedPatNameRef.current = selectionAfter.patName;
-                            setSelectedPatName(selectionAfter.patName);
-                            setSelectedSeg(selectionAfter);
-                            onSelectBlock?.(selectionAfter);
-                          }
-                        }
-                        onApplySource(next);
-                      }}
-                    >
-                      Expand
-                    </button>
-                    <button
-                      type="button"
-                      className="bb-pgrid__btn bb-pgrid__btn--bar"
-                      onClick={() => setPendingSeqFlatten(null)}
-                    >
-                      Cancel
-                    </button>
+                    <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar" onClick={() => {
+                      confirmedSeqFlattenRef.current.add(pendingSeqFlatten.statementKey);
+                      pendingSeqFlatten.apply();
+                    }}>Expand</button>
+                    <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                      onClick={() => setPendingSeqFlatten(null)}>Cancel</button>
                   </>
                 ) : (
                   <>
-                {onOpenInTracker && (
-                  <button
-                    type="button"
-                    className="bb-pgrid__btn bb-pgrid__btn--bar"
-                    aria-label={`Edit ${selectedSeg.patName} in Pattern Tracker`}
-                    title="Open this block's notes in the Pattern Tracker"
-                    onClick={() => onOpenInTracker(selectedSeg)}
-                  >
-                    Edit
-                  </button>
-                )}
-                {onApplySource && (
-                  <button
-                    type="button"
-                    className="bb-pgrid__btn bb-pgrid__btn--bar"
-                    aria-label={`Clone Unique ${selectedSeg.patName}`}
-                    title="Fork this block into a new pattern (unlink from other uses)"
-                    onClick={() => {
-                      const src = lastSourceRef.current;
-                      const ast = lastAstRef.current;
-                      if (!src || !ast) return;
-                      const target: SequenceEditTarget = selectedSeg.seqName
-                        ? { kind: 'seq', seqName: selectedSeg.seqName }
-                        : { kind: 'channel', channelId: selectedSeg.channelId };
-                      const model = inspectSequenceTarget(src, ast, target);
-                      if (model.readOnly) {
-                        setArrangeStatus(model.readOnlyReason ?? 'Read-only arrangement lane; edit in Monaco.');
-                        setArrangeJumpLine(
-                          model.span?.loc.start.line
-                            ?? findComposedLaneLine(src, selectedSeg.seqName),
-                        );
-                        return;
-                      }
-                      const idx = selectedSeg.itemIndexInSeq;
-                      const res = clonePatternSlot(src, model, idx);
-                      if (!res.ok) {
-                        setPendingSeqFlatten(null);
-                        setArrangeStatus(res.reason ?? 'Clone Unique cannot be applied.');
-                        return;
-                      }
-                      const retarget: SelectedPatternBlock = {
-                        ...selectedSeg,
-                        patName: res.newPatternName,
-                      };
-                      if (res.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(res.statementKey)) {
-                        setArrangeStatus(null);
-                        setPendingSeqFlatten({
-                          statementKey: res.statementKey,
-                          label: selectedSeg.seqName ?? `channel ${selectedSeg.channelId}`,
-                          nextSource: res.nextSource,
-                          retargetBlock: retarget,
-                        });
-                        return;
-                      }
-                      selectedPatNameRef.current = res.newPatternName;
-                      setSelectedPatName(res.newPatternName);
-                      setSelectedSeg(retarget);
-                      onNavigate?.(res.newPatternName);
-                      onSelectBlock?.(retarget);
-                      setArrangeStatus(`Cloned as ${res.newPatternName}`);
-                      onApplySource(res.nextSource);
-                    }}
-                  >
-                    Clone Unique
-                  </button>
-                )}
-                {onApplySource && (['left', 'right', 'dup', 'del'] as const).map((op) => {
-                  const labels = { left: '◀', right: '▶', dup: 'Dup', del: 'Del' };
-                  const titles = {
-                    left: 'Move this block earlier in the sequence',
-                    right: 'Move this block later in the sequence',
-                    dup: 'Duplicate this block in the sequence (linked — same pattern)',
-                    del: 'Delete this block from the sequence',
-                  };
-                  const nextArrangeSelection = (itemCount: number): SelectedPatternBlock | null | undefined => {
-                      const idx = selectedSeg.itemIndexInSeq;
-                      if (op === 'left' && idx > 0) {
-                        return { ...selectedSeg, itemIndexInSeq: idx - 1 };
-                      }
-                      if (op === 'right' && idx + 1 < itemCount) {
-                        return { ...selectedSeg, itemIndexInSeq: idx + 1 };
-                      }
-                      if (op === 'del') {
-                        if (itemCount <= 1) return null;
-                        if (idx >= itemCount - 1) {
-                          return { ...selectedSeg, itemIndexInSeq: Math.max(0, itemCount - 2) };
-                        }
-                      }
-                      return undefined;
-                    };
-                    const applyArrangeSelectionUpdate = (itemCount: number) => {
-                      const updated = nextArrangeSelection(itemCount);
-                      if (updated === undefined) return;
-                      if (updated === null) {
-                        selectedPatNameRef.current = null;
-                        setSelectedPatName(null);
-                        setSelectedSeg(null);
-                        onNavigate?.(null);
-                        onSelectBlock?.(null);
-                        return;
-                      }
-                      setSelectedSeg(updated);
-                      onSelectBlock?.(updated);
-                    };
-                    const runArrange = () => {
-                      const src = lastSourceRef.current;
-                      const ast = lastAstRef.current;
-                      if (!src || !ast) return;
-                      const target: SequenceEditTarget = selectedSeg.seqName
-                        ? { kind: 'seq', seqName: selectedSeg.seqName }
-                        : { kind: 'channel', channelId: selectedSeg.channelId };
-                      const model = inspectSequenceTarget(src, ast, target);
-                      if (model.readOnly) {
-                        setArrangeStatus(model.readOnlyReason ?? 'Read-only arrangement lane; edit in Monaco.');
-                        setArrangeJumpLine(
-                          model.span?.loc.start.line
-                            ?? findComposedLaneLine(src, selectedSeg.seqName),
-                        );
-                        return;
-                      }
-                      const idx = selectedSeg.itemIndexInSeq;
-                      let res: SequenceEditResult;
-                      if (op === 'left') res = moveItem(src, model, idx, idx - 1);
-                      else if (op === 'right') res = moveItem(src, model, idx, idx + 1);
-                      else if (op === 'dup') res = duplicateItem(src, model, idx);
-                      else res = deleteItem(src, model, idx);
-                      if (!res.ok) {
-                        setPendingSeqFlatten(null);
-                        const atStart = op === 'left' && idx <= 0;
-                        const atEnd = op === 'right' && idx >= model.items.length - 1;
-                        const outOfRange = idx < 0 || idx >= model.items.length;
-                        setArrangeStatus(
-                          atStart
-                            ? 'This block is already first in the sequence.'
-                            : atEnd
-                              ? 'This block is already last in the sequence.'
-                              : outOfRange
-                                ? 'This block is inside a repeat or group, so it is not its own item yet.'
-                                : (res.reason ?? 'This sequence edit cannot be applied.'),
-                        );
-                        return;
-                      }
-                      if (res.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(res.statementKey)) {
-                        setArrangeStatus(null);
-                        setPendingSeqFlatten({
-                          statementKey: res.statementKey,
-                          label: selectedSeg.seqName ?? `channel ${selectedSeg.channelId}`,
-                          nextSource: res.nextSource,
-                          selectionAfterExpand: nextArrangeSelection(model.items.length),
-                        });
-                        return;
-                      }
-                      if (res.sharedConsumers.length > 1) {
-                        setArrangeStatus(`This sequence is shared, so channels ${res.sharedConsumers.join(', ')} all change.`);
-                      } else {
-                        setArrangeStatus(null);
-                      }
-                      applyArrangeSelectionUpdate(model.items.length);
-                      onApplySource(res.nextSource);
-                    };
-                    return (
-                      <button
-                        key={op}
-                        type="button"
-                        className="bb-pgrid__btn bb-pgrid__btn--bar"
-                        aria-label={titles[op]}
-                        title={titles[op]}
-                        onClick={runArrange}
-                      >
-                        {labels[op]}
-                      </button>
-                    );
-                  })}
-                {arrangeStatus && <span className="bb-pgrid__arrange-status">{arrangeStatus}</span>}
-                {arrangeJumpLine !== null && onJumpToLine && (
-                  <button
-                    type="button"
-                    className="bb-pgrid__btn bb-pgrid__btn--bar"
-                    title="Show this sequence in the text editor"
-                    onClick={() => onJumpToLine(arrangeJumpLine)}
-                  >
-                    Text
-                  </button>
-                )}
+                    {selectedSeg && onOpenInTracker && (
+                      <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                        aria-label={`Edit ${selectedSeg.patName} in Pattern Tracker`}
+                        onClick={() => onOpenInTracker(selectedSeg)}>Edit</button>
+                    )}
+                    {targetReason ? (
+                      <>
+                        <span className="bb-pgrid__arrange-status">{targetReason}</span>
+                        {arrangeTarget?.line != null && onJumpToLine && (
+                          <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                            onClick={() => onJumpToLine(arrangeTarget.line!)}>Go to text</button>
+                        )}
+                      </>
+                    ) : arrangeTarget && (
+                      <>
+                        {selectedSeg && (
+                          <>
+                            <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                              aria-label={`Clone Unique ${selectedSeg.patName}`}
+                              onClick={() => runArrange('clone')}>Clone Unique</button>
+                            <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                              aria-expanded={chooser === 'swap'} onClick={() => setChooser(chooser === 'swap' ? null : 'swap')}>Swap ▾</button>
+                            {([
+                              ['left', '◀', 'Move this block earlier in the sequence'],
+                              ['right', '▶', 'Move this block later in the sequence'],
+                              ['dup', 'Dup', 'Duplicate this block in the sequence (linked — same pattern)'],
+                              ['del', 'Del', 'Delete this block from the sequence'],
+                            ] as const).filter(([op]) => op !== 'dup' || arrangeTarget.kind !== 'section').map(([op, label, title]) => (
+                              <button key={op} type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                                aria-label={title} title={title} onClick={() => runArrange(op)}>{label}</button>
+                            ))}
+                          </>
+                        )}
+                        <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                          aria-expanded={chooser === 'insert'} onClick={() => setChooser(chooser === 'insert' ? null : 'insert')}>+ Insert</button>
+                        {chooser && (
+                          <select key={chooser} className="bb-pgrid__arrange-select" aria-label={chooser === 'swap' ? 'Swap pattern' : 'Insert pattern'}
+                            value="" onChange={(event) => {
+                              if (event.currentTarget.value) runArrange(chooser, event.currentTarget.value);
+                            }}>
+                            <option value="">Choose pattern…</option>
+                            {bank.filter(({ name }) => chooser !== 'swap' || name !== selectedSeg?.patName)
+                              .map(({ name }) => <option key={name}>{name}</option>)}
+                          </select>
+                        )}
+                        {hasSectionMismatch && (
+                          <span className="bb-pgrid__arrange-status"
+                            title={'Roles in this section do not share the same step count, so channels drift out of alignment. '
+                              + sectionLengths.map(({ role, length }) => `${role}: ${length}`).join(', ')}>
+                            Section roles differ ({sectionLengths.map(({ role, length }) => `${role} ${length}`).join(', ')})
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {arrangeStatus && (
+                      <span className="bb-pgrid__arrange-status" role="status">
+                        {arrangeStatus}
+                        <button
+                          type="button"
+                          className="bb-pgrid__btn bb-pgrid__btn--bar"
+                          aria-label="Dismiss arrangement status"
+                          title="Dismiss"
+                          onClick={() => clearArrangeStatus()}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -1712,6 +1750,31 @@ function DesktopPatternGrid({
             </div>
           </div>
         </>
+      )}
+      {bank.length > 0 && (
+        <div className="bb-pgrid__bank">
+          <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar" aria-expanded={bankOpen}
+            onClick={() => setBankOpen(!bankOpen)}>Pattern Bank {bankOpen ? '▾' : '▸'}</button>
+          {bankOpen && (
+            <div className="bb-pgrid__bank-pills" role="group" aria-label="Pattern Bank patterns">
+              {bank.map(({ name, count }) => (
+                <span className="bb-pgrid__bank-pill" key={name}>
+                  <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar" aria-pressed={bankPattern === name}
+                    onClick={() => {
+                      setBankPattern(name);
+                      onOpenBankPattern?.(name);
+                    }}>{name} <span className={count ? undefined : 'bb-pgrid__bank-unused'}>{count ? `Used ×${count}` : 'Unused'}</span></button>
+                  {onApplySource && (
+                    <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
+                      aria-label={`Insert ${name} onto active lane`} disabled={!arrangeTarget || !!targetReason || !!pendingSeqFlatten}
+                      title={lane ? `Insert onto channel ${lane.channelId}` : 'No editable lane'}
+                      onClick={() => runArrange('insert', name)}>+ Insert</button>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1724,10 +1787,11 @@ export function createDesktopPatternGrid(
     onNavigate?: (patName: string | null) => void;
     onSelectBlock?: (block: SelectedPatternBlock | null) => void;
     onOpenInTracker?: (block: SelectedPatternBlock) => void;
+    onOpenBankPattern?: (name: string) => void;
     onPlaySlice?: (request: ArrangementSlicePlayRequest) => void;
     onPickStart?: (startStep: number) => void;
     onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
-    onApplySource?: (nextSource: string) => void;
+    onApplySource?: (nextSource: string, previousSource: string) => boolean | void;
     onJumpToLine?: (line: number) => void;
   } = {},
 ): DesktopPatternGridHandle {
@@ -1752,6 +1816,7 @@ export function createDesktopPatternGrid(
       onNavigate={options.onNavigate}
       onSelectBlock={options.onSelectBlock}
       onOpenInTracker={options.onOpenInTracker}
+      onOpenBankPattern={options.onOpenBankPattern}
       onPlaySlice={options.onPlaySlice}
       onPickStart={options.onPickStart}
       onPickLoop={options.onPickLoop}
@@ -1767,6 +1832,7 @@ export function createDesktopPatternGrid(
 
   return {
     setSong: (song, ast, source) => call((handle) => handle.setSong(song, ast, source)),
+    invalidateSource: (liveSource) => call((handle) => handle.invalidateSource(liveSource)),
     setPosition: (channelId, progress) => call((handle) => handle.setPosition(channelId, progress)),
     setGlobalProgress: (progress) => call((handle) => handle.setGlobalProgress(progress)),
     pausePositions: () => call((handle) => handle.pausePositions()),
@@ -1776,7 +1842,7 @@ export function createDesktopPatternGrid(
     setSlicePlaybackRemap: (remap) => call((handle) => handle.setSlicePlaybackRemap(remap)),
     setSectionFocus: (info) => call((handle) => handle.setSectionFocus(info)),
     clearPatternSelection: () => call((handle) => handle.clearPatternSelection()),
-    setSelectedBlock: (block) => call((handle) => handle.setSelectedBlock(block)),
+    setSelectedBlock: (block, notify) => call((handle) => handle.setSelectedBlock(block, notify)),
     setTrackerState: (state) => call((handle) => handle.setTrackerState(state)),
     dispose: () => {
       handleRef.current?.dispose();
