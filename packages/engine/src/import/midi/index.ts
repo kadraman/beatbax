@@ -42,6 +42,7 @@ export type {
   MappingStats,
 };
 export type {
+  MidiArrangement,
   MonoPolicy,
   PackingMode,
   ResolvedMidiConvertOptions,
@@ -50,6 +51,7 @@ export type {
   TrackMapping,
 } from './types.js';
 export {
+  SUPPORTED_MIDI_IMPORT_CHIPS,
   resolveConvertOptions,
   parseImportConfig,
   defaultConvertOptions,
@@ -285,6 +287,7 @@ export function convertMidiWithCliArgs(
     maxOverlapTicks?: number;
     maxBars?: number;
     sectionBars?: number;
+    arrangement?: string;
     strict?: boolean;
     title?: string;
     annotate?: boolean;

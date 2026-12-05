@@ -47,6 +47,7 @@ export interface SetupDesktopMenuBarOptions {
   openNewSongWizard: () => void;
   onOpen: () => void | Promise<void>;
   onOpenRecent?: (filePath: string) => void;
+  onImportMidi?: () => void | Promise<void>;
   onClearRecent?: () => void;
   onSave: (saveAs?: boolean) => void | Promise<void>;
   onLoadDocument: (name: string, content: string) => void;
@@ -73,10 +74,11 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     runParse,
     handleExport,
     openNewSongWizard,
-  onOpen,
-  onOpenRecent,
-  onClearRecent,
-  onSave,
+    onOpen,
+    onOpenRecent,
+    onImportMidi,
+    onClearRecent,
+    onSave,
     onLoadDocument,
     viewPrefsHandlers,
   } = options;
@@ -104,6 +106,7 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     onNew: () => openNewSongWizard(),
     onOpen: () => { void onOpen(); },
     onOpenRecent: (filePath) => { onOpenRecent?.(filePath); },
+    onImportMidi: onImportMidi && (() => { void onImportMidi(); }),
     onClearRecent: () => onClearRecent?.(),
     onBeforeExampleLoad: () => playbackManager.stop(),
     onSave: () => { void onSave(false); },

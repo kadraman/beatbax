@@ -25,6 +25,11 @@ export interface DesktopFilePayload {
   data: Uint8Array;
 }
 
+export interface DesktopMidiImportPayload {
+  midi: DesktopFilePayload;
+  companionConfig?: DesktopFilePayload;
+}
+
 export type DesktopDocumentChangeType = 'change' | 'unlink';
 
 export interface DesktopDocumentChangedPayload {
@@ -43,6 +48,7 @@ export interface DesktopRemoteAssetRequest {
 export type MenuAction =
   | 'file:new'
   | 'file:open'
+  | 'file:import-midi'
   | 'file:save'
   | 'file:save-as'
   | 'file:toggle-auto-save'
@@ -187,6 +193,8 @@ export interface DesktopUserChipPluginInfo {
 
 export interface ElectronAPI {
   openFile(options?: DesktopOpenFileOptions): Promise<DesktopFilePayload | null>;
+  openMidiFile(): Promise<DesktopMidiImportPayload | null>;
+  openImportConfig(defaultDir: string): Promise<DesktopFilePayload | null>;
   /** Load a packaged example song by virtual path (`/songs/gameboy/foo.bax`). */
   openBundledExample(virtualPath: string): Promise<DesktopFilePayload | null>;
   saveFile(options: DesktopSaveFileOptions, data: Uint8Array): Promise<string | null>;

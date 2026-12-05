@@ -15,6 +15,8 @@ import {
   normalizeRemoteAssetHost,
   persistFile,
   chooseOpenFile,
+  chooseMidiFile,
+  chooseImportConfigFile,
   readDesktopRemoteAssetAllowlist,
   readFileSyncSafe,
   toFileBuffer,
@@ -238,6 +240,62 @@ describe('chooseOpenFile last-folder', () => {
     await chooseOpenFile({} as never, {});
 
     expect(dialog.showOpenDialog.mock.calls[1][1].defaultPath).toBe(firstDir);
+  });
+
+  it('returns MIDI and exact sibling config bytes and remembers the MIDI folder', async () => {
+    const midi = path.join(tempDir, 'Song.take.MIDI');
+    const companion = path.join(tempDir, 'Song.take.import.json');
+    writeFileSync(midi, Buffer.from([0x4d, 0x54, 0x68, 0x64]));
+    writeFileSync(companion, '{"chip":"nes"}');
+    dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [midi] });
+    const result = await chooseMidiFile({} as never);
+    expect(result?.midi).toEqual({ path: midi, name: 'Song.take.MIDI', data: Uint8Array.of(0x4d, 0x54, 0x68, 0x64) });
+    expect(result?.companionConfig).toEqual({
+      path: companion, name: 'Song.take.import.json', data: Uint8Array.from(Buffer.from('{"chip":"nes"}')),
+    });
+    expect(dialog.showOpenDialog.mock.calls[0][1].filters.map((filter: { extensions: string[] }) => filter.extensions))
+      .toEqual([['mid', 'midi'], ['*']]);
+
+    dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [midi] });
+    await expect(chooseMidiFile({} as never)).resolves.toBeNull();
+    expect(dialog.showOpenDialog.mock.calls[1][1].defaultPath).toBe(tempDir);
+  });
+
+  it('ignores plain JSON, directories and oversized companion files', async () => {
+    const midi = path.join(tempDir, 'Song.mid');
+    const companion = path.join(tempDir, 'Song.import.json');
+    writeFileSync(midi, 'midi');
+    writeFileSync(path.join(tempDir, 'Song.json'), '{}');
+    for (const prepare of [
+      () => {},
+      () => mkdirSync(companion),
+      () => { rmSync(companion, { recursive: true }); writeFileSync(companion, Buffer.alloc(1024 * 1024)); },
+    ]) {
+      prepare();
+      dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [midi] });
+      expect((await chooseMidiFile({} as never))?.companionConfig).toBeUndefined();
+    }
+  });
+
+  it('browses for JSON in the MIDI directory without changing the remembered folder', async () => {
+    const otherDir = path.join(tempDir, 'configs');
+    mkdirSync(otherDir);
+    const midi = path.join(tempDir, 'Song.mid');
+    const chosen = path.join(otherDir, 'picked.json');
+    writeFileSync(midi, 'midi');
+    writeFileSync(chosen, '{}');
+    dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [midi] });
+    await chooseMidiFile({} as never);
+    dialog.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [chosen] });
+    expect(await chooseImportConfigFile({} as never, tempDir)).toEqual({
+      path: chosen, name: 'picked.json', data: Uint8Array.of(123, 125),
+    });
+    expect(dialog.showOpenDialog.mock.calls[1][1]).toMatchObject({
+      defaultPath: tempDir, filters: [{ extensions: ['json'] }],
+    });
+    dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    await expect(chooseMidiFile({} as never)).resolves.toBeNull();
+    expect(dialog.showOpenDialog.mock.calls[2][1].defaultPath).toBe(tempDir);
   });
 });
 

@@ -39,6 +39,7 @@ export interface BottomTabsController {
   isPaneVisible(): boolean;
   /** Update the Problems tab badge with current error/warning counts. */
   updateBadge(errors: number, warnings: number): void;
+  updateOutputBadge(warnings: number): void;
 }
 
 export interface BuildBottomTabsOptions {
@@ -152,6 +153,19 @@ export function buildBottomTabs(
     }
   };
 
+  const updateOutputBadge = (warnings: number): void => {
+    const label = tabButtons.output?.querySelector<HTMLElement>('.bb-bottom-tab__label');
+    if (!label) return;
+    label.textContent = 'Output';
+    if (warnings > 0) {
+      const badge = document.createElement('span');
+      badge.className = 'bb-tab-badge';
+      badge.textContent = String(warnings);
+      badge.title = `${warnings} warning${warnings === 1 ? '' : 's'}`;
+      label.append(' ', badge);
+    }
+  };
+
   // ─── DOM construction ──────────────────────────────────────────────────────
   const tabBar = document.createElement('div');
   tabBar.className = 'bb-bottom-tab-bar';
@@ -235,6 +249,7 @@ export function buildBottomTabs(
     collapsePane: doCollapse,
     isPaneVisible: () => layout.isOutputPaneVisible(),
     updateBadge,
+    updateOutputBadge,
   };
 }
 

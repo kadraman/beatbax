@@ -102,6 +102,7 @@ export interface DesktopWorkspaceOptions {
   getEditor: () => BeatBaxEditor | null;
   onOpen: () => void | Promise<void>;
   onOpenRecent?: (filePath: string) => void;
+  onImportMidi?: () => void | Promise<void>;
   onSave: (saveAs?: boolean) => void | Promise<void>;
   onLoadDocument: (name: string, content: string) => void;
   onCreateFromWizard: (source: string, songName: string) => void;
@@ -472,7 +473,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     getTextModel: () => getEditor()?.editor.getModel() ?? null,
     copilotActions: capabilities.copilot,
   });
-  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, { singleTab: 'output' });
+  const outputPanel = createDesktopOutputPanel(outputLogsContainer, eventBus, {
+    singleTab: 'output',
+    onOutputWarningsChange: (warnings) => bottomTabs.updateOutputBadge(warnings),
+  });
 
   const panelMenuBridge = {
     getState(): PanelMenuState {
@@ -944,6 +948,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       openNewSongWizard,
       onOpen: options.onOpen,
       onOpenRecent: options.onOpenRecent,
+      onImportMidi: options.onImportMidi,
       onClearRecent: () => {
         void window.electronAPI?.clearRecentFiles().then(refreshRecentFiles);
       },

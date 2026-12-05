@@ -5,6 +5,7 @@ import type {
   ChipRole,
   FamilyArticulationConfig,
   GmFamily,
+  MidiArrangement,
   MidiChipId,
   MidiConvertOptions,
   MidiImportConfig,
@@ -38,17 +39,18 @@ export const DEFAULT_MAX_OVERLAP_TICKS = 0;
  */
 export const DEFAULT_DRUM_FLAM_TICKS = 0;
 /**
- * Bars per Pattern Grid section when emitting multi-seq channel lines.
- * `0` disables sectioning (monolithic one-seq-per-channel).
+ * Bars per arrangement section. `0` keeps one monolithic section.
  */
 export const DEFAULT_SECTION_BARS = 8;
+const DEFAULT_ARRANGEMENT: MidiArrangement = 'seqs';
 
-const SUPPORTED_CHIPS = new Set<MidiChipId>(['gameboy', 'nes']);
+export const SUPPORTED_MIDI_IMPORT_CHIPS: readonly MidiChipId[] = Object.freeze(['gameboy', 'nes']);
 const CHIP_ROLES = new Set<ChipRole>(['pulse1', 'pulse2', 'wave', 'triangle', 'noise', 'dmc']);
 const QUANTIZE_MODES = new Set<QuantizeMode>(['nearest', 'floor', 'ceil', 'strict']);
 const QUANTIZE_GRIDS = new Set<QuantizeGrid>(['1/4', '1/8', '1/16', '1/32']);
 const MONO_POLICIES = ['earliest', 'highest', 'lowest', 'newest'] as const;
 const PACKING_MODES = ['streams', 'lanes'] as const;
+const ARRANGEMENT_MODES = ['seqs', 'form', 'beginner'] as const;
 const UNMAPPED_MODES = ['auto', 'drop'] as const;
 const TEMPO_POLICIES = ['first', 'longest'] as const;
 const DRUM_TARGETS = new Set<ChipRole>(['noise', 'dmc']);
@@ -71,6 +73,7 @@ export function defaultQuantizeOptions(): QuantizeOptions {
 export function withConvertDefaults(options: MidiConvertOptions): ResolvedMidiConvertOptions {
   return {
     ...options,
+    arrangement: parseArrangement(options.arrangement),
     packing: options.packing ?? 'streams',
     unmappedTracks: options.unmappedTracks ?? 'auto',
     tempo: options.tempo ?? 'first',
@@ -88,6 +91,7 @@ export function defaultConvertOptions(chip: MidiChipId): ResolvedMidiConvertOpti
     maxOverlapTicks: DEFAULT_MAX_OVERLAP_TICKS,
     drumFlamTicks: DEFAULT_DRUM_FLAM_TICKS,
     sectionBars: DEFAULT_SECTION_BARS,
+    arrangement: DEFAULT_ARRANGEMENT,
     strict: false,
     dmcReinforcement: { enabled: false },
     programFamilyByProgram: buildProgramFamilyByProgram(),
@@ -134,8 +138,8 @@ export function parseQuantizeGrid(raw: string | undefined): QuantizeGrid {
 
 export function parseChipId(raw: string | undefined): MidiChipId {
   const v = String(raw ?? '').toLowerCase() as MidiChipId;
-  if (!SUPPORTED_CHIPS.has(v)) {
-    throw new Error(`Unsupported or missing chip '${raw}'; v1 supports gameboy|nes`);
+  if (!SUPPORTED_MIDI_IMPORT_CHIPS.includes(v)) {
+    throw new Error(`Unsupported or missing chip '${raw}'; v1 supports ${SUPPORTED_MIDI_IMPORT_CHIPS.join('|')}`);
   }
   return v;
 }
@@ -204,6 +208,10 @@ function parseEnum<T extends string>(raw: unknown, values: readonly T[], context
     throw new Error(`${context} must be one of ${values.join('|')}; got ${JSON.stringify(raw)}`);
   }
   return raw as T;
+}
+
+function parseArrangement(raw: unknown): MidiArrangement {
+  return raw === undefined ? DEFAULT_ARRANGEMENT : parseEnum(raw, ARRANGEMENT_MODES, 'arrangement');
 }
 
 function parseMidiNoteArray(raw: unknown, context: string): number[] {
@@ -343,13 +351,14 @@ function parseFamilyArticulationConfig(
  * CLI flags win over config file for overlapping scalar fields.
  */
 export function resolveConvertOptions(args: {
-  chip: string;
+  chip?: string;
   config?: MidiImportConfig | null;
   quantize?: string;
   grid?: string;
   maxOverlapTicks?: number;
   maxBars?: number;
   sectionBars?: number;
+  arrangement?: string;
   strict?: boolean;
   title?: string;
   annotate?: boolean;
@@ -404,6 +413,7 @@ export function resolveConvertOptions(args: {
         : typeof cfg.sectionBars === 'number'
           ? Math.max(0, Math.floor(cfg.sectionBars))
           : base.sectionBars,
+    arrangement: parseArrangement(args.arrangement === undefined ? cfg.arrangement : args.arrangement),
     strict: args.strict === true,
     trackMappings: Array.isArray(cfg.trackMappings) ? cfg.trackMappings : undefined,
     dmcReinforcement: {
@@ -472,6 +482,7 @@ export function parseImportConfig(raw: unknown): MidiImportConfig {
     }
     out.sectionBars = n;
   }
+  if (o.arrangement !== undefined) out.arrangement = parseArrangement(o.arrangement);
   if (o.quantize != null && typeof o.quantize === 'object' && !Array.isArray(o.quantize)) {
     const q = o.quantize as Record<string, unknown>;
     out.quantize = {};

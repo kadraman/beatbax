@@ -25,6 +25,8 @@ async function invokeUserChipPlugin<T>(channel: string, ...args: unknown[]): Pro
 
 const electronAPI: ElectronAPI = {
   openFile: (options?: DesktopOpenFileOptions) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_FILE, options),
+  openMidiFile: () => ipcRenderer.invoke(IPC_CHANNELS.OPEN_MIDI_FILE),
+  openImportConfig: (defaultDir) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_IMPORT_CONFIG, defaultDir),
   openBundledExample: (virtualPath: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.OPEN_BUNDLED_EXAMPLE, virtualPath),
   saveFile: (options: DesktopSaveFileOptions, data: Uint8Array) => ipcRenderer.invoke(IPC_CHANNELS.SAVE_FILE, options, data),

@@ -22,6 +22,7 @@ module.exports = {
   moduleNameMapper: {
     '^@beatbax/app-core(.*)$': '<rootDir>/src$1',
     '^@beatbax/engine/util/logger$': '<rootDir>/tests/__mocks__/logger.ts',
+    '^@beatbax/engine/import$': '<rootDir>/../engine/src/import/index.ts',
     '^monaco-editor$': '<rootDir>/tests/__mocks__/monaco-editor.ts',
     '^@beatbax/engine/parser$': '<rootDir>/tests/__mocks__/engine-parser.ts',
     '^@beatbax/engine/chips$': '<rootDir>/tests/__mocks__/engine-chips.ts',

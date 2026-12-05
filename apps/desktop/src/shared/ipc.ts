@@ -1,5 +1,7 @@
 export const IPC_CHANNELS = {
   OPEN_FILE: 'desktop:open-file',
+  OPEN_MIDI_FILE: 'desktop:open-midi-file',
+  OPEN_IMPORT_CONFIG: 'desktop:open-import-config',
   OPEN_BUNDLED_EXAMPLE: 'desktop:open-bundled-example',
   SAVE_FILE: 'desktop:save-file',
   FETCH_REMOTE_ASSET: 'desktop:fetch-remote-asset',

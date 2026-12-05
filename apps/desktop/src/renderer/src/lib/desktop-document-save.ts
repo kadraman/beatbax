@@ -3,6 +3,7 @@ import type { ElectronAPI } from '../../../shared/electron-api';
 export interface OpenDocumentRef {
   path: string | null;
   name: string;
+  suggestedSavePath?: string;
 }
 
 /** True when the path is safe for silent (no-dialog) writes on the main process. */
@@ -23,7 +24,7 @@ export async function saveDocumentToDisk(
   doc: OpenDocumentRef,
   saveAs = false,
 ): Promise<string | null> {
-  const defaultPath = doc.path ?? doc.name;
+  const defaultPath = doc.path ?? doc.suggestedSavePath ?? doc.name;
   const canSilentSave = !saveAs && doc.path !== null && isAbsoluteFilePath(doc.path);
 
   return api.saveFile(

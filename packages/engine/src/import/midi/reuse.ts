@@ -116,6 +116,19 @@ export interface ChannelPlan {
   sequenceNames: string[];
 }
 
+export interface SectionLane {
+  channel: ChannelPlan;
+  sequence: SequenceDef;
+  compressedPlaylist: string[];
+}
+
+export interface SectionSlice {
+  barStart: number;
+  barEnd: number;
+  /** Lanes in channel-index order. */
+  lanes: SectionLane[];
+}
+
 export interface ReuseResult {
   patterns: PatternDef[];
   sequences: SequenceDef[];
@@ -124,6 +137,7 @@ export interface ReuseResult {
   patternsReused: number;
   /** Number of arrangement sections emitted (1 = monolithic). */
   sectionCount: number;
+  sections: SectionSlice[];
 }
 
 /** How many sections to emit for `barCount` given `sectionBars` (0 = force one). */
@@ -203,6 +217,11 @@ export function buildPatternsAndSequences(
   const sectionBars = options.sectionBars;
   const sectionCount = sectionCountForBars(barCount, sectionBars);
   const chunkSize = sectionCount === 1 ? barCount : sectionBars;
+  const sections: SectionSlice[] = Array.from({ length: sectionCount }, (_, s) => ({
+    barStart: s * chunkSize + 1,
+    barEnd: Math.min(barCount, (s + 1) * chunkSize),
+    lanes: [],
+  }));
 
   // Bars are interned by content hash; names are assigned once every bar is known.
   const patternByHash = new Map<string, PatternDef>();
@@ -245,21 +264,23 @@ export function buildPatternsAndSequences(
       playlist.push(intern(tokens, bar, prefix));
     }
 
-    const sequenceNames: string[] = [];
-    for (let s = 0; s < sectionCount; s++) {
-      const start = s * chunkSize;
-      const end = Math.min(barCount, start + chunkSize);
-      const slice = playlist.slice(start, end);
-      const seqName = sectionSeqName(prefix, s, sectionCount, sectionBars);
-      sequences.push({ name: seqName, playlist: slice });
-      sequenceNames.push(seqName);
-    }
-
-    channelPlans.push({
+    const channel: ChannelPlan = {
       channelIndex: ch.channelIndex,
       defaultInstrument: ch.defaultInstrument,
       role: ch.role,
-      sequenceNames,
+      sequenceNames: [],
+    };
+    channelPlans.push(channel);
+    sections.forEach((section, s) => {
+      const name = sectionSeqName(prefix, s, sectionCount, sectionBars);
+      const sequence = { name, playlist: playlist.slice(section.barStart - 1, section.barEnd) };
+      sequences.push(sequence);
+      channel.sequenceNames.push(name);
+      section.lanes.push({
+        channel,
+        sequence,
+        get compressedPlaylist() { return compressPlaylist(sequence.playlist); },
+      });
     });
   }
 
@@ -287,5 +308,6 @@ export function buildPatternsAndSequences(
     barsGenerated: barCount,
     patternsReused,
     sectionCount,
+    sections,
   };
 }
