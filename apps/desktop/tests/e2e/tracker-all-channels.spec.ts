@@ -2,11 +2,8 @@ import { test, expect } from '@playwright/test';
 import { launchDesktopApp } from './launch-desktop';
 
 test('clones one compact pass, edits it in All Channels, and undoes each change', async () => {
-  const { electronApp, page } = await launchDesktopApp();
+  const { electronApp, page } = await launchDesktopApp([], {}, { editingMode: 'visual' });
   try {
-    await page.evaluate(() => localStorage.setItem('beatbax:feature.patternGrid', 'true'));
-    await page.reload();
-    await expect(page.locator('.status-document-name')).toBeVisible({ timeout: 15_000 });
 
     const source = [
       'chip gameboy',

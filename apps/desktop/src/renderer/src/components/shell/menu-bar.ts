@@ -126,6 +126,10 @@ export interface MenuBarOptions {
   onShowAbout?: () => void;
   /** Open Monaco Command Palette (F1 / Ctrl+Shift+P). */
   onOpenCommandPalette?: () => void;
+  /** Switch Desktop Visual / Code editing mode (spec 116). */
+  onSetEditingMode?: (mode: 'visual' | 'code') => void;
+  /** Window-filling Song Visualizer; a second press goes OS fullscreen (spec 116). */
+  onToggleFullscreenVisualizer?: () => void;
   /** Adds View → Toggle Developer Tools (hidden until `setDevToolsAvailable(true)`). */
   onToggleDevTools?: () => void;
   /** Adds Help → Open Logs Folder (desktop). */
@@ -375,6 +379,15 @@ export class MenuBar {
 
   setFoldAllChecked(checked: boolean): void {
     this.setItemChecked('fold-all', checked);
+  }
+
+  /** Check the active mode; Pattern Grid / Tracker toggles only apply in Visual mode. */
+  setEditingModeChecked(mode: 'visual' | 'code'): void {
+    this.setItemChecked('editing-mode-visual', mode === 'visual');
+    this.setItemChecked('editing-mode-code', mode === 'code');
+    const visual = mode === 'visual';
+    this.setItemEnabled('pattern-grid-toggle', visual && isFeatureEnabled(FeatureFlag.PATTERN_GRID));
+    this.setItemEnabled('pattern-tracker-toggle', visual && isFeatureEnabled(FeatureFlag.PATTERN_GRID));
   }
 
   setAutoSaveChecked(checked: boolean): void {
@@ -750,6 +763,23 @@ export class MenuBar {
         disabled: !isFeatureEnabled(FeatureFlag.INSTRUMENT_EDITOR),
         action: () => this.emitPanelToggle('instrument-editor'),
       },
+      {
+        type: 'item',
+        label: 'Visual Mode',
+        id: 'editing-mode-visual',
+        checkable: true,
+        shortcut: menuShortcut('view.setEditingModeVisual'),
+        disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+        action: () => this.opts.onSetEditingMode?.('visual'),
+      },
+      {
+        type: 'item',
+        label: 'Code Mode',
+        id: 'editing-mode-code',
+        checkable: true,
+        shortcut: menuShortcut('view.setEditingModeCode'),
+        action: () => this.opts.onSetEditingMode?.('code'),
+      },
       { type: 'separator' },
       {
         type: 'item',
@@ -800,6 +830,13 @@ export class MenuBar {
         shortcut: menuShortcut('view.showSongVisualizer'),
         disabled: !isFeatureEnabled(FeatureFlag.SONG_VISUALIZER),
         action: () => this.emitPanelToggle('song-visualizer'),
+      },
+      {
+        type: 'item',
+        label: 'Fullscreen Visualizer',
+        id: 'fullscreen-visualizer',
+        shortcut: menuShortcut('view.toggleFullscreenVisualizer'),
+        action: () => this.opts.onToggleFullscreenVisualizer?.(),
       },
       {
         type: 'item',

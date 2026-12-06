@@ -445,7 +445,7 @@ test('remote instrument import from a non-allowlisted host shows the allowlist m
 
 test('pattern grid renders desktop React UI and navigates to patterns', async () => {
   test.setTimeout(60_000);
-  const { electronApp, page, consoleErrors } = await launchDesktopApp([sampleSongPath]);
+  const { electronApp, page, consoleErrors } = await launchDesktopApp([sampleSongPath], {}, { editingMode: 'visual' });
 
   await page.evaluate(() => {
     localStorage.setItem('beatbax:feature.patternGrid', 'true');
@@ -492,7 +492,7 @@ test('pattern grid renders desktop React UI and navigates to patterns', async ()
 
 test('pattern grid sizes blocks by musical duration', async () => {
   test.setTimeout(60_000);
-  const { electronApp, page, consoleErrors } = await launchDesktopApp([trainersJourneyPath]);
+  const { electronApp, page, consoleErrors } = await launchDesktopApp([trainersJourneyPath], {}, { editingMode: 'visual' });
 
   await page.evaluate(() => {
     localStorage.setItem('beatbax:feature.patternGrid', 'true');

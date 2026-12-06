@@ -10,7 +10,7 @@ updated: "2026-12-04"
 issue: "https://github.com/kadraman/beatbax/issues/288"
 area: "desktop"
 related:
-  - "specs/features/114-desktop-midi-import-wizard/spec.md"
+  - "specs/complete/114-desktop-midi-import-wizard/spec.md"
   - "specs/complete/096-desktop-midi-import/spec.md"
   - "specs/complete/017-copilot-local-ollama/spec.md"
   - "specs/complete/089-midi-import-arrangement/spec.md"
@@ -22,7 +22,7 @@ related:
 
 **Deferred.** When Import MIDI has no companion `.import.json` (or the user wants a better mapping), BeatBax Copilot drafts a valid import config from MIDI inspect data for review and optional save beside the MIDI file.
 
-This folder is a **stub** until feature **114** ships the stepped wizard. Do not implement until 114 is complete and this spec is expanded to `specified` / `planned` with plan.md and tasks.md.
+This folder is a **stub**. Feature **114** (stepped wizard) is complete; expand this spec to `specified` / `planned` with plan.md and tasks.md before implementing.
 
 ## Problem
 

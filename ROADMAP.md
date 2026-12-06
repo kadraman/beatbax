@@ -71,5 +71,6 @@ Engineering specs live under [`specs/`](specs/). These Desktop items are not chi
 
 | Work | Status | Spec |
 |---|---|---|
-| MIDI Import five-step wizard (Confirm + Results) | In progress | [114](specs/features/114-desktop-midi-import-wizard/spec.md) |
+| MIDI Import five-step wizard (Confirm + Results) | Complete | [114](specs/complete/114-desktop-midi-import-wizard/spec.md) |
+| Visual vs Code studio modes (first slice of #287) | In progress | [116](specs/features/116-visual-text-studio-modes/spec.md) |
 | Copilot-authored MIDI `.import.json` | Deferred (draft) | [115](specs/features/115-copilot-midi-import-config/spec.md) |

@@ -38,6 +38,8 @@ interface DesktopSongVisualizerOptions {
   playbackManager?: PlaybackManager;
   onPlay?: () => void;
   onStop?: () => void;
+  /** Fired after performance (window-filling) mode turns on or off. */
+  onPerformanceModeChange?: (active: boolean) => void;
 }
 
 interface DesktopSongVisualizerProps extends DesktopSongVisualizerOptions {
@@ -46,6 +48,10 @@ interface DesktopSongVisualizerProps extends DesktopSongVisualizerOptions {
 
 export interface DesktopSongVisualizerHandle {
   dispose: () => void;
+  /** First call fills the window; a second call enters OS fullscreen; a third exits. */
+  togglePerformanceOrFullscreen: () => void;
+  exitPerformanceMode: () => void;
+  isPerformanceMode: () => boolean;
 }
 
 interface ChannelDisplayState {
@@ -316,6 +322,7 @@ function DesktopSongVisualizer({
   playbackManager = undefined,
   onPlay,
   onStop,
+  onPerformanceModeChange,
 }: DesktopSongVisualizerProps): React.JSX.Element {
   const [ast, setAst] = useState<any>(null);
   const [channelInfo, setChannelInfo] = useState<Record<number, ChannelInfo>>(channelStates.get());
@@ -530,6 +537,15 @@ function DesktopSongVisualizer({
     setBgImageData(savedImage);
   }, []);
 
+  const performanceModeRef = useRef(performanceMode);
+  performanceModeRef.current = performanceMode;
+
+  useEffect(() => {
+    onPerformanceModeChange?.(performanceMode);
+    // Take focus so Esc reaches the visualizer instead of e.g. Monaco.
+    if (performanceMode) rootRef.current?.focus();
+  }, [onPerformanceModeChange, performanceMode]);
+
   useImperativeHandle(visualizerRef, () => ({
     dispose: () => {
       chromePinnedRef.current = false;
@@ -539,7 +555,16 @@ function DesktopSongVisualizer({
       clearLevels();
       document.body.classList.remove('bb-viz-wide-mode');
     },
-  }), [clearChromeHideTimer, clearLevels, stopBgLoop]);
+    togglePerformanceOrFullscreen: () => {
+      if (performanceModeRef.current && document.fullscreenElement) {
+        exitPerformanceMode();
+        return;
+      }
+      togglePerformanceOrFullscreen();
+    },
+    exitPerformanceMode,
+    isPerformanceMode: () => performanceModeRef.current,
+  }), [clearChromeHideTimer, clearLevels, exitPerformanceMode, stopBgLoop, togglePerformanceOrFullscreen]);
 
   useEffect(() => {
     const cleanups = [
@@ -952,5 +977,8 @@ export function createDesktopSongVisualizer(
       unmountReactRoot(container, root);
       root = null;
     },
+    togglePerformanceOrFullscreen: () => handleRef.current?.togglePerformanceOrFullscreen(),
+    exitPerformanceMode: () => handleRef.current?.exitPerformanceMode(),
+    isPerformanceMode: () => handleRef.current?.isPerformanceMode() ?? false,
   };
 }

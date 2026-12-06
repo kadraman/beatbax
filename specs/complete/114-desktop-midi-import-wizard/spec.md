@@ -2,7 +2,7 @@
 title: "Desktop MIDI import wizard"
 id: 114
 slug: "desktop-midi-import-wizard"
-status: "in-progress"
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-12-04"

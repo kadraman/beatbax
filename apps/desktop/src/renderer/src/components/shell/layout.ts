@@ -426,6 +426,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
   // Create main horizontal container — flex:1 so it fills remaining space when
   // the layout host is a column flex container (transport bar, pattern grid, etc.).
   const mainContainer = document.createElement('div');
+  mainContainer.id = 'bb-three-pane-host';
   mainContainer.style.display = 'flex';
   mainContainer.style.flex = '1 1 0';
   mainContainer.style.minHeight = '0';
@@ -434,6 +435,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
 
   // ========== LEFT CONTENT AREA (will contain editor + output vertically) ==========
   const leftContentArea = document.createElement('div');
+  leftContentArea.className = 'bb-left-content';
   leftContentArea.style.width = `${leftAreaWidth}%`;
   leftContentArea.style.height = '100%';
   leftContentArea.style.display = 'flex';
@@ -444,6 +446,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
   // children appended to leftContentArea (e.g. the inline mixer host) reserve
   // their own space without compressing the editor or output pane.
   const topWrapper = document.createElement('div');
+  topWrapper.className = 'bb-left-top';
   topWrapper.style.flex = '1';
   topWrapper.style.display = 'flex';
   topWrapper.style.flexDirection = 'column';

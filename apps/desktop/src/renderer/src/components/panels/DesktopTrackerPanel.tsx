@@ -65,6 +65,8 @@ export interface DesktopTrackerPanelHandle {
   show: () => void;
   hide: () => void;
   isVisible: () => boolean;
+  /** Prefer All Channels when the slice matrix is available (spec 116 Visual Mode). */
+  setAllChannels: (on: boolean) => void;
   dispose: () => void;
 }
 
@@ -334,6 +336,9 @@ function DesktopTrackerPanelView({
     },
     isVisible() {
       return visible;
+    },
+    setAllChannels(on) {
+      setAllChannels(Boolean(on));
     },
     dispose() {
       // handled by unmountReactRoot
@@ -1359,6 +1364,7 @@ export function createDesktopTrackerPanel(
   let queuedSlicePlaying: boolean | undefined;
   let queuedSectionWindow: SliceWindow | null | undefined;
   let queuedSongStep: number | null | undefined;
+  let queuedAllChannels: boolean | undefined;
 
   const refCallback: RefCallback<DesktopTrackerPanelHandle> = (handle) => {
     currentHandle = handle;
@@ -1367,6 +1373,10 @@ export function createDesktopTrackerPanel(
       if (queuedVisible) handle.show();
       else handle.hide();
       queuedVisible = null;
+    }
+    if (queuedAllChannels !== undefined) {
+      handle.setAllChannels(queuedAllChannels);
+      queuedAllChannels = undefined;
     }
     while (queuedParse.length > 0) {
       const next = queuedParse.shift()!;
@@ -1456,6 +1466,10 @@ export function createDesktopTrackerPanel(
     },
     isVisible() {
       return currentHandle?.isVisible() ?? Boolean(queuedVisible);
+    },
+    setAllChannels(on) {
+      if (currentHandle) currentHandle.setAllChannels(on);
+      else queuedAllChannels = on;
     },
     dispose() {
       unmountReactRoot(container, root);

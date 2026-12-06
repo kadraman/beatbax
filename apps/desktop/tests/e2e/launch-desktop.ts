@@ -14,9 +14,18 @@ export const sampleSongPath = path.resolve(appRoot, '..', '..', 'songs', 'sample
  * Launch Desktop with an isolated userData dir so e2e does not read/write the
  * developer's real BeatBax settings (e.g. remote host allowlist).
  */
+export interface LaunchDesktopOptions {
+  /**
+   * Editing mode after launch (spec 116). Most suites drive Monaco, so the
+   * helper defaults to Code; 'default' keeps the app's own startup mode.
+   */
+  editingMode?: 'visual' | 'code' | 'default';
+}
+
 export async function launchDesktopApp(
   extraArgs: string[] = [],
   extraEnv: Record<string, string> = {},
+  options: LaunchDesktopOptions = {},
 ) {
   const consoleErrors: string[] = [];
   const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'beatbax-e2e-userdata-'));
@@ -52,6 +61,13 @@ export async function launchDesktopApp(
   if (wizardShown) {
     await page.getByRole('button', { name: /^Cancel$/i }).click();
     await expect(wizard).toBeHidden({ timeout: 5_000 });
+  }
+
+  const editingMode = options.editingMode ?? 'code';
+  if (editingMode !== 'default') {
+    await page.evaluate((mode) => {
+      (window as unknown as { __beatbax_setEditingMode?: (m: string) => void }).__beatbax_setEditingMode?.(mode);
+    }, editingMode);
   }
 
   const closeApp = electronApp.close.bind(electronApp);

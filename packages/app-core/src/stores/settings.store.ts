@@ -21,6 +21,7 @@ import {
   type EditorLineNumbers,
   type EditorWhitespace,
 } from '../editor/editor-view-options.js';
+import { EDITING_MODE_DEFAULT, normalizeEditingMode, type EditingMode } from '../utils/editing-mode.js';
 import { storage, StorageKey } from '../utils/local-storage.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -111,6 +112,13 @@ export const settingTheme = (() => {
 export const settingToolbarStyle = stringAtom<'icons+labels' | 'icons'>(
   StorageKey.TOOLBAR_STYLE,
   'icons+labels',
+);
+
+/** Desktop Visual vs Code editing mode (spec 116). Default Visual. */
+export const settingEditingMode = choiceAtom<EditingMode>(
+  StorageKey.EDITING_MODE,
+  EDITING_MODE_DEFAULT,
+  normalizeEditingMode,
 );
 
 export const settingShowToolbar        = boolAtom(StorageKey.PANEL_VIS_TOOLBAR,        true);
@@ -251,6 +259,7 @@ export const SECTION_KEYS: Record<string, string[]> = {
   general: [
     StorageKey.THEME,
     StorageKey.TOOLBAR_STYLE,
+    StorageKey.EDITING_MODE,
     StorageKey.PANEL_VIS_TOOLBAR,
     StorageKey.PANEL_VIS_TRANSPORT_BAR,
     StorageKey.PANEL_VIS_PATTERN_GRID,

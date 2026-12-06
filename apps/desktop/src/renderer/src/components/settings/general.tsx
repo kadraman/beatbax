@@ -6,14 +6,15 @@ import {
   settingShowToolbar,
   settingShowTransportBar,
   settingShowPatternGrid,
+  settingEditingMode,
   settingShowChannelMixer,
   settingShowSongVisualizer,
   settingVizBgEffect,
   settingVizBgImage,
   settingFeatureChannelMixer,
-  settingFeaturePatternGrid,
   settingFeatureSongVisualizer,
 } from '@beatbax/app-core/stores/settings.store';
+import { normalizeEditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { useStoreValue } from '../../hooks/useStoreValue';
 import { NoteText, RadioGroup, SectionHeading, SelectField, ToggleRow } from './form';
 
@@ -23,13 +24,12 @@ export function GeneralSettingsSection(): React.JSX.Element {
   const toolbarStyle = useStoreValue(settingToolbarStyle);
   const showToolbar = useStoreValue(settingShowToolbar);
   const showTransportBar = useStoreValue(settingShowTransportBar);
-  const showPatternGrid = useStoreValue(settingShowPatternGrid);
+  const editingMode = useStoreValue(settingEditingMode);
   const showChannelMixer = useStoreValue(settingShowChannelMixer);
   const showSongVisualizer = useStoreValue(settingShowSongVisualizer);
   const vizBgEffect = useStoreValue(settingVizBgEffect);
   const vizBgImage = useStoreValue(settingVizBgImage);
   const featureChannelMixer = useStoreValue(settingFeatureChannelMixer);
-  const featurePatternGrid = useStoreValue(settingFeaturePatternGrid);
   const featureSongVisualizer = useStoreValue(settingFeatureSongVisualizer);
 
   const clearVisualizerImage = (): void => {
@@ -39,6 +39,21 @@ export function GeneralSettingsSection(): React.JSX.Element {
 
   return (
     <div className="bb-settings-section">
+      <SectionHeading>Workspace</SectionHeading>
+
+      <RadioGroup
+        label="Editing mode"
+        name="bb-settings-editing-mode"
+        onChange={(value) => settingEditingMode.set(normalizeEditingMode(value))}
+        options={[
+          { value: 'visual', label: 'Visual' },
+          { value: 'code', label: 'Code' },
+        ]}
+        value={editingMode}
+      />
+
+      <NoteText>Visual edits songs with the Pattern Grid and Pattern Tracker. Code edits the .bax source directly, with Problems/Output and the Visualizer, Help and Copilot side panel. Both edit the same song and share undo; switch any time from the toolbar or View menu. Fullscreen Visualizer (F11) works in both.</NoteText>
+
       <SectionHeading>Appearance</SectionHeading>
 
       <RadioGroup
@@ -95,16 +110,6 @@ export function GeneralSettingsSection(): React.JSX.Element {
         }}
       />
       <ToggleRow
-        checked={showPatternGrid}
-        disabled={!featurePatternGrid}
-        label="Show pattern grid"
-        onChange={(value) => {
-          settingShowPatternGrid.set(value);
-          eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: value });
-        }}
-        title={featurePatternGrid ? '' : 'Enable Pattern Grid in Settings - Features first'}
-      />
-      <ToggleRow
         checked={showChannelMixer}
         disabled={!featureChannelMixer}
         label="Show channel mixer"
@@ -117,7 +122,7 @@ export function GeneralSettingsSection(): React.JSX.Element {
       <ToggleRow
         checked={showSongVisualizer}
         disabled={!featureSongVisualizer}
-        label="Show song visualizer"
+        label="Show Visualizer tab (Code mode)"
         onChange={(value) => {
           settingShowSongVisualizer.set(value);
           eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: value });
@@ -210,7 +215,8 @@ export function resetGeneralDefaults(): void {
   settingToolbarStyle.set('icons+labels');
   settingShowToolbar.set(true);
   settingShowTransportBar.set(true);
-  settingShowPatternGrid.set(false);
+  settingShowPatternGrid.set(true);
+  settingEditingMode.set('visual');
   settingShowChannelMixer.set(true);
   settingShowSongVisualizer.set(false);
   settingVizBgEffect.set('none');

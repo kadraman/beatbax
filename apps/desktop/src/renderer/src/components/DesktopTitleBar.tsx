@@ -29,6 +29,8 @@ export function DesktopTitleBar({ menuHostRef }: DesktopTitleBarProps): React.JS
         }}
       />
 
+      <div className="desktop-title-bar__center" id="bb-title-bar-center" />
+
       {showWindowControls ? (
         <div className="desktop-title-bar__controls">
           <button
