@@ -10,7 +10,7 @@ updated: "2026-12-06"
 issue: "https://github.com/kadraman/beatbax/issues/287"
 area: "desktop"
 related:
-  - "specs/features/116-visual-text-studio-modes/spec.md"
+  - "specs/complete/116-visual-text-studio-modes/spec.md"
   - "specs/complete/113-hybrid-arranger-step-workspace/spec.md"
   - "specs/complete/105-tracker-pattern-editor/spec.md"
   - "specs/complete/008-song-composition-abstractions/spec.md"
@@ -27,7 +27,7 @@ related:
 
 ## Summary
 
-Turn Desktop's Visual Mode ([116](../116-visual-text-studio-modes/spec.md)) from "existing panels without the code editor" into a composition-first workspace, the core of [#287](https://github.com/kadraman/beatbax/issues/287). This combines three strands of that issue:
+Turn Desktop's Visual Mode ([116](../../complete/116-visual-text-studio-modes/spec.md)) from "existing panels without the code editor" into a composition-first workspace, the core of [#287](https://github.com/kadraman/beatbax/issues/287). This combines three strands of that issue:
 
 1. **Usable visual arranging and pattern editing** — two arrange modes (patterns on channels, or sequences into sections), Pattern and Sequence banks in a drawer, drag-and-drop, right-click and keyboard actions instead of rows of text buttons, a resizable step editor, and editing patterns alone or together with everything that plays at the same time.
 2. **A groovebox design language** — chunky step cells, fixed channel colours, a contextual four-knob bar, section buttons, and overlays rather than permanent panels.
@@ -224,7 +224,7 @@ Working names; final names are an open question.
 ## References
 
 - Issue: https://github.com/kadraman/beatbax/issues/287
-- Visual/Code modes: [116](../116-visual-text-studio-modes/spec.md)
+- Visual/Code modes: [116](../../complete/116-visual-text-studio-modes/spec.md)
 - Arranger, banks, All Channels: [113](../../complete/113-hybrid-arranger-step-workspace/spec.md), [105](../../complete/105-tracker-pattern-editor/spec.md)
 - Sections and forms: [008](../../complete/008-song-composition-abstractions/spec.md)
 - Combination preview and loop: [087](../../complete/087-pattern-combination-preview/spec.md), [014](../../complete/014-pattern-grid-seek-and-loop/spec.md)
