@@ -12,7 +12,6 @@ import {
   settingVizBgEffect,
   settingVizBgImage,
   settingFeatureChannelMixer,
-  settingFeatureSongVisualizer,
 } from '@beatbax/app-core/stores/settings.store';
 import { normalizeEditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { useStoreValue } from '../../hooks/useStoreValue';
@@ -30,8 +29,6 @@ export function GeneralSettingsSection(): React.JSX.Element {
   const vizBgEffect = useStoreValue(settingVizBgEffect);
   const vizBgImage = useStoreValue(settingVizBgImage);
   const featureChannelMixer = useStoreValue(settingFeatureChannelMixer);
-  const featureSongVisualizer = useStoreValue(settingFeatureSongVisualizer);
-
   const clearVisualizerImage = (): void => {
     settingVizBgImage.set('');
     eventBus.emit('song-visualizer:settings-changed', { key: 'bgImage', value: '' });
@@ -121,16 +118,14 @@ export function GeneralSettingsSection(): React.JSX.Element {
       />
       <ToggleRow
         checked={showSongVisualizer}
-        disabled={!featureSongVisualizer}
         label="Show Visualizer tab (Code mode)"
         onChange={(value) => {
           settingShowSongVisualizer.set(value);
           eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: value });
         }}
-        title={featureSongVisualizer ? '' : 'Enable Song Visualizer in Settings - Features first'}
       />
 
-      <div style={{ display: featureSongVisualizer ? '' : 'none' }}>
+      <div>
         <SelectField
           label="Song visualizer background"
           onChange={(value) => {
