@@ -2,7 +2,7 @@
 title: "Visual and Code studio modes"
 id: 116
 slug: "visual-text-studio-modes"
-status: "in-progress"
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-12-06"
@@ -26,7 +26,7 @@ Desktop gains two exclusive editing modes, **Visual** and **Code**, that operate
 
 The folder slug keeps its original `visual-text-studio-modes` name. The non-visual mode was renamed from "Text" to "Code" during implementation; a stored legacy `text` value is read as `code`.
 
-This is the **first slice** of [#287](https://github.com/kadraman/beatbax/issues/287). Groovebox reskin, FM-1 shared UI vocabulary, fixed 16-step grids, and note-vs-step effect attachment stay out of scope; they continue in [117](../117-visual-composition-workspace/spec.md).
+This is the **first slice** of [#287](https://github.com/kadraman/beatbax/issues/287). Groovebox reskin, FM-1 shared UI vocabulary, fixed 16-step grids, and note-vs-step effect attachment stay out of scope; they continue in [117](../../features/117-visual-composition-workspace/spec.md).
 
 ## Problem
 

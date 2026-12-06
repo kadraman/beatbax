@@ -53,4 +53,4 @@
 
 - [x] T900 Help (`HelpPanel.tsx`) and docs (`docs/features/visual-text-studio-modes.md`, `docs/features/tracker-pattern-editor.md`, `apps/desktop/README.md`)
 - [x] T901 Comment on https://github.com/kadraman/beatbax/issues/287 with spec path; replace `needs-spec` with `spec`
-- [ ] T902 When shipped: move folder to `specs/complete/116-visual-text-studio-modes/` and update `specs/STATUS.md`
+- [x] T902 When shipped: move folder to `specs/complete/116-visual-text-studio-modes/` and update `specs/STATUS.md`
