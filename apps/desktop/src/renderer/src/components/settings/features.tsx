@@ -34,14 +34,6 @@ const BADGE_CLASS: Record<string, string> = {
 
 const FEATURES: FeatureEntry[] = [
   {
-    atom: settingFeatureSongVisualizer,
-    badge: 'Beta',
-    description: 'Channel cards panel in the right-hand Visualizer tab. Shows per-channel waveforms, instrument and pattern readouts, and mute/solo controls. Includes a fullscreen performance mode with animated backgrounds.',
-    flag: FeatureFlag.SONG_VISUALIZER,
-    label: 'Song Visualizer',
-    onToggle: (enabled) => (window as any).__beatbax_toggleSongVisualizer?.(enabled),
-  },
-  {
     atom: settingFeatureChannelMixer,
     badge: 'Beta',
     description: 'Horizontal channel strip with VU meters at the bottom of the workspace. Defaults to the editor column (side panel stays full height); can expand to full window width for chips with many channels, or sit inline beside the output panel.',
@@ -63,14 +55,6 @@ const FEATURES: FeatureEntry[] = [
     flag: FeatureFlag.PER_CHANNEL_ANALYSER,
     label: 'Per-channel waveform analyser',
     onToggle: (enabled) => (window as any).__beatbax_setPerChannelAnalyser?.(enabled),
-  },
-  {
-    atom: settingFeaturePatternGrid,
-    badge: 'Experimental',
-    description: 'Visual sequence overview displayed below the transport bar. Shows all pattern blocks for every channel and tracks the playback cursor in real time. Click a block to jump to its definition in the editor.',
-    flag: FeatureFlag.PATTERN_GRID,
-    label: 'Pattern grid',
-    onToggle: (enabled) => (window as any).__beatbax_togglePatternGrid?.(enabled),
   },
   {
     atom: settingFeatureHotReload,
@@ -131,7 +115,7 @@ export function resetFeaturesDefaults(): void {
   settingFeatureAI.set(false);
   settingFeaturePerChannelAnalyser.set(false);
   settingFeatureChannelMixer.set(true);
-  settingFeaturePatternGrid.set(false);
+  settingFeaturePatternGrid.set(true);
   settingFeatureHotReload.set(false);
-  settingFeatureSongVisualizer.set(false);
+  settingFeatureSongVisualizer.set(true);
 }

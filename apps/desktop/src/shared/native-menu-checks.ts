@@ -11,6 +11,8 @@ export type NativeMenuCheckAction =
   | 'view:toggle-song-visualizer'
   | 'view:toggle-pattern-grid'
   | 'view:toggle-pattern-tracker'
+  | 'view:editing-mode-visual'
+  | 'view:editing-mode-code'
   | 'view:toggle-instrument-editor'
   | 'view:toggle-ai-assistant'
   | 'view:toggle-wrap-text'
@@ -33,6 +35,8 @@ export const DEFAULT_NATIVE_MENU_CHECK_STATE: NativeMenuCheckState = {
   'view:toggle-song-visualizer': { checked: false },
   'view:toggle-pattern-grid': { checked: false },
   'view:toggle-pattern-tracker': { checked: false },
+  'view:editing-mode-visual': { checked: true },
+  'view:editing-mode-code': { checked: false },
   'view:toggle-instrument-editor': { checked: false, enabled: false },
   'view:toggle-ai-assistant': { checked: false },
   'view:toggle-wrap-text': { checked: false },

@@ -176,12 +176,26 @@ const HELP_SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'editing-modes',
+    title: 'Visual & Code modes',
+    content: [
+      {
+        kind: 'text',
+        text: 'Desktop works in Visual Mode (the default: Pattern Grid + Pattern Tracker fill the workspace) or Code Mode (the Monaco .bax editor). Only one mode is active at a time; both edit the same song and share undo. Switch from View → Visual Mode / Code Mode, the Visual | Code switch in the centre of the title bar, F4 to toggle (Ctrl+Alt+1 / Ctrl+Alt+2 pick a mode directly), or choose the startup mode in Settings → General → Editing mode.',
+      },
+      {
+        kind: 'text',
+        text: 'Visual only: Pattern Grid and Pattern Tracker. Code only: the source editor, Problems / Output, the side panel (Visualizer, Help, Copilot), Wrap / Fold, Find / Replace, and the Command Palette; opening any of these from Visual Mode switches to Code. Both modes: toolbar, transport, channel mixer (shown or hidden separately per mode), Instrument Editor, and Fullscreen Visualizer (F11: first press fills the window, second goes OS fullscreen, Esc exits). A pattern\'s CodeLens "Edit" opens it in Visual Mode; the grid\'s "Go to code" jumps back to its source line in Code Mode.',
+      },
+    ],
+  },
+  {
     id: 'pattern-grid',
     title: 'Pattern Grid & Section Focus',
     content: [
       {
         kind: 'text',
-        text: 'The Pattern Grid shows arrangement sections (Seq row) and per-channel pattern blocks. Click a section name to focus; ▶ plays that section. Click a pattern block to jump to its pat definition in the editor.',
+        text: 'The Pattern Grid shows arrangement sections (Seq row) and per-channel pattern blocks. Click a section name to focus; ▶ plays that section. Click a pattern block to show it in the Pattern Tracker.',
       },
       {
         kind: 'text',
@@ -204,6 +218,7 @@ const HELP_SECTIONS: Section[] = [
     id: 'shortcuts',
     title: 'Keyboard Shortcuts',
     content: [
+      { kind: 'shortcut', keys: ['F4'], desc: 'Toggle Visual / Code mode (desktop)' },
       { kind: 'shortcut', keys: ['F5'], desc: 'Play / re-play (desktop)' },
       { kind: 'shortcut', keys: ['F6'], desc: 'Focus section at cursor (desktop)' },
       { kind: 'shortcut', keys: ['F8'], desc: 'Stop playback (desktop)' },

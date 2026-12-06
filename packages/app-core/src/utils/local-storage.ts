@@ -134,12 +134,17 @@ export const StorageKey = {
   CHAT_ACTIVE_SESSION: 'ai.activeSessionId',
   /** Last active right-pane tab ('channels' | 'help' | 'ai'). */
   ACTIVE_RIGHT_TAB: 'ui.activeRightTab',
+  /** Desktop editing mode ('visual' | 'code'). Default visual. Spec 116. */
+  EDITING_MODE: 'ui.editingMode',
   /** Toolbar visible state (boolean). */
   PANEL_VIS_TOOLBAR: 'panel.toolbar',
   /** Transport bar visible state (boolean). */
   PANEL_VIS_TRANSPORT_BAR: 'panel.transport-bar',
   /** Channel mixer visible state (boolean). */
   PANEL_VIS_CHANNEL_MIXER: 'panel.channel-mixer',
+  /** Spec 116: mixer visibility remembered for the inactive editing mode. */
+  PANEL_VIS_CHANNEL_MIXER_VISUAL: 'panel.channel-mixer.visual',
+  PANEL_VIS_CHANNEL_MIXER_CODE: 'panel.channel-mixer.code',
   /** Pattern grid visible state (boolean). */
   PANEL_VIS_PATTERN_GRID: 'panel.pattern-grid',
   /** Pattern tracker visible state (boolean). Absent means closed. */

@@ -3,6 +3,7 @@ import type { BeatBaxEditor } from '@beatbax/app-core/editor';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { registerCatalogShortcuts, type ShortcutHandlers } from '@beatbax/app-core/shortcuts';
+import type { EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { ShortcutsModalController } from '../components/shell/modals';
 import type { ThemeManager } from './theme-manager';
@@ -37,6 +38,11 @@ export interface RegisterDesktopShortcutsOptions {
   getSectionFocusController?: () => SectionFocusController | null;
   isInstrumentEditorOpen?: () => boolean;
   isPatternTrackerOpen?: () => boolean;
+  onSetEditingMode?: (mode: EditingMode) => void;
+  getEditingMode?: () => EditingMode;
+  /** Switch to Code before a Code-only action (spec 116). */
+  ensureCodeMode?: () => void;
+  onToggleFullscreenVisualizer?: () => void;
   onStatus?: (message: string) => void;
 }
 
@@ -50,7 +56,7 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
     ks, eventBus, getEditor, transportBar, toolbar, bottomTabs, rightTabs,
     settingsModal, shortcutsModal,
     onVerify, onNew, onOpen, onSave, themeManager, channelMixer,
-    getSectionFocusController, onStatus,
+    getSectionFocusController, onStatus, onSetEditingMode, getEditingMode, ensureCodeMode, onToggleFullscreenVisualizer,
   } = opts;
 
   const monacoInst = () => getEditor()?.editor;
@@ -69,8 +75,8 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
     'edit.redo': () => monacoInst()?.trigger('menu', 'redo', null),
 
     'view.toggleTheme': () => themeManager.toggle(),
-    'view.showOutput': () => bottomTabs.show('output'),
-    'view.showProblems': () => bottomTabs.show('problems'),
+    'view.showOutput': () => { ensureCodeMode?.(); bottomTabs.show('output'); },
+    'view.showProblems': () => { ensureCodeMode?.(); bottomTabs.show('problems'); },
     'view.showSongVisualizer': () => {
       eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: true });
     },
@@ -98,14 +104,18 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
       const vis = opts.isPatternTrackerOpen?.() ?? false;
       eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !vis });
     },
+    'view.setEditingModeVisual': () => onSetEditingMode?.('visual'),
+    'view.setEditingModeCode': () => onSetEditingMode?.('code'),
+    'view.toggleEditingMode': () => onSetEditingMode?.(getEditingMode?.() === 'code' ? 'visual' : 'code'),
+    'view.toggleFullscreenVisualizer': () => onToggleFullscreenVisualizer?.(),
     'view.toggleInstrumentEditor': () => {
       if (!isFeatureEnabled(FeatureFlag.INSTRUMENT_EDITOR)) return;
       const vis = opts.isInstrumentEditorOpen?.() ?? false;
       eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: !vis });
     },
 
-    'help.showHelp': () => rightTabs.show('help'),
-    'help.showHelpAlt': () => rightTabs.show('help'),
+    'help.showHelp': () => { ensureCodeMode?.(); rightTabs.show('help'); },
+    'help.showHelpAlt': () => { ensureCodeMode?.(); rightTabs.show('help'); },
     'help.showShortcuts': () => shortcutsModal.open(),
 
     'tools.openSettings': () => settingsModal.open(),

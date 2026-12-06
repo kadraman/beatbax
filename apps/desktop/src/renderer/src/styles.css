@@ -140,6 +140,35 @@ code {
   min-width: 0;
 }
 
+/* Spec 116: Visual | Code switch, centred on the window rather than the free space. */
+.desktop-title-bar {
+  position: relative;
+}
+
+.desktop-title-bar__center {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+}
+
+.desktop-title-bar__center:empty {
+  display: none;
+}
+
+.desktop-title-bar__center .bb-toolbar__mode {
+  -webkit-app-region: no-drag;
+}
+
+.desktop-title-bar__center .bb-toolbar__mode-btn {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
 /* Performance mode overlays the title bar; Electron drag regions steal clicks
    through higher-z overlays, so disable drag while the visualizer owns the viewport. */
 body.bb-viz-wide-mode .desktop-title-bar,
@@ -227,6 +256,58 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .desktop-workspace-host {
   min-height: 0;
   overflow: hidden;
+}
+
+/* Spec 116: Visual Mode — Pattern Grid + Tracker fill the workspace. The editor,
+   Problems/Output and right dock are Code-only: hidden here, their state untouched.
+   Only the inline channel mixer remains in the three-pane row. */
+.bb-mode-visual .bb-left-top,
+.bb-mode-visual .bb-bottom-expand-strip,
+.bb-mode-visual #bb-three-pane-host > .bb-splitter,
+.bb-mode-visual #right-pane,
+.bb-mode-visual .bb-right-expand-strip {
+  display: none !important;
+}
+
+.bb-mode-visual .bb-left-content {
+  width: 100% !important;
+  height: auto !important;
+}
+
+.bb-mode-visual #bb-pattern-grid-host {
+  flex: 1 1 35% !important;
+  min-height: 120px;
+}
+
+.bb-mode-visual #bb-tracker-panel-host {
+  flex: 1 1 45% !important;
+  max-height: none !important;
+  min-height: 160px;
+}
+
+.bb-mode-visual #bb-three-pane-host {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.bb-toolbar__mode {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-right: 4px;
+}
+
+.bb-toolbar__mode-btn {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+
+.bb-toolbar__mode-btn + .bb-toolbar__mode-btn {
+  border-left: 1px solid var(--bb-toolbar-separator, #3c3c3c);
 }
 
 #bb-toolbar-host {
@@ -5866,6 +5947,30 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-toolbar__status[data-type="info"]    { color: #9cdcfe; }
 /* Icons-only toolbar style: hide all label spans and the "Export:" label */
 .bb-toolbar[data-style="icons"] .bb-toolbar__btn-label { display: none; }
+/* Narrow windows (set by DesktopToolbar when the row overflows): "compact" drops labels
+   except export format names; "tight" also folds the export buttons into one menu. */
+.bb-toolbar[data-density="compact"] .bb-toolbar__btn-label,
+.bb-toolbar[data-density="tight"] .bb-toolbar__btn-label { display: none; }
+.bb-toolbar[data-density="compact"] .bb-toolbar__btn--export .bb-toolbar__btn-label { display: inline; }
+.bb-toolbar__export-menu { position: relative; display: none; }
+.bb-toolbar[data-density="tight"] .bb-toolbar__group--export { display: none; }
+.bb-toolbar[data-density="tight"] .bb-toolbar__export-menu { display: flex; }
+.bb-toolbar__export-popover {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 1100;
+  display: flex; flex-direction: column; min-width: 180px; padding: 4px;
+  background: var(--bb-menu-bg, #252526); border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.bb-toolbar__export-item {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 12px; text-align: left;
+  background: transparent; color: var(--bb-toolbar-fg, #cccccc); border: 0; border-radius: 3px; cursor: pointer; white-space: nowrap;
+}
+.bb-toolbar__export-item svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.bb-toolbar__export-item:hover,
+.bb-toolbar__export-item:focus-visible { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); color: var(--bb-toolbar-dropdown-hover-fg, #ffffff); outline: none; }
+[data-theme="light"] .bb-toolbar__export-popover { background: #ffffff; border-color: #d0d0d0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
+[data-theme="light"] .bb-toolbar__export-item { color: #333333; }
+[data-theme="light"] .bb-toolbar__export-item:hover { background: #e8e8e8; color: #000000; }
 /* Active / toggled-on state for wrap and theme toggle buttons */
 .bb-toolbar__btn--active {
   background: linear-gradient(to bottom, #1a331a 0%, #2a4a2a 100%);

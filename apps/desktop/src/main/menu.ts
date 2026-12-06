@@ -8,6 +8,11 @@ import { DESKTOP_EXAMPLE_SONG_GROUPS } from '../shared/example-songs';
 import { basenameFromPath } from './path-utils';
 
 const isMac = process.platform === 'darwin';
+
+// F11 is Fullscreen Visualizer (spec 116); window fullscreen moves to Shift+F11 off macOS.
+const WINDOW_FULLSCREEN_ITEM: MenuItemConstructorOptions = isMac
+  ? { role: 'togglefullscreen' }
+  : { role: 'togglefullscreen', accelerator: 'Shift+F11' };
 const APP_DISPLAY_NAME = 'BeatBax';
 const DESKTOP_PROFILE = 'desktop-full' as const;
 
@@ -161,6 +166,8 @@ function buildMacViewMenu(
         click: () => sendMenuAction(handlers, 'view:command-palette'),
       },
       toggle('Instrument Editor', 'view:toggle-instrument-editor', accel('view.toggleInstrumentEditor')),
+      toggle('Visual Mode', 'view:editing-mode-visual', accel('view.setEditingModeVisual')),
+      toggle('Code Mode', 'view:editing-mode-code', accel('view.setEditingModeCode')),
       { type: 'separator' },
       toggle('Output', 'view:toggle-output', accel('view.showOutput')),
       toggle('Problems', 'view:toggle-problems', accel('view.showProblems')),
@@ -168,6 +175,11 @@ function buildMacViewMenu(
       toggle('Transport Bar', 'view:toggle-transport-bar', accel('view.toggleTransportBar')),
       toggle('Channel Mixer', 'view:toggle-channel-mixer', accel('view.toggleChannelMixer')),
       toggle('Song Visualizer', 'view:toggle-song-visualizer', accel('view.showSongVisualizer')),
+      {
+        label: 'Fullscreen Visualizer',
+        accelerator: accel('view.toggleFullscreenVisualizer'),
+        click: () => sendMenuAction(handlers, 'view:fullscreen-visualizer'),
+      },
       toggle('Pattern Grid', 'view:toggle-pattern-grid', accel('view.togglePatternGrid')),
       toggle('Pattern Tracker', 'view:toggle-pattern-tracker', accel('view.togglePatternTracker')),
       { type: 'separator' },
@@ -186,7 +198,7 @@ function buildMacViewMenu(
       { type: 'separator' },
       { role: 'reload' },
       { role: 'forceReload' },
-      { role: 'togglefullscreen' },
+      WINDOW_FULLSCREEN_ITEM,
       ...(handlers.isDevToolsAllowed?.()
         ? [
             { type: 'separator' } as const,
@@ -207,7 +219,7 @@ function buildBasicViewMenu(): MenuItemConstructorOptions {
     submenu: [
       { role: 'reload' },
       { role: 'forceReload' },
-      { role: 'togglefullscreen' },
+      WINDOW_FULLSCREEN_ITEM,
     ],
   };
 }

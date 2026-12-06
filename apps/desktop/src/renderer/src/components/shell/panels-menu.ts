@@ -49,6 +49,8 @@ export interface PanelMenuState {
   patternTrackerVisible: boolean;
   instrumentEditorVisible: boolean;
   aiOpen: boolean;
+  /** Spec 116: Pattern Grid / Tracker exist only in Visual mode. Omitted = Visual. */
+  editingMode?: 'visual' | 'code';
 }
 
 export const PANEL_MENU_GROUP_LABELS: Record<PanelMenuGroup, string> = {
@@ -164,13 +166,14 @@ export function buildPanelMenuEntries(state: PanelMenuState): PanelMenuEntry[] {
   }
 
   if (caps.patternGrid) {
+    const visualPanelsDisabled = !isFeatureEnabled(FeatureFlag.PATTERN_GRID) || state.editingMode === 'code';
     entries.push({
       id: 'pattern-grid',
       label: 'Pattern grid',
       group: 'window',
       shortcut: panelShortcut('view.togglePatternGrid'),
       checked: state.patternGridVisible,
-      disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+      disabled: visualPanelsDisabled,
     });
     entries.push({
       id: 'pattern-tracker',
@@ -178,7 +181,7 @@ export function buildPanelMenuEntries(state: PanelMenuState): PanelMenuEntry[] {
       group: 'window',
       shortcut: panelShortcut('view.togglePatternTracker'),
       checked: state.patternTrackerVisible,
-      disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+      disabled: visualPanelsDisabled,
     });
   }
 

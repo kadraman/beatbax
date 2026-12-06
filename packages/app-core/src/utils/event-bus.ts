@@ -98,6 +98,8 @@ export interface BeatBaxEvents {
   /** Mini-keyboard highlight while MIDI (or other external) audition is held. `note: null` clears. */
   'instrument-editor:audition': { note: string | null };
   'layout:changed': { layout: string };
+  /** Desktop Visual vs Code editing mode (spec 116). */
+  'editing-mode:set': { mode: 'visual' | 'code' };
 
   // Channel events
   'channel:muted': { channel: number };
