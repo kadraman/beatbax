@@ -147,6 +147,8 @@ export interface DesktopPatternGridHandle {
   setSlicePlaybackRemap: (remap: boolean) => void;
   /** Retarget the selected block after Clone Unique (or clear). */
   setSelectedBlock: (block: SelectedPatternBlock | null, notify?: boolean) => void;
+  /** Select (as if clicked) and scroll to the earliest block of `patName`. Returns false when it is not arranged. */
+  selectFirstBlockOf: (patName: string) => boolean;
   /** Clear same-name pattern selection (grid + editor highlight). */
   clearPatternSelection: () => void;
   /** Sync Pattern Tracker open state and active pattern for grid tether indicators. */
@@ -821,6 +823,32 @@ function DesktopPatternGrid({
     },
     setSelectedBlock: (block, notify) => {
       selectBlock(block, notify);
+    },
+    selectFirstBlockOf: (patName) => {
+      let first: Segment | null = null;
+      for (const row of rowsRef.current) {
+        const seg = row.segs.find((s) => s.patName === patName);
+        if (seg && (!first || seg.startStep < first.startStep)) first = seg;
+      }
+      if (!first) return false;
+      const block: SelectedPatternBlock = first;
+      selectBlock(block);
+      setLaneId(block.channelId);
+      setFormSelection(null);
+      setChooser(null);
+      setPendingSeqFlatten(null);
+      requestAnimationFrame(() => {
+        const scroller = scrollerRef.current;
+        if (!scroller) return;
+        const px = pxPerStepRef.current;
+        const left = block.startStep * px;
+        const right = block.endStep * px;
+        if (left < scroller.scrollLeft || right > scroller.scrollLeft + scroller.clientWidth) {
+          scroller.scrollLeft = Math.max(0, left - 4 * px);
+          setScrollLeft(scroller.scrollLeft);
+        }
+      });
+      return true;
     },
     setTrackerState: (next) => {
       setTrackerState(next);
@@ -1685,7 +1713,7 @@ function DesktopPatternGrid({
                         <span className="bb-pgrid__arrange-status">{targetReason}</span>
                         {arrangeTarget?.line != null && onJumpToLine && (
                           <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                            onClick={() => onJumpToLine(arrangeTarget.line!)}>Go to text</button>
+                            onClick={() => onJumpToLine(arrangeTarget.line!)}>Go to code</button>
                         )}
                       </>
                     ) : arrangeTarget && (
@@ -1843,6 +1871,7 @@ export function createDesktopPatternGrid(
     setSectionFocus: (info) => call((handle) => handle.setSectionFocus(info)),
     clearPatternSelection: () => call((handle) => handle.clearPatternSelection()),
     setSelectedBlock: (block, notify) => call((handle) => handle.setSelectedBlock(block, notify)),
+    selectFirstBlockOf: (patName) => handleRef.current?.selectFirstBlockOf(patName) ?? false,
     setTrackerState: (state) => call((handle) => handle.setTrackerState(state)),
     dispose: () => {
       handleRef.current?.dispose();

@@ -52,6 +52,10 @@ export interface SetupDesktopMenuBarOptions {
   onSave: (saveAs?: boolean) => void | Promise<void>;
   onLoadDocument: (name: string, content: string) => void;
   viewPrefsHandlers: EditorViewPrefsHandlers;
+  onSetEditingMode?: (mode: 'visual' | 'code') => void;
+  onToggleFullscreenVisualizer?: () => void;
+  /** Switch to Code mode before a Code-only action (spec 116). */
+  ensureCodeMode?: () => void;
 }
 
 export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
@@ -81,6 +85,9 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     onSave,
     onLoadDocument,
     viewPrefsHandlers,
+    onSetEditingMode,
+    onToggleFullscreenVisualizer,
+    ensureCodeMode,
   } = options;
   const { eventBus, playbackManager, capabilities } = appContext;
 
@@ -96,6 +103,7 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     loadingOverlay,
     enableGlobalShortcuts: false,
     onOpenCommandPalette: () => {
+      ensureCodeMode?.();
       monacoInst()?.focus();
       monacoInst()?.trigger('', 'editor.action.quickCommand', null);
     },
@@ -125,8 +133,8 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     onCopy: () => monacoInst()?.trigger('menu', 'editor.action.clipboardCopyAction', null),
     onPaste: () => monacoInst()?.trigger('menu', 'editor.action.clipboardPasteAction', null),
     onSelectAll: () => monacoInst()?.trigger('menu', 'editor.action.selectAll', null),
-    onFind: () => monacoInst()?.trigger('menu', 'actions.find', null),
-    onReplace: () => monacoInst()?.trigger('menu', 'editor.action.startFindReplaceAction', null),
+    onFind: () => { ensureCodeMode?.(); monacoInst()?.trigger('menu', 'actions.find', null); },
+    onReplace: () => { ensureCodeMode?.(); monacoInst()?.trigger('menu', 'editor.action.startFindReplaceAction', null); },
     onZoomIn: () => zoomEditorFont('in', monacoInst()),
     onZoomOut: () => zoomEditorFont('out', monacoInst()),
     onZoomReset: () => zoomEditorFont('reset', monacoInst()),
@@ -134,11 +142,13 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     onToggleWrapText: () => viewPrefsHandlers.onToggleWrapText(),
     onToggleFoldAll: () => viewPrefsHandlers.onToggleFoldAll(),
     onToggleAutoSave: () => settingAutoSave.set(!settingAutoSave.get()),
-    onToggleAI: () => copilot?.toggle() ?? false,
+    onToggleAI: () => { ensureCodeMode?.(); return copilot?.toggle() ?? false; },
     onToggleDevTools: () => window.electronAPI?.toggleDevTools(),
     onOpenLogsFolder: () => { void window.electronAPI?.openLogsFolder(); },
     getToolbarVisible: () => toolbar.isVisible(),
     getTransportVisible: () => transportBar.isVisible(),
+    onSetEditingMode: (mode) => onSetEditingMode?.(mode),
+    onToggleFullscreenVisualizer: () => onToggleFullscreenVisualizer?.(),
   });
 
   const api = window.electronAPI;

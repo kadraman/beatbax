@@ -167,7 +167,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await load(SONG.replace('seq main = melody melody fill', 'seq main = cat(melody, fill)'));
     await click('[data-label="fill"]');
     expect(container.textContent).toContain('uses cat()');
-    await clickText('Go to text');
+    await clickText('Go to code');
     expect(onJumpToLine).toHaveBeenCalledWith(6);
     expect(onApplySource).not.toHaveBeenCalled();
   });
@@ -198,7 +198,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await load(SONG.replace('seq main = melody melody fill', 'alias linked = melody fill\nseq main = linked'));
     await click('[data-label="fill"]');
     expect(container.textContent).toContain('uses an alias');
-    await clickText('Go to text');
+    await clickText('Go to code');
     expect(onJumpToLine).toHaveBeenCalledWith(6);
     expect(onApplySource).not.toHaveBeenCalled();
   });

@@ -79,6 +79,30 @@ describe('DesktopTrackerPanel', () => {
     });
   }
 
+  it('exposes setAllChannels on the handle for Visual Mode', async () => {
+    const source = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=pulse2',
+      'pat lead_pat = C5 D5 E5 F5',
+      'pat bass_pat = C3 D3',
+      'channel 1 => inst lead seq lead_pat',
+      'channel 2 => inst bass seq bass_pat',
+      '',
+    ].join('\n');
+    const ast = parse(source);
+    await act(async () => {
+      panel.setParseState(source, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'lead_pat', seqName: null, startStep: 0, endStep: 4 });
+      panel.show();
+    });
+    expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
+    await act(async () => panel.setAllChannels(true));
+    expect(container.querySelector('[aria-label="All Channels step matrix"]')).not.toBeNull();
+    await act(async () => panel.setAllChannels(false));
+    expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
+  });
+
   it('aligns the slice, switches channel at the local step, and falls back for an unused pattern', async () => {
     const source = [
       'chip gameboy',

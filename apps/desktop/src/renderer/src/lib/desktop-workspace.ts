@@ -20,7 +20,8 @@ import {
   playbackLoopRange,
   setPlaybackStartStep,
 } from '@beatbax/app-core/stores/playback-range.store';
-import { settingDefaultBpm, settingSongArtist, settingShowSongVisualizer, settingShowChannelMixer, settingShowPatternGrid, settingShowPatternTracker } from '@beatbax/app-core/stores/settings.store';
+import { settingDefaultBpm, settingSongArtist, settingShowSongVisualizer, settingShowChannelMixer, settingShowPatternGrid, settingShowPatternTracker, settingEditingMode, settingFeaturePatternGrid, settingFeatureSongVisualizer } from '@beatbax/app-core/stores/settings.store';
+import { isCodeOnlyPanel, normalizeEditingMode, type EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { shouldShowLegacySongVisualizerTab } from '@beatbax/app-core/utils/song-visualizer-panel';
@@ -222,6 +223,16 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let trackerVisible = false;
   let applyingVisualEdit = false;
   let lastSongContext: { song: unknown; ast?: unknown } | null = null;
+  // Spec 116 retired the Pattern Grid and Song Visualizer opt-ins on Desktop (Visual mode and
+  // Fullscreen Visualizer depend on them). Stored here, not as app-core defaults, so web-lite is unchanged.
+  for (const [flag, atom] of [
+    [FeatureFlag.PATTERN_GRID, settingFeaturePatternGrid],
+    [FeatureFlag.SONG_VISUALIZER, settingFeatureSongVisualizer],
+  ] as const) {
+    if (storage.get(flag) !== 'true') storage.set(flag, 'true');
+    if (!atom.get()) atom.set(true);
+  }
+  let currentEditingMode: EditingMode = settingEditingMode.get();
   const sectionFocusEditor = setupSectionFocusEditor(getEditor);
   const sectionFocusOverlay = setupSectionFocusOverlay(editorPane, {
     onExit: () => sectionFocusController?.exit(),
@@ -292,7 +303,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   if (capabilities.patternGrid) {
     const showGrid = shouldShowPatternGrid(capabilities);
-    patternGridContainer.style.display = showGrid ? '' : 'none';
+    patternGridContainer.style.display = showGrid && currentEditingMode === 'visual' ? '' : 'none';
     settingShowPatternGrid.set(showGrid);
     patternGrid = createDesktopPatternGrid(patternGridContainer, {
       onNavigate: (patName: string | null) => {
@@ -324,6 +335,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       onJumpToLine: (line) => {
         const monacoEditor = getEditor()?.editor;
         if (!monacoEditor) return;
+        if (currentEditingMode === 'visual') applyEditingMode('code');
         monacoEditor.setPosition({ lineNumber: line, column: 1 });
         monacoEditor.revealLineInCenter(line);
         monacoEditor.focus();
@@ -397,7 +409,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       );
     },
   });
-  if (shouldShowPatternTracker(capabilities)) {
+  if (currentEditingMode === 'visual' && shouldShowPatternTracker(capabilities)) {
     trackerPanel.show();
   }
   let isolatedPatternPreview = false;
@@ -444,8 +456,12 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     trackerPanel?.setPlayhead(info);
   }));
   cleanups.push(eventBus.on('pattern-tracker:open', ({ name }) => {
-    trackerPanel?.show();
+    if (currentEditingMode === 'code') applyEditingMode('visual');
+    trackerPanel?.setSectionWindow(null);
+    if (!patternGrid?.selectFirstBlockOf(name)) trackerPanel?.setBlockAnchor(null);
     trackerPanel?.selectPattern(name);
+    patternNavFlash.setPat(name);
+    trackerPanel?.show();
   }));
 
   const bottomTabs = buildBottomTabs(outputPane, layout, {
@@ -494,6 +510,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         patternTrackerVisible: trackerVisible,
         instrumentEditorVisible: instrumentEditorOpen.current,
         aiOpen: rightTabs.tabOpen.ai ?? false,
+        editingMode: currentEditingMode,
       };
     },
     toggle(_id: PanelMenuId): void { /* assigned after toolbar init */ },
@@ -531,11 +548,18 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       },
       'view:toggle-pattern-grid': {
         checked: state.patternGridVisible,
-        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID) && currentEditingMode === 'visual',
       },
       'view:toggle-pattern-tracker': {
         checked: state.patternTrackerVisible,
+        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID) && currentEditingMode === 'visual',
+      },
+      'view:editing-mode-visual': {
+        checked: currentEditingMode === 'visual',
         enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID),
+      },
+      'view:editing-mode-code': {
+        checked: currentEditingMode === 'code',
       },
       'view:toggle-instrument-editor': {
         checked: state.instrumentEditorVisible,
@@ -555,6 +579,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   const toolbarRef: { current: DesktopToolbarHandle | null } = { current: null };
   const channelMixerRef: { current: DesktopChannelMixerHandle | null } = { current: null };
   let statusBar: StatusBar | null = null;
+  let menuBar: MenuBar | null = null;
 
   cleanups.push(installDiagnosticsForwarder(eventBus));
   cleanups.push(installGlobalErrorHandlers((message, error) => {
@@ -598,12 +623,24 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   ccContainer.id = 'bb-channel-controls-host';
   ccContainer.className = 'bb-right-panel-scroll';
   rightTabs.tabContents.channels!.appendChild(ccContainer);
+  // Performance mode is position:fixed, but a hidden right pane / tab would still hide it,
+  // so lift the visualizer into a top-level host while it fills the window.
+  const vizOverlayHost = document.createElement('div');
+  vizOverlayHost.id = 'bb-viz-overlay-host';
+  document.body.appendChild(vizOverlayHost);
+  cleanups.push(() => vizOverlayHost.remove());
   const songVisualizer: DesktopSongVisualizerHandle = createDesktopSongVisualizer(ccContainer, {
     eventBus,
     playbackManager,
     onPlay: () => transportBar.playButton.click(),
     onStop: () => transportBar.stopButton.click(),
+    onPerformanceModeChange: (active) => {
+      const target = active ? vizOverlayHost : rightTabs.tabContents.channels!;
+      if (ccContainer.parentElement !== target) target.appendChild(ccContainer);
+      toolbarRef.current?.setFullscreenVisualizerActive?.(active);
+    },
   });
+  const toggleFullscreenVisualizer = (): void => songVisualizer.togglePerformanceOrFullscreen();
 
   let channelMixer: DesktopChannelMixerHandle | null = null;
   if (capabilities.channelMixer) {
@@ -865,6 +902,76 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     syncEditorViewPrefsToToolbar(toolbarRef.current);
   };
 
+  const syncEditingModeChrome = (mode: EditingMode): void => {
+    toolbarRef.current?.setEditingMode?.(mode);
+    menuBar?.setEditingModeChecked(mode);
+    statusBar?.refreshPanelsMenu();
+    requestMacMenuRefresh();
+  };
+
+  // The mixer persists its own visibility under the legacy key, which therefore always
+  // holds the active mode's value; the inactive mode's value is parked under its own key.
+  const mixerModeKey = (mode: EditingMode): string => (mode === 'visual'
+    ? StorageKey.PANEL_VIS_CHANNEL_MIXER_VISUAL
+    : StorageKey.PANEL_VIS_CHANNEL_MIXER_CODE);
+  const swapMixerVisibilityForMode = (from: EditingMode, to: EditingMode): void => {
+    if (from === to || !channelMixer || !isFeatureEnabled(FeatureFlag.CHANNEL_MIXER)) return;
+    storage.set(mixerModeKey(from), String(channelMixer.isVisible()));
+    const raw = storage.get(mixerModeKey(to));
+    const visible = raw === undefined ? true : raw === 'true';
+    if (visible !== channelMixer.isVisible()) {
+      eventBus.emit('panel:toggled', { panel: 'channel-mixer', visible });
+    }
+  };
+
+  const applyEditingMode = (nextMode: EditingMode, options?: { persist?: boolean }): void => {
+    const mode = normalizeEditingMode(nextMode);
+    if (mode === 'visual') {
+      if (!capabilities.patternGrid || !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) {
+        statusBar?.setStatus('Visual Mode needs Pattern Grid');
+        if (currentEditingMode !== 'code') {
+          applyEditingMode('code', options);
+        }
+        return;
+      }
+      // Editor, Problems/Output and the right dock are Code-only; CSS hides them without
+      // touching their state so Code mode comes back exactly as it was left.
+      layoutHost.classList.add('bb-mode-visual');
+      patternGridContainer.style.display = shouldShowPatternGrid(capabilities) ? '' : 'none';
+      trackerPanelContainer.style.maxHeight = '';
+      trackerPanel?.show();
+      trackerPanel?.setAllChannels(true);
+    } else {
+      layoutHost.classList.remove('bb-mode-visual');
+      // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.
+      patternGridContainer.style.display = 'none';
+      trackerPanel?.hide();
+      trackerPanelContainer.style.display = 'none';
+      window.requestAnimationFrame(() => {
+        getEditor()?.editor.layout();
+        const editor = getEditor();
+        if (editor) focusWorkspaceEditor(editor);
+      });
+    }
+    const previousMode = currentEditingMode;
+    currentEditingMode = mode;
+    if (options?.persist !== false) settingEditingMode.set(mode);
+    swapMixerVisibilityForMode(previousMode, mode);
+    window.dispatchEvent(new Event('resize'));
+    syncEditingModeChrome(mode);
+  };
+  /** Switch to Code before a Code-only action; returns true when the mode changed. */
+  const ensureCodeMode = (): boolean => {
+    if (currentEditingMode !== 'visual') return false;
+    applyEditingMode('code');
+    return true;
+  };
+  (window as unknown as Record<string, unknown>).__beatbax_setEditingMode = (mode: EditingMode) =>
+    applyEditingMode(mode);
+  cleanups.push(() => {
+    delete (window as unknown as Record<string, unknown>).__beatbax_setEditingMode;
+  });
+
   const toolbar = createDesktopToolbar(toolbarHost, {
     initialVisible: settingShowToolbar.get(),
     eventBus,
@@ -881,6 +988,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onOpenSettings: () => settingsModal.open(),
     onToggleWrap: (wrap) => viewPrefsHandlers?.onToggleWrap(wrap),
     onToggleFoldComments: () => viewPrefsHandlers?.onToggleFoldComments(),
+    onSetEditingMode: (mode) => applyEditingMode(mode),
+    onToggleFullscreenVisualizer: toggleFullscreenVisualizer,
   });
 
   viewPrefsHandlers = createEditorViewPrefsHandlers(
@@ -895,7 +1004,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     scheduleCommentsFoldPreference(getEditor()?.editor ?? null, toolbar);
   }
 
-  let menuBar: MenuBar | null = null;
   let disposeMenuBar: (() => void) | null = null;
 
   cleanups.push(
@@ -955,6 +1063,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       onSave: options.onSave,
       onLoadDocument: loadDocument,
       viewPrefsHandlers,
+      onSetEditingMode: (mode) => applyEditingMode(mode),
+      onToggleFullscreenVisualizer: toggleFullscreenVisualizer,
+      ensureCodeMode,
     });
     if (menuSetup) {
       menuBar = menuSetup.menuBar;
@@ -964,6 +1075,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         'transport-bar': settingShowTransportBar.get(),
       });
       menuBar.refreshPanelToggleChecks();
+      menuBar.setEditingModeChecked(currentEditingMode);
       void refreshRecentFiles();
     }
   }
@@ -997,6 +1109,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   panelMenuBridge.toggle = (id: PanelMenuId): void => {
     const s = panelMenuBridge.getState();
+    // Code-only panels are hidden in Visual, so a toggle there always means "show it in Code".
+    if (currentEditingMode === 'visual' && isCodeOnlyPanel(id)) {
+      eventBus.emit('panel:toggled', { panel: id, visible: true });
+      return;
+    }
     switch (id) {
       case 'output':
         eventBus.emit('panel:toggled', { panel: 'output', visible: !(s.outputOpen && s.outputPaneVisible) });
@@ -1259,7 +1376,14 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       patternGrid?.resumePositions();
       trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
     }),
+    eventBus.on('editing-mode:set', ({ mode }) => {
+      applyEditingMode(normalizeEditingMode(mode));
+    }),
+    settingEditingMode.listen((mode) => {
+      if (mode !== currentEditingMode) applyEditingMode(mode);
+    }),
     eventBus.on('panel:toggled', ({ panel, visible }) => {
+      if (visible && isCodeOnlyPanel(panel)) ensureCodeMode();
       if (panel === 'output') visible ? bottomTabs.show('output') : bottomTabs.close('output');
       if (panel === 'problems') visible ? bottomTabs.show('problems') : bottomTabs.close('problems');
       if (panel === 'song-visualizer' || panel === 'channels') {
@@ -1284,12 +1408,22 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         menuBar?.seedPanelVisible({ 'transport-bar': visible });
       }
       if (panel === 'pattern-grid') {
-        if (visible && !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-        patternGridContainer.style.display = visible ? '' : 'none';
-        settingShowPatternGrid.set(visible);
+        if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) {
+          if (visible) return;
+          settingShowPatternGrid.set(false);
+          patternGridContainer.style.display = 'none';
+        } else if (currentEditingMode === 'code') {
+          // The grid is hidden in Code mode, so a toggle request means "show me the grid".
+          settingShowPatternGrid.set(true);
+          applyEditingMode('visual');
+        } else {
+          settingShowPatternGrid.set(visible);
+          patternGridContainer.style.display = visible ? '' : 'none';
+        }
       }
       if (panel === 'pattern-tracker') {
         if (visible && !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
+        if (visible && currentEditingMode === 'code') applyEditingMode('visual');
         if (trackerVisible !== visible) {
           if (visible) trackerPanel?.show();
           else trackerPanel?.hide();
@@ -1345,6 +1479,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     getSectionFocusController: () => sectionFocusController,
     isInstrumentEditorOpen: () => instrumentEditorOpen.current,
     isPatternTrackerOpen: () => trackerVisible,
+    onSetEditingMode: (mode) => applyEditingMode(mode),
+    getEditingMode: () => currentEditingMode,
+    ensureCodeMode,
+    onToggleFullscreenVisualizer: toggleFullscreenVisualizer,
     onStatus: (message) => statusBar?.setStatus(message),
   });
   ks.mount();
@@ -1387,6 +1525,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     'instrument-editor': false,
     'ai-assistant': copilot?.isVisible() ?? false,
   });
+
+  applyEditingMode(settingEditingMode.get(), { persist: false });
+  toolbar.setEditingMode(currentEditingMode);
 
   let monacoShortcutsDispose: (() => void) | null = null;
 
@@ -1556,10 +1697,21 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         menuBar?.setAutoSaveChecked(settingAutoSave.get());
         requestMacMenuRefresh();
         break;
+      case 'view:editing-mode-visual':
+        applyEditingMode('visual');
+        break;
+      case 'view:fullscreen-visualizer':
+        toggleFullscreenVisualizer();
+        break;
+      case 'view:editing-mode-code':
+        applyEditingMode('code');
+        break;
       case 'edit:find':
+        if (currentEditingMode === 'visual') applyEditingMode('code');
         monacoInst()?.trigger('menu', 'actions.find', null);
         break;
       case 'edit:replace':
+        if (currentEditingMode === 'visual') applyEditingMode('code');
         monacoInst()?.trigger('menu', 'editor.action.startFindReplaceAction', null);
         break;
       case 'edit:undo':
@@ -1569,6 +1721,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         monacoInst()?.trigger('menu', 'redo', null);
         break;
       case 'view:command-palette':
+        if (currentEditingMode === 'visual') applyEditingMode('code');
         monacoInst()?.focus();
         monacoInst()?.trigger('', 'editor.action.quickCommand', null);
         break;

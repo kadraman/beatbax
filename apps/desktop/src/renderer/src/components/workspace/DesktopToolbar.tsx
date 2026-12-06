@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { flushSync } from 'react-dom';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import type { Root } from 'react-dom/client';
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
@@ -12,6 +12,8 @@ import {
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { isInstrumentEditorAllowed } from '@beatbax/app-core/utils/instrument-editor-panel';
 import { exporterRegistry } from '@beatbax/app-core/plugins/browser-exporter-registry';
+import type { EditingMode } from '@beatbax/app-core/utils/editing-mode';
+import { settingEditingMode } from '@beatbax/app-core/stores/settings.store';
 import { icon } from '../../utils/icons';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
@@ -32,6 +34,8 @@ export interface DesktopToolbarHandle {
   setStyle: (style: DesktopToolbarStyle) => void;
   setWrapActive: (wrap: boolean) => void;
   setFoldCommentsActive: (folded: boolean) => void;
+  setEditingMode: (mode: EditingMode) => void;
+  setFullscreenVisualizerActive: (active: boolean) => void;
   setStatus: (message: string, type?: 'info' | 'success' | 'error' | '') => void;
 }
 
@@ -51,6 +55,8 @@ export interface DesktopToolbarOptions {
   onOpenSettings?: () => void;
   onToggleWrap?: (enabled: boolean) => void;
   onToggleFoldComments?: () => void;
+  onSetEditingMode?: (mode: EditingMode) => void;
+  onToggleFullscreenVisualizer?: () => void;
 }
 
 interface DesktopToolbarProps extends DesktopToolbarOptions {
@@ -76,6 +82,8 @@ const EXPORTER_DEFAULT_ICONS: Record<string, string> = {
 
 const ICON_CLASS = 'w-4 h-4 inline-block align-text-bottom';
 
+const TOOLBAR_DENSITIES = ['full', 'compact', 'tight'] as const;
+
 function ToolbarIcon({ name }: { name: string }): React.JSX.Element {
   return <span dangerouslySetInnerHTML={{ __html: icon(name, ICON_CLASS) }} />;
 }
@@ -100,6 +108,8 @@ function DesktopToolbar({
   onToggleWrap,
   onUndo,
   onVerify,
+  onSetEditingMode,
+  onToggleFullscreenVisualizer,
   toolbarRef,
 }: DesktopToolbarProps): React.JSX.Element {
   const [visible, setVisible] = useState(initialVisible);
@@ -111,6 +121,8 @@ function DesktopToolbar({
   );
   const [wrapActive, setWrapActive] = useState(false);
   const [foldActive, setFoldActive] = useState(false);
+  const [editingMode, setEditingModeState] = useState<EditingMode>(() => settingEditingMode.get());
+  const [fullscreenVizActive, setFullscreenVizActive] = useState(false);
   const [status, setStatusState] = useState<{ message: string; type: 'info' | 'success' | 'error' | '' }>({
     message: '',
     type: '',
@@ -120,6 +132,48 @@ function DesktopToolbar({
   );
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [modeHost] = useState(() => document.getElementById('bb-title-bar-center'));
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  // Narrow windows: drop labels, then fold Export into a menu, only as far as needed to fit.
+  const fitToWidth = useCallback(() => {
+    const el = rootRef.current;
+    if (!el || el.clientWidth === 0) return;
+    for (const density of TOOLBAR_DENSITIES) {
+      el.dataset.density = density;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    fitToWidth();
+  });
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => fitToWidth());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fitToWidth]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!exportMenuRef.current?.contains(event.target as Node)) setExportMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExportMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [exportMenuOpen]);
 
   const exporters = useMemo(() => exporterRegistry.all().slice().sort((a, b) => {
     const aUniversal = a.supportedChips.includes('*');
@@ -149,6 +203,8 @@ function DesktopToolbar({
     setStyle: setToolbarStyle,
     setWrapActive,
     setFoldCommentsActive: setFoldActive,
+    setEditingMode: setEditingModeState,
+    setFullscreenVisualizerActive: setFullscreenVizActive,
     setStatus,
   }), [setStatus]);
 
@@ -171,6 +227,7 @@ function DesktopToolbar({
   }, [eventBus]);
 
   const caps = getCurrentCapabilities();
+  const codeEditorHidden = Boolean(caps.patternGrid) && editingMode === 'visual';
   const openFile = () => {
     onBeforeOpenFile?.();
     if (onOpen) {
@@ -185,8 +242,46 @@ function DesktopToolbar({
     onVerify?.();
   };
 
+  const visibleExporters = exporters.filter((plugin) => {
+    const supported = plugin.supportedChips.map((chip) => resolveUiChipId(chip));
+    return supported.includes('*') || supported.includes(activeChip);
+  });
+
+  const modeSwitch = caps.patternGrid ? (
+          <div className="bb-toolbar__mode" role="group" aria-label="Editing mode">
+            <button
+              aria-pressed={editingMode === 'visual'}
+              className={`bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__mode-btn${editingMode === 'visual' ? ' bb-toolbar__btn--active' : ''}`}
+              id="tb-mode-visual"
+              onClick={() => onSetEditingMode?.('visual')}
+              title={`Visual mode (${toolbarShortcut('view.setEditingModeVisual')}; toggle ${toolbarShortcut('view.toggleEditingMode')})`}
+              type="button"
+            >
+              <ToolbarIcon name="squares-2x2" />
+              <span className="bb-toolbar__btn-label">Visual</span>
+            </button>
+            <button
+              aria-pressed={editingMode === 'code'}
+              className={`bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__mode-btn${editingMode === 'code' ? ' bb-toolbar__btn--active' : ''}`}
+              id="tb-mode-code"
+              onClick={() => onSetEditingMode?.('code')}
+              title={`Code mode (${toolbarShortcut('view.setEditingModeCode')}; toggle ${toolbarShortcut('view.toggleEditingMode')})`}
+              type="button"
+            >
+              <ToolbarIcon name="code-bracket" />
+              <span className="bb-toolbar__btn-label">Code</span>
+            </button>
+          </div>
+  ) : null;
+
   return (
-    <div className="bb-toolbar" data-style={toolbarStyle} style={{ display: visible ? undefined : 'none' }}>
+    <div className="bb-toolbar" data-style={toolbarStyle} ref={rootRef} style={{ display: visible ? undefined : 'none' }}>
+      {modeSwitch ? (modeHost ? createPortal(modeSwitch, modeHost) : (
+        <>
+          <div className="bb-toolbar__group bb-toolbar__group--mode">{modeSwitch}</div>
+          <div className="bb-toolbar__separator" aria-hidden="true" />
+        </>
+      )) : null}
       <div className="bb-toolbar__group bb-toolbar__group--file">
         <button className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-new" id="tb-new" onClick={onNew} title={`New song (${toolbarShortcut('file.new')})`} type="button">
           <ToolbarIcon name="document-plus" />
@@ -215,6 +310,7 @@ function DesktopToolbar({
         </button>
         <button
           className={`bb-toolbar__btn bb-toolbar__btn--icon${wrapActive ? ' bb-toolbar__btn--active' : ''}`}
+          hidden={codeEditorHidden}
           id="tb-wrap"
           onClick={() => {
             const next = !wrapActive;
@@ -229,6 +325,7 @@ function DesktopToolbar({
         </button>
         <button
           className={`bb-toolbar__btn bb-toolbar__btn--icon${foldActive ? ' bb-toolbar__btn--active' : ''}`}
+          hidden={codeEditorHidden}
           id="tb-fold-comments"
           onClick={onToggleFoldComments}
           title={foldActive ? 'Unfold All Comments' : 'Fold All Comments'}
@@ -269,6 +366,42 @@ function DesktopToolbar({
               );
             })}
           </div>
+          <div className="bb-toolbar__group bb-toolbar__export-menu" ref={exportMenuRef}>
+            <button
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
+              className="bb-toolbar__btn bb-toolbar__btn--icon"
+              disabled={!exportEnabled || visibleExporters.length === 0}
+              id="tb-export-menu"
+              onClick={() => setExportMenuOpen((open) => !open)}
+              title={exportEnabled ? 'Export' : 'Export (parse first)'}
+              type="button"
+            >
+              <ToolbarIcon name="document-arrow-down" />
+              <span className="bb-toolbar__btn-label">Export</span>
+              <ToolbarIcon name="chevron-down" />
+            </button>
+            {exportMenuOpen ? (
+              <div className="bb-toolbar__export-popover" role="menu" aria-label="Export">
+                {visibleExporters.map((plugin) => (
+                  <button
+                    className="bb-toolbar__export-item"
+                    data-format={plugin.id}
+                    key={plugin.id}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      onExport(plugin.id as ExportFormat);
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    <ToolbarIcon name={plugin.uiContributions?.toolbarIcon ?? EXPORTER_DEFAULT_ICONS[plugin.id] ?? 'document-arrow-down'} />
+                    <span>{plugin.label} (.{plugin.extension.replace(/^\./, '')})</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </>
       ) : null}
 
@@ -300,6 +433,19 @@ function DesktopToolbar({
       </div>
 
       <div className="bb-toolbar__group bb-toolbar__group--view bb-toolbar__group--right">
+        {caps.songVisualizer ? (
+          <button
+            aria-pressed={fullscreenVizActive}
+            className={`bb-toolbar__btn bb-toolbar__btn--icon${fullscreenVizActive ? ' bb-toolbar__btn--active' : ''}`}
+            id="tb-fullscreen-viz"
+            onClick={() => onToggleFullscreenVisualizer?.()}
+            title={`Fullscreen Visualizer (${toolbarShortcut('view.toggleFullscreenVisualizer')})`}
+            type="button"
+          >
+            <ToolbarIcon name="arrows-pointing-out" />
+            <span className="bb-toolbar__btn-label">Visualizer</span>
+          </button>
+        ) : null}
         <button className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-theme" onClick={onToggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} type="button">
           <ToolbarIcon name={theme === 'dark' ? 'sun' : 'moon'} />
           <span className="bb-toolbar__btn-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
@@ -380,6 +526,8 @@ export function createDesktopToolbar(container: HTMLElement, options: DesktopToo
     setStyle: (style) => call((handle) => handle.setStyle(style)),
     setWrapActive: (wrap) => call((handle) => handle.setWrapActive(wrap)),
     setFoldCommentsActive: (folded) => call((handle) => handle.setFoldCommentsActive(folded)),
+    setEditingMode: (mode) => call((handle) => handle.setEditingMode(mode)),
+    setFullscreenVisualizerActive: (active) => call((handle) => handle.setFullscreenVisualizerActive(active)),
     setStatus: (message, type) => call((handle) => handle.setStatus(message, type)),
   };
 }

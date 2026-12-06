@@ -32,7 +32,8 @@ The desktop renderer owns the desktop-full shell and React panel implementations
 - **Toolbar** — full export menu, examples, theme/wrap/fold controls
 - **Transport bar** — play/pause/stop/apply, BPM LCDs, pattern grid sync
 - **Three-pane layout** — resizable editor, Problems/Output tabs, Visualizer/Help tabs
-- **Song Visualizer**, **Channel Mixer**, **Pattern Grid** (feature-flag gated)
+- **Visual / Code editing modes** (spec 116) — Visual (default) shows Pattern Grid + Pattern Tracker; Code shows the Monaco editor
+- **Song Visualizer**, **Channel Mixer** (feature-flag gated)
 - **Help panel** — full syntax reference with click-to-insert
 - **Settings modal** — Ctrl+,. Editor → View sets Monaco font family, tab size, minimap, line numbers, whitespace, indent guides, cursor, fold comments, font size (8–32), and optional Ctrl/Cmd + wheel zoom. View → Zoom uses that same font size.
 - **Export** — JSON/MIDI/UGE/WAV via native menu and toolbar
