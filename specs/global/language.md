@@ -4,6 +4,7 @@
 
 - Treat the BeatBax grammar as specified. Do not invent directives, modifiers, or note syntax.
 - Keep patterns **channel-agnostic**. Sequences are ordered pattern references plus transforms. Channels consume sequences and apply defaults/overrides.
+- A `seq` item MAY name another `seq`. Nested references expand recursively at compile time, with the referenced item's transforms applied to its expanded tokens. A cyclic reference MUST be skipped and MUST emit a `sequences` warning naming the skipped reference; expansion MUST NOT hang or silently accept an unbounded cycle. See [docs/grammar/sequences.md](../../docs/grammar/sequences.md).
 - Apply transforms at **compile time** only.
 - Preserve AST node meanings and ISM semantics/ordering unless a spec explicitly changes them and includes migration.
 - Surface semantic issues via `ast.diagnostics` (`error` / `warning`); consumers MUST check diagnostics rather than relying only on thrown exceptions.

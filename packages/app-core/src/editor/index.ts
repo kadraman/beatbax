@@ -245,6 +245,21 @@ export type {
   SliceChannelRow,
   SliceStepMatrix,
 } from './slice-step-matrix.js';
+export { buildBankModel } from './bank-model.js';
+export type {
+  PatternBankEntry,
+  SequenceBankEntry,
+  BankModel,
+} from './bank-model.js';
+export {
+  renameDefinition,
+  duplicateDefinition,
+  deleteDefinition,
+} from './bank-definition-writeback.js';
+export type {
+  DefinitionKind,
+  DefinitionWriteResult,
+} from './bank-definition-writeback.js';
 export {
   suggestPatternName,
   patternNameStem,

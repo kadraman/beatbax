@@ -2,7 +2,7 @@
 title: "Visual composition workspace"
 id: 117
 slug: "visual-composition-workspace"
-status: specified
+status: planned
 authors:
   - "kadraman"
 created: "2026-12-06"
@@ -24,7 +24,7 @@ related:
 
 # Feature Specification: Visual composition workspace
 
-> **Status: specified.** Open questions were answered from [research.md](research.md) and author decisions on 2026-12-07; see [Resolved decisions](#resolved-decisions). A first set of mockups is in [mockups/](mockups/index.html); their review (tasks T004) fixes the remaining keyboard shortcuts.
+> **Status: planned.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints.
 
 ## Summary
 
@@ -86,10 +86,10 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 
 **Acceptance scenarios**:
 
-1. **Given** the Song page, **When** the user creates a sequence (from the Sequence Bank with **New**, or with **Group into sequence** on a multi-selection of blocks), **Then** a `seq` definition is added and listed in the Sequence Bank.
+1. **Given** the Song page, **When** the user creates a sequence (from the Sequence Bank with **New**, or with **Group into sequence** on a contiguous multi-selection in one editable lane), **Then** a `seq` definition is added and listed in the Sequence Bank. Cross-lane grouping is refused with an explanation rather than guessing which lane to use.
 2. **Given** a section, **When** the user drops a sequence from the Sequence Bank (or a pattern from the Pattern Bank) onto one of its role lanes, **Then** that `section` role's item list is rewritten to include it (block or Beginner `use` form preserved where possible, as in 113). Role items may name sequences ([008](../../complete/008-song-composition-abstractions/spec.md)).
 3. **Given** the Song page, **When** the user creates, renames, duplicates, reorders or deletes sections, **Then** the `section` definitions and `form` list are rewritten; the song structure is shown as a row of section buttons (Intro, Verse, Chorus, … , add new) as well as on the timeline.
-4. **Given** a classic `seq` song with no sections, **When** the user opens the Song page, **Then** BeatBax explains that the song has no sections and offers to create the first (empty) one; it never converts the song silently.
+4. **Given** a classic `seq` song with no sections, **When** the user opens the Song page, **Then** BeatBax explains that the song has no sections and offers to create the first one; it never converts the song silently. Because spec 008 rejects empty sections, **Create first section** creates a valid rest-backed role/form scaffold with collision-free names and leaves all existing channel bindings unchanged. Its rest placeholders are replaced by later bank drops.
 
 ### User Story 3 — Banks in a drawer (Priority: P1)
 
@@ -101,7 +101,7 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 
 1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** a left drawer shows the Pattern Bank and Sequence Bank with search, usage counts and Unused badges. At window widths of 1280 px and wider it pushes the workspace aside; below that it overlays and closes after a drop. It never covers the step editor's selected cell or the mixer.
 2. **Given** a bank entry, **When** the user double-clicks it or chooses **Edit**, **Then** it opens in the step editor (alone when unused; tethered to its first use otherwise, as for CodeLens Edit in 116). Generated `<section>_<role>` sequences open read-only with **Go to section**.
-3. **Given** a bank, **When** the user chooses **New**, **Duplicate**, **Rename** or **Delete** on an entry, **Then** the definition is created or changed; rename updates every reference, and delete of a used entry asks first and lists its uses.
+3. **Given** a bank, **When** the user chooses **New**, **Duplicate**, **Rename** or **Delete** on an entry, **Then** the definition is created or changed; rename updates every reference, and delete of a used entry asks first and lists its uses. Confirming used deletion explicitly deletes the definition and its references in one edit; the operation is refused if it would leave a required sequence, role or form empty. Generated entries remain read-only.
 4. **Given** a pattern or sequence entry, **When** the user previews it, **Then** it plays on its own (087 combination preview rules) without changing playback position.
 
 ### User Story 4 — Edit alone or in combination, with live looping (Priority: P1)
@@ -163,9 +163,11 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 | Pulse 1 instrument | SWEEP | Time | Direction | Shift | — | instrument |
 | Wave instrument | SOUND | Volume (4 detents) | Shape (opens wave draw) | — | — | instrument |
 | Noise instrument | SOUND | Width (7 / 15) | Divisor | Shift | Env period | instrument |
-| Pattern | PATTERN | Length | Instrument | — | — | pattern / seq item |
+| Pattern | PATTERN | Length | Instrument | — | — | pattern definition |
 
 Note pages have no volume knob: per-note volume is not expressible in `.bax` (105 non-goal; `:vol(n)` on sequence items is rejected by `beatbax verify`). Volume is an instrument control only.
+
+On the PATTERN page, **Length** appends rests when growing and requires confirmation before destructive truncation; compact patterns use the existing flatten-on-edit policy. **Instrument** sets or replaces the pattern's persistent inline `inst name` marker at step 0 and is disabled when the pattern has no steps. It never silently changes a channel or shared sequence item. Other chips keep NOTE / VIB / ARP / BEND / PATTERN only where their existing syntax supports the values; instrument labels and ranges come from the chip editor schema. Unsupported parameters are disabled with a reason rather than invented.
 
 ### User Story 7 — Shared vocabulary with FM-1 (Priority: P2)
 
@@ -175,9 +177,9 @@ Note pages have no volume knob: per-note volume is not expressible in `.bax` (10
 
 **Acceptance scenarios**:
 
-1. **Given** `specs/global/ui-vocabulary.md`, **When** read, **Then** it defines the step cell, channel colours and numbering per chip, selection style (white outline), knob bar layout and page labels, page names and their order (Song, Sequence, Pattern, Instrument, Mix), the FM-1 button map, and pixel type and icon rules legible at 240 × 240.
-2. **Given** the desktop Visual Mode, **When** compared with the document, **Then** every listed element matches; the desktop may show more at once but reuses the same pieces.
-3. **Given** the FM-1 repo, **When** its UI contract refers to these elements, **Then** it links to this document rather than redefining them.
+1. **Given** `specs/global/ui-vocabulary.md`, **When** read, **Then** it defines the logical step cell and states, channel colours and numbering per chip, selection treatment, four-parameter knob pages and labels, page names and their order (Song, Sequence, Pattern, Instrument, Mix), the FM-1 button map, and platform-specific type/icon rules. Desktop uses a white selection outline and rotary/slider controls; FM-1 uses its 24 × 20 character grid, 10 × 12 cells, 3 × 5 font at 2×, RGB565 palette and labelled K1–K4 rows.
+2. **Given** the desktop Visual Mode, **When** compared with the document, **Then** every listed element matches; the desktop may show more at once but reuses the same logical pieces.
+3. **Given** the FM-1 repo, **When** its UI contract refers to these elements, **Then** it links to this document rather than redefining them. Current FM-1 primitives are checked in the emulator; validation of the amended Song page and page order is owned by the follow-up FM-1 feature 012 and does not require firmware implementation in 117.
 
 ### Edge cases
 
@@ -197,15 +199,15 @@ Note pages have no volume knob: per-note volume is not expressible in `.bax` (10
 
 - **FR-001**: `.bax` text MUST remain the only durable song model; every gesture (drop, move, knob drag, bank action) MUST apply as one undoable edit followed by an immediate parse (113 FR-001).
 - **FR-002**: The feature MUST NOT add `.bax` syntax or change AST, ISM or scheduler semantics. If a requested action cannot be expressed in existing syntax, it is out of scope until a language spec covers it.
-- **FR-003**: Visual Mode MUST organise its views as the pages Song, Sequence, Pattern, Instrument and Mix, in that order, with the Sequence page and Song page for arranging (US1, US2), and MUST remember the last page per song.
+- **FR-003**: Visual Mode MUST organise its views as the pages Song, Sequence, Pattern, Instrument and Mix, in that order, with the Sequence page and Song page for arranging (US1, US2), and MUST remember the last page per song. Instrument is a true page host reusing the 103 editor state/writeback (Code Mode keeps the modal), and Mix hosts the existing mixer as its primary surface.
 - **FR-004**: A left bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename, delete and preview (US3). It pushes the workspace at 1280 px and wider and overlays below that. This amends 113 FR-005 (strip → drawer).
 - **FR-005**: Patterns and sequences MUST be draggable from the banks onto valid grid targets, and blocks MUST be draggable along and between valid lanes, with visible insertion markers and refusal on invalid targets. Dropping MUST insert, never replace; replacing is an explicit action.
 - **FR-006**: Every drag action MUST have a pointer-only and a keyboard equivalent (context menu, shortcuts); 113's no-drag-only rule stays. Visual Mode shortcuts MUST be scoped to Visual Mode and MUST NOT reuse F4, F11, Shift+F11, Ctrl/Cmd+Alt+1/2, Ctrl/Cmd+Alt+I, Ctrl/Cmd+Shift+T/M, the font-zoom keys or Ctrl/Cmd+wheel.
 - **FR-007**: Selecting a grid block MUST NOT show a row of text action buttons; actions move to a context menu, keyboard and drag (US1).
 - **FR-008**: The grid MUST keep newly added, duplicated or moved blocks in view when auto-follow is on (default on, scroll only, never changing zoom); the option MUST be user-selectable.
 - **FR-009**: Patterns whose steps are all rests MUST be shown as silence (dimmed with a non-colour cue and their length) on the grid, banks and step editor, and MUST stay selectable; sustain-only patterns MUST NOT be marked as silence (US5).
-- **FR-010**: The step editor MUST be height-resizable, remembered per editing mode.
-- **FR-011**: The step editor MUST offer Alone, Alone with ghosts and Together edit scopes. Together MUST use the 113 window and repeat-pass rule with continues and loop-restart markers and an optional capped Cycle window, and only the first pass of the selected pattern MUST be editable (US4).
+- **FR-010**: The step editor MUST be height-resizable between 160 CSS pixels and 70% of the workspace height, remembered per edit scope.
+- **FR-011**: The step editor MUST offer Alone, Alone with ghosts and Together edit scopes. Together MUST use the 113 window and repeat-pass rule with continues and loop-restart markers and an optional Cycle window capped at 64 steps, falling back to the 113 window with a warning above that cap. Only the first pass of the selected pattern MUST be editable (US4).
 - **FR-012**: Playback MUST offer This pattern and Everything in the window, each with loop. Edits MUST be heard while looping on the next pass at the latest, without stopping the loop, whether or not transport Live is on (087 / 014 baseline).
 - **FR-013**: A contextual knob bar MUST follow the selection with four knobs per page and the pages in the US6 table; labels MUST come from the chip editor schema (103) so core does not depend on a plugin. Each completed adjustment MUST be one undo. Effect knobs MUST write through the 105 `setEffect` path and prompt for shared named effects; instrument knobs MUST use the instrument writeback and follow the Instrument Editor Live / Apply setting (099).
 - **FR-014**: Channel colours and numbering MUST be fixed per chip and used consistently on every surface.
@@ -220,7 +222,8 @@ This feature amends the following; each amended spec gets a note linking here wh
 - **105 FR-013** — effect editing moves from a modal popup to the knob bar pages (the popup may remain as a fallback).
 - **113 FR-005** — the Pattern Bank strip becomes the bank drawer.
 - **113 / 105 block grips** — the row of text action buttons on a selected block is replaced by a context menu, keyboard and drag (FR-007).
-- **116 availability table** — adds the bank drawer, pages and knob bar to Visual Mode only.
+- **116 availability table and FR-006** — adds the bank drawer, pages and knob bar to Visual Mode only; Help and Copilot open as Visual overlays instead of forcing Code Mode. Problems, Output, Find, Replace and Command Palette keep their 116 Code-mode behaviour.
+- **103 Instrument Editor hosting** — Visual's Instrument page reuses the same instrument selection, draft, Live / Apply and writeback state as the 103 workspace; Code Mode keeps the modal.
 - **FM-1 `specs/global/ui.md` and FM-1 spec 005 D1** — page order becomes Song → Sequence → Pattern → Instrument → Mix, and the FM-1 Song screen becomes the section and form builder (it was a lane overview). Recorded in the FM-1 repo by linking to `specs/global/ui-vocabulary.md`.
 
 ### Non-goals
@@ -240,7 +243,7 @@ This feature amends the following; each amended spec gets a note linking here wh
 - **SC-002**: Every arranging action is reachable by drag, by context menu and by keyboard, and no text action row appears on block selection.
 - **SC-003**: Editing a pattern Together with patterns of different lengths never edits a repeat pass by mistake, and live edits are heard while looping.
 - **SC-004**: All-rest patterns are distinguishable from music at a glance on every surface.
-- **SC-005**: `specs/global/ui-vocabulary.md` exists, and desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups.
+- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups, and current FM-1 primitives have been checked in the emulator. Full implementation and emulator validation of the amended FM-1 pages is tracked separately by FM-1 feature 012.
 - **SC-006**: All existing Code Mode, web-lite and export tests pass unchanged.
 
 ## Assumptions
@@ -266,7 +269,12 @@ Answered on 2026-12-07; reasoning and sources in [research.md](research.md#decis
 10. **16-step cells**: pages of 16; pattern length stays variable.
 11. **Knob bar**: four knobs per page, pages per the US6 table, no note volume; instrument knobs follow Live / Apply.
 12. **FM-1 button map**: SEQ cycles pages; ENV / LFO / ARP / FX pick knob pages; EDIT held opens the context menu (double-tap latches); SELECT picks up a block, CURSOR moves it, SELECT drops, HOME cancels.
-13. **Keyboard map**: Delete, Ctrl/Cmd+D duplicate, Ctrl/Cmd+C/V, Ctrl/Option-drag copy, Shift and Ctrl/Cmd selection, arrow keys move the selection. **Still open**: shortcuts for pages, drawer, edit scope and play pattern/window, fixed in the mockup review (tasks T004) within FR-006's constraints.
+13. **Keyboard map**: Delete, Ctrl/Cmd+D duplicate, Ctrl/Cmd+C/V, Ctrl/Option-drag copy, Shift and Ctrl/Cmd selection, arrow keys move the selection. Pages use Ctrl/Cmd+1–5, the drawer Ctrl/Cmd+B, edit scope Ctrl/Cmd+\ and Cycle window Ctrl/Cmd+Shift+\. This pattern plays with F7 (once) / Shift+F7 (loop); everything in the window uses F9 / Shift+F9. Shift+F10 opens the context menu and F12 goes to code. All are scoped to Visual Mode and avoid the keys in FR-006 and section-focus Alt+←/→.
+14. **Classic section scaffold**: “empty” means a valid rest-backed role/form scaffold because 008 rejects empty sections. Existing classic channels are never rebound silently.
+15. **Edit transactions and bank deletion**: cross-lane transfer uses one source-backed compound write and one undo. Group into sequence accepts only a contiguous selection in one editable lane. Used bank deletion requires an explicit definition-and-references confirmation and is refused if a required list would become empty.
+16. **Instrument / Mix pages and PATTERN knobs**: Instrument is a true Visual page sharing 103/099 state, Mix hosts the mixer, and Code Mode keeps the 103 modal. PATTERN Length grows with rests and confirms truncation; Instrument edits only the pattern's persistent step-0 inline instrument.
+17. **Limits and chip fallback**: Cycle is capped at 64 steps. Step-editor height is 160 CSS pixels to 70% of workspace height per edit scope. Non-Game-Boy chips expose only syntax/schema-backed knobs and disable unsupported parameters with a reason.
+18. **FM-1 rendering and verification**: shared vocabulary means shared semantics, not identical pixels. FM-1 keeps its 24 × 20 character grid, 10 × 12 cells, 3 × 5 font at 2×, RGB565 palette and K1–K4 text/value rows. Feature 117 checks current FM-1 primitives and static mockups; FM-1 feature 012 owns the amended firmware screens and their emulator/hardware validation.
 
 ## References
 
