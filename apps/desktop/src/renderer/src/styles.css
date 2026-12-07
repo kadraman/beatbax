@@ -326,15 +326,13 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-song-page__empty p { max-width: 480px; }
 .bb-song-page__notice { color: #f5a623; }
 
+#bb-workspace-row { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; }
 #bb-bank-drawer-host {
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  z-index: 40;
-  display: flex;
-  pointer-events: none;
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 100%;
 }
 .bb-bank-drawer {
-  pointer-events: auto;
   width: 280px;
   max-width: 82vw;
   height: 100%;

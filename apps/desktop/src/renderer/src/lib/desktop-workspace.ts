@@ -162,14 +162,19 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   container.style.cssText = 'flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden;';
 
+  const workspaceRow = document.createElement('div');
+  workspaceRow.id = 'bb-workspace-row';
+  workspaceRow.style.cssText = 'flex:1 1 auto;min-height:0;min-width:0;display:flex;';
+  container.appendChild(workspaceRow);
+
   const bankDrawerHost = document.createElement('div');
   bankDrawerHost.id = 'bb-bank-drawer-host';
-  container.appendChild(bankDrawerHost);
+  workspaceRow.appendChild(bankDrawerHost);
 
   const layoutHost = document.createElement('div');
   layoutHost.style.cssText =
-    'flex:1 1 0;overflow:hidden;display:flex;flex-direction:column;';
-  container.appendChild(layoutHost);
+    'flex:1 1 0;min-width:0;overflow:hidden;display:flex;flex-direction:column;';
+  workspaceRow.appendChild(layoutHost);
 
   const patternGridContainer = document.createElement('div');
   patternGridContainer.id = 'bb-pattern-grid-host';
