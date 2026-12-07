@@ -286,6 +286,9 @@ export {
   groupSequenceItems,
 } from './arrangement-transaction.js';
 export type { CompoundEditResult } from './arrangement-transaction.js';
+export { VisualSelection } from './visual-selection.js';
+export { VisualCommandRegistry } from './visual-command-registry.js';
+export type { VisualCommand } from './visual-command-registry.js';
 export {
   suggestPatternName,
   patternNameStem,

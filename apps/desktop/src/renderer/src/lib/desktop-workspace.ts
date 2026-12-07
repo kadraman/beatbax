@@ -361,14 +361,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         trackerPanel?.selectPattern(block.patName);
         trackerPanel?.show();
       },
-      onOpenBankPattern: (name) => {
-        if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-        trackerPanel?.setBlockAnchor(null);
-        trackerPanel?.setSectionWindow(null);
-        trackerPanel?.selectPattern(name);
-        patternNavFlash.setPat(name);
-        trackerPanel?.show();
-      },
       onPlaySlice: enterSectionSlice,
       onPickStart: (startStep) => pickTimelineStart(startStep, timelinePickDeps),
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
@@ -381,6 +373,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         monacoEditor.revealLineInCenter(line);
         monacoEditor.focus();
       },
+      onArrangeDrop: () => bankDrawer?.closeOnDrop(),
     });
   }
 

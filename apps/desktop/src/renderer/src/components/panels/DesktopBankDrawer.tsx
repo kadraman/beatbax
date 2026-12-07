@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { parse } from '@beatbax/engine/parser';
 import { appendPattern } from '@beatbax/app-core/editor/pattern-editor-model';
 import { buildBankModel, type BankModel } from '@beatbax/app-core/editor/bank-model';
@@ -8,6 +8,7 @@ import {
   deleteDefinition,
 } from '@beatbax/app-core/editor/bank-definition-writeback';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
+import { setArrangeDrag, type ArrangeDragEvent } from '../../lib/arrangement-drag';
 
 export interface DesktopBankDrawerHandle {
   update: (source: string, ast: unknown) => void;
@@ -15,6 +16,10 @@ export interface DesktopBankDrawerHandle {
   close: () => void;
   toggle: () => void;
   isOpen: () => boolean;
+  /** True when the window is narrower than 1280 px (drawer overlays instead of pushing). */
+  isOverlay: () => boolean;
+  /** Close only when in overlay mode (a drop below 1280 px dismisses the drawer). */
+  closeOnDrop: () => void;
   dispose: () => void;
 }
 
@@ -44,15 +49,26 @@ function DesktopBankDrawer({
   onOpenPattern,
   onPreviewPattern,
 }: DesktopBankDrawerProps): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'patterns' | 'sequences'>('patterns');
   const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [] });
   const [renaming, setRenaming] = useState<{ kind: 'pat' | 'seq'; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'pat' | 'seq'; name: string; usage: number } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
+  const overlayQuery = '(max-width: 1279px)';
+  const [overlay, setOverlay] = useState(() => window.matchMedia(overlayQuery).matches);
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  useEffect(() => {
+    const mq = window.matchMedia(overlayQuery);
+    const onChange = (event: MediaQueryListEvent) => setOverlay(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const update = useCallback((source: string, ast: unknown) => {
     setModel(buildBankModel(source, ast as never));
@@ -88,13 +104,22 @@ function DesktopBankDrawer({
   const doDuplicate = (kind: 'pat' | 'seq', name: string) => {
     apply(duplicateDefinition(getSource(), getAst() as never, kind, name).nextSource);
   };
-  const doDelete = (kind: 'pat' | 'seq', name: string) => {
+  const performDelete = (kind: 'pat' | 'seq', name: string) => {
     const res = deleteDefinition(getSource(), getAst() as never, kind, name);
     if (!res.ok) {
       setNotice(res.reason ?? 'Could not delete.');
+      setConfirmDelete(null);
       return;
     }
+    setConfirmDelete(null);
     apply(res.nextSource);
+  };
+  const doDelete = (kind: 'pat' | 'seq', name: string, usage: number) => {
+    if (usage > 0) {
+      setConfirmDelete({ kind, name, usage });
+      return;
+    }
+    performDelete(kind, name);
   };
   const commitRename = () => {
     if (!renaming) return;
@@ -116,12 +141,21 @@ function DesktopBankDrawer({
     close: () => setOpen(false),
     toggle: () => setOpen((value) => !value),
     isOpen: () => openRef.current,
+    isOverlay: () => overlayRef.current,
+    closeOnDrop: () => {
+      if (overlayRef.current) setOpen(false);
+    },
     dispose: () => undefined,
   }), [update]);
 
 
   return (
-    <div className="bb-bank-drawer" role="complementary" aria-label="Banks">
+    <>
+      {open && overlay ? (
+        <div className="bb-bank-drawer__scrim" aria-hidden="true" onClick={() => setOpen(false)} />
+      ) : null}
+      {open ? (
+      <div className="bb-bank-drawer" role="complementary" aria-label="Banks">
       <div className="bb-bank-drawer__head">
         <span>Banks</span>
         <button type="button" aria-label="Close banks" onClick={() => setOpen(false)}>×</button>
@@ -141,6 +175,13 @@ function DesktopBankDrawer({
         {tab === 'patterns' ? <button type="button" onClick={doNewPattern}>New</button> : null}
       </div>
       {notice ? <div className="bb-bank-drawer__notice">{notice}</div> : null}
+      {confirmDelete ? (
+        <div className="bb-bank-drawer__confirm" role="alertdialog" aria-label="Confirm deletion">
+          <span>Delete {confirmDelete.kind} “{confirmDelete.name}” and its {confirmDelete.usage} reference{confirmDelete.usage === 1 ? '' : 's'}?</span>
+          <button type="button" onClick={() => performDelete(confirmDelete.kind, confirmDelete.name)}>Delete</button>
+          <button type="button" onClick={() => setConfirmDelete(null)}>Cancel</button>
+        </div>
+      ) : null}
       <div className="bb-bank-drawer__list">
         {(tab === 'patterns' ? filteredPatterns : filteredSequences).map((entry) => {
           const name = entry.name;
@@ -160,8 +201,13 @@ function DesktopBankDrawer({
                   <button
                     type="button"
                     className="bb-bank-drawer__item-name"
+                    draggable={!generated}
                     onClick={() => { if (entry.kind === 'pattern') onOpenPattern(name); }}
-                    title={entry.kind === 'pattern' ? 'Edit pattern' : undefined}
+                    onDragStart={(event: ArrangeDragEvent) => {
+                      if (generated) return;
+                      setArrangeDrag(event, { kind: 'bank', item: entry.kind === 'pattern' ? 'pat' : 'seq', name });
+                    }}
+                    title={entry.kind === 'pattern' ? 'Edit pattern · drag onto a lane' : generated ? undefined : 'Drag onto a Song page role'}
                   >
                     {name}
                     {silence ? <span className="bb-bank-drawer__silence"> silence</span> : null}
@@ -171,14 +217,26 @@ function DesktopBankDrawer({
                   <button type="button" onClick={() => onPreviewPattern(name)} title="Preview">▶</button>
                   <button type="button" onClick={() => { setRenaming({ kind, name }); setRenameValue(name); }}>Rename</button>
                   <button type="button" onClick={() => doDuplicate(kind, name)}>Duplicate</button>
-                  <button type="button" onClick={() => doDelete(kind, name)}>Delete</button>
+                  <button type="button" onClick={() => doDelete(kind, name, entry.usageCount)}>Delete</button>
                 </>
               )}
             </div>
           );
         })}
       </div>
-    </div>
+      </div>
+      ) : (
+      <button
+        type="button"
+        className="bb-bank-drawer__rail"
+        onClick={() => setOpen(true)}
+        aria-label="Open banks"
+        title="Open banks (Ctrl/Cmd+B)"
+      >
+        Banks
+      </button>
+      )}
+    </>
   );
 }
 
@@ -204,6 +262,8 @@ export function createDesktopBankDrawer(
     close: () => handleRef.current?.close(),
     toggle: () => handleRef.current?.toggle(),
     isOpen: () => handleRef.current?.isOpen() ?? false,
+    isOverlay: () => handleRef.current?.isOverlay() ?? false,
+    closeOnDrop: () => handleRef.current?.closeOnDrop(),
     dispose: () => unmountReactRoot(container, root),
   };
 }

@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent as ReactDragEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefCallback,
@@ -25,6 +26,7 @@ import {
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
 import { patternStepCount } from '@beatbax/app-core/editor/pattern-editor-model';
+import { VisualCommandRegistry, type VisualCommand } from '@beatbax/app-core/editor/visual-command-registry';
 import {
   arrangementBlocks, editArrangement, formBinding, inspectArrangementTarget, type ArrangementOperation,
 } from '../../lib/desktop-arrangement-edits';
@@ -58,6 +60,15 @@ import {
   stepFromClientX,
   type TimelineDragKind,
 } from '@beatbax/app-core/playback/pattern-grid-timeline';
+import {
+  blockSequenceTarget,
+  insertArrangementAtGap,
+  isCopyModifier,
+  readArrangeDrag,
+  setArrangeDrag,
+  transferArrangementToGap,
+  type SequenceEditResult,
+} from '../../lib/arrangement-drag';
 
 type ZoomMode = 'auto' | 'fit' | 'manual';
 
@@ -119,7 +130,6 @@ interface DesktopPatternGridProps {
   onSelectBlock?: (block: SelectedPatternBlock | null) => void;
   /** Open the Pattern Tracker tethered to this block occurrence (double-click or Edit button). */
   onOpenInTracker?: (block: SelectedPatternBlock) => void;
-  onOpenBankPattern?: (name: string) => void;
   onPlaySlice?: (request: ArrangementSlicePlayRequest) => void;
   /** Ruler click or start-flag drop; owns setting the pending start and seeking playback. */
   onPickStart?: (startStep: number) => void;
@@ -128,6 +138,8 @@ interface DesktopPatternGridProps {
   onApplySource?: (nextSource: string, previousSource: string) => boolean | void;
   /** Reveal a 1-based source line in the editor (read-only lanes point at the text). */
   onJumpToLine?: (line: number) => void;
+  /** A drag-and-drop gesture just committed an arrangement edit (spec 117 T012/T013). */
+  onArrangeDrop?: () => void;
 }
 
 export interface DesktopPatternGridHandle {
@@ -276,17 +288,37 @@ function stepPct(step: number, total: number): number {
   return total > 0 ? Math.min(100, Math.max(0, (step / total) * 100)) : 0;
 }
 
+/** Insertion gap (0..segs.length) for a pointer fraction across a lane track. */
+function laneInsertIndex(row: PatternGridRow, globalEventTotal: number, frac: number): number {
+  const relUnits = Math.max(0, Math.min(1, frac)) * Math.max(1, globalEventTotal);
+  let cum = 0;
+  for (let i = 0; i < row.segs.length; i++) {
+    const units = Math.max(1, row.segs[i].count);
+    const mid = cum + units / 2;
+    cum += units;
+    if (relUnits < mid) return i;
+  }
+  return row.segs.length;
+}
+
+/** Left fraction (0..1) of the gap before `insertAt`. */
+function laneGapFraction(row: PatternGridRow, globalEventTotal: number, insertAt: number): number {
+  let cum = 0;
+  for (let i = 0; i < insertAt && i < row.segs.length; i++) cum += Math.max(1, row.segs[i].count);
+  return cum / Math.max(1, globalEventTotal);
+}
+
 function DesktopPatternGrid({
   gridRef,
   onNavigate,
   onSelectBlock,
   onOpenInTracker,
-  onOpenBankPattern,
   onPlaySlice,
   onPickStart,
   onPickLoop,
   onApplySource,
   onJumpToLine,
+  onArrangeDrop,
 }: DesktopPatternGridProps): React.JSX.Element {
   const [rows, setRows] = useState<PatternGridRow[]>([]);
   const [sectionBlocks, setSectionBlocks] = useState<ArrangementSectionBlock[]>([]);
@@ -306,9 +338,7 @@ function DesktopPatternGrid({
     patName: null,
   });
   const [arrangeStatus, setArrangeStatus] = useState<string | null>(null);
-  const [bankOpen, setBankOpen] = useState(false);
   const [laneId, setLaneId] = useState<number | null>(null);
-  const [bankPattern, setBankPattern] = useState<string | null>(null);
   const [chooser, setChooser] = useState<'swap' | 'insert' | null>(null);
   const [formSelection, setFormSelection] = useState<{ channelId: number; index: number } | null>(null);
   const [snapshot, setSnapshot] = useState<{ source: string; ast: AST | null }>({ source: '', ast: null });
@@ -355,11 +385,16 @@ function DesktopPatternGrid({
   useEffect(() => {
     onPickStartRef.current = onPickStart;
   }, [onPickStart]);
+  const onArrangeDropRef = useRef(onArrangeDrop);
+  onArrangeDropRef.current = onArrangeDrop;
   const [pendingStart, setPendingStart] = useState<number | null>(playbackStartStep.get());
   const [loopRange, setLoopRangeState] = useState<LoopRange | null>(playbackLoopRange.get());
   const [loopEnabled, setLoopEnabled] = useState(playbackLoopEnabled.get());
   const [bpm, setBpm] = useState(playbackBpm.get());
   const [dragPreview, setDragPreview] = useState<{ start?: number; loop?: LoopRange | null } | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ channelId: number; insertAt: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; block: SelectedPatternBlock } | null>(null);
+  const clipboardRef = useRef<SelectedPatternBlock | null>(null);
   const [rangeOverlay, setRangeOverlay] = useState<{
     loopRect: { left: string; width: string } | null;
     startLeft: string | null;
@@ -816,7 +851,6 @@ function DesktopPatternGrid({
       selectBlock(null);
       setFormSelection(null);
       setLaneId(null);
-      setBankPattern(null);
       setChooser(null);
       setPendingSeqFlatten(null);
       confirmedSeqFlattenRef.current.clear();
@@ -994,13 +1028,24 @@ function DesktopPatternGrid({
     expectedSourceRef.current = null;
     return true;
   };
-  const runArrange = (op: ArrangementOperation, pattern?: string) => {
-    if (!arrangeTarget || targetReason || !arrangeBlock) return;
-    const idx = selectedSeg?.itemIndexInSeq ?? null;
-    if (idx === null && op !== 'insert') return;
-    const result = editArrangement(source, arrangeTarget, op, idx, pattern);
+  const runArrange = (op: ArrangementOperation, block: SelectedPatternBlock | null, pattern?: string) => {
+    if (!onApplySource || !ast) return;
+    const targetBlock = block ?? selectedSeg ?? laneEnd;
+    if (!targetBlock) return;
+    const target = inspectArrangementTarget(source, ast, targetBlock);
+    if (target.reason) {
+      showArrangeStatus(target.reason);
+      return;
+    }
+    if (op === 'dup' && target.kind === 'section') {
+      showArrangeStatus('Duplicate is not available on a section role.');
+      return;
+    }
+    const idx = targetBlock.itemIndexInSeq;
+    if (idx == null && op !== 'insert') return;
+    const result = editArrangement(source, target, op, idx, pattern);
     if (!result.ok) {
-      const last = arrangeTarget.model.items.length - 1;
+      const last = target.model.items.length - 1;
       showArrangeStatus(op === 'left' && idx === 0 ? 'This block is already first in the sequence.'
         : op === 'right' && idx === last ? 'This block is already last in the sequence.'
         : result.reason ?? 'This arrangement edit cannot be applied.');
@@ -1009,11 +1054,11 @@ function DesktopPatternGrid({
     setChooser(null);
     const apply = () => {
       if (!commitArrangement(result.nextSource)) return;
-      let nextIndex = idx;
+      let nextIndex: number | null = idx;
       if (op === 'left' && idx != null) nextIndex = idx - 1;
       if (op === 'right' && idx != null) nextIndex = idx + 1;
       if (op === 'del') nextIndex = null;
-      const nextName = result.newPatternName ?? (op === 'swap' ? pattern : undefined) ?? arrangeBlock.patName;
+      const nextName = result.newPatternName ?? (op === 'swap' ? pattern : undefined) ?? targetBlock.patName;
       if (selectedSeg) {
         selectBlock(nextIndex == null ? null : { ...selectedSeg, itemIndexInSeq: nextIndex, patName: nextName });
       }
@@ -1024,11 +1069,82 @@ function DesktopPatternGrid({
     };
     if (result.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(result.statementKey)) {
       clearArrangeStatus();
-      setPendingSeqFlatten({ statementKey: result.statementKey, label: arrangeBlock.seqName ?? `channel ${arrangeBlock.channelId}`, apply });
+      setPendingSeqFlatten({ statementKey: result.statementKey, label: targetBlock.seqName ?? `channel ${targetBlock.channelId}`, apply });
     } else {
       apply();
     }
   };
+  const blockCommandsFor = (block: SelectedPatternBlock): VisualCommand[] => {
+    const target = ast && onApplySource ? inspectArrangementTarget(source, ast, block) : null;
+    const canEdit = !!target && !target.reason;
+    const idx = block.itemIndexInSeq;
+    const last = target?.model.items.length ?? 0;
+    return [
+      { id: 'edit', label: 'Edit', shortcut: 'Enter', enabled: () => !!onOpenInTracker, run: () => onOpenInTracker?.(block) },
+      { id: 'left', label: 'Move left', shortcut: '←', enabled: () => canEdit && idx != null && idx > 0, run: () => runArrange('left', block) },
+      { id: 'right', label: 'Move right', shortcut: '→', enabled: () => canEdit && idx != null && idx < last - 1, run: () => runArrange('right', block) },
+      { id: 'dup', label: 'Duplicate', shortcut: 'Ctrl+D', enabled: () => canEdit && idx != null && target?.kind !== 'section', run: () => runArrange('dup', block) },
+      { id: 'del', label: 'Delete', shortcut: 'Del', enabled: () => canEdit && idx != null, run: () => runArrange('del', block) },
+      { id: 'clone', label: 'Clone Unique', enabled: () => canEdit && idx != null, run: () => runArrange('clone', block) },
+      { id: 'swap', label: 'Swap pattern…', enabled: () => canEdit && idx != null, run: () => setChooser('swap') },
+      { id: 'insert', label: 'Insert pattern…', enabled: () => canEdit, run: () => setChooser('insert') },
+      { id: 'goto', label: 'Go to code', shortcut: 'F12', enabled: () => !!target?.reason && target.line != null, run: () => onJumpToLine?.(target!.line!) },
+    ];
+  };
+
+  const commandRegistryFor = (block: SelectedPatternBlock): VisualCommandRegistry => {
+    const registry = new VisualCommandRegistry();
+    for (const command of blockCommandsFor(block)) registry.register(command);
+    return registry;
+  };
+
+  const openContextMenu = (block: SelectedPatternBlock, x: number, y: number) => {
+    setContextMenu({ x, y, block });
+  };
+
+  const runBlockKey = (block: SelectedPatternBlock, event: KeyboardEvent<HTMLDivElement>): boolean => {
+    const mod = event.metaKey || event.ctrlKey;
+    const key = event.key.toLowerCase();
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      return commandRegistryFor(block).run('del');
+    }
+    if (mod && key === 'd') {
+      event.preventDefault();
+      return commandRegistryFor(block).run('dup');
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      return commandRegistryFor(block).run('left');
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      return commandRegistryFor(block).run('right');
+    }
+    if (event.key === 'F10' && event.shiftKey) {
+      event.preventDefault();
+      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      openContextMenu(block, rect.left, rect.bottom);
+      return true;
+    }
+    if (event.key === 'F12') {
+      event.preventDefault();
+      return commandRegistryFor(block).run('goto');
+    }
+    if (mod && key === 'c') {
+      event.preventDefault();
+      clipboardRef.current = block;
+      showArrangeStatus(`Copied ${block.patName}`, true);
+      return true;
+    }
+    if (mod && key === 'v' && clipboardRef.current) {
+      event.preventDefault();
+      runArrange('insert', block, clipboardRef.current.patName);
+      return true;
+    }
+    return false;
+  };
+
   const selectLane = (channelId: number) => {
     const hadNameHighlight = selectedPatNameRef.current != null;
     selectBlock(null);
@@ -1062,6 +1178,111 @@ function DesktopPatternGrid({
       setFormSelection({ ...formSelection, index: Math.min(nextIndex, result.model.items.length - 1) });
     }
   };
+
+  const dropInsertIndex = (row: PatternGridRow, event: ReactDragEvent<HTMLDivElement>): number => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const frac = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0;
+    return laneInsertIndex(row, globalEventTotal, frac);
+  };
+
+  const handleTrackDragOver = (row: PatternGridRow) => (event: ReactDragEvent<HTMLDivElement>) => {
+    const payload = readArrangeDrag(event);
+    if (!payload) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = payload.kind === 'bank' || isCopyModifier(event) ? 'copy' : 'move';
+    setDropTarget({ channelId: row.channelId, insertAt: dropInsertIndex(row, event) });
+    const scroller = scrollerRef.current;
+    if (scroller) {
+      const delta = edgeAutoscrollDelta(event.clientX, scroller.getBoundingClientRect());
+      if (delta !== 0) scroller.scrollLeft += delta;
+    }
+  };
+
+  const handleTrackDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
+  };
+
+  const handleTrackDrop = (row: PatternGridRow) => (event: ReactDragEvent<HTMLDivElement>) => {
+    const payload = readArrangeDrag(event);
+    setDropTarget(null);
+    if (!payload) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!ast || !onApplySource || !source) return;
+    const refBlock = row.segs[0];
+    if (!refBlock) {
+      showArrangeStatus(`Channel ${row.channelId} has no editable arrangement.`);
+      setLaneId(row.channelId);
+      return;
+    }
+    const target = inspectArrangementTarget(source, ast, refBlock);
+    if (target.reason || target.kind === 'section') {
+      selectLane(row.channelId);
+      showArrangeStatus(target.reason ?? 'Arrange section roles on the Song page.');
+      return;
+    }
+    const insertAt = dropInsertIndex(row, event);
+    let result: SequenceEditResult;
+    if (payload.kind === 'bank') {
+      if (payload.item !== 'pat') {
+        showArrangeStatus('Drop sequences onto Song page roles.');
+        return;
+      }
+      result = insertArrangementAtGap(source, ast, target.model.target, { name: payload.name, modifiers: [] }, insertAt);
+    } else {
+      result = transferArrangementToGap(
+        source, ast, blockSequenceTarget(payload), payload.itemIndexInSeq, target.model.target, insertAt, isCopyModifier(event),
+      );
+    }
+    if (!result.ok) {
+      selectLane(row.channelId);
+      showArrangeStatus(result.reason ?? 'This arrangement edit cannot be applied.');
+      return;
+    }
+    const label = refBlock.seqName ?? `channel ${row.channelId}`;
+    const apply = () => {
+      if (!commitArrangement(result.nextSource)) return;
+      onArrangeDropRef.current?.();
+      selectBlock(null);
+      setLaneId(row.channelId);
+      const consumers = result.sharedConsumers;
+      showArrangeStatus(
+        consumers.length > 1 ? `This sequence is shared, so channels ${consumers.join(', ')} all change.` : null,
+        consumers.length > 1,
+      );
+    };
+    setChooser(null);
+    if (result.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(result.statementKey)) {
+      clearArrangeStatus();
+      setPendingSeqFlatten({ statementKey: result.statementKey, label, apply });
+    } else {
+      apply();
+    }
+  };
+
+  useEffect(() => {
+    const onDragEnd = () => setDropTarget(null);
+    window.addEventListener('dragend', onDragEnd);
+    return () => window.removeEventListener('dragend', onDragEnd);
+  }, []);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onPointerDown = (event: globalThis.PointerEvent) => {
+      if (!(event.target as Element | null)?.closest?.('.bb-pgrid__context-menu')) setContextMenu(null);
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [contextMenu]);
+
   const sectionLengths = arrangeTarget?.kind === 'section'
     ? arrangeTarget.model.allRoles.map(({ role, items }) => ({
       role,
@@ -1443,6 +1664,9 @@ function DesktopPatternGrid({
                         className="bb-pgrid__track"
                         ref={rowIndex === 0 && !showSectionLane ? firstTrackRef : undefined}
                         style={{ opacity: audible ? '1' : '0.4' }}
+                        onDragOver={handleTrackDragOver(row)}
+                        onDragLeave={handleTrackDragLeave}
+                        onDrop={handleTrackDrop(row)}
                       >
                         {row.segs.map((seg, index) => {
                           const displayUnits = Math.max(1, seg.count);
@@ -1502,7 +1726,10 @@ function DesktopPatternGrid({
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault();
                               selectAndNavigate();
+                              return;
                             }
+                            selectAndNavigate(true);
+                            runBlockKey(blockInfo, event);
                           };
                           const compact = displayUnits <= 1 || displayUnits * pxPerStep < COMPACT_LABEL_PX;
                           const linkHint = isLinkedGhost
@@ -1538,14 +1765,33 @@ function DesktopPatternGrid({
                                 onOpenInTracker?.(blockInfo);
                               }}
                               onKeyDown={onKeyDown}
+                              onContextMenu={(event) => {
+                                event.preventDefault();
+                                selectAndNavigate(true);
+                                openContextMenu(blockInfo, event.clientX, event.clientY);
+                              }}
                               role="button"
                               style={{
                                 background: hexToRgba(row.color, tone),
                                 borderColor: hexToRgba(row.color, Math.min(0.95, tone + 0.18)),
-                                cursor: 'pointer',
+                                cursor: 'grab',
                                 flex: `0 0 ${flexBasis}`,
                               }}
                               tabIndex={0}
+                              draggable
+                              onDragStart={(event) => {
+                                setArrangeDrag(event, {
+                                  kind: 'block',
+                                  channelId: row.channelId,
+                                  seqName: seg.seqName,
+                                  patName: seg.patName,
+                                  channelItemIndex: seg.channelItemIndex,
+                                  repeatIndex: seg.repeatIndex,
+                                  itemIndexInSeq: seg.itemIndexInSeq,
+                                  startStep,
+                                  endStep,
+                                });
+                              }}
                               title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
                             >
                               {(isMasterInstance || isLinkedGhost) && (
@@ -1577,6 +1823,13 @@ function DesktopPatternGrid({
                             left: `${positionsRef.current[row.channelId] ?? 0}%`,
                           }}
                         />
+                        {dropTarget?.channelId === row.channelId ? (
+                          <div
+                            aria-hidden="true"
+                            className="bb-pgrid__insert-marker"
+                            style={{ left: `${laneGapFraction(row, globalEventTotal, dropTarget.insertAt) * 100}%` }}
+                          />
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -1703,11 +1956,6 @@ function DesktopPatternGrid({
                   </>
                 ) : (
                   <>
-                    {selectedSeg && onOpenInTracker && (
-                      <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                        aria-label={`Edit ${selectedSeg.patName} in Pattern Tracker`}
-                        onClick={() => onOpenInTracker(selectedSeg)}>Edit</button>
-                    )}
                     {targetReason ? (
                       <>
                         <span className="bb-pgrid__arrange-status">{targetReason}</span>
@@ -1716,46 +1964,22 @@ function DesktopPatternGrid({
                             onClick={() => onJumpToLine(arrangeTarget.line!)}>Go to code</button>
                         )}
                       </>
-                    ) : arrangeTarget && (
-                      <>
-                        {selectedSeg && (
-                          <>
-                            <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                              aria-label={`Clone Unique ${selectedSeg.patName}`}
-                              onClick={() => runArrange('clone')}>Clone Unique</button>
-                            <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                              aria-expanded={chooser === 'swap'} onClick={() => setChooser(chooser === 'swap' ? null : 'swap')}>Swap ▾</button>
-                            {([
-                              ['left', '◀', 'Move this block earlier in the sequence'],
-                              ['right', '▶', 'Move this block later in the sequence'],
-                              ['dup', 'Dup', 'Duplicate this block in the sequence (linked — same pattern)'],
-                              ['del', 'Del', 'Delete this block from the sequence'],
-                            ] as const).filter(([op]) => op !== 'dup' || arrangeTarget.kind !== 'section').map(([op, label, title]) => (
-                              <button key={op} type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                                aria-label={title} title={title} onClick={() => runArrange(op)}>{label}</button>
-                            ))}
-                          </>
-                        )}
-                        <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                          aria-expanded={chooser === 'insert'} onClick={() => setChooser(chooser === 'insert' ? null : 'insert')}>+ Insert</button>
-                        {chooser && (
-                          <select key={chooser} className="bb-pgrid__arrange-select" aria-label={chooser === 'swap' ? 'Swap pattern' : 'Insert pattern'}
-                            value="" onChange={(event) => {
-                              if (event.currentTarget.value) runArrange(chooser, event.currentTarget.value);
-                            }}>
-                            <option value="">Choose pattern…</option>
-                            {bank.filter(({ name }) => chooser !== 'swap' || name !== selectedSeg?.patName)
-                              .map(({ name }) => <option key={name}>{name}</option>)}
-                          </select>
-                        )}
-                        {hasSectionMismatch && (
-                          <span className="bb-pgrid__arrange-status"
-                            title={'Roles in this section do not share the same step count, so channels drift out of alignment. '
-                              + sectionLengths.map(({ role, length }) => `${role}: ${length}`).join(', ')}>
-                            Section roles differ ({sectionLengths.map(({ role, length }) => `${role} ${length}`).join(', ')})
-                          </span>
-                        )}
-                      </>
+                    ) : chooser ? (
+                      <select key={chooser} className="bb-pgrid__arrange-select" aria-label={chooser === 'swap' ? 'Swap pattern' : 'Insert pattern'}
+                        value="" onChange={(event) => {
+                          if (event.currentTarget.value) runArrange(chooser, selectedSeg, event.currentTarget.value);
+                        }}>
+                        <option value="">Choose pattern…</option>
+                        {bank.filter(({ name }) => chooser !== 'swap' || name !== selectedSeg?.patName)
+                          .map(({ name }) => <option key={name}>{name}</option>)}
+                      </select>
+                    ) : null}
+                    {hasSectionMismatch && (
+                      <span className="bb-pgrid__arrange-status"
+                        title={'Roles in this section do not share the same step count, so channels drift out of alignment. '
+                          + sectionLengths.map(({ role, length }) => `${role}: ${length}`).join(', ')}>
+                        Section roles differ ({sectionLengths.map(({ role, length }) => `${role} ${length}`).join(', ')})
+                      </span>
                     )}
                     {arrangeStatus && (
                       <span className="bb-pgrid__arrange-status" role="status">
@@ -1779,31 +2003,31 @@ function DesktopPatternGrid({
           </div>
         </>
       )}
-      {bank.length > 0 && (
-        <div className="bb-pgrid__bank">
-          <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar" aria-expanded={bankOpen}
-            onClick={() => setBankOpen(!bankOpen)}>Pattern Bank {bankOpen ? '▾' : '▸'}</button>
-          {bankOpen && (
-            <div className="bb-pgrid__bank-pills" role="group" aria-label="Pattern Bank patterns">
-              {bank.map(({ name, count }) => (
-                <span className="bb-pgrid__bank-pill" key={name}>
-                  <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar" aria-pressed={bankPattern === name}
-                    onClick={() => {
-                      setBankPattern(name);
-                      onOpenBankPattern?.(name);
-                    }}>{name} <span className={count ? undefined : 'bb-pgrid__bank-unused'}>{count ? `Used ×${count}` : 'Unused'}</span></button>
-                  {onApplySource && (
-                    <button type="button" className="bb-pgrid__btn bb-pgrid__btn--bar"
-                      aria-label={`Insert ${name} onto active lane`} disabled={!arrangeTarget || !!targetReason || !!pendingSeqFlatten}
-                      title={lane ? `Insert onto channel ${lane.channelId}` : 'No editable lane'}
-                      onClick={() => runArrange('insert', name)}>+ Insert</button>
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
+      {contextMenu ? (
+        <div
+          className="bb-pgrid__context-menu"
+          role="menu"
+          aria-label="Block actions"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+        >
+          {commandRegistryFor(contextMenu.block).list().map((command) => (
+            <button
+              key={command.id}
+              type="button"
+              role="menuitem"
+              className="bb-pgrid__context-menu-item"
+              disabled={!command.enabled()}
+              onClick={() => {
+                setContextMenu(null);
+                command.run();
+              }}
+            >
+              <span>{command.label}</span>
+              {command.shortcut ? <span className="bb-pgrid__context-menu-shortcut">{command.shortcut}</span> : null}
+            </button>
+          ))}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -1815,12 +2039,12 @@ export function createDesktopPatternGrid(
     onNavigate?: (patName: string | null) => void;
     onSelectBlock?: (block: SelectedPatternBlock | null) => void;
     onOpenInTracker?: (block: SelectedPatternBlock) => void;
-    onOpenBankPattern?: (name: string) => void;
     onPlaySlice?: (request: ArrangementSlicePlayRequest) => void;
     onPickStart?: (startStep: number) => void;
     onPickLoop?: (loop: LoopRange, enableLoop: boolean) => void;
     onApplySource?: (nextSource: string, previousSource: string) => boolean | void;
     onJumpToLine?: (line: number) => void;
+    onArrangeDrop?: () => void;
   } = {},
 ): DesktopPatternGridHandle {
   const handleRef = { current: null as DesktopPatternGridHandle | null };
@@ -1844,12 +2068,12 @@ export function createDesktopPatternGrid(
       onNavigate={options.onNavigate}
       onSelectBlock={options.onSelectBlock}
       onOpenInTracker={options.onOpenInTracker}
-      onOpenBankPattern={options.onOpenBankPattern}
       onPlaySlice={options.onPlaySlice}
       onPickStart={options.onPickStart}
       onPickLoop={options.onPickLoop}
       onApplySource={options.onApplySource}
       onJumpToLine={options.onJumpToLine}
+      onArrangeDrop={options.onArrangeDrop}
     />,
   );
 

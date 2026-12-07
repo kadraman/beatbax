@@ -16,16 +16,16 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 ## Phase 1: Shared page, command, bank and drag foundations (US1, US3)
 
 - [ ] T020 Page switcher (Song, Sequence, Pattern, Instrument, Mix) remembered per document; Instrument is a true Visual page sharing 103/099 state, Mix hosts the mixer, and Code keeps existing behaviour (FR-003)
-- [ ] T009 Shared source-backed block/bank selection model and Visual command registry, including contiguous multi-selection and keyboard focus; unit tests
+- [x] T009 Shared source-backed block/bank selection model and Visual command registry, including contiguous multi-selection and keyboard focus; unit tests
 - [x] T010 App-core bank model: patterns and sequences with recursive usage counts, Unused flags, generated `<section>_<role>` sequences (read-only), all-rest silence flag; unit tests
-- [ ] T010a App-core pattern/sequence definition writeback: New, Duplicate, Rename across all references, Delete with use listing and invalid-empty refusal; unit tests
+- [x] T010a App-core pattern/sequence definition writeback: New, Duplicate, Rename across all references, Delete with use listing and invalid-empty refusal; unit tests
 - [x] T011 App-core sequence writeback: insert at index, move to index, replace, preserving authored item identity and modifiers; compact `seq` flatten confirmation (105); unit tests
 - [x] T011a Compound cross-lane transfer and contiguous Group into Sequence with cycle refusal; one source transaction per gesture; unit tests
-- [ ] T012 `DesktopBankDrawer`: Pattern Bank and Sequence Bank, search, New / Duplicate / Rename / Delete (delete of used entry lists uses), Edit (double-click), Preview (087); left drawer, push at ≥ 1280 px, overlay that closes after a drop below; replaces the 113 Pattern Bank strip
-- [ ] T013 Pattern Grid drag sources and targets: bank to lane, block along and between lanes, insertion marker, copy modifier (linked duplicate), refusal with reason and Go to code on read-only lanes, edge auto-scroll
-- [ ] T014 Block context menu (move, duplicate, delete, swap, insert, clone unique, replace with, edit, go to code) and keyboard equivalents; remove the block text-button row (FR-007)
-- [ ] T015 Visual-Mode-scoped shortcuts for Delete, Ctrl/Cmd+D, Ctrl/Cmd+C/V, Shift and Ctrl/Cmd selection, arrow keys (FR-006)
-- [ ] T016 Integration tests: drag, menu and keyboard give identical text and one undo each
+- [x] T012 `DesktopBankDrawer`: Pattern Bank and Sequence Bank, search, New / Duplicate / Rename / Delete (delete of used entry lists uses), Edit (double-click), Preview (087); left drawer, push at ≥ 1280 px, overlay that closes after a drop below; replaces the 113 Pattern Bank strip
+- [x] T013 Pattern Grid drag sources and targets: bank to lane, block along and between lanes, insertion marker, copy modifier (linked duplicate), refusal with reason and Go to code on read-only lanes, edge auto-scroll
+- [x] T014 Block context menu (move, duplicate, delete, swap, insert, clone unique, replace with, edit, go to code) and keyboard equivalents; remove the block text-button row (FR-007)
+- [x] T015 Visual-Mode-scoped shortcuts for Delete, Ctrl/Cmd+D, Ctrl/Cmd+C/V, Shift and Ctrl/Cmd selection, arrow keys (FR-006)
+- [x] T016 Integration tests: drag, menu and keyboard give identical text and one undo each
 
 ## Phase 2: Song page (US2)
 

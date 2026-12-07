@@ -343,7 +343,24 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex-direction: column;
   overflow: hidden;
 }
-.bb-bank-drawer--closed { display: none; }
+.bb-bank-drawer__rail {
+  width: 26px;
+  height: 100%;
+  background: #1b1d24;
+  border-right: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  color: var(--bb-muted, #9d9d9d);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+  writing-mode: vertical-rl;
+  font-size: 11px;
+  letter-spacing: 1px;
+  user-select: none;
+}
+.bb-bank-drawer__rail:hover { color: var(--bb-text, #d4d4d4); background: #22242c; }
+.bb-bank-drawer__scrim { display: none; }
 .bb-bank-drawer__head, .bb-bank-drawer__controls { padding: 8px 10px; }
 .bb-bank-drawer__head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
 .bb-bank-drawer__controls { display: flex; flex-direction: column; gap: 6px; }
@@ -357,6 +374,36 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-bank-drawer__silence { color: #8a8a8a; }
 .bb-bank-drawer__generated { color: #b58a2e; }
 .bb-bank-drawer__notice { color: #f5a623; padding: 0 10px; }
+.bb-bank-drawer__confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  font-size: 12px;
+}
+
+/* Below 1280 px the drawer overlays the workspace (instead of pushing) and
+   closes after a drop. The drawer and scrim are viewport-fixed so they escape
+   the in-flow host; the collapsed rail stays in-flow as a thin strip. */
+@media (max-width: 1279px) {
+  .bb-bank-drawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 41;
+    height: auto;
+    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.6);
+  }
+  .bb-bank-drawer__scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.35);
+  }
+}
 
 .bb-mode-visual #bb-three-pane-host {
   flex: 0 0 auto !important;
@@ -4935,26 +4982,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: 1px solid currentColor;
   outline-offset: 2px;
 }
-.bb-pgrid__bank,
-.bb-pgrid__bank-pills,
-.bb-pgrid__bank-pill {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.bb-pgrid__bank {
-  flex: 0 0 auto;
-  padding-block: 4px;
-}
-.bb-pgrid__bank > button { flex-shrink: 0; }
-.bb-pgrid__bank-pills { overflow-x: auto; }
-.bb-pgrid__bank-pill {
-  flex: 0 0 auto;
-  border: 1px solid var(--bb-color-border, #3a404a);
-  border-radius: 6px;
-}
-.bb-pgrid__bank-unused { color: #f0b849; }
 .bb-pgrid__arrange-select {
   max-width: 12rem;
   background: var(--bb-tracker-surface-2, #21262d);
@@ -5798,6 +5825,51 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   opacity: 0.35;
   box-shadow: none;
 }
+
+/* 117 drag-and-drop insertion marker on a lane track */
+.bb-pgrid__insert-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #ffd54a;
+  box-shadow: 0 0 6px rgba(255, 213, 74, 0.8);
+  pointer-events: none;
+  z-index: 4;
+  transform: translateX(-1px);
+}
+
+/* 117 block context menu (T014) */
+.bb-pgrid__context-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 180px;
+  padding: 4px;
+  background: #1b1d24;
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+}
+.bb-pgrid__context-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 5px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--bb-text, #d4d4d4);
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+}
+.bb-pgrid__context-menu-item:hover:not(:disabled) { background: rgba(0, 122, 204, 0.25); }
+.bb-pgrid__context-menu-item:disabled { opacity: 0.4; cursor: default; }
+.bb-pgrid__context-menu-shortcut { color: var(--bb-muted, #9d9d9d); font-size: 11px; }
 
 /* Mute / Solo controls ── compact M/S buttons on each row */
 /* Every row's label cell shares one width so all tracks (ruler, section lane,
