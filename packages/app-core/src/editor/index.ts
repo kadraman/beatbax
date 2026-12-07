@@ -251,6 +251,14 @@ export type {
   SliceStepMatrix,
 } from './slice-step-matrix.js';
 export { buildBankModel } from './bank-model.js';
+export {
+  computeTogetherWindow,
+  CYCLE_WINDOW_CAP,
+} from './together-window.js';
+export type {
+  TogetherWindowModel,
+  TogetherRowModel,
+} from './together-window.js';
 export type {
   PatternBankEntry,
   SequenceBankEntry,
