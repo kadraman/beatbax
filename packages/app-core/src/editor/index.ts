@@ -208,6 +208,9 @@ export {
   clonePatternSlot,
   swapSequenceItem,
   insertSequenceItem,
+  formatSequenceItem,
+  rewriteSequenceItems,
+  insertSequenceItemWithModifiers,
 } from './sequence-editor-writeback.js';
 export type {
   SequenceEditTarget,
@@ -260,6 +263,12 @@ export type {
   DefinitionKind,
   DefinitionWriteResult,
 } from './bank-definition-writeback.js';
+export {
+  transferSequenceItem,
+  copySequenceItem,
+  groupSequenceItems,
+} from './arrangement-transaction.js';
+export type { CompoundEditResult } from './arrangement-transaction.js';
 export {
   suggestPatternName,
   patternNameStem,
