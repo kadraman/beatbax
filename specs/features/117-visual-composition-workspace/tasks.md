@@ -29,7 +29,7 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 
 ## Phase 2: Song page (US2)
 
-- [ ] T021 App-core section / form writeback: create, rename, duplicate, reorder, delete sections; drop pattern or sequence into a role (block and `use` forms); refuse deleting the last section or role item; unit tests
+- [x] T021 App-core section / form writeback: create, rename, duplicate, reorder, delete sections; drop pattern or sequence into a role (block and `use` forms); refuse deleting the last section or role item; unit tests
 - [ ] T022 Group into sequence from a contiguous block multi-selection in one editable lane, refusing cycles and cross-lane grouping (depends on T003 and T011a)
 - [ ] T023 Song page UI: section buttons with add new, role lanes accepting drops, form editing, timeline view
 - [ ] T024 Classic songs: explanation and valid rest-backed "create first section" role/form scaffold with collision-free names; existing channel bindings unchanged and no silent conversion
