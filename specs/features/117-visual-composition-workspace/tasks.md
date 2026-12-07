@@ -46,7 +46,7 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 
 ## Phase 4: Knob bar and channel colours (US6)
 
-- [ ] T040 App-core knob bar model: selection to pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN) per the US6 table, labels and ranges from the chip editor schema, no note volume; unit tests per chip
+- [x] T040 App-core knob bar model: selection to pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN) per the US6 table, labels and ranges from the chip editor schema, no note volume; unit tests per chip
 - [ ] T041 `DesktopKnobBar` attached to the step editor: drag and keyboard input, detents, target labels ("this note" / "instrument ×N"), one undo per completed drag
 - [ ] T042 Effect knobs via `setEffect`, with "this note only / all ×N" prompt for named effects
 - [ ] T043 Instrument knobs via instrument writeback, following Instrument Editor Live / Apply (099)
