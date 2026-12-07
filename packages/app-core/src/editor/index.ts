@@ -231,6 +231,8 @@ export {
   insertSectionRoleItem,
   deleteSectionRoleItem,
   cloneSectionRoleItem,
+  createFirstSectionScaffold,
+  renameSection,
 } from './section-form-writeback.js';
 export type {
   SourceSpan,

@@ -7,7 +7,7 @@
 
 import type { AST, SequenceItem } from '@beatbax/engine';
 import { listStatementSpans } from '@beatbax/engine/parser';
-import { insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
+import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
 import { suggestClonePatternName } from './pattern-naming.js';
 
 /** Minimal source span used by section/form AST nodes. */
@@ -653,4 +653,170 @@ export function cloneSectionRoleItem(
     nextSource: insertPatternDefinition(rewritten.nextSource, newPatternName, rhs),
     newPatternName,
   };
+}
+
+interface SectionRenameResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitLines(source: string): string[] {
+  return source.split(/\r\n|\r|\n/);
+}
+
+function newlineOf(source: string): string {
+  return source.includes('\r\n') ? '\r\n' : '\n';
+}
+
+interface ColumnEdit {
+  line: number;
+  col: number;
+  len: number;
+  text: string;
+}
+
+function applyColumnEdits(source: string, edits: ColumnEdit[]): string {
+  const lines = splitLines(source);
+  const byLine = new Map<number, ColumnEdit[]>();
+  for (const edit of edits) {
+    const arr = byLine.get(edit.line) ?? [];
+    arr.push(edit);
+    byLine.set(edit.line, arr);
+  }
+  for (const [line, arr] of byLine) {
+    arr.sort((a, b) => b.col - a.col);
+    let text = lines[line - 1]!;
+    for (const edit of arr) {
+      const start = edit.col - 1;
+      if (start < 0 || start + edit.len > text.length) continue;
+      text = text.slice(0, start) + edit.text + text.slice(start + edit.len);
+    }
+    lines[line - 1] = text;
+  }
+  return lines.join(newlineOf(source));
+}
+
+function defaultRoleNames(ast: AST): string[] {
+  return String(ast.chip ?? '').toLowerCase() === 'nes'
+    ? ['mel', 'harm', 'bass', 'perc', 'dmc']
+    : ['mel', 'harm', 'bass', 'perc'];
+}
+
+function freeName(base: string, taken: Set<string>): string {
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 10000; n++) {
+    const candidate = `${base}${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}_copy`;
+}
+
+function allDefinitionNames(ast: AST): Set<string> {
+  const names = new Set<string>();
+  for (const key of Object.keys(ast.pats ?? {})) names.add(key);
+  for (const key of Object.keys(ast.seqs ?? {})) names.add(key);
+  return names;
+}
+
+interface CreateSectionResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+  sectionName?: string;
+  formName?: string;
+}
+
+/**
+ * Create a valid first section for a classic (no `form`) song. Because 008
+ * rejects empty sections, roles are scaffolded with collision-free rest
+ * patterns; a new `form` references the section once. Existing classic channel
+ * bindings are left untouched.
+ */
+export function createFirstSectionScaffold(
+  source: string,
+  ast: AST,
+  options: { sectionName?: string; formName?: string } = {},
+): CreateSectionResult {
+  if (Object.keys(ast.forms ?? {}).length > 0) {
+    return { ok: false, reason: 'Song already has a form; add the section to it instead.', nextSource: source };
+  }
+
+  const roles = existingSectionNames(ast).length > 0
+    ? (ast.sections?.[existingSectionNames(ast)[0]!]?.roles.map((role) => role.role) ?? defaultRoleNames(ast))
+    : defaultRoleNames(ast);
+
+  const taken = allDefinitionNames(ast);
+  const sectionName = freeName(
+    options.sectionName?.trim() || 'intro',
+    new Set(existingSectionNames(ast)),
+  );
+  const formName = freeName(options.formName?.trim() || 'main', new Set(Object.keys(ast.forms ?? {})));
+  const restName = freeName(`${sectionName}_rest`, taken);
+
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  const roleLines = roles.map((role) => `  ${role} = ${restName}`);
+  const sectionBlock = [`section ${sectionName} {`, ...roleLines, '}'].join(eol);
+  const formLine = `form ${formName} = ${sectionName}`;
+
+  const lines = source.split(/\r\n|\r|\n/);
+  let anchor = -1;
+  let patLine = -1;
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'pat') patLine = Math.max(patLine, span.loc.end.line);
+    if (span.kind === 'channel' && anchor === -1) anchor = span.loc.start.line;
+  }
+  if (anchor === -1) anchor = lines.length + 1;
+  if (patLine === -1) {
+    // Insert the rest pattern before the section/form anchor.
+    lines.splice(anchor - 1, 0, `pat ${restName} = .`, sectionBlock, formLine);
+    return { ok: true, nextSource: lines.join(eol), sectionName, formName };
+  }
+  lines.splice(anchor - 1, 0, sectionBlock, formLine);
+  lines.splice(patLine, 0, `pat ${restName} = .`);
+  return { ok: true, nextSource: lines.join(eol), sectionName, formName };
+}
+
+/**
+ * Rename a section header and every `form` reference to it.
+ */
+export function renameSection(
+  source: string,
+  ast: AST,
+  oldName: string,
+  newName: string,
+): SectionRenameResult {
+  const section = ast.sections?.[oldName];
+  if (!section?.loc) return { ok: false, reason: `Section '${oldName}' is not defined.`, nextSource: source };
+  const clean = newName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(clean)) {
+    return { ok: false, reason: 'Name must start with a letter or underscore.', nextSource: source };
+  }
+  if (clean !== oldName && existingSectionNames(ast).includes(clean)) {
+    return { ok: false, reason: `Section '${clean}' already exists.`, nextSource: source };
+  }
+
+  const stmt = extractStatementText(source, { loc: section.loc } as never);
+  const head = stmt.match(/^section\s+[A-Za-z_][A-Za-z0-9_-]*/);
+  const nameIndex = head ? head[0].lastIndexOf(oldName) : 0;
+
+  let next = applyColumnEdits(source, [{
+    line: section.loc.start.line,
+    col: section.loc.start.column + nameIndex,
+    len: oldName.length,
+    text: clean,
+  }]);
+
+  const lines = next.split(/\r\n|\r|\n/);
+  const re = new RegExp(`\\b${escapeRegex(oldName)}\\b`, 'g');
+  for (const form of Object.values(ast.forms ?? {})) {
+    if (!form.loc || !form.sectionNames.includes(oldName)) continue;
+    const line = form.loc.start.line;
+    lines[line - 1] = lines[line - 1]!.replace(re, clean);
+  }
+  return { ok: true, nextSource: lines.join(newlineOf(source)) };
 }
