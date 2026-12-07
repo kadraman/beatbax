@@ -11,7 +11,7 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 - [x] T002 Write `specs/global/ui-vocabulary.md` (US7, FR-015): logical step cell/states, channel colours and numbering per chip, platform-specific selection and knob rendering, page names and order, FM-1 button map, 24 × 20 grid / 10 × 12 cells / 3 × 5 at 2× type and icon rules; link it from `specs/global/README.md`
 - [x] T003 Document nested `seq` references and cycle handling in `specs/global/language.md` and `docs/grammar/sequences.md`, with deterministic parsed nesting and cycle-warning fixtures (FR-017)
 - [x] T004 Mockup review: fix the remaining shortcuts (pages, drawer, edit scope, play pattern / window) within FR-006, record them in [spec.md](spec.md#resolved-decisions), and constrain FM-1 mockups to the real character-grid rendering profile
-- [ ] T005 Open an FM-1 feature issue and spec/plan/tasks for feature 012 `shared-visual-vocabulary`, linking `ui.md` and spec 005 D1 to `specs/global/ui-vocabulary.md`; firmware implementation is outside 117
+- [x] T005 Open an FM-1 feature issue and spec/plan/tasks for feature 012 `shared-visual-vocabulary`, linking `ui.md` and spec 005 D1 to `specs/global/ui-vocabulary.md`; firmware implementation is outside 117 — issue [#26](https://github.com/kadraman/beatbax-fm1/issues/26), spec folder `012-shared-visual-vocabulary`
 
 ## Phase 1: Shared page, command, bank and drag foundations (US1, US3)
 
