@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>117 mockup 07 — FM-1 240 x 240 screens</title>
+<link rel="stylesheet" href="vocab.css">
+<style>
+  .sheet { width: 1920px; padding: 16px; }
+  .row2x { display: flex; gap: 22px; flex-wrap: wrap; }
+  .shot { display: grid; gap: 6px; }
+  .shot .t { color: var(--muted); }
+  .shot .t b { color: var(--text); }
+  .row1x { display: flex; gap: 16px; margin-top: 24px; align-items: flex-start; }
+  .row1x .fm1 { outline: 1px solid #2a2c33; }
+  .map { margin-top: 20px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px; }
+  .map table { border-collapse: collapse; }
+  .map td, .map th { text-align: left; padding: 4px 14px 4px 0; font-size: 11px; border-bottom: 1px solid var(--edge); }
+  .map th { color: var(--muted); font-weight: 400; }
+  .secs { display: grid; grid-template-columns: repeat(3, 74px); gap: 4px; padding: 4px 6px; }
+  .sb { height: 26px; border-radius: 2px; background: #22252f; display: grid; place-items: center; font-size: 9px; box-shadow: inset 0 -2px 0 #000; }
+  .sb.on { outline: 2px solid #fff; outline-offset: -2px; background: #2e3344; }
+  .sb.add { color: var(--muted); border: 1px dashed #3a3d4a; background: transparent; }
+  .fstrip { display: flex; gap: 2px; padding: 3px 6px; }
+  .fstrip span { flex: 1; height: 14px; border-radius: 2px; background: #22252f; font-size: 8px; display: grid; place-items: center; }
+  .fstrip span.on { background: #3b3420; color: var(--accent); }
+  .fstrip span.cur { outline: 2px solid #fff; outline-offset: -2px; }
+  .h8 { padding: 2px 6px; font-size: 8px; color: var(--muted); }
+  .env { margin: 4px 8px; height: 60px; position: relative; background: #11131a; border-radius: 2px; }
+  .fad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px 10px; height: 150px; }
+  .fad > div { display: grid; grid-template-rows: 1fr 14px 14px; gap: 3px; justify-items: center; }
+  .fad .track { width: 10px; background: #22252f; border-radius: 2px; position: relative; }
+  .fad .lvl { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ch); border-radius: 2px; }
+  .fad .ms { font-size: 8px; color: var(--muted); }
+  .hint { position: absolute; left: 0; right: 0; bottom: 28px; height: 12px; background: #3b3420; color: var(--accent); font-size: 8px; display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="vocab.js"></script>
+<script>
+const P = BB.PAT;
+const PAGES = BB.PAGES;
+const topBar = (page, right) => `<div class="top"><span class="pg">${page.toUpperCase()}</span><span>${right}</span><span class="r">140&#9833; &#9654;</span></div>
+  <div class="crumbs">${PAGES.map((p) => (p === page ? `<b>${p.slice(0, 4).toUpperCase()}</b>` : p.slice(0, 4).toUpperCase())).join(' &rsaquo; ')}</div>`;
+const bot = (items) => `<div class="bot">${items.map(([l, v]) => `<div><div class="l">${l}</div><div class="v">${v}</div></div>`).join('')}</div>`;
+const chips = (on) => `<div class="chips">${[1, 2, 3, 4].map((n) => `<span class="chip ch${n} ${on.includes(n) ? '' : 'off'}">${n}</span>`).join('')}</div>`;
+
+const lanes = (sel = true) => {
+  const L = [
+    ['ch1', 1, [['lead_a', 0, 16], ['lead_a', 16, 16], ['lead_b', 32, 16], ['lead_a', 48, 16, sel]]],
+    ['ch2', 2, [['rest', 0, 16, false, true], ['harm_a', 16, 16], ['harm_a', 32, 16], ['harm_a', 48, 16]]],
+    ['ch3', 3, [['bass_a', 0, 32], ['bass_a', 32, 32]]],
+    ['ch4', 4, [['rest', 0, 16, false, true], ['drm4', 16, 4], ['drm4', 20, 4], ['drm4', 24, 4], ['fill', 28, 16], ['fill', 48, 16]]],
+  ];
+  const s = 206 / 64;
+  return L.map(([ch, n, bs]) => `<div class="flane ${ch}"><span class="n">${n}</span><div class="t">${bs.map(([nm, st, len, isSel, sil]) => `<span class="b ${isSel ? 'sel' : ''} ${sil ? 'sil' : ''}" style="left:${st * s}px;width:${len * s - 1}px">${len >= 16 ? nm : ''}</span>`).join('')}</div></div>`).join('');
+};
+
+const cells8 = (tokens, sel, fx) => `<div class="cells8 ch1">${tokens.slice(0, 16).map((t, i) => {
+  const k = BB.kind(t);
+  return `<div class="c ${k === 'on' ? 'on' : k === 'sus' ? 'sus' : ''} ${i === sel ? 'sel' : ''}">${k === 'on' ? t : k === 'rest' ? '<span style="color:#555">·</span>' : ''}${fx[i] ? `<span class="fx">${fx[i]}</span>` : ''}</div>`;
+}).join('')}</div>`;
+
+const screens = {
+  song: `${topBar('Song', 'crypt')}
+    <div class="h8">SECTIONS</div>
+    <div class="secs"><div class="sb">INTRO</div><div class="sb">VERSE</div><div class="sb on">CHORUS</div><div class="sb">BRIDGE</div><div class="sb add">+ NEW</div></div>
+    <div class="h8">FORM main</div>
+    <div class="fstrip"><span>I</span><span>V</span><span class="on cur">C</span><span>V</span><span class="on">C</span><span>B</span><span class="on">C</span></div>
+    <div class="h8">CHORUS ROLES</div>
+    <div style="padding:0 6px;font-size:8px;line-height:12px"><span style="color:var(--ch1)">mel</span> lead_b chorus_lead<br><span style="color:var(--ch2)">harm</span> harm_a*3<br><span style="color:var(--ch3)">bass</span> bass_line</div>
+    ${bot([['SECTION', 'chorus'], ['FORM POS', '3/7'], ['ROLE', 'mel'], ['LEN', '64']])}`,
+  sequence: `${topBar('Sequence', 'bar 4')}
+    ${chips([1, 2, 3, 4])}
+    <div style="display:grid;gap:4px;margin-top:4px">${lanes()}</div>
+    <div class="h8" style="margin-top:6px">lead_a &middot; 16st &middot; linked &times;4</div>
+    <div class="h8">EDIT: menu &nbsp; SELECT: pick up</div>
+    ${bot([['PATTERN', 'lead_a'], ['POS', 'bar 4'], ['LANE', '1 PU1'], ['ZOOM', '4 bars']])}`,
+  pattern: `${topBar('Pattern', 'lead_a 16')}
+    ${chips([1])}
+    ${cells8(P.lead_a, 6, { 6: 'V', 9: 'A' })}
+    <div class="h8" style="margin-top:4px">STEP 7 &nbsp;G5 &nbsp;len 3 &nbsp;<span style="color:var(--accent)">vib 3,6</span></div>
+    <div class="h8">PAGE 1/1 &nbsp; SCOPE: ALONE+GHOSTS</div>
+    ${bot([['PITCH', 'G5'], ['LENGTH', '3'], ['INST', 'lead'], ['PAN', 'C']])}`,
+  vib: `${topBar('Pattern', 'lead_a 16')}
+    ${chips([1])}
+    ${cells8(P.lead_a, 6, { 6: 'V', 9: 'A' })}
+    <div class="h8" style="margin-top:4px">LFO &rsaquo; <span style="color:var(--accent)">VIB</span> &nbsp;this note</div>
+    <div class="h8">ENV LFO ARP FX pick knob pages</div>
+    ${bot([['DEPTH', '3'], ['RATE', '6'], ['WAVE', 'sine'], ['DELAY', '0']])}`,
+  instrument: `${topBar('Instrument', 'lead x12')}
+    ${chips([1])}
+    <div class="h8">SOUND &nbsp; PULSE</div>
+    <div class="env"><svg width="224" height="60"><polyline points="4,8 60,8 60,52 116,52 116,8 172,8 172,52 220,52" fill="none" stroke="#ff5e62" stroke-width="2"/></svg></div>
+    <div class="env"><svg width="224" height="60"><polyline points="4,8 60,20 120,36 180,48 220,54" fill="none" stroke="#f5d76e" stroke-width="2"/></svg></div>
+    <div class="h8">LIVE OFF: <span style="color:#ffb066">DRAFT</span> &nbsp;SAVE=apply</div>
+    ${bot([['DUTY', '50%'], ['VOLUME', '12'], ['ENV DIR', 'down'], ['ENV PER', '3']])}`,
+  mix: `${topBar('Mix', '')}
+    <div class="fad">${[[1, 70], [2, 45], [3, 60], [4, 80]].map(([n, v]) => `<div class="ch${n}"><div class="track"><div class="lvl" style="height:${v}%"></div></div><span class="chip ch${n}" style="width:20px">${n}</span><span class="ms">M S</span></div>`).join('')}</div>
+    <div class="h8">GB: level is the instrument; knobs set pan</div>
+    ${bot([['PAN 1', 'C'], ['PAN 2', 'L'], ['PAN 3', 'C'], ['PAN 4', 'R']])}`,
+  menu: `${topBar('Sequence', 'bar 4')}
+    ${chips([1, 2, 3, 4])}
+    <div style="display:grid;gap:4px;margin-top:4px;opacity:.4">${lanes()}</div>
+    <div class="menu1"><div>EDIT PATTERN</div><div>MOVE</div><div class="hi">DUPLICATE</div><div>CLONE UNIQUE</div><div>SWAP</div><div>REPLACE WITH</div><div>DELETE</div></div>
+    ${bot([['', 'CURSOR'], ['', 'move'], ['SELECT', 'run'], ['HOME', 'close']])}`,
+  drag: `${topBar('Sequence', 'moving')}
+    ${chips([1, 2, 3, 4])}
+    <div style="display:grid;gap:4px;margin-top:4px">${lanes(false)}</div>
+    <div style="position:absolute;left:${22 + 34 * 206 / 64}px;top:42px;width:2px;height:16px;background:#fff"></div>
+    <div style="position:absolute;left:${30 + 34 * 206 / 64}px;top:30px;width:${16 * 206 / 64}px;height:12px;background:var(--ch1);color:#111;font-size:7px;padding:0 2px;outline:2px solid #fff">lead_a</div>
+    <div class="hint">CURSOR move &nbsp;SELECT drop &nbsp;HOME cancel</div>
+    ${bot([['FROM', 'bar 4'], ['TO', 'bar 3'], ['COPY', 'EDIT+'], ['', '']])}`,
+};
+
+const order = [
+  ['song', 'Song', 'section buttons and form (amends FM-1 Song screen)'],
+  ['sequence', 'Sequence', 'channel lanes, selected block outlined'],
+  ['pattern', 'Pattern', '16 cells as 8 × 2, NOTE knobs'],
+  ['vib', 'Pattern · LFO', 'VIB knob page via LFO button'],
+  ['instrument', 'Instrument', 'SOUND page, Live off draft'],
+  ['mix', 'Mix', 'faders, mute / solo, pan knobs'],
+  ['menu', 'EDIT held', 'context menu'],
+  ['drag', 'SELECT', 'pick up and move a block'],
+];
+
+document.getElementById('root').innerHTML = `
+<div class="frame" style="width:1920px"><div class="sheet">
+  <div class="row2x">${order.map(([k, t, d]) => `<div class="shot"><div class="t"><b>${t}</b> · ${d}</div><div class="fm1-box"><div class="fm1 fm1-scale">${screens[k]}</div></div></div>`).join('')}</div>
+  <div class="t" style="margin-top:20px;color:var(--muted)"><b style="color:var(--text)">Actual size (1×)</b> — legibility must be confirmed in the FM-1 emulator and on hardware.</div>
+  <div class="row1x">${order.map(([k]) => `<div class="fm1">${screens[k]}</div>`).join('')}</div>
+  <div class="map"><table>
+    <tr><th>FM-1 control</th><th>Job (shared with desktop)</th></tr>
+    <tr><td>SEQ</td><td>cycle pages: Song &rsaquo; Sequence &rsaquo; Pattern &rsaquo; Instrument &rsaquo; Mix</td></tr>
+    <tr><td>ENV / LFO / ARP / FX</td><td>pick knob-bar pages (SOUND / VIB / ARP / BEND)</td></tr>
+    <tr><td>K1–K4</td><td>the four knobs of the current page, labels in the bottom bar</td></tr>
+    <tr><td>EDIT (hold, double-tap latches)</td><td>context menu for the selection</td></tr>
+    <tr><td>SELECT + CURSOR</td><td>pick up, move and drop a block; HOME cancels</td></tr>
+    <tr><td>HOME (hold)</td><td>back out; hold for help</td></tr>
+  </table></div>
+</div></div>
+${BB.caption('07 FM-1 240 × 240 screens · shown at 2× and 1×', ['same step cell, channel colours and numbers', 'same white selection outline', 'same four-knob bar labels', 'same page names and order'])}`;
+</script>
+</body>
+</html>
