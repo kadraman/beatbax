@@ -285,6 +285,29 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   min-height: 160px;
 }
 
+#bb-visual-pages-host { display: none; }
+.bb-mode-visual #bb-visual-pages-host {
+  display: block;
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+}
+.bb-visual-pages { display: inline-flex; gap: 2px; }
+.bb-visual-pages__tab {
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bb-text, #d4d4d4);
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.bb-visual-pages__tab--active {
+  border-color: var(--bb-toolbar-separator, #3c3c3c);
+  background: rgba(0, 122, 204, 0.25);
+}
+
 .bb-mode-visual #bb-three-pane-host {
   flex: 0 0 auto !important;
   height: auto !important;

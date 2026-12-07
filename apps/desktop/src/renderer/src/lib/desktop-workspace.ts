@@ -85,6 +85,13 @@ import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '.
 import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
+import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../components/workspace/DesktopPageSwitcher';
+import {
+  readVisualPage,
+  visualPageDocumentKey,
+  writeVisualPage,
+  type VisualPage,
+} from '@beatbax/app-core/utils/visual-page';
 
 function readPanelVis(key: string, defaultVal = true): boolean {
   const raw = storage.get(key);
@@ -177,6 +184,24 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   trackerPanelContainer.style.overflowY = 'auto';
   layoutHost.appendChild(trackerPanelContainer);
 
+  const pageSwitcherHost = document.createElement('div');
+  pageSwitcherHost.id = 'bb-visual-pages-host';
+  pageSwitcherHost.style.cssText = 'flex:0 0 auto;min-height:0;';
+  layoutHost.insertBefore(pageSwitcherHost, patternGridContainer);
+
+  const songPageHost = document.createElement('div');
+  songPageHost.id = 'bb-song-page-host';
+  songPageHost.style.cssText = 'flex:1 1 auto;min-height:0;display:none;overflow:auto;padding:16px;';
+  songPageHost.textContent = 'Song page — section buttons, role lanes, and form editing land here (in progress).';
+  layoutHost.appendChild(songPageHost);
+
+  const instrumentPageHost = document.createElement('div');
+  instrumentPageHost.id = 'bb-instrument-page-host';
+  instrumentPageHost.style.cssText = 'flex:1 1 auto;min-height:0;display:none;overflow:auto;padding:16px;';
+  instrumentPageHost.textContent = 'Instrument page — reuses the Instrument Editor workspace (in progress).';
+  layoutHost.appendChild(instrumentPageHost);
+
+
   const layout = createThreePaneLayout({ container: layoutHost, persist: true });
   const editorPane = layout.getEditorPane();
   const outputPane = layout.getOutputPane();
@@ -218,6 +243,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   suppressChromeTabFocus(transportBar.el);
 
   let patternGrid: DesktopPatternGridHandle | null = null;
+  let pageSwitcher: DesktopPageSwitcherHandle | null = null;
   let trackerPanel: DesktopTrackerPanelHandle | null = null;
   /** Synchronous mirror of tracker visibility (the React handle updates after commit). */
   let trackerVisible = false;
@@ -233,6 +259,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     if (!atom.get()) atom.set(true);
   }
   let currentEditingMode: EditingMode = settingEditingMode.get();
+  let currentVisualPage: VisualPage = readVisualPage(
+    visualPageDocumentKey(storage.get(StorageKey.LAST_DOCUMENT_PATH)),
+  );
   const sectionFocusEditor = setupSectionFocusEditor(getEditor);
   const sectionFocusOverlay = setupSectionFocusOverlay(editorPane, {
     onExit: () => sectionFocusController?.exit(),
@@ -941,6 +970,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       trackerPanelContainer.style.maxHeight = '';
       trackerPanel?.show();
       trackerPanel?.setAllChannels(true);
+      applyVisualPage(currentVisualPage);
     } else {
       layoutHost.classList.remove('bb-mode-visual');
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.
@@ -972,6 +1002,20 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     delete (window as unknown as Record<string, unknown>).__beatbax_setEditingMode;
   });
 
+  const currentDocKey = (): string => visualPageDocumentKey(storage.get(StorageKey.LAST_DOCUMENT_PATH));
+  const applyVisualPage = (page: VisualPage): void => {
+    currentVisualPage = page;
+    writeVisualPage(currentDocKey(), page);
+    pageSwitcher?.setPage(page);
+    if (currentEditingMode !== 'visual') return;
+    const showGrid = page === 'sequence';
+    const showTracker = page === 'sequence' || page === 'pattern';
+    patternGridContainer.style.display = showGrid && shouldShowPatternGrid(capabilities) ? '' : 'none';
+    trackerPanelContainer.style.display = showTracker && trackerVisible ? '' : 'none';
+    songPageHost.style.display = page === 'song' ? '' : 'none';
+    instrumentPageHost.style.display = page === 'instrument' ? '' : 'none';
+  };
+
   const toolbar = createDesktopToolbar(toolbarHost, {
     initialVisible: settingShowToolbar.get(),
     eventBus,
@@ -999,6 +1043,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   (window as unknown as Record<string, unknown>).__beatbax_toolbar = toolbar;
 
   toolbarRef.current = toolbar;
+  pageSwitcher = createDesktopPageSwitcher(pageSwitcherHost, {
+    initialPage: currentVisualPage,
+    onPageChange: applyVisualPage,
+  });
+  applyVisualPage(currentVisualPage);
   syncEditorViewPrefsToToolbar(toolbar);
   if (settingFoldComments.get()) {
     scheduleCommentsFoldPreference(getEditor()?.editor ?? null, toolbar);
@@ -1227,6 +1276,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       trackerPanel?.setSongStep(null);
       trackerPanel?.setSlicePlaying(false);
       patternNavFlash.setPat(null);
+      currentVisualPage = readVisualPage(currentDocKey());
+      applyVisualPage(currentVisualPage);
     }),
     eventBus.on('parse:success', ({ ast, resolvedAst, song, valid, ephemeral }: { ast?: unknown; resolvedAst?: unknown; song?: unknown; valid?: boolean; ephemeral?: boolean }) => {
       try {
@@ -1623,6 +1674,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     copilot?.dispose();
     settingsModal.dispose();
     patternGrid?.dispose();
+    pageSwitcher?.dispose();
     trackerPanel?.dispose();
     sectionFocusController?.dispose();
     patternNavFlash.dispose();
