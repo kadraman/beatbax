@@ -86,6 +86,7 @@ import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../co
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../components/workspace/DesktopPageSwitcher';
+import { createDesktopSongPage, type DesktopSongPageHandle } from '../components/panels/DesktopSongPage';
 import {
   readVisualPage,
   visualPageDocumentKey,
@@ -191,8 +192,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   const songPageHost = document.createElement('div');
   songPageHost.id = 'bb-song-page-host';
-  songPageHost.style.cssText = 'flex:1 1 auto;min-height:0;display:none;overflow:auto;padding:16px;';
-  songPageHost.textContent = 'Song page — section buttons, role lanes, and form editing land here (in progress).';
+  songPageHost.style.cssText = 'flex:1 1 auto;min-height:0;display:none;overflow:auto;';
   layoutHost.appendChild(songPageHost);
 
   const instrumentPageHost = document.createElement('div');
@@ -244,6 +244,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   let patternGrid: DesktopPatternGridHandle | null = null;
   let pageSwitcher: DesktopPageSwitcherHandle | null = null;
+  let songPage: DesktopSongPageHandle | null = null;
   let trackerPanel: DesktopTrackerPanelHandle | null = null;
   /** Synchronous mirror of tracker visibility (the React handle updates after commit). */
   let trackerVisible = false;
@@ -442,6 +443,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     trackerPanel.show();
   }
   let isolatedPatternPreview = false;
+  songPage = createDesktopSongPage(songPageHost, {
+    onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
+  });
   let lastSongPlayheadKey: string | null = null;
   let songTimelineSong: unknown = null;
   let songTimelines: ReturnType<typeof buildChannelTimelines> | null = null;
@@ -1324,6 +1328,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         if (song && patternGrid) patternGrid.setSong(song, layoutAst, getSource());
         const trackerAst = pickTrackerParseAst({ ast, resolvedAst, layoutAst });
         if (trackerAst) trackerPanel?.setParseState(getSource(), trackerAst as any, song ?? lastSongContext?.song);
+        songPage?.update(getSource(), trackerAst ?? layoutAst ?? null);
         // Instrument editor needs merged imports (spec 021 read-only imported list).
         instrumentEditor?.setAst(resolvedAst ?? ast ?? layoutAst);
         if (song) lastSongContext = { song, ast: layoutAst };
@@ -1351,6 +1356,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       // Keep tracker source current but clear its AST so cell edits cannot
       // write back from the previous valid snapshot over the broken text.
       trackerPanel?.setParseState(getSource(), null);
+      songPage?.update(getSource(), null);
       patternGrid?.invalidateSource(getSource());
       if (verifyPending) {
         verifyPending = false;
@@ -1675,6 +1681,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     settingsModal.dispose();
     patternGrid?.dispose();
     pageSwitcher?.dispose();
+    songPage?.dispose();
     trackerPanel?.dispose();
     sectionFocusController?.dispose();
     patternNavFlash.dispose();
