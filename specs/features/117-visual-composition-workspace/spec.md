@@ -2,11 +2,11 @@
 title: "Visual composition workspace"
 id: 117
 slug: "visual-composition-workspace"
-status: draft
+status: specified
 authors:
   - "kadraman"
 created: "2026-12-06"
-updated: "2026-12-06"
+updated: "2026-12-07"
 issue: "https://github.com/kadraman/beatbax/issues/287"
 area: "desktop"
 related:
@@ -17,21 +17,22 @@ related:
   - "specs/complete/087-pattern-combination-preview/spec.md"
   - "specs/complete/014-pattern-grid-seek-and-loop/spec.md"
   - "specs/complete/100-pattern-grid-zoom/spec.md"
+  - "specs/complete/099-instrument-editor-live-edit/spec.md"
   - "specs/complete/103-instrument-editor-workspace/spec.md"
   - "specs/complete/004-daw-channel-mixer/spec.md"
 ---
 
 # Feature Specification: Visual composition workspace
 
-> **Status: draft.** Research and mockups ([research.md](research.md)) come before `plan.md` / `tasks.md` are written. Requirements below state intent; items marked *(open)* depend on answers in [Open questions](#open-questions).
+> **Status: specified.** Open questions were answered from [research.md](research.md) and author decisions on 2026-12-07; see [Resolved decisions](#resolved-decisions). A first set of mockups is in [mockups/](mockups/index.html); their review (tasks T004) fixes the remaining keyboard shortcuts.
 
 ## Summary
 
 Turn Desktop's Visual Mode ([116](../../complete/116-visual-text-studio-modes/spec.md)) from "existing panels without the code editor" into a composition-first workspace, the core of [#287](https://github.com/kadraman/beatbax/issues/287). This combines three strands of that issue:
 
-1. **Usable visual arranging and pattern editing** — two arrange modes (patterns on channels, or sequences into sections), Pattern and Sequence banks in a drawer, drag-and-drop, right-click and keyboard actions instead of rows of text buttons, a resizable step editor, and editing patterns alone or together with everything that plays at the same time.
+1. **Usable visual arranging and pattern editing** — a Sequence page (patterns on channel lanes) and a Song page (sequences into sections), Pattern and Sequence banks in a drawer, drag-and-drop, right-click and keyboard actions instead of rows of text buttons, a resizable step editor, and editing patterns alone or together with everything that plays at the same time.
 2. **A groovebox design language** — chunky step cells, fixed channel colours, a contextual four-knob bar, section buttons, and overlays rather than permanent panels.
-3. **A shared UI vocabulary with the planned M-VAVE FM-1 firmware** — the same step cell, colours, selection style, knob bar and page names, legible at 240 × 240.
+3. **A shared UI vocabulary with the planned M-VAVE FM-1 firmware** — the same step cell, colours, selection style, knob bar and page names, legible at 240 × 240, written down in [`specs/global/ui-vocabulary.md`](../../global/ui-vocabulary.md).
 
 `.bax` text stays the only durable song model, and no language syntax is added.
 
@@ -45,24 +46,25 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 - **The grid does not follow edits.** Adding or duplicating a block at the end of a lane can land off-screen.
 - **Silence looks like music.** Rest-only patterns render like any other block.
 - **The step editor has fixed height and limited context.** With the editor gone there is room to show more, but the Tracker cannot be resized, and editing one pattern against the others playing at the same time is awkward when their lengths differ.
-- **Playback does not match editing.** Composers need to play one pattern, or everything in the current window, looping while they edit.
+- **Playback does not match editing.** Composers need to play one pattern, or everything in the current window, looping while they edit. Pattern loops already pick up edits on each pass; Pattern Grid loop ranges replay a snapshot unless transport Live is on.
 - **Desktop and FM-1 risk drifting apart** without a written shared vocabulary.
 
 ## Concepts
 
-Working names; final names are an open question.
-
-- **Sequence mode** — arrange patterns: place, reorder and edit `pat` references on channel lanes (`channel … seq …`, classic `seq` lists, or one `section` role at a time).
-- **Section mode** — arrange the song: create sequences, put sequences into `section` roles, and order sections in a `form`.
+- **Pages** — Visual Mode is organised into pages shared with FM-1, in this order: **Song**, **Sequence**, **Pattern**, **Instrument**, **Mix**. "Mode" stays reserved for Visual / Code (116).
+- **Sequence page** — arrange patterns: place, reorder and edit `pat` references on channel lanes (`channel … seq …`, classic `seq` lists, or one `section` role at a time).
+- **Song page** — arrange the song: create sequences, put sequences or patterns into `section` roles, and order sections in a `form`. Sections appear as a row of section buttons.
+- **Pattern page** — the step editor for the selected pattern, with its edit scope and knob bar.
 - **Pattern Bank** — every `pat` in the file, with usage count and Unused badge (exists since 113; becomes a drawer here).
-- **Sequence Bank** — every `seq` in the file, including generated `<section>_<role>` sequences shown read-only by name *(open)*.
-- **Bank drawer** — a collapsible side drawer holding both banks.
-- **Edit scope** — the step editor shows either **one pattern** (alone, optionally with other channels as ghosts) or **the combination**: every pattern playing in a chosen time window across all channels.
-- **Knob bar** — four labelled encoders whose meaning follows the selection (for example length, volume, arpeggio, vibrato for a pulse note).
+- **Sequence Bank** — every `seq` in the file, plus generated `<section>_<role>` sequences shown read-only and tagged *generated*.
+- **Bank drawer** — a collapsible left drawer holding both banks.
+- **Edit scope** — the step editor shows **Alone** (one pattern), **Alone with ghosts** (other channels drawn faintly behind it), or **Together** (every pattern playing in the window across all channels).
+- **Linked block** — a grid block that references the same pattern as another block (113 called these grid ghosts). **Repeat pass** — a ghosted, non-editable repetition of a shorter pattern in the step editor. The two are never both called "ghost" in UI text.
+- **Knob bar** — four labelled knobs attached to the step editor whose meaning follows the selection, organised in pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN).
 
 ## User scenarios
 
-### User Story 1 — Arrange patterns on channels (Sequence mode) (Priority: P1)
+### User Story 1 — Arrange patterns on channels (Sequence page) (Priority: P1)
 
 **Why this priority**: Placing and reordering patterns is the most frequent arranging task and currently needs text buttons or code.
 
@@ -70,24 +72,24 @@ Working names; final names are an open question.
 
 **Acceptance scenarios**:
 
-1. **Given** Sequence mode, **When** the user drags a pattern from the Pattern Bank onto a channel lane, **Then** it is inserted at the drop position (between blocks, with an insertion marker) as one undoable edit, preserving neighbouring item modifiers.
-2. **Given** a block on an editable lane, **When** the user drags it along the lane, **Then** it moves to the drop position; dragging with a copy modifier inserts a linked duplicate (113 Dup semantics).
-3. **Given** a selected block, **When** the user right-clicks it or presses the matching key, **Then** the same actions as today (move, duplicate, delete, swap, insert, clone unique, edit, go to code) are available from a context menu and keyboard, and the block itself shows no row of text buttons.
-4. **Given** auto-follow is on (default *(open)*), **When** a block is added, duplicated or moved past the visible area, **Then** the grid scrolls or rescales so that block is visible; the option can be turned off.
+1. **Given** the Sequence page, **When** the user drags a pattern from the Pattern Bank onto a channel lane, **Then** it is inserted at the drop position (between blocks, with an insertion marker) as one undoable edit, preserving neighbouring item modifiers. Dropping onto a block never replaces it silently; replacing uses **Replace with…** in the context menu.
+2. **Given** a block on an editable lane, **When** the user drags it along the lane, **Then** it moves to the drop position; dragging with the copy modifier (Ctrl on Windows and Linux, Option on Mac) inserts a linked duplicate (113 Dup semantics).
+3. **Given** a selected block, **When** the user right-clicks it or presses the matching key, **Then** the same actions as today (move left/right, duplicate, delete, swap, insert, clone unique, replace with, edit, go to code) are available from a context menu and keyboard, and the block itself shows no row of text buttons.
+4. **Given** auto-follow is on (the default), **When** a block is added, duplicated or moved past the visible area, **Then** the grid scrolls (without changing zoom) so that block is visible; the option can be turned off, and it never fights a manual scroll in progress.
 5. **Given** a read-only lane (`cat(...)`, `alias`), **When** the user drags onto it, **Then** the drop is refused with a clear reason and **Go to code**.
 
-### User Story 2 — Build sections from sequences (Section mode) (Priority: P1)
+### User Story 2 — Build sections from sequences (Song page) (Priority: P1)
 
-**Why this priority**: Structured songs are BeatBax's taught model (Beginner Mode, New Song wizard), yet sections cannot be assembled visually.
+**Why this priority**: Structured songs are BeatBax's taught model (Beginner Mode, New Song wizard), yet sections cannot be assembled from sequences visually.
 
 **Independent test**: On a `section`/`form` song, create a new sequence `chorus_lead` from two patterns, create a section `chorus`, drop `chorus_lead` into its lead role, add `chorus` to the form twice, and play it. Undo walks back each step.
 
 **Acceptance scenarios**:
 
-1. **Given** Section mode, **When** the user creates a sequence (from the Sequence Bank or by grouping selected blocks *(open)*), **Then** a `seq` definition is added and listed in the Sequence Bank.
-2. **Given** a section, **When** the user drops a sequence from the Sequence Bank onto one of its role lanes, **Then** that `section` role's item list is rewritten to include it (block or Beginner `use` form preserved where possible, as in 113).
-3. **Given** Section mode, **When** the user creates, renames, duplicates, reorders or deletes sections, **Then** the `section` definitions and `form` list are rewritten; the song structure is shown as a row of section buttons (Intro, Verse, Chorus, … , add new) as well as on the timeline.
-4. **Given** a classic `seq` song with no sections, **When** the user opens Section mode, **Then** BeatBax explains that the song has no sections and offers to create the first one; it never converts the song silently *(conversion: open)*.
+1. **Given** the Song page, **When** the user creates a sequence (from the Sequence Bank with **New**, or with **Group into sequence** on a multi-selection of blocks), **Then** a `seq` definition is added and listed in the Sequence Bank.
+2. **Given** a section, **When** the user drops a sequence from the Sequence Bank (or a pattern from the Pattern Bank) onto one of its role lanes, **Then** that `section` role's item list is rewritten to include it (block or Beginner `use` form preserved where possible, as in 113). Role items may name sequences ([008](../../complete/008-song-composition-abstractions/spec.md)).
+3. **Given** the Song page, **When** the user creates, renames, duplicates, reorders or deletes sections, **Then** the `section` definitions and `form` list are rewritten; the song structure is shown as a row of section buttons (Intro, Verse, Chorus, … , add new) as well as on the timeline.
+4. **Given** a classic `seq` song with no sections, **When** the user opens the Song page, **Then** BeatBax explains that the song has no sections and offers to create the first (empty) one; it never converts the song silently.
 
 ### User Story 3 — Banks in a drawer (Priority: P1)
 
@@ -97,8 +99,8 @@ Working names; final names are an open question.
 
 **Acceptance scenarios**:
 
-1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** a side drawer shows the Pattern Bank and Sequence Bank with search, usage counts and Unused badges, without covering the step editor's selected cell.
-2. **Given** a bank entry, **When** the user double-clicks it or chooses **Edit**, **Then** it opens in the step editor (alone when unused; tethered to its first use otherwise, as for CodeLens Edit in 116).
+1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** a left drawer shows the Pattern Bank and Sequence Bank with search, usage counts and Unused badges. At window widths of 1280 px and wider it pushes the workspace aside; below that it overlays and closes after a drop. It never covers the step editor's selected cell or the mixer.
+2. **Given** a bank entry, **When** the user double-clicks it or chooses **Edit**, **Then** it opens in the step editor (alone when unused; tethered to its first use otherwise, as for CodeLens Edit in 116). Generated `<section>_<role>` sequences open read-only with **Go to section**.
 3. **Given** a bank, **When** the user chooses **New**, **Duplicate**, **Rename** or **Delete** on an entry, **Then** the definition is created or changed; rename updates every reference, and delete of a used entry asks first and lists its uses.
 4. **Given** a pattern or sequence entry, **When** the user previews it, **Then** it plays on its own (087 combination preview rules) without changing playback position.
 
@@ -106,48 +108,76 @@ Working names; final names are an open question.
 
 **Why this priority**: Writing chiptune means hearing and seeing melody, bass and drums together; this is the heart of the Visual workflow.
 
-**Independent test**: Select a 16-step lead pattern that plays against a 32-step bass and a 4-step drum loop. Switch between **Alone**, **Alone with ghosts** and **Together**, loop the window, and change a lead note while it loops; the change is heard on the next pass.
+**Independent test**: Select a 16-step lead pattern that plays against a 32-step bass and a 4-step drum loop. Switch between **Alone**, **Alone with ghosts** and **Together**, loop the window, and change a lead note while it loops; the change is heard on the next pass at the latest.
 
 **Acceptance scenarios**:
 
 1. **Given** the step editor, **When** the user drags its top edge, **Then** its height changes (with sensible minimum and maximum) and is remembered per editing mode.
-2. **Given** a selected pattern, **When** the edit scope is **Alone**, **Then** only that pattern's steps are editable; **Alone with ghosts** also shows faintly, behind it, the notes of other channels that play at the same time.
-3. **Given** the edit scope **Together**, **When** patterns in the window have different lengths, **Then** each row shows its pattern across the window using one documented rule *(open: repeat shorter patterns as ghost passes, as 113 does today; show a common length; or align to the window)*, and it is always clear which cells are the editable original.
-4. **Given** either scope, **When** the user plays **This pattern** or **Everything in the window**, with or without loop, **Then** edits apply while looping (heard from the next pass at the latest *(open)*) and stopping returns to the previous position.
+2. **Given** a selected pattern, **When** the edit scope is **Alone**, **Then** only that pattern's steps are shown and editable; **Alone with ghosts** also shows faintly, behind it, the notes of other channels that play at the same time.
+3. **Given** the edit scope **Together**, **When** patterns in the window have different lengths, **Then**:
+   - the window is the tethered block or section span, as in 113 All Channels;
+   - each row keeps its own length; shorter patterns repeat across the window as repeat passes;
+   - a **continues** marker shows where a longer pattern is cut off by the window, and a **loop restart** marker shows where each row starts again;
+   - an optional **Cycle** window (lowest common multiple of the row lengths) is available, capped, with a warning when the cap applies;
+   - only the first pass of the selected pattern is editable; repeat passes and `:rev` / `:rot` rows are read-only, and `:oct` rows are editable with a pitch-offset notice (113).
+4. **Given** either scope, **When** the user plays **This pattern** or **Everything in the window**, with or without loop, **Then** edits are heard while looping, on the next pass at the latest (aim: the next time the edited step is reached), without the loop stopping; stopping returns to the previous position.
 5. **Given** a playing loop, **When** the user selects a different pattern or window, **Then** the loop follows the selection only if the user asks (no surprise jumps).
+6. **Given** any pattern, **When** shown as step cells, **Then** cells are laid out in pages of 16 (desktop wraps in rows of 16; FM-1 pages through them); pattern length stays variable, and a 4-step pattern shows 4 live cells and repeat passes.
 
 ### User Story 5 — See silence at a glance (Priority: P2)
 
 **Why this priority**: Rest-only blocks currently look like music, which makes arrangements hard to read.
 
-**Independent test**: A song with `pat rest16 = . . . … .` used on channel 4 shows those blocks dimmed (or hidden), and they are still selectable and replaceable.
+**Independent test**: A song with `pat rest16 = . . . … .` used on channel 4 shows those blocks dimmed with their length, and they are still selectable and replaceable.
 
 **Acceptance scenarios**:
 
-1. **Given** a pattern whose steps are all rests *(open: whether sustain-only also counts)*, **When** rendered on the grid, in banks or in the step editor, **Then** it is shown as silence (dimmed, *(open: or hidden on the grid)*) and stays reachable for selection, replacement and editing.
+1. **Given** a pattern whose steps are all rests, **When** rendered on the grid, in banks or in the step editor, **Then** it is shown as silence (dimmed with a hatch or low-contrast fill, not only a colour change, and with its length) and stays reachable for selection, replacement and editing. Silence is never hidden, because hiding breaks alignment between lanes.
+2. **Given** a pattern made only of sustains (or sustains and rests), **When** rendered, **Then** it is shown as normal music, because a leading sustain continues the previous pattern's note.
 
 ### User Story 6 — Groovebox look and contextual controls (Priority: P2)
 
 **Why this priority**: #287 asks for a tactile, retro instrument rather than an editor with panels.
 
-**Independent test**: Selecting a pulse note shows four labelled knobs (for example length, volume, arpeggio, vibrato); dragging the volume knob changes that note and is one undo; selecting a noise note relabels the knobs.
+**Independent test**: Selecting a pulse note shows the NOTE page with four labelled knobs (pitch, length, instrument, pan); dragging the length knob changes that note and is one undo; selecting a noise note relabels the knobs.
 
 **Acceptance scenarios**:
 
-1. **Given** a selection (note, step, pattern, instrument), **When** shown, **Then** the knob bar labels and values follow it, knobs can be dragged or keyboard-adjusted, and each completed drag is one undoable edit.
-2. **Given** any surface, **When** a channel appears (lane, step row, mixer strip, ghost, visualizer), **Then** it uses that channel's fixed colour and number for the current chip.
-3. **Given** Visual Mode, **When** Visualizer, Help or Copilot are needed, **Then** they open as overlays or on demand (116), not as permanent panels.
+1. **Given** a selection (note, pattern, instrument), **When** shown, **Then** the knob bar shows four labelled knobs on the current page, with tabs for the other pages; knobs can be dragged or keyboard-adjusted, stepped parameters use detents, and each completed drag is one undoable edit. More than four parameters means more pages, never more knobs.
+2. **Given** a knob, **When** shown, **Then** its label says what it writes: "this note" for note tokens and effects, or "instrument ×N" for instrument settings used by N notes.
+3. **Given** a note that uses a shared named effect, **When** the user turns an effect knob, **Then** BeatBax asks "this note only" (writes an inline effect on that note) or "all ×N" (edits the named effect), as 113 does for shared patterns.
+4. **Given** an instrument knob, **When** the Instrument Editor Live setting is off, **Then** the change stays a draft until Apply, as in 099; with Live on, each valid change is written. Note and effect knobs always write immediately, like the tracker.
+5. **Given** any surface, **When** a channel appears (lane, step row, mixer strip, ghost, visualizer), **Then** it uses that channel's fixed colour and number for the current chip.
+6. **Given** Visual Mode, **When** Visualizer, Help or Copilot are needed, **Then** they open as overlays or on demand (116), not as permanent panels.
+
+**Knob pages (Game Boy; other chips keep the page names with chip-specific labels from the chip editor schema):**
+
+| Selection | Page | K1 | K2 | K3 | K4 | Writes to |
+|-----------|------|----|----|----|----|-----------|
+| Pulse or wave note | NOTE | Pitch | Length | Instrument (pick) | Pan | note token |
+| Pulse or wave note | VIB | Depth | Rate | Waveform | Delay | note effect |
+| Pulse or wave note | ARP | Offset 1 | Offset 2 | Offset 3 | — | note effect |
+| Pulse or wave note | BEND | Semitones | Curve | Delay | Time (or port speed) | note effect |
+| Noise note | NOTE | Length | Pan | Instrument (pick) | — | note token |
+| Pulse instrument | SOUND | Duty | Volume | Env direction | Env period | instrument |
+| Pulse 1 instrument | SWEEP | Time | Direction | Shift | — | instrument |
+| Wave instrument | SOUND | Volume (4 detents) | Shape (opens wave draw) | — | — | instrument |
+| Noise instrument | SOUND | Width (7 / 15) | Divisor | Shift | Env period | instrument |
+| Pattern | PATTERN | Length | Instrument | — | — | pattern / seq item |
+
+Note pages have no volume knob: per-note volume is not expressible in `.bax` (105 non-goal; `:vol(n)` on sequence items is rejected by `beatbax verify`). Volume is an instrument control only.
 
 ### User Story 7 — Shared vocabulary with FM-1 (Priority: P2)
 
 **Why this priority**: The desktop and hardware versions must be recognisably the same product.
 
-**Independent test**: A reviewer compares the documented vocabulary with the desktop UI and a 240 × 240 FM-1 mockup and finds the same step cell, colours, selection outline, knob bar labels and page names in the same order.
+**Independent test**: A reviewer compares [`specs/global/ui-vocabulary.md`](../../global/ui-vocabulary.md) with the desktop UI and a 240 × 240 FM-1 mockup and finds the same step cell, colours, selection outline, knob bar labels and page names in the same order.
 
 **Acceptance scenarios**:
 
-1. **Given** the shared vocabulary document, **When** read, **Then** it defines the step cell, channel colours and numbering per chip, selection style (white outline), knob bar layout and labels, page and mode names and order, and pixel type and icon rules legible at 240 × 240.
+1. **Given** `specs/global/ui-vocabulary.md`, **When** read, **Then** it defines the step cell, channel colours and numbering per chip, selection style (white outline), knob bar layout and page labels, page names and their order (Song, Sequence, Pattern, Instrument, Mix), the FM-1 button map, and pixel type and icon rules legible at 240 × 240.
 2. **Given** the desktop Visual Mode, **When** compared with the document, **Then** every listed element matches; the desktop may show more at once but reuses the same pieces.
+3. **Given** the FM-1 repo, **When** its UI contract refers to these elements, **Then** it links to this document rather than redefining them.
 
 ### Edge cases
 
@@ -157,6 +187,8 @@ Working names; final names are an open question.
 - Patterns with time transforms (`:rev`, `:rot`) stay read-only in Together scope (113).
 - Chips with 3, 4, 5 or more channels adapt lane count, colours, knob labels and ghosts.
 - Deleting the last section in a `form` or last item in a role is refused (113).
+- A sequence that names itself or forms a cycle is refused when grouping or dropping, matching the expander's cycle warning.
+- A Cycle window whose lowest common multiple exceeds the cap falls back to the 113 window with a warning.
 - Live editing while looping must never leave the audio in an inconsistent state or drop the loop.
 
 ## Requirements
@@ -165,24 +197,37 @@ Working names; final names are an open question.
 
 - **FR-001**: `.bax` text MUST remain the only durable song model; every gesture (drop, move, knob drag, bank action) MUST apply as one undoable edit followed by an immediate parse (113 FR-001).
 - **FR-002**: The feature MUST NOT add `.bax` syntax or change AST, ISM or scheduler semantics. If a requested action cannot be expressed in existing syntax, it is out of scope until a language spec covers it.
-- **FR-003**: Visual Mode MUST offer Sequence mode and Section mode for arranging (US1, US2), with names, switching and per-song memory per [Open questions](#open-questions).
-- **FR-004**: A bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename and delete (US3). This amends 113 FR-005 (strip → drawer).
-- **FR-005**: Patterns and sequences MUST be draggable from the banks onto valid grid targets, and blocks MUST be draggable along and between valid lanes, with visible insertion markers and refusal on invalid targets.
-- **FR-006**: Every drag action MUST have a pointer-only and a keyboard equivalent (context menu, shortcuts); 113's no-drag-only rule stays.
-- **FR-007**: Selecting a grid block MUST NOT show a row of text action buttons; actions move to a context menu, keyboard and drag (US1). This amends 113 / 105 block grips.
-- **FR-008**: The grid MUST keep newly added, duplicated or moved blocks in view when auto-follow is on; the option MUST be user-selectable.
-- **FR-009**: Rest-only patterns MUST be visually marked as silence on the grid, banks and step editor (US5).
+- **FR-003**: Visual Mode MUST organise its views as the pages Song, Sequence, Pattern, Instrument and Mix, in that order, with the Sequence page and Song page for arranging (US1, US2), and MUST remember the last page per song.
+- **FR-004**: A left bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename, delete and preview (US3). It pushes the workspace at 1280 px and wider and overlays below that. This amends 113 FR-005 (strip → drawer).
+- **FR-005**: Patterns and sequences MUST be draggable from the banks onto valid grid targets, and blocks MUST be draggable along and between valid lanes, with visible insertion markers and refusal on invalid targets. Dropping MUST insert, never replace; replacing is an explicit action.
+- **FR-006**: Every drag action MUST have a pointer-only and a keyboard equivalent (context menu, shortcuts); 113's no-drag-only rule stays. Visual Mode shortcuts MUST be scoped to Visual Mode and MUST NOT reuse F4, F11, Shift+F11, Ctrl/Cmd+Alt+1/2, Ctrl/Cmd+Alt+I, Ctrl/Cmd+Shift+T/M, the font-zoom keys or Ctrl/Cmd+wheel.
+- **FR-007**: Selecting a grid block MUST NOT show a row of text action buttons; actions move to a context menu, keyboard and drag (US1).
+- **FR-008**: The grid MUST keep newly added, duplicated or moved blocks in view when auto-follow is on (default on, scroll only, never changing zoom); the option MUST be user-selectable.
+- **FR-009**: Patterns whose steps are all rests MUST be shown as silence (dimmed with a non-colour cue and their length) on the grid, banks and step editor, and MUST stay selectable; sustain-only patterns MUST NOT be marked as silence (US5).
 - **FR-010**: The step editor MUST be height-resizable, remembered per editing mode.
-- **FR-011**: The step editor MUST offer Alone, Alone with ghosts, and Together edit scopes with a single documented rule for patterns of different lengths (US4).
-- **FR-012**: Playback MUST offer This pattern and Everything in the window, each with loop, and edits MUST apply during loop playback without stopping it (087 / 014 baseline).
-- **FR-013**: A contextual knob bar MUST follow the selection, with chip-specific labels, drag and keyboard input, and one undo per completed adjustment (US6).
+- **FR-011**: The step editor MUST offer Alone, Alone with ghosts and Together edit scopes. Together MUST use the 113 window and repeat-pass rule with continues and loop-restart markers and an optional capped Cycle window, and only the first pass of the selected pattern MUST be editable (US4).
+- **FR-012**: Playback MUST offer This pattern and Everything in the window, each with loop. Edits MUST be heard while looping on the next pass at the latest, without stopping the loop, whether or not transport Live is on (087 / 014 baseline).
+- **FR-013**: A contextual knob bar MUST follow the selection with four knobs per page and the pages in the US6 table; labels MUST come from the chip editor schema (103) so core does not depend on a plugin. Each completed adjustment MUST be one undo. Effect knobs MUST write through the 105 `setEffect` path and prompt for shared named effects; instrument knobs MUST use the instrument writeback and follow the Instrument Editor Live / Apply setting (099).
 - **FR-014**: Channel colours and numbering MUST be fixed per chip and used consistently on every surface.
-- **FR-015**: A shared UI vocabulary document MUST define the elements in US7 and be the reference for both desktop Visual Mode and FM-1 work.
+- **FR-015**: `specs/global/ui-vocabulary.md` MUST define the elements in US7 and be the reference for both desktop Visual Mode and FM-1 work.
 - **FR-016**: Code Mode, web-lite and exports MUST behave as today.
+- **FR-017**: Before Sequence Bank grouping or sequence drops into sequences ship, the language spec and grammar doc MUST state that a `seq` item may name another `seq` (current engine behaviour, including cycle handling).
+
+### Amendments to other specs
+
+This feature amends the following; each amended spec gets a note linking here when 117 ships.
+
+- **105 FR-013** — effect editing moves from a modal popup to the knob bar pages (the popup may remain as a fallback).
+- **113 FR-005** — the Pattern Bank strip becomes the bank drawer.
+- **113 / 105 block grips** — the row of text action buttons on a selected block is replaced by a context menu, keyboard and drag (FR-007).
+- **116 availability table** — adds the bank drawer, pages and knob bar to Visual Mode only.
+- **FM-1 `specs/global/ui.md` and FM-1 spec 005 D1** — page order becomes Song → Sequence → Pattern → Instrument → Mix, and the FM-1 Song screen becomes the section and form builder (it was a lane overview). Recorded in the FM-1 repo by linking to `specs/global/ui-vocabulary.md`.
 
 ### Non-goals
 
 - New `.bax` syntax, language semantics or audio engine changes.
+- Per-note volume (not expressible today).
+- A one-step conversion of classic `seq` songs to `section` / `form`.
 - A DAW-style free timeline, overlapping clips on one channel, or a piano roll as the primary view.
 - Building the FM-1 firmware (this feature only defines the shared vocabulary and checks legibility).
 - Copying the look or branding of a specific commercial product.
@@ -191,35 +236,37 @@ Working names; final names are an open question.
 
 ## Success criteria
 
-- **SC-001**: A new user can arrange a 4-channel song from the banks in Sequence mode, and assemble a 3-section song in Section mode, without opening Code Mode.
+- **SC-001**: A new user can arrange a 4-channel song from the banks on the Sequence page, and assemble a 3-section song on the Song page, without opening Code Mode.
 - **SC-002**: Every arranging action is reachable by drag, by context menu and by keyboard, and no text action row appears on block selection.
-- **SC-003**: Editing a pattern Together with patterns of different lengths never edits a ghost cell by mistake, and live edits are heard while looping.
-- **SC-004**: Rest-only patterns are distinguishable from music at a glance on every surface.
-- **SC-005**: The shared vocabulary document exists, and desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups.
+- **SC-003**: Editing a pattern Together with patterns of different lengths never edits a repeat pass by mistake, and live edits are heard while looping.
+- **SC-004**: All-rest patterns are distinguishable from music at a glance on every surface.
+- **SC-005**: `specs/global/ui-vocabulary.md` exists, and desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups.
 - **SC-006**: All existing Code Mode, web-lite and export tests pass unchanged.
 
 ## Assumptions
 
-- Spec 116 (Visual/Code modes) ships first; this feature replaces the Visual Mode layout it introduced.
+- Spec 116 (Visual/Code modes) has shipped; this feature replaces the Visual Mode layout it introduced.
 - Spec 113 writeback helpers (Clone Unique, Swap, Insert, section/form operations) are the base for new gestures.
-- `seq` items may reference other `seq` names today (the sequence resolver expands nested sequences), and `section` role values are sequence item lists (008), so putting sequences into sections needs no new syntax. To be confirmed during planning.
-- Mockups and research ([research.md](research.md)) are reviewed before `plan.md` is written.
+- `section` role items and Beginner `use` names may be sequence names (008). A `seq` item may name another `seq` in the engine, which expands nested sequences and skips cycles with a warning; this is documented by FR-017 before 117 relies on it.
+- Pattern and sequence loop auditions re-parse on every pass; Pattern Grid loop ranges replay a resolved snapshot unless transport Live is on, so window looping needs new work to meet FR-012.
 
-## Open questions
+## Resolved decisions
 
-1. **Names**: "Sequence mode" / "Section mode" sit inside Visual *Mode*. Use different words (for example Arrange: Patterns / Sections, or pages named to match FM-1)?
-2. **Section mode for classic songs**: offer a one-time conversion of `seq`/`channel` songs to `section`/`form`, or only work on songs that already have sections?
-3. **Sequence Bank contents**: include generated `<section>_<role>` sequences? Can sequences be created by grouping selected blocks?
-4. **Different lengths in Together scope**: ghost repeats (113 today), a common length (least common multiple), or align to the selected window and truncate?
-5. **Live edit timing while looping**: immediately at the next step, or at the next loop pass?
-6. **Silence**: dim or hide rest-only blocks on the grid? Do sustain-only patterns count as silence?
-7. **Auto-follow default**: on or off; scroll only, or also rescale (Fit)?
-8. **Drawer placement**: left or right; overlay or push the grid?
-9. **Effects attachment** (#287): to a note (moves with it) or to a step (per-step FX lane)? Today effects are written on note tokens.
-10. **Fixed 16-step cells** (#287): always 16 per page with paging, or variable length shown at once?
-11. **Knob bar**: which four parameters per selection type and per chip; what happens with more than four?
-12. **FM-1 button map**: which Felucca/FM-1 buttons map to pages and modes, to fix the page order?
-13. **Keyboard map**: shortcuts for drawer, mode switch, move left/right, duplicate, delete, edit scope, play pattern/window.
+Answered on 2026-12-07; reasoning and sources in [research.md](research.md#decision).
+
+1. **Names**: pages Song, Sequence, Pattern, Instrument, Mix, in that order, shared with FM-1. "Sequence mode / Section mode" are retired.
+2. **Song page on classic songs**: explain and offer to create the first section; never convert silently; no conversion action in 117.
+3. **Sequence Bank contents**: includes generated `<section>_<role>` sequences, read-only and tagged; **Group into sequence** creates a sequence from selected blocks (after FR-017).
+4. **Different lengths in Together**: 113 window and repeat passes, continues and loop-restart markers, optional capped Cycle window; first pass of the selected pattern is the only editable one.
+5. **Live edit timing while looping**: heard on the next pass at the latest; aim for the next time the step is reached.
+6. **Silence**: dim, never hide; only all-rest patterns count.
+7. **Auto-follow**: on by default, scroll only.
+8. **Drawer placement**: left; push at 1280 px and wider, overlay below.
+9. **Effects attachment**: to the note; any FX lane is a view that writes to the note token.
+10. **16-step cells**: pages of 16; pattern length stays variable.
+11. **Knob bar**: four knobs per page, pages per the US6 table, no note volume; instrument knobs follow Live / Apply.
+12. **FM-1 button map**: SEQ cycles pages; ENV / LFO / ARP / FX pick knob pages; EDIT held opens the context menu (double-tap latches); SELECT picks up a block, CURSOR moves it, SELECT drops, HOME cancels.
+13. **Keyboard map**: Delete, Ctrl/Cmd+D duplicate, Ctrl/Cmd+C/V, Ctrl/Option-drag copy, Shift and Ctrl/Cmd selection, arrow keys move the selection. **Still open**: shortcuts for pages, drawer, edit scope and play pattern/window, fixed in the mockup review (tasks T004) within FR-006's constraints.
 
 ## References
 
@@ -228,5 +275,7 @@ Working names; final names are an open question.
 - Arranger, banks, All Channels: [113](../../complete/113-hybrid-arranger-step-workspace/spec.md), [105](../../complete/105-tracker-pattern-editor/spec.md)
 - Sections and forms: [008](../../complete/008-song-composition-abstractions/spec.md)
 - Combination preview and loop: [087](../../complete/087-pattern-combination-preview/spec.md), [014](../../complete/014-pattern-grid-seek-and-loop/spec.md)
+- Instrument Editor Live / Apply: [099](../../complete/099-instrument-editor-live-edit/spec.md), [103](../../complete/103-instrument-editor-workspace/spec.md)
+- Shared vocabulary: [`specs/global/ui-vocabulary.md`](../../global/ui-vocabulary.md) (written in tasks T002)
 - FM-1 firmware: [hugelton/Felucca](https://github.com/hugelton/Felucca)
 - Research and mockups: [research.md](research.md)

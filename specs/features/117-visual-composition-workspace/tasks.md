@@ -1,11 +1,63 @@
 # Tasks: Visual composition workspace
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md)
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md)
 
-## Phase R: Research (before planning)
+Research (former R001, R003, R005) is complete. Each phase adds its tests and ends with `npm test` passing.
 
-- [ ] R001 Fill in [research.md](research.md) findings for each research question
-- [ ] R002 Produce the mockups listed in [research.md](research.md#mockups-to-produce)
-- [ ] R003 Answer every item in [spec.md open questions](spec.md#open-questions); update the spec and set `status: specified`
-- [ ] R004 Write the shared UI vocabulary document (spec US7 / FR-015)
-- [ ] R005 Write [plan.md](plan.md) with a passing Constitution Check; replace this file with implementation tasks
+## Phase 0: Mockups, vocabulary and language docs
+
+- [x] T001 Produce the mockups listed in [research.md](research.md#mockups-to-produce), following its mockup constraints (selected note with FX visible, 1024 px and 1920 px layouts) — first set in [mockups/](mockups/index.html)
+- [ ] T001a Check the FM-1 mockup screens in the FM-1 emulator for legibility at 240 × 240
+- [ ] T002 Write `specs/global/ui-vocabulary.md` (US7, FR-015): step cell, channel colours and numbering per chip, white selection outline, knob bar pages and labels, page names and order (Song, Sequence, Pattern, Instrument, Mix), FM-1 button map, pixel type and icon rules at 240 × 240; link it from `specs/global/README.md`
+- [ ] T003 Document that a `seq` item may name another `seq` (nested expansion, cycle skipped with a warning) in `specs/global/language.md` and `docs/features/complete/sequence-arrangements.md`, with a test fixture for nesting and cycles (FR-017)
+- [ ] T004 Mockup review: fix the remaining shortcuts (pages, drawer, edit scope, play pattern / window) within FR-006, and record them in [spec.md](spec.md#resolved-decisions)
+- [ ] T005 Open an issue or PR in the FM-1 repo linking `ui.md` and spec 005 D1 to `specs/global/ui-vocabulary.md` (page order and Song screen amendment)
+
+## Phase 1: Bank drawer and drag-and-drop (US1, US3)
+
+- [ ] T010 App-core bank model: patterns and sequences with usage counts, Unused flags, generated `<section>_<role>` sequences (read-only), all-rest silence flag; unit tests
+- [ ] T011 App-core sequence writeback: insert at index, move to index, replace, preserving item modifiers; compact `seq` flatten confirmation (105); unit tests
+- [ ] T012 `DesktopBankDrawer`: Pattern Bank and Sequence Bank, search, New / Duplicate / Rename / Delete (delete of used entry lists uses), Edit (double-click), Preview (087); left drawer, push at ≥ 1280 px, overlay that closes after a drop below; replaces the 113 Pattern Bank strip
+- [ ] T013 Pattern Grid drag sources and targets: bank to lane, block along and between lanes, insertion marker, copy modifier (linked duplicate), refusal with reason and Go to code on read-only lanes, edge auto-scroll
+- [ ] T014 Block context menu (move, duplicate, delete, swap, insert, clone unique, replace with, edit, go to code) and keyboard equivalents; remove the block text-button row (FR-007)
+- [ ] T015 Visual-Mode-scoped shortcuts for Delete, Ctrl/Cmd+D, Ctrl/Cmd+C/V, Shift and Ctrl/Cmd selection, arrow keys (FR-006)
+- [ ] T016 Integration tests: drag, menu and keyboard give identical text and one undo each
+
+## Phase 2: Song page (US2)
+
+- [ ] T020 Page switcher (Song, Sequence, Pattern, Instrument, Mix) remembered per song; update 116 availability rules (FR-003)
+- [ ] T021 App-core section / form writeback: create, rename, duplicate, reorder, delete sections; drop pattern or sequence into a role (block and `use` forms); refuse deleting the last section or role item; unit tests
+- [ ] T022 Group into sequence from a block multi-selection, refusing cycles (depends on T003)
+- [ ] T023 Song page UI: section buttons with add new, role lanes accepting drops, form editing, timeline view
+- [ ] T024 Classic songs: explanation and "create first section" action; no silent conversion
+- [ ] T025 Integration test: US2 independent test end to end with undo
+
+## Phase 3: Step editor scopes and looping (US4)
+
+- [ ] T030 Height-resizable step editor with min / max, remembered per editing mode (FR-010)
+- [ ] T031 App-core Together window model: 113 window, repeat passes, continues and loop-restart markers, capped Cycle window with fallback warning, editable mask; unit tests
+- [ ] T032 Scope switcher Alone / Alone with ghosts / Together; `:rev` / `:rot` read-only, `:oct` with pitch-offset notice
+- [ ] T033 Step cells in pages of 16 (desktop rows of 16)
+- [ ] T034 Play This pattern and Everything in the window, with loop; window loop re-resolves each pass independent of transport Live (FR-012); loop follows selection only on request
+- [ ] T035 Integration test: edit during loop heard on the next pass with Live off; audio never drops the loop
+
+## Phase 4: Knob bar and channel colours (US6)
+
+- [ ] T040 App-core knob bar model: selection to pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN) per the US6 table, labels and ranges from the chip editor schema, no note volume; unit tests per chip
+- [ ] T041 `DesktopKnobBar` attached to the step editor: drag and keyboard input, detents, target labels ("this note" / "instrument ×N"), one undo per completed drag
+- [ ] T042 Effect knobs via `setEffect`, with "this note only / all ×N" prompt for named effects
+- [ ] T043 Instrument knobs via instrument writeback, following Instrument Editor Live / Apply (099)
+- [ ] T044 Single per-chip channel colour and number source used by grid, step editor, mixer and visualizer (FR-014)
+- [ ] T045 Visualizer, Help and Copilot open as overlays or on demand in Visual Mode
+
+## Phase 5: Silence and auto-follow (US5, US1)
+
+- [ ] T050 Silence styling for all-rest patterns on grid, banks and step editor (dim plus hatch, length shown, still selectable); sustain-only patterns unchanged; tests
+- [ ] T051 Auto-follow: on by default, scroll only, never during a manual scroll; setting to turn it off (FR-008)
+
+## Phase 6: Docs, amendments and ship
+
+- [ ] T060 User docs for Visual Mode pages, bank drawer, drag and drop, edit scopes, knob bar and shortcuts
+- [ ] T061 Amendment notes linking to 117 in specs 105 (FR-013), 113 (FR-005, block grips) and 116 (availability table)
+- [ ] T062 Verify desktop against `specs/global/ui-vocabulary.md` and FM-1 mockups (SC-005); confirm SC-006 regression suites pass
+- [ ] T063 Update [specs/STATUS.md](../../STATUS.md) and move to `specs/complete/117-visual-composition-workspace/` when shipped
