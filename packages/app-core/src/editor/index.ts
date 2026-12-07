@@ -255,6 +255,13 @@ export {
   computeTogetherWindow,
   CYCLE_WINDOW_CAP,
 } from './together-window.js';
+export { knobPagesForSelection } from './knob-model.js';
+export type {
+  KnobPageId,
+  KnobTarget,
+  KnobParam,
+  KnobPage,
+} from './knob-model.js';
 export type {
   TogetherWindowModel,
   TogetherRowModel,
