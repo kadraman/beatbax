@@ -37,6 +37,26 @@ describe('section-form-writeback', () => {
     'channel 2 => inst bass role bass form main',
   ].join('\n');
 
+  test('insertSectionRoleItem accepts a sequence name as a role item', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'seq chorus_lead = a a',
+      'section intro {',
+      '  mel = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = insertSectionRoleItem(src, model, 'chorus_lead', 0);
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('mel = a chorus_lead');
+  });
+
+
   test('moves, duplicates, and refuses deleting the last form section', () => {
     const ast = parse(song);
     const model = inspectFormTarget(song, ast, 'main');

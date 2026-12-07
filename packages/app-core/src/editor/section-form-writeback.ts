@@ -280,6 +280,18 @@ function existingPatNames(source: string): string[] {
   return names;
 }
 
+function existingSeqNames(source: string): string[] {
+  const names: string[] = [];
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'seq') names.push(span.name);
+  }
+  return names;
+}
+
+function isDefinedArrangementItem(source: string, name: string): boolean {
+  return existingPatNames(source).includes(name) || existingSeqNames(source).includes(name);
+}
+
 function existingSectionNames(ast: AST): string[] {
   return Object.keys(ast.sections ?? {});
 }
@@ -535,10 +547,10 @@ export function swapSectionRoleItem(
   if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
   const name = newPatternName.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
-    return failRole(source, model, 'Pattern name must start with a letter or underscore.');
+    return failRole(source, model, 'Item name must start with a letter or underscore.');
   }
-  if (!existingPatNames(source).includes(name)) {
-    return failRole(source, model, `Pattern '${name}' is not defined.`);
+  if (!isDefinedArrangementItem(source, name)) {
+    return failRole(source, model, `Pattern or sequence '${name}' is not defined.`);
   }
   const mutated = withMutatedRoleItems(model, (items) => {
     if (index < 0 || index >= items.length) return { error: `Index ${index} out of range.` };
@@ -559,10 +571,10 @@ export function insertSectionRoleItem(
   if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
   const name = patternName.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
-    return failRole(source, model, 'Pattern name must start with a letter or underscore.');
+    return failRole(source, model, 'Item name must start with a letter or underscore.');
   }
-  if (!existingPatNames(source).includes(name)) {
-    return failRole(source, model, `Pattern '${name}' is not defined.`);
+  if (!isDefinedArrangementItem(source, name)) {
+    return failRole(source, model, `Pattern or sequence '${name}' is not defined.`);
   }
   const mutated = withMutatedRoleItems(model, (items) => {
     const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
