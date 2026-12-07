@@ -1017,7 +1017,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternGridContainer.style.display = showGrid && shouldShowPatternGrid(capabilities) ? '' : 'none';
     trackerPanelContainer.style.display = showTracker && trackerVisible ? '' : 'none';
     songPageHost.style.display = page === 'song' ? '' : 'none';
-    instrumentPageHost.style.display = page === 'instrument' ? '' : 'none';
+    instrumentPageHost.style.display = 'none';
+    if (page === 'instrument') {
+      instrumentEditor?.show();
+    } else if (currentEditingMode === 'visual') {
+      instrumentEditor?.hide();
+    }
+    if (page === 'mix') {
+      channelMixer?.show?.();
+    }
   };
 
   const toolbar = createDesktopToolbar(toolbarHost, {
