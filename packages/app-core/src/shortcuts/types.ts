@@ -25,6 +25,7 @@ export type ShortcutCommandId =
   | 'view.toggleTransportBar'
   | 'view.togglePatternGrid'
   | 'view.togglePatternTracker'
+  | 'view.toggleBankDrawer'
   | 'view.setEditingModeVisual'
   | 'view.setEditingModeCode'
   | 'view.toggleEditingMode'

@@ -87,6 +87,7 @@ import { createDesktopToolbar, type DesktopToolbarHandle } from '../components/w
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../components/workspace/DesktopPageSwitcher';
 import { createDesktopSongPage, type DesktopSongPageHandle } from '../components/panels/DesktopSongPage';
+import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../components/panels/DesktopBankDrawer';
 import {
   readVisualPage,
   visualPageDocumentKey,
@@ -160,6 +161,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let editorSetup: DesktopEditorSetupHandle | null = null;
 
   container.style.cssText = 'flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden;';
+
+  const bankDrawerHost = document.createElement('div');
+  bankDrawerHost.id = 'bb-bank-drawer-host';
+  container.appendChild(bankDrawerHost);
 
   const layoutHost = document.createElement('div');
   layoutHost.style.cssText =
@@ -245,6 +250,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let patternGrid: DesktopPatternGridHandle | null = null;
   let pageSwitcher: DesktopPageSwitcherHandle | null = null;
   let songPage: DesktopSongPageHandle | null = null;
+  let bankDrawer: DesktopBankDrawerHandle | null = null;
   let trackerPanel: DesktopTrackerPanelHandle | null = null;
   /** Synchronous mirror of tracker visibility (the React handle updates after commit). */
   let trackerVisible = false;
@@ -446,6 +452,20 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   songPage = createDesktopSongPage(songPageHost, {
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
   });
+  bankDrawer = createDesktopBankDrawer(bankDrawerHost, {
+    getSource: () => getEditor()?.getValue() ?? '',
+    getAst: () => lastSongContext?.ast ?? null,
+    onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
+    onOpenPattern: (name) => {
+      applyVisualPage('pattern');
+      trackerPanel?.setBlockAnchor(null);
+      trackerPanel?.setSectionWindow(null);
+      trackerPanel?.selectPattern(name);
+      patternNavFlash.setPat(name);
+      trackerPanel?.show();
+    },
+    onPreviewPattern: (name) => previewNamedPattern(name, 'once'),
+  });
   let lastSongPlayheadKey: string | null = null;
   let songTimelineSong: unknown = null;
   let songTimelines: ReturnType<typeof buildChannelTimelines> | null = null;
@@ -496,6 +516,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternNavFlash.setPat(name);
     trackerPanel?.show();
   }));
+  cleanups.push(eventBus.on('visual-bank-toggle', () => bankDrawer?.toggle()));
 
   const bottomTabs = buildBottomTabs(outputPane, layout, {
     onActiveTabChange: (tab) => {
@@ -1337,6 +1358,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         const trackerAst = pickTrackerParseAst({ ast, resolvedAst, layoutAst });
         if (trackerAst) trackerPanel?.setParseState(getSource(), trackerAst as any, song ?? lastSongContext?.song);
         songPage?.update(getSource(), trackerAst ?? layoutAst ?? null);
+        bankDrawer?.update(getSource(), trackerAst ?? layoutAst ?? null);
         // Instrument editor needs merged imports (spec 021 read-only imported list).
         instrumentEditor?.setAst(resolvedAst ?? ast ?? layoutAst);
         if (song) lastSongContext = { song, ast: layoutAst };
@@ -1365,6 +1387,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       // write back from the previous valid snapshot over the broken text.
       trackerPanel?.setParseState(getSource(), null);
       songPage?.update(getSource(), null);
+      bankDrawer?.update(getSource(), null);
       patternGrid?.invalidateSource(getSource());
       if (verifyPending) {
         verifyPending = false;
@@ -1690,6 +1713,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternGrid?.dispose();
     pageSwitcher?.dispose();
     songPage?.dispose();
+    bankDrawer?.dispose();
     trackerPanel?.dispose();
     sectionFocusController?.dispose();
     patternNavFlash.dispose();

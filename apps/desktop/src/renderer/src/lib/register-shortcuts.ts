@@ -104,6 +104,9 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
       const vis = opts.isPatternTrackerOpen?.() ?? false;
       eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !vis });
     },
+    'view.toggleBankDrawer': () => {
+      eventBus.emit('visual-bank-toggle', undefined);
+    },
     'view.setEditingModeVisual': () => onSetEditingMode?.('visual'),
     'view.setEditingModeCode': () => onSetEditingMode?.('code'),
     'view.toggleEditingMode': () => onSetEditingMode?.(getEditingMode?.() === 'code' ? 'visual' : 'code'),

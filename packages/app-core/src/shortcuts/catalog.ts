@@ -219,6 +219,16 @@ export const SHORTCUT_CATALOG: readonly ShortcutDefinition[] = [
     requiresFeatureFlag: 'feature.patternGrid',
   },
   {
+    id: 'view.toggleBankDrawer',
+    description: 'Toggle bank drawer',
+    category: 'View',
+    profiles: ['desktop-full'],
+    binding: { key: 'b', ctrl: true },
+    allowInInput: true,
+    requiresCapability: 'patternGrid',
+    requiresFeatureFlag: 'feature.patternGrid',
+  },
+  {
     id: 'view.setEditingModeVisual',
     description: 'Visual editing mode',
     category: 'View',
