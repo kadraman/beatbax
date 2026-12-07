@@ -26,9 +26,20 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
   sourceRef.current = source;
 
   const update = useCallback((nextSource: string, nextAst: unknown) => {
+    let effective = nextAst as any;
+    const hasSections = effective && effective.sections && Object.keys(effective.sections).length > 0;
+    // Playback emits a resolved SongModel (no `sections`). Recover the authored
+    // parse AST from source when the text declares sections/forms.
+    if (!hasSections && nextSource && /^\s*(section|form)\s+\S/m.test(nextSource)) {
+      try {
+        effective = parse(nextSource);
+      } catch {
+        effective = null;
+      }
+    }
     setSource(nextSource);
-    setAst(nextAst ?? null);
-    if (selectedSection && (nextAst as any)?.sections?.[selectedSection] == null) {
+    setAst(effective ?? null);
+    if (selectedSection && effective?.sections?.[selectedSection] == null) {
       setSelectedSection(null);
     }
   }, [selectedSection]);
