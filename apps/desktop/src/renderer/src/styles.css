@@ -4829,6 +4829,21 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: none;
 }
 
+.bb-tracker-panel__resize {
+  flex-shrink: 0;
+  height: 5px;
+  margin: -6px -6px 2px;
+  border-radius: 2px;
+  background: var(--bb-tracker-surface-2);
+  border: 1px solid var(--bb-tracker-border);
+  cursor: ns-resize;
+}
+
+.bb-tracker-panel__resize:focus-visible {
+  outline: 2px solid var(--bb-tracker-accent);
+  outline-offset: 1px;
+}
+
 .bb-tracker-panel__header {
   display: flex;
   align-items: center;

@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefCallback,
 } from 'react';
 import type { Root } from 'react-dom/client';
@@ -151,6 +152,53 @@ const T = {
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const OCTAVES = [2, 3, 4, 5, 6] as const;
 
+/** Step editor height bounds (spec 117 FR-010). */
+export const PANEL_MIN_HEIGHT = 160;
+export const PANEL_MAX_HEIGHT_FRACTION = 0.7;
+const PANEL_HEIGHT_STORAGE_PREFIX = 'beatbax.tracker.height';
+const PANEL_RESIZE_STEP = 20;
+
+/** Edit scopes the height is remembered per. Together uses the slice matrix; the rest show one lane. */
+export type TrackerHeightScope = 'alone' | 'together';
+
+function panelHeightStorageKey(scope: TrackerHeightScope): string {
+  return `${PANEL_HEIGHT_STORAGE_PREFIX}.${scope}`;
+}
+
+export function clampPanelHeight(value: number, max: number): number {
+  const upper = Math.max(PANEL_MIN_HEIGHT, max);
+  return Math.max(PANEL_MIN_HEIGHT, Math.min(upper, Math.round(value)));
+}
+
+export function readPanelHeight(scope: TrackerHeightScope): number | null {
+  try {
+    const raw = localStorage.getItem(panelHeightStorageKey(scope));
+    if (raw == null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePanelHeight(scope: TrackerHeightScope, height: number): void {
+  try {
+    localStorage.setItem(panelHeightStorageKey(scope), String(Math.round(height)));
+  } catch {
+    /* preference stays in memory for this view */
+  }
+}
+
+/** 70% of the workspace height (the layout host two parents up), with a window fallback. */
+function workspaceMaxHeight(el: HTMLElement | null): number {
+  const workspace = el?.parentElement?.parentElement ?? null;
+  const workspaceHeight = workspace?.getBoundingClientRect().height ?? 0;
+  const max = Math.round(workspaceHeight * PANEL_MAX_HEIGHT_FRACTION);
+  if (max >= PANEL_MIN_HEIGHT) return max;
+  const fallback = Math.round(window.innerHeight * PANEL_MAX_HEIGHT_FRACTION);
+  return fallback >= PANEL_MIN_HEIGHT ? fallback : 600;
+}
+
 interface PendingSharedEdit {
   pendingEdit: PatternEditResult;
   replay: (source: string, model: PatternEditorModel) => PatternEditResult;
@@ -197,6 +245,14 @@ function DesktopTrackerPanelView({
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
   const [newPatternOpen, setNewPatternOpen] = useState(false);
+  const [panelHeight, setPanelHeight] = useState<number | null>(() => readPanelHeight('alone'));
+
+  const heightScope: TrackerHeightScope = allChannels ? 'together' : 'alone';
+
+  // Load the remembered height for the active edit scope (FR-010).
+  useEffect(() => {
+    setPanelHeight(readPanelHeight(heightScope));
+  }, [heightScope]);
 
   const patternNames = useMemo(() => {
     if (!source) return [];
@@ -635,6 +691,40 @@ function DesktopTrackerPanelView({
   const canEditEffects = selectedKind === 'note' || selectedKind === 'hit';
   const canEditInstrument = selectedKind === 'note' || selectedKind === 'hit' || selectedKind === 'rest';
 
+  const currentPanelHeight = (): number => {
+    const natural = rootRef.current?.getBoundingClientRect().height ?? 0;
+    return panelHeight ?? Math.max(PANEL_MIN_HEIGHT, natural);
+  };
+
+  const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const root = rootRef.current;
+    const startY = event.clientY;
+    const startHeight = currentPanelHeight();
+    const maxHeight = workspaceMaxHeight(root);
+    const move = (ev: PointerEvent) => {
+      setPanelHeight(clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight));
+    };
+    const up = (ev: PointerEvent) => {
+      const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
+      setPanelHeight(next);
+      writePanelHeight(heightScope, next);
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', up);
+    };
+    globalThis.addEventListener('pointermove', move);
+    globalThis.addEventListener('pointerup', up);
+  };
+
+  const handleResizeKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowUp' ? PANEL_RESIZE_STEP : -PANEL_RESIZE_STEP;
+    const next = clampPanelHeight(currentPanelHeight() + delta, workspaceMaxHeight(rootRef.current));
+    setPanelHeight(next);
+    writePanelHeight(heightScope, next);
+  };
+
   return (
     <div
       ref={rootRef}
@@ -642,7 +732,18 @@ function DesktopTrackerPanelView({
       onKeyDown={handleKeyDown}
       data-testid="desktop-tracker-panel"
       className="bb-tracker-panel"
+      style={panelHeight != null ? { height: `${panelHeight}px`, overflowY: 'auto' } : undefined}
     >
+      <div
+        className="bb-tracker-panel__resize"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize step editor height"
+        tabIndex={0}
+        title="Drag to resize · Arrow keys adjust"
+        onPointerDown={beginResize}
+        onKeyDown={handleResizeKey}
+      />
       <div className="bb-tracker-panel__header">
         <label className="bb-tracker-panel__pattern">
           <select
