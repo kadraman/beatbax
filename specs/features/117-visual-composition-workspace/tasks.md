@@ -39,7 +39,7 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 
 - [x] T030 Height-resizable step editor with min / max, remembered per editing mode (FR-010)
 - [x] T031 App-core Together window model: 113 window, repeat passes, continues and loop-restart markers, 64-step capped Cycle window with fallback warning, editable mask; unit tests
-- [ ] T032 Scope switcher Alone / Alone with ghosts / Together; `:rev` / `:rot` read-only, `:oct` with pitch-offset notice
+- [x] T032 Scope switcher Alone / Alone with ghosts / Together; `:rev` / `:rot` read-only, `:oct` with pitch-offset notice
 - [ ] T033 Step cells in pages of 16 (desktop rows of 16)
 - [ ] T034 Play This pattern and Everything in the window, with loop; window loop re-resolves each pass independent of transport Live (FR-012); loop follows selection only on request
 - [ ] T035 Integration test: edit during loop heard on the next pass with Live off; audio never drops the loop

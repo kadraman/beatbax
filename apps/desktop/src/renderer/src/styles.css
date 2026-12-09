@@ -4844,6 +4844,27 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline-offset: 1px;
 }
 
+.bb-tracker-panel__ghosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 12px;
+  max-width: 100%;
+  justify-content: center;
+}
+
+.bb-tracker-panel__ghost {
+  padding: 0 3px;
+  font-size: 8px;
+  font-family: monospace;
+  line-height: 12px;
+  opacity: 0.45;
+  color: var(--bb-tracker-muted);
+  border-radius: 2px;
+  background: var(--bb-tracker-surface-2);
+  white-space: nowrap;
+}
+
 .bb-tracker-panel__header {
   display: flex;
   align-items: center;
