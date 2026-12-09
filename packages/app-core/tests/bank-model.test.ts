@@ -1,7 +1,7 @@
 jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/parser/index.ts'));
 
 import { parse } from '@beatbax/engine/parser';
-import { buildBankModel } from '../src/editor/bank-model';
+import { buildBankModel, resolveBankAst } from '../src/editor/bank-model';
 
 const CLASSIC_NESTED = `chip gameboy
 inst lead type=pulse1
@@ -73,5 +73,20 @@ channel 1 => inst lead seq loop
     const loop = model.sequences.find((entry) => entry.name === 'loop')!;
     expect(loop.usageCount).toBe(1);
     expect(model.patterns.find((entry) => entry.name === 'a')!.usageCount).toBe(1);
+  });
+
+  test('resolveBankAst reparses when the event only carries a song model', () => {
+    const songModel = { channels: [{ id: 1, events: [] }] };
+    const ast = resolveBankAst(CLASSIC_NESTED, songModel);
+    const model = buildBankModel(CLASSIC_NESTED, ast);
+    expect(model.patterns.map((entry) => entry.name)).toEqual(expect.arrayContaining(['a', 'rest']));
+    expect(model.sequences.map((entry) => entry.name)).toEqual(expect.arrayContaining(['inner', 'outer']));
+  });
+
+  test('resolveBankAst keeps a real parse AST and returns null for an empty source', () => {
+    const ast = parse(CLASSIC_NESTED);
+    expect(resolveBankAst(CLASSIC_NESTED, ast)).toBe(ast);
+    expect(resolveBankAst('', { channels: [] })).toBeNull();
+    expect(buildBankModel('pat a = C4', null)).toEqual({ patterns: [], sequences: [] });
   });
 });

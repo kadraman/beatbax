@@ -4,6 +4,7 @@ import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-f
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { registerCatalogShortcuts, type ShortcutHandlers } from '@beatbax/app-core/shortcuts';
 import type { EditingMode } from '@beatbax/app-core/utils/editing-mode';
+import type { VisualPage } from '@beatbax/app-core/utils/visual-page';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { ShortcutsModalController } from '../components/shell/modals';
 import type { ThemeManager } from './theme-manager';
@@ -40,6 +41,8 @@ export interface RegisterDesktopShortcutsOptions {
   isPatternTrackerOpen?: () => boolean;
   onSetEditingMode?: (mode: EditingMode) => void;
   getEditingMode?: () => EditingMode;
+  /** Visual Mode pages (spec 117). Ignored in Code Mode. */
+  onSetVisualPage?: (page: VisualPage) => void;
   /** Switch to Code before a Code-only action (spec 116). */
   ensureCodeMode?: () => void;
   onToggleFullscreenVisualizer?: () => void;
@@ -56,7 +59,7 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
     ks, eventBus, getEditor, transportBar, toolbar, bottomTabs, rightTabs,
     settingsModal, shortcutsModal,
     onVerify, onNew, onOpen, onSave, themeManager, channelMixer,
-    getSectionFocusController, onStatus, onSetEditingMode, getEditingMode, ensureCodeMode, onToggleFullscreenVisualizer,
+    getSectionFocusController, onStatus, onSetEditingMode, getEditingMode, onSetVisualPage, ensureCodeMode, onToggleFullscreenVisualizer,
   } = opts;
 
   const monacoInst = () => getEditor()?.editor;
@@ -107,6 +110,11 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
     'view.toggleBankDrawer': () => {
       eventBus.emit('visual-bank-toggle', undefined);
     },
+    'view.visualPageSong': () => { if (getEditingMode?.() === 'visual') onSetVisualPage?.('song'); },
+    'view.visualPageSequence': () => { if (getEditingMode?.() === 'visual') onSetVisualPage?.('sequence'); },
+    'view.visualPagePattern': () => { if (getEditingMode?.() === 'visual') onSetVisualPage?.('pattern'); },
+    'view.visualPageInstrument': () => { if (getEditingMode?.() === 'visual') onSetVisualPage?.('instrument'); },
+    'view.visualPageMix': () => { if (getEditingMode?.() === 'visual') onSetVisualPage?.('mix'); },
     'view.setEditingModeVisual': () => onSetEditingMode?.('visual'),
     'view.setEditingModeCode': () => onSetEditingMode?.('code'),
     'view.toggleEditingMode': () => onSetEditingMode?.(getEditingMode?.() === 'code' ? 'visual' : 'code'),

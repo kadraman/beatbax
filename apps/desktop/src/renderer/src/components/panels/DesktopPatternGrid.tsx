@@ -1664,6 +1664,7 @@ function DesktopPatternGrid({
                         className="bb-pgrid__track"
                         ref={rowIndex === 0 && !showSectionLane ? firstTrackRef : undefined}
                         style={{ opacity: audible ? '1' : '0.4' }}
+                        onDragEnter={handleTrackDragOver(row)}
                         onDragOver={handleTrackDragOver(row)}
                         onDragLeave={handleTrackDragLeave}
                         onDrop={handleTrackDrop(row)}

@@ -90,6 +90,7 @@ import { createDesktopSongPage, type DesktopSongPageHandle } from '../components
 import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../components/panels/DesktopBankDrawer';
 import {
   readVisualPage,
+  visualInstrumentPresentation,
   visualPageDocumentKey,
   writeVisualPage,
   type VisualPage,
@@ -207,8 +208,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   const instrumentPageHost = document.createElement('div');
   instrumentPageHost.id = 'bb-instrument-page-host';
-  instrumentPageHost.style.cssText = 'flex:1 1 auto;min-height:0;display:none;overflow:auto;padding:16px;';
-  instrumentPageHost.textContent = 'Instrument page — reuses the Instrument Editor workspace (in progress).';
+  instrumentPageHost.style.cssText = 'flex:1 1 auto;min-height:0;display:none;overflow:hidden;flex-direction:column;';
   layoutHost.appendChild(instrumentPageHost);
 
 
@@ -381,7 +381,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     applySource: (next, previous) => applyVisualEdit('pattern-editor', next, previous),
     onVisibilityChange: (visible) => {
       trackerVisible = visible;
-      trackerPanelContainer.style.display = visible ? '' : 'none';
+      const pageShowsTracker = currentEditingMode === 'visual'
+        && (currentVisualPage === 'sequence' || currentVisualPage === 'pattern');
+      trackerPanelContainer.style.display = visible && pageShowsTracker ? '' : 'none';
       settingShowPatternTracker.set(visible);
       syncGridTrackerState();
       // Keep View menu / status bar Panels checks in sync (handler below is idempotent).
@@ -451,6 +453,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
   });
   bankDrawer = createDesktopBankDrawer(bankDrawerHost, {
+    initialPage: currentVisualPage,
     getSource: () => getEditor()?.getValue() ?? '',
     getAst: () => lastSongContext?.ast ?? null,
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
@@ -733,6 +736,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       }
     },
     revealInst: (name, opts) => {
+      // Show in editor focuses Monaco, which is the Code surface.
+      if (opts?.focus === true && currentEditingMode === 'visual') {
+        applyEditingMode('code');
+      }
       // Writeback is undoable executeEdits — refresh the highlight after the model updates.
       queueMicrotask(() => {
         instrumentEditorNav.sync(name, {
@@ -753,6 +760,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }),
     stopPreview: () => stopInstPreview(),
     isMidiRecordArmed: () => (window as any).__beatbax_midiStepEntry?.isArmed?.() ?? false,
+    onLeavePage: () => requestVisualPage('sequence'),
     onOpenChange: (open) => {
       instrumentEditorOpen.current = open;
       menuBar?.seedPanelVisible({ 'instrument-editor': open });
@@ -976,6 +984,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }
   };
 
+  const clearVisualPageClasses = (): void => {
+    layoutHost.classList.remove('bb-visual-page-song', 'bb-visual-page-instrument', 'bb-visual-page-mix');
+  };
+  /** Same editor instance: page on the Visual Instrument page, modal in Code. */
+  const presentInstrument = (presentation: 'page' | 'modal'): void => {
+    instrumentEditor?.setPresentation(presentation);
+    instrumentEditor?.place(presentation === 'page' ? instrumentPageHost : document.body);
+  };
+
   const applyEditingMode = (nextMode: EditingMode, options?: { persist?: boolean }): void => {
     const mode = normalizeEditingMode(nextMode);
     if (mode === 'visual') {
@@ -986,28 +1003,36 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         }
         return;
       }
+    }
+    const previousMode = currentEditingMode;
+    currentEditingMode = mode;
+    if (mode === 'visual') {
       // Editor, Problems/Output and the right dock are Code-only; CSS hides them without
       // touching their state so Code mode comes back exactly as it was left.
       layoutHost.classList.add('bb-mode-visual');
-      patternGridContainer.style.display = shouldShowPatternGrid(capabilities) ? '' : 'none';
       trackerPanelContainer.style.maxHeight = '';
       trackerPanel?.show();
       trackerPanel?.setAllChannels(true);
-      applyVisualPage(currentVisualPage);
+      // An editor left open in Code becomes the Instrument page, still the same draft.
+      const page = instrumentEditor?.isOpen() ? 'instrument' : currentVisualPage;
+      applyVisualPage(page);
     } else {
       layoutHost.classList.remove('bb-mode-visual');
+      clearVisualPageClasses();
+      songPageHost.style.display = 'none';
+      instrumentPageHost.style.display = 'none';
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.
       patternGridContainer.style.display = 'none';
       trackerPanel?.hide();
       trackerPanelContainer.style.display = 'none';
+      // Code keeps the modal. Rehost an open page editor without dropping its draft.
+      presentInstrument('modal');
       window.requestAnimationFrame(() => {
         getEditor()?.editor.layout();
         const editor = getEditor();
         if (editor) focusWorkspaceEditor(editor);
       });
     }
-    const previousMode = currentEditingMode;
-    currentEditingMode = mode;
     if (options?.persist !== false) settingEditingMode.set(mode);
     swapMixerVisibilityForMode(previousMode, mode);
     window.dispatchEvent(new Event('resize'));
@@ -1026,25 +1051,54 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   });
 
   const currentDocKey = (): string => visualPageDocumentKey(storage.get(StorageKey.LAST_DOCUMENT_PATH));
+  let suppressInstrumentDismiss = false;
   const applyVisualPage = (page: VisualPage): void => {
     currentVisualPage = page;
     writeVisualPage(currentDocKey(), page);
     pageSwitcher?.setPage(page);
-    if (currentEditingMode !== 'visual') return;
+    bankDrawer?.setContext(page);
+    clearVisualPageClasses();
+    if (currentEditingMode !== 'visual') {
+      songPageHost.style.display = 'none';
+      instrumentPageHost.style.display = 'none';
+      presentInstrument('modal');
+      return;
+    }
+    layoutHost.classList.toggle('bb-visual-page-song', page === 'song');
+    layoutHost.classList.toggle('bb-visual-page-instrument', page === 'instrument');
+    layoutHost.classList.toggle('bb-visual-page-mix', page === 'mix');
     const showGrid = page === 'sequence';
     const showTracker = page === 'sequence' || page === 'pattern';
     patternGridContainer.style.display = showGrid && shouldShowPatternGrid(capabilities) ? '' : 'none';
     trackerPanelContainer.style.display = showTracker && trackerVisible ? '' : 'none';
     songPageHost.style.display = page === 'song' ? '' : 'none';
-    instrumentPageHost.style.display = 'none';
-    if (page === 'instrument') {
-      instrumentEditor?.show();
-    } else if (currentEditingMode === 'visual') {
-      instrumentEditor?.hide();
+    const presentation = visualInstrumentPresentation(currentEditingMode, page);
+    instrumentPageHost.style.display = presentation === 'page' ? 'flex' : 'none';
+    presentInstrument(presentation);
+    if (presentation === 'page') instrumentEditor?.show();
+    if (page === 'mix') channelMixer?.show?.();
+  };
+  /** Leave the Instrument page through the editor's dirty guard, then switch. */
+  const requestVisualPage = (page: VisualPage): void => {
+    const leavingInstrument = !suppressInstrumentDismiss
+      && currentEditingMode === 'visual'
+      && currentVisualPage === 'instrument'
+      && page !== 'instrument'
+      && instrumentEditor?.isOpen() === true
+      && instrumentEditor.getPresentation() === 'page';
+    if (leavingInstrument) {
+      pageSwitcher?.setPage('instrument');
+      instrumentEditor?.dismiss(() => {
+        suppressInstrumentDismiss = true;
+        try {
+          applyVisualPage(page);
+        } finally {
+          suppressInstrumentDismiss = false;
+        }
+      });
+      return;
     }
-    if (page === 'mix') {
-      channelMixer?.show?.();
-    }
+    applyVisualPage(page);
   };
 
   const toolbar = createDesktopToolbar(toolbarHost, {
@@ -1076,7 +1130,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   toolbarRef.current = toolbar;
   pageSwitcher = createDesktopPageSwitcher(pageSwitcherHost, {
     initialPage: currentVisualPage,
-    onPageChange: applyVisualPage,
+    onPageChange: requestVisualPage,
   });
   applyVisualPage(currentVisualPage);
   syncEditorViewPrefsToToolbar(toolbar);
@@ -1294,10 +1348,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   cleanups.push(
     eventBus.on('instrument-editor:open', () => {
       if (!isInstrumentEditorAllowed(capabilities)) return;
+      if (currentEditingMode === 'visual') {
+        requestVisualPage('instrument');
+        return;
+      }
+      presentInstrument('modal');
       // Panel also listens and loads/reveals the named instrument.
       eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: true });
     }),
-    eventBus.on('song:loaded', () => {
+    eventBus.on('song:loaded', ({ content }) => {
       clearSectionFocus();
       clearPlaybackRange();
       lastSongContext = null;
@@ -1307,8 +1366,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       trackerPanel?.setSongStep(null);
       trackerPanel?.setSlicePlaying(false);
       patternNavFlash.setPat(null);
-      currentVisualPage = readVisualPage(currentDocKey());
-      applyVisualPage(currentVisualPage);
+      if (typeof content === 'string') songPage?.update(content, null);
+      requestVisualPage(readVisualPage(currentDocKey()));
     }),
     eventBus.on('parse:success', ({ ast, resolvedAst, song, valid, ephemeral }: { ast?: unknown; resolvedAst?: unknown; song?: unknown; valid?: boolean; ephemeral?: boolean }) => {
       try {
@@ -1517,6 +1576,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       }
       if (panel === 'instrument-editor') {
         if (visible && !isInstrumentEditorAllowed(capabilities)) return;
+        if (currentEditingMode === 'visual') {
+          requestVisualPage(visible ? 'instrument' : 'sequence');
+          return;
+        }
+        presentInstrument('modal');
         if (visible) instrumentEditor?.show();
         else instrumentEditor?.hide();
       }
@@ -1567,6 +1631,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     isPatternTrackerOpen: () => trackerVisible,
     onSetEditingMode: (mode) => applyEditingMode(mode),
     getEditingMode: () => currentEditingMode,
+    onSetVisualPage: (page) => requestVisualPage(page),
     ensureCodeMode,
     onToggleFullscreenVisualizer: toggleFullscreenVisualizer,
     onStatus: (message) => statusBar?.setStatus(message),

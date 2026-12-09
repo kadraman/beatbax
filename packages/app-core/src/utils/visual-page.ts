@@ -2,6 +2,7 @@
  * Visual Mode pages (spec 117). Shared with FM-1 in this order.
  */
 
+import type { EditingMode } from './editing-mode.js';
 import { storage, StorageKey } from '../utils/local-storage.js';
 
 export const VISUAL_PAGES = ['song', 'sequence', 'pattern', 'instrument', 'mix'] as const;
@@ -40,4 +41,24 @@ export function readVisualPage(docKey: string): VisualPage {
 
 export function writeVisualPage(docKey: string, page: VisualPage): void {
   storage.set(pageStorageKey(docKey), normalizeVisualPage(page));
+}
+
+/**
+ * Visual Mode's Instrument page hosts the 103 editor. Code Mode keeps the modal.
+ * The same editor instance holds selection, draft, and Live / Apply either way.
+ */
+export function visualInstrumentPresentation(
+  mode: EditingMode,
+  page: VisualPage,
+): 'page' | 'modal' {
+  return mode === 'visual' && page === 'instrument' ? 'page' : 'modal';
+}
+
+/** Which bank the drawer lists for a page. Instrument and Mix have neither. */
+export type BankDrawerFocus = 'patterns' | 'sequences' | 'none';
+
+export function bankFocusForPage(page: VisualPage): BankDrawerFocus {
+  if (page === 'song') return 'sequences';
+  if (page === 'sequence' || page === 'pattern') return 'patterns';
+  return 'none';
 }

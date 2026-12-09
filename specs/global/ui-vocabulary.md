@@ -71,9 +71,9 @@ Desktop uses chunky graphical cells, wraps each group of 16 into rows, and shows
 
 ### FM-1 rendering
 
-The current FM-1 renderer is a **24 × 20 character grid**, with **10 × 12-pixel cells**. Text is a **3 × 5 font rendered at 2×**, yielding a 6 × 10 glyph. FM-1 pages through groups of 16 steps and may use two columns of eight rows rather than Desktop's pixel grid.
+FM-1 composition screens use a **24 × 20 character grid**, with **10 × 12-pixel cells**. Text is a **3 × 5 font rendered at 2×**, yielding a 6 × 10 glyph. When a pattern is shown, FM-1 pages through groups of 16 steps and may use two columns of eight rows rather than Desktop's pixel grid.
 
-Selection uses a high-contrast cell inversion or an equivalent explicit white cell treatment. Silence uses the checker/shade glyph plus dimming. Existing `GCH_*` glyphs provide bars, blocks, play, continuation, and shade; new icons must be defined as readable monochrome glyphs before use. Do not assume arbitrary vector outlines, rotary graphics, or a full frame buffer.
+The current composer draws selection as a full-width yellow bar (`0xFFE0`). Later step-cell selection uses that same inversion. Desktop's white outline stays on Desktop. Silence, on a screen that draws it, uses a checker or shade glyph plus dimming. Icons must be readable monochrome glyphs, defined before use. Do not assume arbitrary vector outlines, rotary graphics, or a full frame buffer. The rotary encoders are the panel skin; the LCD shows K1–K4 as labelled text/value rows.
 
 ## Knob bar
 
@@ -119,6 +119,6 @@ F4, F5, F6, F8, F11, Shift+F11, Shift+F1, Ctrl/Cmd+Alt+1/2, Ctrl/Cmd+Alt+I, Ctrl
 
 ## Verification
 
-Desktop review uses 1024, 1280, and 1920-pixel widths, keyboard-only operation, and light/dark themes. FM-1 review uses native 240 × 240 emulator LCD captures and the existing host text snapshots. The HTML mockups are not firmware and cannot themselves run in the emulator.
+Desktop review uses 1024, 1280, and 1920-pixel widths, keyboard-only operation, and light/dark themes. FM-1 review uses emulator LCD captures and the existing host text snapshots. The HTML mockups are not firmware and cannot themselves run in the emulator.
 
-Feature 117 may sign off Desktop plus the shared static vocabulary after checking current FM-1 primitives. Emulator validation of the amended Song page and new FM-1 page order belongs to FM-1 feature 012; a flashing release additionally requires real-hardware sign-off.
+On 2026-12-08, `beatbax-fm1-composer` was checked in the Felucca panel emulator on its Song screen (empty channels). The LCD clips text at the row edge (`CHANNEL HAS NO SEQUENC`), uses a blue header with `SONG` and `0+0 STOP`, highlights the current channel with a full-width yellow bar, and shows K1–K4 as four text rows with the value on the right (`TEMPO 149`, `STEPS/BAR 16`, `CHANNEL CH 1`, `INSTRUMENT -`). The footer is `HOLD HOME FOR HELP`. That build does not draw step cells, per-channel hues, or bar and shade glyphs, so those were not part of the check. Emulator validation of the amended Song page and new FM-1 page order belongs to FM-1 feature 012; a flashing release additionally requires real-hardware sign-off.

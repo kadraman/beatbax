@@ -15,7 +15,7 @@
          font:10px/12px ui-monospace, Menlo, Consolas, monospace; outline:1px solid #2a2c33; }
   .g { width:10px; height:12px; display:grid; place-items:center; overflow:hidden; white-space:pre; }
   .c1{color:var(--ch1)} .c2{color:var(--ch2)} .c3{color:var(--ch3)} .c4{color:var(--ch4)}
-  .dim{color:var(--dim)} .acc{color:var(--accent)} .sel{background:#fff;color:#000}
+  .dim{color:var(--dim)} .acc{color:var(--accent)} .sel{background:#ffe000;color:#000}
   .n2 { font-size:10px; color:var(--dim); margin-top:8px; max-width:240px; }
 </style>
 </head>
@@ -42,7 +42,7 @@ function screen(lines){
 }
 const screens = {
   song: [
-    'SONG             O+0 STOP',
+    'SONG             0+0 STOP',
     'SECTIONS',
     ' INTRO  VERSE  CHORUS +',
     'FORM main',
@@ -62,7 +62,7 @@ const screens = {
     '', '', '', ''
   ],
   sequence: [
-    'SEQUENCE         O+0 STOP',
+    'SEQUENCE         0+0 STOP',
     '1 2 3 4',
     '1 lead_a lead_a lead_b',
     '2 rest   harm_a harm_a',
@@ -80,7 +80,7 @@ const screens = {
     '', '', '', '', '', ''
   ],
   pattern: [
-    'PATTERN          O+0 STOP',
+    'PATTERN          0+0 STOP',
     'CH1 LEAD        PG 1/1',
     ' 1 C4        9 G4',
     ' 2 .        10 .',
@@ -101,7 +101,7 @@ const screens = {
     '', '', ''
   ],
   instrument: [
-    'INSTRUMENT       O+0 STOP',
+    'INSTRUMENT       0+0 STOP',
     '1/4 LEAD       PULSE1',
     'SOUND',
     'DUTY       50%',
@@ -120,7 +120,7 @@ const screens = {
     '', '', '', '', ''
   ],
   mix: [
-    'MIX              O+0 STOP',
+    'MIX              0+0 STOP',
     'MUTE/SOLO: NOT SAVED',
     '1 LEAD   [####] 15 ON',
     '2 HARM   [####] 15 ON',
@@ -150,6 +150,6 @@ document.getElementById('root').innerHTML =
   Object.entries(screens).map(([key, lines]) =>
     `<div class="shot"><div class="cap">${titles[key]}</div><div class="fm1">${screen(lines)}</div></div>`).join('');
 </script>
-<div class="n2">Rendering constraints: 24 × 20 character cells of 10 × 12 px, a 3 × 5 font at 2× (6 × 10 glyph), the fixed RGB565 palette, and K1–K4 as four labelled text/value rows. HTML mockups are not firmware; emulator LCD review is a separate pre-hardware step.</div>
+<div class="n2">Rendering constraints: 24 × 20 character cells of 10 × 12 px, a 3 × 5 font at 2× (6 × 10 glyph), the fixed RGB565 palette, a full-width yellow cursor, transport text <code>0+0 STOP</code>, and K1–K4 as four labelled text/value rows. The 2026-12-08 emulator check confirmed those primitives on the current Song screen. These section, sequence, and step layouts are the amended screens and are not on that firmware.</div>
 </body>
 </html>

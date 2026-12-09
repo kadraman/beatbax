@@ -250,7 +250,7 @@ export type {
   SliceChannelRow,
   SliceStepMatrix,
 } from './slice-step-matrix.js';
-export { buildBankModel } from './bank-model.js';
+export { buildBankModel, resolveBankAst } from './bank-model.js';
 export {
   computeTogetherWindow,
   CYCLE_WINDOW_CAP,

@@ -4,7 +4,7 @@
 
 Research and mockups come before `plan.md`. Record findings and decisions here, then answer the spec's open questions.
 
-**Status**: pass 2 complete, decisions accepted 2026-12-07. Verification items were checked against the BeatBax repo (see [Verified in the repo](#verified-in-the-repo-2026-12-07)), and the author answered the conflicts (see [Author decisions](#author-decisions-2026-12-07)). The accepted decisions are copied into [spec.md](spec.md#resolved-decisions). A first set of mockups exists in [mockups/](mockups/index.html); review is pending (tasks T004).
+**Status**: pass 2 complete, decisions accepted 2026-12-07. Verification items were checked against the BeatBax repo (see [Verified in the repo](#verified-in-the-repo-2026-12-07)), and the author answered the conflicts (see [Author decisions](#author-decisions-2026-12-07)). The accepted decisions are copied into [spec.md](spec.md#resolved-decisions). A first set of mockups exists in [mockups/](mockups/index.html). The current composer Song screen was checked in the emulator on 2026-12-08 (T001a).
 
 ## How this pass was done, and its limits
 
@@ -25,7 +25,7 @@ Research and mockups come before `plan.md`. Record findings and decisions here, 
 
 ## Mockups to produce
 
-**Produced 2026-12-07** in [mockups/](mockups/index.html): HTML/CSS sources sharing [`vocab.css`](mockups/vocab.css) and [`vocab.js`](mockups/vocab.js), with PNG captures in `mockups/png/`. Data is illustrative. FM-1 screens are not yet checked in the emulator or on hardware.
+**Produced 2026-12-07** in [mockups/](mockups/index.html): HTML/CSS sources sharing [`vocab.css`](mockups/vocab.css) and [`vocab.js`](mockups/vocab.js), with PNG captures in `mockups/png/`. Data is illustrative. The current composer Song screen was checked in the emulator on 2026-12-08 ([Emulator check](#emulator-check-t001a-2026-12-08)). Amended FM-1 screens are still unchecked on hardware; that validation belongs to FM-1 feature 012.
 
 | Mockup | Image |
 |--------|-------|
@@ -55,7 +55,7 @@ Additional constraints from this research (apply to every mockup):
 
 - Every mockup that shows the step editor must show **one individual note selected with its FX visible and editable**, not just a block-level view. This is the test of the groovebox idea.
 - The look is a groovebox / hardware-rack feel (chunky lit step cells, fixed channel colours, knob bar) and is not a copy of any product; no console-shell styling.
-- Check FM-1 layouts in an emulator before calling them legible (see Q6).
+- The current composer's Song screen was checked in the emulator (T001a). Amended FM-1 layouts are legible only after FM-1 feature 012 validates them.
 
 ## References to study
 
@@ -293,13 +293,29 @@ Each row closes one open question in [spec.md](spec.md#resolved-decisions). All 
 - **Copying Felucca's page map.** Felucca is only the HAL; BeatBax's page order is its own contract. Felucca's tap/hold/latch conventions are reused as conventions only.
 - **Showing Visual and Code side by side** (issue #287 alternatives). Rejected there; not revisited.
 
+## Emulator check (T001a, 2026-12-08)
+
+`beatbax-fm1-composer` was run in the Felucca panel emulator (window title reports 1.00× real time, 240 MHz). The capture is the panel window, including the Song LCD for an empty song. It is not a stored native 240 × 240 crop, and it is not a hardware sign-off.
+
+The LCD matches the character-row and K1–K4 rules in [`specs/global/ui-vocabulary.md`](../../global/ui-vocabulary.md):
+
+- Rows clip. The empty-channel line is drawn as `CHANNEL HAS NO SEQUENC`.
+- The header is a blue bar: `SONG` on the left, transport `0+0 STOP` on the right. Mockup 08 had used the letter `O` in `O+0 STOP`; the firmware uses a zero, and the mockup was corrected.
+- The cursor is a full-width yellow bar on the current channel, which is the vocabulary's yellow `0xFFE0`, not Desktop's white outline.
+- K1–K4 are four text rows, label on the left and value on the right: `TEMPO 149`, `STEPS/BAR 16`, `CHANNEL CH 1`, `INSTRUMENT -`. The rotary knobs labelled `KNOB1`–`KNOB4` are the panel skin.
+- The footer is `HOLD HOME FOR HELP`.
+
+The current Song screen is a four-channel list (`(NONE)` and the empty-sequence message). It does not draw step cells, per-channel hues, or bar and shade glyphs. Those are not a gap in this check. Mockups 07 and 08 remain the proposed amended screens, and FM-1 feature 012 owns their emulator and hardware validation.
+
+The panel skin also shows `SCL`, `OCT−` / `OCT+`, `SAVE`, `REC`, `GLO`, `MASTER`, `PRESETS`, and `ALGORITHM`. This check assigns them no new composition job.
+
 ## Open items for the author
 
 1. ~~Verify section roles naming a `seq`, leading sustain across boundaries, and live edits while looping.~~ Done; see [Verified in the repo](#verified-in-the-repo-2026-12-07).
 2. ~~Re-check Q2, Q3 and decision 5 against 087.~~ Done; decision 5 updated.
 3. Read the FM-1 repo's `docs/ui/controls-matrix.md` and existing composer screens before drawing FM-1 mockups. Open.
 4. ~~Decide conflicts 2 to 4.~~ Done; see [Author decisions](#author-decisions-2026-12-07).
-5. ~~Mockups (tasks T001).~~ First set produced; see [Mockups to produce](#mockups-to-produce). Review with the author and check FM-1 screens in the emulator (T004).
+5. ~~Mockups (tasks T001) and the current-composer emulator check (T001a).~~ First set produced; see [Mockups to produce](#mockups-to-produce). The Song-screen check is in [Emulator check](#emulator-check-t001a-2026-12-08).
 
 ## Sources
 

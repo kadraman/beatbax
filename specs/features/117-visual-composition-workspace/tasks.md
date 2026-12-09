@@ -7,7 +7,7 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 ## Phase 0: Mockups, vocabulary and language docs
 
 - [x] T001 Produce the mockups listed in [research.md](research.md#mockups-to-produce), following its mockup constraints (selected note with FX visible, 1024 px and 1920 px layouts) — first set in [mockups/](mockups/index.html)
-- [ ] T001a Build/capture the current FM-1 composer in the pinned emulator and compare its native 240 × 240 primitives (grid, glyphs, step cells, selection and K1–K4 rows) with the revised static mockups; full amended-screen validation belongs to FM-1 feature 012
+- [x] T001a Build/capture the current FM-1 composer in the pinned emulator and compare its native 240 × 240 primitives (grid, glyphs, step cells, selection and K1–K4 rows) with the revised static mockups; full amended-screen validation belongs to FM-1 feature 012 — Song screen of `beatbax-fm1-composer` in the Felucca panel emulator, 2026-12-08; recorded in [research.md](research.md#emulator-check-t001a-2026-12-08) and [ui-vocabulary.md](../../global/ui-vocabulary.md#verification). The current composer draws character rows, a yellow full-row cursor, and K1–K4 text rows; it does not draw step cells or the amended pages
 - [x] T002 Write `specs/global/ui-vocabulary.md` (US7, FR-015): logical step cell/states, channel colours and numbering per chip, platform-specific selection and knob rendering, page names and order, FM-1 button map, 24 × 20 grid / 10 × 12 cells / 3 × 5 at 2× type and icon rules; link it from `specs/global/README.md`
 - [x] T003 Document nested `seq` references and cycle handling in `specs/global/language.md` and `docs/grammar/sequences.md`, with deterministic parsed nesting and cycle-warning fixtures (FR-017)
 - [x] T004 Mockup review: fix the remaining shortcuts (pages, drawer, edit scope, play pattern / window) within FR-006, record them in [spec.md](spec.md#resolved-decisions), and constrain FM-1 mockups to the real character-grid rendering profile
@@ -15,13 +15,13 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 
 ## Phase 1: Shared page, command, bank and drag foundations (US1, US3)
 
-- [ ] T020 Page switcher (Song, Sequence, Pattern, Instrument, Mix) remembered per document; Instrument is a true Visual page sharing 103/099 state, Mix hosts the mixer, and Code keeps existing behaviour (FR-003)
+- [x] T020 Page switcher (Song, Sequence, Pattern, Instrument, Mix) remembered per document; Instrument is a true Visual page sharing 103/099 state, Mix hosts the mixer, and Code keeps existing behaviour (FR-003)
 - [x] T009 Shared source-backed block/bank selection model and Visual command registry, including contiguous multi-selection and keyboard focus; unit tests
 - [x] T010 App-core bank model: patterns and sequences with recursive usage counts, Unused flags, generated `<section>_<role>` sequences (read-only), all-rest silence flag; unit tests
 - [x] T010a App-core pattern/sequence definition writeback: New, Duplicate, Rename across all references, Delete with use listing and invalid-empty refusal; unit tests
 - [x] T011 App-core sequence writeback: insert at index, move to index, replace, preserving authored item identity and modifiers; compact `seq` flatten confirmation (105); unit tests
 - [x] T011a Compound cross-lane transfer and contiguous Group into Sequence with cycle refusal; one source transaction per gesture; unit tests
-- [x] T012 `DesktopBankDrawer`: Pattern Bank and Sequence Bank, search, New / Duplicate / Rename / Delete (delete of used entry lists uses), Edit (double-click), Preview (087); left drawer, push at ≥ 1280 px, overlay that closes after a drop below; replaces the 113 Pattern Bank strip
+- [x] T012 `DesktopBankDrawer`: Pattern Bank and Sequence Bank, search, New / Duplicate / Rename / Delete (delete of used entry lists uses), Edit (double-click), Preview (087); the listed bank follows the page (sequences on Song, patterns on Sequence and Pattern); left drawer, push at ≥ 1280 px, overlay that closes after a drop below; replaces the 113 Pattern Bank strip
 - [x] T013 Pattern Grid drag sources and targets: bank to lane, block along and between lanes, insertion marker, copy modifier (linked duplicate), refusal with reason and Go to code on read-only lanes, edge auto-scroll
 - [x] T014 Block context menu (move, duplicate, delete, swap, insert, clone unique, replace with, edit, go to code) and keyboard equivalents; remove the block text-button row (FR-007)
 - [x] T015 Visual-Mode-scoped shortcuts for Delete, Ctrl/Cmd+D, Ctrl/Cmd+C/V, Shift and Ctrl/Cmd selection, arrow keys (FR-006)

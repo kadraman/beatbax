@@ -17,6 +17,15 @@ import {
 /** dataTransfer MIME type carrying one arrange drag payload. */
 export const ARRANGE_DRAG_MIME = 'application/x-beatbax-arrange';
 
+/**
+ * Chromium (and Electron) return an empty string from `dataTransfer.getData`
+ * during dragenter and dragover. The drop is refused unless those events call
+ * `preventDefault`, which the grid can only do if it can still see the payload.
+ * Same-document drags keep it here from dragstart until dragend.
+ */
+let activeArrangeDrag: ArrangeDragPayload | null = null;
+let arrangeDragEndArmed = false;
+
 /** A bank entry (pattern or sequence) dragged from the bank drawer. */
 export type ArrangeDragPayload =
   | { kind: 'bank'; item: 'pat' | 'seq'; name: string }
@@ -40,21 +49,71 @@ export interface ArrangeDragEvent {
   metaKey: boolean;
 }
 
-export function setArrangeDrag(event: ArrangeDragEvent, payload: ArrangeDragPayload): void {
-  event.dataTransfer.setData(ARRANGE_DRAG_MIME, JSON.stringify(payload));
-  event.dataTransfer.effectAllowed = 'copyMove';
-}
-
-export function readArrangeDrag(event: ArrangeDragEvent): ArrangeDragPayload | null {
-  const raw = event.dataTransfer.getData(ARRANGE_DRAG_MIME);
+function parseArrangePayload(raw: string): ArrangeDragPayload | null {
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as ArrangeDragPayload;
     if (!value || (value.kind !== 'bank' && value.kind !== 'block')) return null;
+    if (value.kind === 'bank' && value.item !== 'pat' && value.item !== 'seq') return null;
     return value;
   } catch {
     return null;
   }
+}
+
+function readTransfer(dataTransfer: DataTransfer, type: string): string {
+  try {
+    return dataTransfer.getData(type) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function transferTypes(dataTransfer: DataTransfer): string[] {
+  const types = dataTransfer.types;
+  if (!types) return [];
+  return Array.from(types as ArrayLike<string>);
+}
+
+function armArrangeDragEnd(): void {
+  if (arrangeDragEndArmed || typeof window === 'undefined') return;
+  arrangeDragEndArmed = true;
+  window.addEventListener('dragend', () => {
+    activeArrangeDrag = null;
+  });
+}
+
+export function setArrangeDrag(event: ArrangeDragEvent, payload: ArrangeDragPayload): void {
+  activeArrangeDrag = payload;
+  const json = JSON.stringify(payload);
+  event.dataTransfer.setData(ARRANGE_DRAG_MIME, json);
+  // text/plain survives Electron builds that drop custom MIME types on drop.
+  event.dataTransfer.setData('text/plain', `${ARRANGE_DRAG_MIME} ${json}`);
+  event.dataTransfer.effectAllowed = 'copyMove';
+  armArrangeDragEnd();
+}
+
+/** Forget a drag that ended without a drop. Tests call this; the window listener covers the app. */
+export function endArrangeDrag(): void {
+  activeArrangeDrag = null;
+}
+
+export function readArrangeDrag(event: ArrangeDragEvent): ArrangeDragPayload | null {
+  const fromMime = parseArrangePayload(readTransfer(event.dataTransfer, ARRANGE_DRAG_MIME));
+  if (fromMime) return fromMime;
+  const text = readTransfer(event.dataTransfer, 'text/plain');
+  const marker = `${ARRANGE_DRAG_MIME} `;
+  if (text.startsWith(marker)) {
+    const fromText = parseArrangePayload(text.slice(marker.length));
+    if (fromText) return fromText;
+  } else if (text) {
+    return null;
+  }
+  if (!activeArrangeDrag) return null;
+  const types = transferTypes(event.dataTransfer);
+  if (types.includes('Files')) return null;
+  if (types.length > 0 && !types.includes(ARRANGE_DRAG_MIME) && !types.includes('text/plain')) return null;
+  return activeArrangeDrag;
 }
 
 /** Copy modifier is Option on macOS, Ctrl on Windows/Linux (spec 117 decision 13). */

@@ -6,7 +6,7 @@ status: planned
 authors:
   - "kadraman"
 created: "2026-12-06"
-updated: "2026-12-07"
+updated: "2026-12-08"
 issue: "https://github.com/kadraman/beatbax/issues/287"
 area: "desktop"
 related:
@@ -24,7 +24,7 @@ related:
 
 # Feature Specification: Visual composition workspace
 
-> **Status: planned.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints.
+> **Status: planned.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
 
 ## Summary
 
@@ -99,7 +99,7 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 
 **Acceptance scenarios**:
 
-1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** a left drawer shows the Pattern Bank and Sequence Bank with search, usage counts and Unused badges. At window widths of 1280 px and wider it pushes the workspace aside; below that it overlays and closes after a drop. It never covers the step editor's selected cell or the mixer.
+1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** a left drawer lists the bank for the current page: patterns on Sequence and Pattern, sequences on Song, with search, usage counts and Unused badges. Instrument and Mix have no pattern or sequence bank, so the drawer says so. At window widths of 1280 px and wider it pushes the workspace aside; below that it overlays and closes after a drop. It never covers the step editor's selected cell or the mixer.
 2. **Given** a bank entry, **When** the user double-clicks it or chooses **Edit**, **Then** it opens in the step editor (alone when unused; tethered to its first use otherwise, as for CodeLens Edit in 116). Generated `<section>_<role>` sequences open read-only with **Go to section**.
 3. **Given** a bank, **When** the user chooses **New**, **Duplicate**, **Rename** or **Delete** on an entry, **Then** the definition is created or changed; rename updates every reference, and delete of a used entry asks first and lists its uses. Confirming used deletion explicitly deletes the definition and its references in one edit; the operation is refused if it would leave a required sequence, role or form empty. Generated entries remain read-only.
 4. **Given** a pattern or sequence entry, **When** the user previews it, **Then** it plays on its own (087 combination preview rules) without changing playback position.
@@ -200,7 +200,7 @@ On the PATTERN page, **Length** appends rests when growing and requires confirma
 - **FR-001**: `.bax` text MUST remain the only durable song model; every gesture (drop, move, knob drag, bank action) MUST apply as one undoable edit followed by an immediate parse (113 FR-001).
 - **FR-002**: The feature MUST NOT add `.bax` syntax or change AST, ISM or scheduler semantics. If a requested action cannot be expressed in existing syntax, it is out of scope until a language spec covers it.
 - **FR-003**: Visual Mode MUST organise its views as the pages Song, Sequence, Pattern, Instrument and Mix, in that order, with the Sequence page and Song page for arranging (US1, US2), and MUST remember the last page per song. Instrument is a true page host reusing the 103 editor state/writeback (Code Mode keeps the modal), and Mix hosts the existing mixer as its primary surface.
-- **FR-004**: A left bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename, delete and preview (US3). It pushes the workspace at 1280 px and wider and overlays below that. This amends 113 FR-005 (strip → drawer).
+- **FR-004**: A left bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename, delete and preview (US3). The listed bank follows the page: sequences on Song, patterns on Sequence and Pattern. Instrument and Mix do not list a bank. It pushes the workspace at 1280 px and wider and overlays below that. This amends 113 FR-005 (strip → drawer).
 - **FR-005**: Patterns and sequences MUST be draggable from the banks onto valid grid targets, and blocks MUST be draggable along and between valid lanes, with visible insertion markers and refusal on invalid targets. Dropping MUST insert, never replace; replacing is an explicit action.
 - **FR-006**: Every drag action MUST have a pointer-only and a keyboard equivalent (context menu, shortcuts); 113's no-drag-only rule stays. Visual Mode shortcuts MUST be scoped to Visual Mode and MUST NOT reuse F4, F11, Shift+F11, Ctrl/Cmd+Alt+1/2, Ctrl/Cmd+Alt+I, Ctrl/Cmd+Shift+T/M, the font-zoom keys or Ctrl/Cmd+wheel.
 - **FR-007**: Selecting a grid block MUST NOT show a row of text action buttons; actions move to a context menu, keyboard and drag (US1).
@@ -243,7 +243,7 @@ This feature amends the following; each amended spec gets a note linking here wh
 - **SC-002**: Every arranging action is reachable by drag, by context menu and by keyboard, and no text action row appears on block selection.
 - **SC-003**: Editing a pattern Together with patterns of different lengths never edits a repeat pass by mistake, and live edits are heard while looping.
 - **SC-004**: All-rest patterns are distinguishable from music at a glance on every surface.
-- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups, and current FM-1 primitives have been checked in the emulator. Full implementation and emulator validation of the amended FM-1 pages is tracked separately by FM-1 feature 012.
+- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups, and the primitives the current FM-1 composer draws have been checked in the emulator (T001a: character rows, yellow full-row cursor, K1–K4 text rows). Full implementation and emulator validation of the amended FM-1 pages is tracked separately by FM-1 feature 012.
 - **SC-006**: All existing Code Mode, web-lite and export tests pass unchanged.
 
 ## Assumptions
@@ -274,7 +274,7 @@ Answered on 2026-12-07; reasoning and sources in [research.md](research.md#decis
 15. **Edit transactions and bank deletion**: cross-lane transfer uses one source-backed compound write and one undo. Group into sequence accepts only a contiguous selection in one editable lane. Used bank deletion requires an explicit definition-and-references confirmation and is refused if a required list would become empty.
 16. **Instrument / Mix pages and PATTERN knobs**: Instrument is a true Visual page sharing 103/099 state, Mix hosts the mixer, and Code Mode keeps the 103 modal. PATTERN Length grows with rests and confirms truncation; Instrument edits only the pattern's persistent step-0 inline instrument.
 17. **Limits and chip fallback**: Cycle is capped at 64 steps. Step-editor height is 160 CSS pixels to 70% of workspace height per edit scope. Non-Game-Boy chips expose only syntax/schema-backed knobs and disable unsupported parameters with a reason.
-18. **FM-1 rendering and verification**: shared vocabulary means shared semantics, not identical pixels. FM-1 keeps its 24 × 20 character grid, 10 × 12 cells, 3 × 5 font at 2×, RGB565 palette and K1–K4 text/value rows. Feature 117 checks current FM-1 primitives and static mockups; FM-1 feature 012 owns the amended firmware screens and their emulator/hardware validation.
+18. **FM-1 rendering and verification**: shared vocabulary means shared semantics, not identical pixels. FM-1 keeps its 24 × 20 character grid, 10 × 12 cells, 3 × 5 font at 2×, RGB565 palette and K1–K4 text/value rows. The current composer cursor is a full-width yellow bar, and the transport text is `0+0 STOP`. Feature 117's emulator check (T001a, 2026-12-08) covers the primitives that composer draws. Step cells, bar and shade glyphs, and the amended Song page are not on that firmware; FM-1 feature 012 owns those screens and their emulator/hardware validation.
 
 ## References
 

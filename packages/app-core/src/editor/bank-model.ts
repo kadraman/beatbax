@@ -9,7 +9,7 @@
  */
 
 import type { AST, SequenceItem } from '@beatbax/engine';
-import { listStatementSpans } from '@beatbax/engine/parser';
+import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { patternStepCount } from './pattern-editor-model.js';
 
 export interface PatternBankEntry {
@@ -131,11 +131,35 @@ function isAllRestFromTokens(tokens: readonly string[] | undefined): boolean {
   return sawStep;
 }
 
+function hasPatternEvents(ast: unknown): ast is AST {
+  if (!ast || typeof ast !== 'object') return false;
+  const events = (ast as { patternEvents?: unknown }).patternEvents;
+  return !!events && typeof events === 'object';
+}
+
+/**
+ * The drawer is updated from parse:success, which also fires for a resolved
+ * SongModel (no `patternEvents`, `pats`, or `seqs`). Use a real parse AST when
+ * one was passed; otherwise parse the source. Returns null when there is
+ * nothing to list, so a caller can keep the previous model.
+ */
+export function resolveBankAst(source: string, ast: unknown): AST | null {
+  if (hasPatternEvents(ast)) return ast;
+  if (!source.trim()) return null;
+  try {
+    return parse(source);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Build the bank model for the current source and parsed AST. Deterministic:
  * entries are sorted by name, and usage is computed once per root occurrence.
+ * A missing AST yields an empty model.
  */
-export function buildBankModel(source: string, ast: AST): BankModel {
+export function buildBankModel(source: string, ast: AST | null | undefined): BankModel {
+  if (!ast) return { patterns: [], sequences: [] };
   const edges = buildSeqEdges(ast);
   const authoredSeq = authoredSeqNames(source);
   const authoredPatterns = new Set<string>();

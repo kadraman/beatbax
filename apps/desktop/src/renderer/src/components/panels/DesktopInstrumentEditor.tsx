@@ -410,9 +410,17 @@ export interface InstrumentMidiAudition {
   options: InstNotePreviewOptions;
 }
 
+export type InstrumentEditorPresentation = 'modal' | 'page';
+
 export interface DesktopInstrumentEditorHandle {
   show: () => void;
   hide: () => void;
+  /** Close, running the dirty guard, then run `after` only if the close proceeds. */
+  dismiss: (after?: () => void) => void;
+  setPresentation: (presentation: InstrumentEditorPresentation) => void;
+  getPresentation: () => InstrumentEditorPresentation;
+  /** Move the editor host. Page mode fills the Visual Instrument page; modal stays on document.body. */
+  place: (parent: HTMLElement) => void;
   selectInstrument: (name: string) => void;
   getSelectedName: () => string | null;
   /** MIDI idle audition for the selected instrument (oneshot vs melodic). */
@@ -434,6 +442,11 @@ export interface DesktopInstrumentEditorOptions {
   isMidiRecordArmed?: () => boolean;
   /** Fired when the modal opens or closes. Not called on mount. */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * Visual Instrument page: Close / Escape leaves the page after the dirty guard.
+   * Code Mode does not set this; it keeps the modal.
+   */
+  onLeavePage?: () => void;
 }
 
 const PIANO_SLOTS: Array<{
@@ -523,6 +536,7 @@ function DesktopInstrumentEditor({
   previewNote,
   stopPreview,
   onOpenChange,
+  onLeavePage,
 }: Props): React.JSX.Element | null {
   const [ast, setAst] = useState<any>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -562,6 +576,8 @@ function DesktopInstrumentEditor({
     };
   }, []);
   const [open, setOpen] = useState(false);
+  const [presentation, setPresentationState] = useState<InstrumentEditorPresentation>('modal');
+  const presentationRef = useRef<InstrumentEditorPresentation>('modal');
   useEffect(() => {
     if (!open) hideToolbarTip(toolbarTipRef.current);
   }, [open]);
@@ -576,6 +592,9 @@ function DesktopInstrumentEditor({
   const liveEditRef = useRef(liveEdit);
   const openRef = useRef(false);
   const requestCloseRef = useRef<() => void>(() => {});
+  const dismissRef = useRef<(after?: () => void) => void>(() => {});
+  const onLeavePageRef = useRef(onLeavePage);
+  onLeavePageRef.current = onLeavePage;
   const abandonCreating = useCallback(() => {
     creatingRef.current = false;
     createCandidateRef.current = null;
@@ -733,6 +752,13 @@ function DesktopInstrumentEditor({
       window.requestAnimationFrame(() => focusInstrumentEditorPanel(bodyRef.current));
     },
     hide: () => requestCloseRef.current(),
+    dismiss: (after?: () => void) => dismissRef.current(after),
+    setPresentation: (next: InstrumentEditorPresentation) => {
+      presentationRef.current = next;
+      setPresentationState(next);
+    },
+    getPresentation: () => presentationRef.current,
+    place: () => undefined,
     isOpen: () => openRef.current,
     selectInstrument: (name) => {
       const go = () => {
@@ -943,7 +969,16 @@ function DesktopInstrumentEditor({
     pendingNavRef.current = action;
     setDirtyNavOpen(true);
   }, []);
-  requestCloseRef.current = () => withDirtyGuard(() => setModalOpen(false));
+  const closeEditor = (after?: () => void) => {
+    withDirtyGuard(() => {
+      const leavePage = !after && presentationRef.current === 'page';
+      setModalOpen(false);
+      if (after) after();
+      else if (leavePage) onLeavePageRef.current?.();
+    });
+  };
+  dismissRef.current = closeEditor;
+  requestCloseRef.current = () => closeEditor();
 
   const closeDirtyNav = useCallback(() => {
     pendingNavRef.current = null;
@@ -1810,24 +1845,27 @@ function DesktopInstrumentEditor({
 
   if (!open) return null;
 
+  const pageMode = presentation === 'page';
   const sectionClass = (id: string) => (
     `bb-inst-editor__section${activeSection === id ? ' is-active' : ''}`
   );
 
   return (
     <div
-      className="bb-inst-editor-backdrop bb-inst-editor-backdrop--open"
+      className={`bb-inst-editor-backdrop bb-inst-editor-backdrop--open${pageMode ? ' bb-inst-editor-backdrop--page' : ''}`}
       onClick={(event) => {
+        if (pageMode) return;
         if (event.target === event.currentTarget) requestCloseRef.current();
       }}
     >
     <div
       aria-label="Instrument Editor"
-      aria-modal="true"
-      className="bb-inst-editor-modal"
+      aria-modal={pageMode ? undefined : true}
+      className={`bb-inst-editor-modal${pageMode ? ' bb-inst-editor-modal--page' : ''}`}
       data-bb-inst-editor-open="true"
+      data-bb-inst-editor-presentation={presentation}
       ref={bodyRef}
-      role="dialog"
+      role={pageMode ? 'region' : 'dialog'}
       tabIndex={-1}
     >
       <div className="bb-inst-editor-modal__header">
@@ -4510,6 +4548,7 @@ export function createDesktopInstrumentEditor(
   options: DesktopInstrumentEditorOptions,
 ): DesktopInstrumentEditorHandle {
   const host = document.createElement('div');
+  host.className = 'bb-inst-editor-host';
   document.body.appendChild(host);
   const handleRef = { current: null as DesktopInstrumentEditorHandle | null };
   let root: Root | null = mountReactRoot(host);
@@ -4531,6 +4570,12 @@ export function createDesktopInstrumentEditor(
   return {
     show: () => call((h) => h.show()),
     hide: () => call((h) => h.hide()),
+    dismiss: (after) => call((h) => h.dismiss(after)),
+    setPresentation: (presentation) => call((h) => h.setPresentation(presentation)),
+    getPresentation: () => handleRef.current?.getPresentation() ?? 'modal',
+    place: (parent) => {
+      if (host.parentElement !== parent) parent.appendChild(host);
+    },
     selectInstrument: (name) => call((h) => h.selectInstrument(name)),
     getSelectedName: () => handleRef.current?.getSelectedName() ?? null,
     getMidiAudition: () => handleRef.current?.getMidiAudition() ?? null,

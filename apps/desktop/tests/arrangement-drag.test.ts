@@ -4,6 +4,7 @@ import {
   insertArrangementAtGap,
   isCopyModifier,
   moveArrangementToGap,
+  endArrangeDrag,
   readArrangeDrag,
   setArrangeDrag,
   transferArrangementToGap,
@@ -23,11 +24,16 @@ const SRC = [
   '',
 ].join('\n');
 
-function drag(init?: { altKey?: boolean; ctrlKey?: boolean }): ArrangeDragEvent {
+function drag(init?: { altKey?: boolean; ctrlKey?: boolean; seal?: boolean }): ArrangeDragEvent {
   const store = new Map<string, string>();
+  const types: string[] = [];
   const dataTransfer = {
-    setData: (type: string, value: string) => { store.set(type, value); },
-    getData: (type: string) => store.get(type) ?? '',
+    setData: (type: string, value: string) => {
+      store.set(type, value);
+      if (!types.includes(type)) types.push(type);
+    },
+    getData: (type: string) => (init?.seal ? '' : store.get(type) ?? ''),
+    types,
     effectAllowed: '',
     dropEffect: '',
   } as unknown as DataTransfer;
@@ -125,6 +131,8 @@ describe('arrangement drag writebacks', () => {
 });
 
 describe('arrangement drag transport', () => {
+  afterEach(() => endArrangeDrag());
+
   test('round-trips a bank payload through dataTransfer', () => {
     const event = drag();
     setArrangeDrag(event, { kind: 'bank', item: 'pat', name: 'bass' });
@@ -134,6 +142,14 @@ describe('arrangement drag transport', () => {
   test('rejects foreign mime payloads', () => {
     const event = drag();
     event.dataTransfer.setData('text/plain', 'nope');
+    expect(readArrangeDrag(event)).toBeNull();
+  });
+
+  test('dragover can read a bank payload when Chromium seals getData', () => {
+    const event = drag({ seal: true });
+    setArrangeDrag(event, { kind: 'bank', item: 'pat', name: 'bass' });
+    expect(readArrangeDrag(event)).toEqual({ kind: 'bank', item: 'pat', name: 'bass' });
+    endArrangeDrag();
     expect(readArrangeDrag(event)).toBeNull();
   });
 
