@@ -4,6 +4,11 @@
 
 Research (former R001, R003, R005) is complete. Each phase adds its tests and ends with `npm test` passing.
 
+> **Slice 2 of #287.** This branch ships Phases 0–2 (pages, bank drawer, drag-and-drop, Song page) plus the finished
+> step-editor items T030/T031/T032 and knob-model T040. The remaining phases continue in
+> [specs/features/118-visual-groovebox-controls/tasks.md](../118-visual-groovebox-controls/tasks.md) (slice 3 of #287),
+> which keeps the original task IDs T033+.
+
 ## Phase 0: Mockups, vocabulary and language docs
 
 - [x] T001 Produce the mockups listed in [research.md](research.md#mockups-to-produce), following its mockup constraints (selected note with FX visible, 1024 px and 1920 px layouts) — first set in [mockups/](mockups/index.html)
@@ -35,34 +40,18 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 - [x] T024 Classic songs: explanation and valid rest-backed "create first section" role/form scaffold with collision-free names; existing channel bindings unchanged and no silent conversion — verified in `packages/app-core/tests/visual-song-page.test.ts` (parses, rest-backed roles, byte-identical channel lines, no `channel auto`, collision-free `intro`/`intro_rest` naming, NES 5 roles, CRLF preserved, refused when a form already exists)
 - [x] T025 Integration test: US2 independent test end to end with undo — `visual-song-page.test.ts`: group two patterns into `chorus_lead`, create section `chorus`, drop `chorus_lead` into its mel role, add `chorus` to the form twice; each gesture asserted a single contiguous edit (`minimalTextEdit`) that re-parses, and undo walks back to the original source. Also covers the new real `deleteSection` (definition + all form references in one edit, refused when it is a form's last section, Beginner `use` form)
 
-## Phase 3: Step editor scopes and looping (US4)
+## Phase 3: Step editor scopes and looping (US4) — partial
 
 - [x] T030 Height-resizable step editor with min / max, remembered per editing mode (FR-010)
 - [x] T031 App-core Together window model: 113 window, repeat passes, continues and loop-restart markers, 64-step capped Cycle window with fallback warning, editable mask; unit tests
 - [x] T032 Scope switcher Alone / Alone with ghosts / Together; `:rev` / `:rot` read-only, `:oct` with pitch-offset notice
-- [ ] T033 Step cells in pages of 16 (desktop rows of 16)
-- [ ] T034 Play This pattern and Everything in the window, with loop; window loop re-resolves each pass independent of transport Live (FR-012); loop follows selection only on request
-- [ ] T035 Integration test: edit during loop heard on the next pass with Live off; audio never drops the loop
+- T033–T035 (16-cell pages, next-pass window looping, loop integration test) continue in [118](../118-visual-groovebox-controls/tasks.md)
 
-## Phase 4: Knob bar and channel colours (US6)
+## Phase 4: Knob bar and channel colours (US6) — model only
 
 - [x] T040 App-core knob bar model: selection to pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN) per the US6 table, labels and ranges from the chip editor schema, no note volume; unit tests per chip
-- [ ] T041 `DesktopKnobBar` attached to the step editor: drag and keyboard input, detents, target labels ("this note" / "instrument ×N"), one undo per completed drag
-- [ ] T042 Effect knobs via `setEffect`, with "this note only / all ×N" prompt for named effects
-- [ ] T043 Instrument knobs via instrument writeback, following Instrument Editor Live / Apply (099)
-- [ ] T043a Extract one shared instrument selection/draft/Live/Apply session for the Visual Instrument page, 103 modal and knob bar; dirty navigation and audition tests
-- [ ] T044 Verify the single per-chip channel colour and number source (`@beatbax/ui-tokens/channel-meta`) on grid, step editor, mixer and visualizer; add conformance tests rather than another palette (FR-014)
-- [ ] T045 Visualizer, Help and Copilot open as overlays or on demand in Visual Mode
+- T041–T045 (knob bar UI, effect/instrument knobs, shared draft session, channel-colour conformance, overlays) continue in [118](../118-visual-groovebox-controls/tasks.md)
 
-## Phase 5: Silence and auto-follow (US5, US1)
+## Phases 5–6 (silence, auto-follow, docs, QA, ship)
 
-- [ ] T050 Silence styling for all-rest patterns on grid, banks and step editor (dim plus hatch, length shown, still selectable); sustain-only patterns unchanged; tests
-- [ ] T051 Auto-follow: on by default, scroll only, never during a manual scroll; setting to turn it off (FR-008)
-
-## Phase 6: Docs, amendments and ship
-
-- [ ] T060 User docs for Visual Mode pages, bank drawer, drag and drop, edit scopes, knob bar and shortcuts
-- [ ] T060a Add `docs/qa/visual-composition-workspace.md` for responsive layouts, keyboard/pointer-only use, AltGr, themes, chip counts, undo and audible next-pass looping
-- [ ] T061 Amendment notes linking to 117 in specs 105 (FR-013), 113 (FR-005, block grips) and 116 (availability table)
-- [ ] T062 Verify desktop against `specs/global/ui-vocabulary.md` and FM-1 mockups (SC-005); confirm SC-006 regression suites pass
-- [ ] T063 Update [specs/STATUS.md](../../STATUS.md) and move to `specs/complete/117-visual-composition-workspace/` when shipped
+Continue in [specs/features/118-visual-groovebox-controls/tasks.md](../118-visual-groovebox-controls/tasks.md). When this branch's PR merges, move this folder to `specs/complete/117-visual-composition-workspace/` and update [specs/STATUS.md](../../STATUS.md) (T063 there covers 118's ship).
