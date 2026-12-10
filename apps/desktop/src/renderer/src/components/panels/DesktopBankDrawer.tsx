@@ -83,7 +83,9 @@ function DesktopBankDrawer({
   onOpenPattern,
   onPreviewPattern,
 }: DesktopBankDrawerProps): React.JSX.Element {
-  const [open, setOpen] = useState(true);
+  // The drawer starts closed (US3: "when the user opens the bank drawer"); at
+  // overlay widths an open drawer would show a full-screen scrim on startup.
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState<BankDrawerFocus>(() => bankFocusForPage(initialPage));
   const [showGenerated, setShowGenerated] = useState(false);
