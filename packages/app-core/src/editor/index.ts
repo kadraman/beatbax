@@ -233,6 +233,8 @@ export {
   cloneSectionRoleItem,
   createFirstSectionScaffold,
   renameSection,
+  rewriteSectionRoleItems,
+  deleteSection,
 } from './section-form-writeback.js';
 export type {
   SourceSpan,
@@ -242,6 +244,7 @@ export type {
   SectionRoleEditItem,
   SectionRoleEditorModel,
   SectionRoleEditResult,
+  SectionDeleteResult,
 } from './section-form-writeback.js';
 export { projectSliceStepMatrix } from './slice-step-matrix.js';
 export type {
@@ -284,8 +287,19 @@ export {
   transferSequenceItem,
   copySequenceItem,
   groupSequenceItems,
+  suggestFreeSeqName,
+  insertSeqDefinition,
 } from './arrangement-transaction.js';
 export type { CompoundEditResult } from './arrangement-transaction.js';
+export {
+  groupSelectedBlocksIntoSequence,
+  seqReferences,
+} from './group-selection.js';
+export type {
+  GroupLaneTarget,
+  LaneBlockSelection,
+  GroupSelectionResult,
+} from './group-selection.js';
 export { VisualSelection } from './visual-selection.js';
 export { VisualCommandRegistry } from './visual-command-registry.js';
 export type { VisualCommand } from './visual-command-registry.js';

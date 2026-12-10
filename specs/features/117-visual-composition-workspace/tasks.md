@@ -30,10 +30,10 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 ## Phase 2: Song page (US2)
 
 - [x] T021 App-core section / form writeback: create, rename, duplicate, reorder, delete sections; drop pattern or sequence into a role (block and `use` forms); refuse deleting the last section or role item; unit tests
-- [ ] T022 Group into sequence from a contiguous block multi-selection in one editable lane, refusing cycles and cross-lane grouping (depends on T003 and T011a)
-- [ ] T023 Song page UI: section buttons with add new, role lanes accepting drops, form editing, timeline view
-- [ ] T024 Classic songs: explanation and valid rest-backed "create first section" role/form scaffold with collision-free names; existing channel bindings unchanged and no silent conversion
-- [ ] T025 Integration test: US2 independent test end to end with undo
+- [x] T022 Group into sequence from a contiguous block multi-selection in one editable lane, refusing cycles and cross-lane grouping (depends on T003 and T011a) — app-core `groupSelectedBlocksIntoSequence` (seq / channel / section-role lanes) with cross-lane, non-contiguous, read-only, name-collision and seq-cycle refusals; one compound source edit; unit tests in `packages/app-core/tests/group-selection.test.ts`
+- [x] T023 Song page UI: section buttons with add new, role lanes accepting drops, form editing, timeline view — plus per-role-lane clip multi-selection (Shift range / Ctrl-Cmd toggle / arrows) with a context menu (right-click, Shift+F10) whose Group into sequence runs T022's `groupSelectedBlocksIntoSequence` (refusals surface as the page notice), and right-click → Rename… on section buttons via `renameSection`
+- [x] T024 Classic songs: explanation and valid rest-backed "create first section" role/form scaffold with collision-free names; existing channel bindings unchanged and no silent conversion — verified in `packages/app-core/tests/visual-song-page.test.ts` (parses, rest-backed roles, byte-identical channel lines, no `channel auto`, collision-free `intro`/`intro_rest` naming, NES 5 roles, CRLF preserved, refused when a form already exists)
+- [x] T025 Integration test: US2 independent test end to end with undo — `visual-song-page.test.ts`: group two patterns into `chorus_lead`, create section `chorus`, drop `chorus_lead` into its mel role, add `chorus` to the form twice; each gesture asserted a single contiguous edit (`minimalTextEdit`) that re-parses, and undo walks back to the original source. Also covers the new real `deleteSection` (definition + all form references in one edit, refused when it is a form's last section, Beginner `use` form) exposed as Delete in the section-button context menu
 
 ## Phase 3: Step editor scopes and looping (US4)
 

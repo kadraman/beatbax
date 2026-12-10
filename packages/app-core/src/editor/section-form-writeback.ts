@@ -6,7 +6,7 @@
  */
 
 import type { AST, SequenceItem } from '@beatbax/engine';
-import { listStatementSpans } from '@beatbax/engine/parser';
+import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
 import { suggestClonePatternName } from './pattern-naming.js';
 
@@ -605,6 +605,22 @@ export function deleteSectionRoleItem(
   return rewriteSectionRoles(source, model, mutated.roles);
 }
 
+/** Rewrite one role's item list to exactly `nextItems` (exported for compound gestures such as group-into-sequence). */
+export function rewriteSectionRoleItems(
+  source: string,
+  model: SectionRoleEditorModel,
+  nextItems: SectionRoleEditItem[],
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  if (nextItems.length === 0) {
+    return failRole(source, model, 'Cannot empty a section role.');
+  }
+  const mutated = withMutatedRoleItems(model, () =>
+    nextItems.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })));
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  return rewriteSectionRoles(source, model, mutated.roles);
+}
+
 function extractPatRhs(source: string, patternName: string): string | null {
   for (const span of listStatementSpans(source)) {
     if (span.kind !== 'pat' || span.name !== patternName) continue;
@@ -819,4 +835,70 @@ export function renameSection(
     lines[line - 1] = lines[line - 1]!.replace(re, clean);
   }
   return { ok: true, nextSource: lines.join(newlineOf(source)) };
+}
+
+export interface SectionDeleteResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+  sectionName: string;
+  /** Forms the section was removed from, with the number of references removed. */
+  removedFromForms?: Array<{ formName: string; count: number }>;
+}
+
+/**
+ * Delete a `section` definition and every `form` reference to it in one compound
+ * edit (117 US2 scenario 3). Refused when the section would be the last entry of
+ * any form (the 008/113 posture: a form cannot become empty).
+ */
+export function deleteSection(
+  source: string,
+  ast: AST,
+  sectionName: string,
+): SectionDeleteResult {
+  const fail = (reason: string): SectionDeleteResult => ({
+    ok: false, reason, nextSource: source, sectionName,
+  });
+  const section = ast.sections?.[sectionName];
+  if (!section?.loc) return fail(`Section '${sectionName}' is not defined.`);
+
+  const referencingForms = Object.entries(ast.forms ?? {})
+    .filter(([, form]) => (form.sectionNames ?? []).includes(sectionName));
+  for (const [formName, form] of referencingForms) {
+    if ((form.sectionNames ?? []).length <= 1) {
+      return fail(`Cannot delete the last section in form '${formName}'.`);
+    }
+  }
+
+  // 1. Remove every form reference, one form per pass with a re-parse in between
+  //    so later spans stay valid.
+  let current = source;
+  let currentAst = ast;
+  const removedFromForms: Array<{ formName: string; count: number }> = [];
+  for (const [formName, form] of referencingForms) {
+    const before = (form.sectionNames ?? []).length;
+    const names = (form.sectionNames ?? []).filter((name) => name !== sectionName);
+    const model = inspectFormTarget(current, currentAst, formName);
+    if (model.readOnly) return fail(model.readOnlyReason ?? `Form '${formName}' is read-only.`);
+    const res = rewriteFormList(current, model, names);
+    if (!res.ok) return fail(res.reason ?? `Could not update form '${formName}'.`);
+    current = res.nextSource;
+    removedFromForms.push({ formName, count: before - names.length });
+    try {
+      currentAst = parse(current);
+    } catch {
+      return fail('Form edit produced invalid source.');
+    }
+  }
+
+  // 2. Remove the section definition block (whole lines).
+  const nextSection = currentAst.sections?.[sectionName];
+  if (!nextSection?.loc) return fail(`Section '${sectionName}' could not be located after form edits.`);
+  const range = rangeOf(current, nextSection.loc);
+  const start = lineStartOf(current, range.start);
+  const newlineAt = current.indexOf('\n', range.end);
+  const end = newlineAt === -1 ? current.length : newlineAt + 1;
+  const nextSource = current.slice(0, start) + current.slice(end);
+
+  return { ok: true, nextSource, sectionName, removedFromForms };
 }

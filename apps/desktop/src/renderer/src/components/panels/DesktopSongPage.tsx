@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useRef, useState, type DragEvent as ReactDragEvent, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import {
@@ -10,10 +10,14 @@ import {
   insertSectionRoleItem,
   inspectFormTarget,
   inspectSectionRoleTarget,
+  deleteSection,
   moveFormSection,
   moveSectionRoleItem,
+  renameSection,
 } from '@beatbax/app-core/editor/section-form-writeback';
 import { readSongPageModel, type SongPageModel, type SongPageRole } from '@beatbax/app-core/editor/song-page-model';
+import { VisualSelection } from '@beatbax/app-core/editor/visual-selection';
+import { groupSelectedBlocksIntoSequence, type LaneBlockSelection } from '@beatbax/app-core/editor/group-selection';
 import { readArrangeDrag, type ArrangeDragEvent } from '../../lib/arrangement-drag';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
@@ -46,12 +50,12 @@ function roleSteps(role: SongPageRole): number {
 }
 
 function gapIndex(track: HTMLElement, clientX: number): number {
-  const chips = [...track.querySelectorAll<HTMLElement>('[data-song-chip]')];
-  for (let i = 0; i < chips.length; i++) {
-    const rect = chips[i]!.getBoundingClientRect();
+  const clips = [...track.querySelectorAll<HTMLElement>('[data-song-clip]')];
+  for (let i = 0; i < clips.length; i++) {
+    const rect = clips[i]!.getBoundingClientRect();
     if (clientX < rect.left + rect.width / 2) return i;
   }
-  return chips.length;
+  return clips.length;
 }
 
 function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): React.JSX.Element {
@@ -66,6 +70,14 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
   const localDrag = useRef<LocalDrag | null>(null);
   const [dropAt, setDropAt] = useState<{ role: string; index: number; name?: string } | null>(null);
   const [formMenu, setFormMenu] = useState<{ index: number; name: string; x: number; y: number } | null>(null);
+  const selectionsRef = useRef<Map<string, VisualSelection>>(new Map());
+  const [, setSelTick] = useState(0);
+  const [clipMenu, setClipMenu] = useState<{ x: number; y: number; role: string; index: number } | null>(null);
+  const [sectionMenu, setSectionMenu] = useState<{ name: string; x: number; y: number } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const renamingRef = useRef<string | null>(null);
+  renamingRef.current = renaming;
 
   const update = useCallback((nextSource: string, nextAst: unknown) => {
     const next = readSongPageModel(nextSource, nextAst);
@@ -73,6 +85,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     if (Object.keys(next.sections).length === 0 && !nextSource.trim() && Object.keys(kept.sections).length > 0) {
       return;
     }
+    selectionsRef.current.clear();
     setSource(nextSource);
     setModel(next);
     setSelectedSection((current) => {
@@ -102,6 +115,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
       setNotice('The text changed; parse and try again.');
       return;
     }
+    selectionsRef.current.clear();
     setSource(next);
     setModel(readSongPageModel(next, null));
     setNotice(null);
@@ -205,6 +219,155 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     });
   };
 
+  const selKey = (role: string) => `${selectedSection ?? ''}/${role}`;
+  const readSel = (role: string): VisualSelection | undefined => selectionsRef.current.get(selKey(role));
+  const selectionFor = (role: string): VisualSelection => {
+    const key = selKey(role);
+    let sel = selectionsRef.current.get(key);
+    if (!sel) {
+      sel = new VisualSelection();
+      selectionsRef.current.set(key, sel);
+    }
+    return sel;
+  };
+  const isClipSelected = (role: string, index: number): boolean => readSel(role)?.has(index) ?? false;
+  const bumpSelection = () => setSelTick((tick) => tick + 1);
+
+  const onClipClick = (role: string, index: number, event: ReactMouseEvent) => {
+    event.stopPropagation();
+    const sel = selectionFor(role);
+    if (event.shiftKey) sel.extend(index);
+    else if (event.ctrlKey || event.metaKey) sel.toggle(index);
+    else {
+      selectionsRef.current.forEach((other) => other.clear());
+      sel.select(index);
+    }
+    bumpSelection();
+  };
+
+  const onClipContextMenu = (role: string, index: number, event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const sel = selectionFor(role);
+    if (!sel.has(index)) {
+      selectionsRef.current.forEach((other) => other.clear());
+      sel.select(index);
+      bumpSelection();
+    }
+    setClipMenu({ x: event.clientX, y: event.clientY, role, index });
+  };
+
+  const onClipKey = (role: SongPageRole, index: number, event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const sel = selectionFor(role.role);
+      if (sel.moveFocus(event.key === 'ArrowLeft' ? -1 : 1, 0, role.items.length - 1) != null) bumpSelection();
+      return;
+    }
+    if (event.key === 'F10' && event.shiftKey) {
+      event.preventDefault();
+      const sel = selectionFor(role.role);
+      if (!sel.has(index)) {
+        selectionsRef.current.forEach((other) => other.clear());
+        sel.select(index);
+        bumpSelection();
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      setClipMenu({ x: rect.left, y: rect.bottom, role: role.role, index });
+    }
+  };
+
+  /** Group the current clip selection into a new seq (117 T022/T023). */
+  const groupIntoSequence = () => {
+    if (!selectedSection) return;
+    const ast = withAst();
+    if (!ast) return;
+    const active = modelRef.current.sections[selectedSection];
+    if (!active) return;
+    const lanes: LaneBlockSelection[] = active.roles.map((role) => ({
+      target: { kind: 'role', sectionName: selectedSection, role: role.role },
+      selection: selectionFor(role.role),
+    }));
+    let base = 'group';
+    for (const lane of lanes) {
+      if (lane.selection.size === 0) continue;
+      const target = lane.target as { kind: 'role'; role: string };
+      const first = lane.selection.indices()[0]!;
+      const item = active.roles.find((entry) => entry.role === target.role)?.items[first];
+      if (item?.name) base = `${item.name}_seq`;
+      break;
+    }
+    const res = groupSelectedBlocksIntoSequence(sourceRef.current, ast, lanes, base);
+    if (!res.ok) {
+      setNotice(res.reason ?? 'Could not group the selection.');
+      return;
+    }
+    if (onApplySource(res.nextSource, sourceRef.current) === false) {
+      setNotice('The text changed; parse and try again.');
+      return;
+    }
+    selectionsRef.current.clear();
+    setSource(res.nextSource);
+    setModel(readSongPageModel(res.nextSource, null));
+    setNotice(`Grouped into seq ${res.newSeqName}. It is listed in the Sequence Bank; rename it there.`);
+  };
+
+  const deleteSectionByName = (name: string) => {
+    const ast = withAst();
+    if (!ast) return;
+    const res = deleteSection(sourceRef.current, ast, name);
+    if (!res.ok) {
+      setNotice(res.reason ?? 'Could not delete the section.');
+      return;
+    }
+    if (onApplySource(res.nextSource, sourceRef.current) === false) {
+      setNotice('The text changed; parse and try again.');
+      return;
+    }
+    const next = readSongPageModel(res.nextSource, null);
+    setSource(res.nextSource);
+    setModel(next);
+    setSelectedSection((current) => (current === name ? (Object.keys(next.sections)[0] ?? null) : current));
+    const from = res.removedFromForms ?? [];
+    setNotice(`Deleted section ${name}${from.length > 0 ? ` (removed from ${from.map((entry) => `${entry.formName} ×${entry.count}`).join(', ')})` : ''}.`);
+  };
+
+  const commitSectionRename = () => {
+    const current = renamingRef.current;
+    if (!current) return;
+    renamingRef.current = null;
+    setRenaming(null);
+    const ast = withAst();
+    if (!ast) return;
+    const res = renameSection(sourceRef.current, ast, current, renameValue.trim());
+    if (!res.ok) {
+      setNotice(res.reason ?? 'Could not rename the section.');
+      return;
+    }
+    if (onApplySource(res.nextSource, sourceRef.current) === false) {
+      setNotice('The text changed; parse and try again.');
+      return;
+    }
+    setSource(res.nextSource);
+    setModel(readSongPageModel(res.nextSource, null));
+    setSelectedSection((prev) => (prev === current ? renameValue.trim() : prev));
+    setNotice(null);
+  };
+
+  // Close any open menu on outside click.
+  useEffect(() => {
+    if (!clipMenu && !sectionMenu && !formMenu) return;
+    const onDown = (event: MouseEvent) => {
+      if (!(event.target as Element | null)?.closest?.('.bb-song-page__menu')) {
+        setClipMenu(null);
+        setSectionMenu(null);
+        setFormMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [clipMenu, sectionMenu, formMenu]);
+
   const addSection = () => {
     if (!formName || !selectedSection) return;
     const ast = withAst();
@@ -305,17 +468,37 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
             const steps = sections[name] ? Math.max(0, ...sections[name].roles.map(roleSteps)) : 0;
             const times = repeats.get(name) ?? 0;
             return (
+              renaming === name ? (
+                <input
+                  key={name}
+                  className="bb-song-page__rename"
+                  autoFocus
+                  value={renameValue}
+                  aria-label={`Rename section ${name}`}
+                  onChange={(event) => setRenameValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') commitSectionRename();
+                    if (event.key === 'Escape') { renamingRef.current = null; setRenaming(null); }
+                  }}
+                  onBlur={commitSectionRename}
+                />
+              ) : (
               <button
                 key={name}
                 type="button"
                 role="tab"
                 aria-selected={selectedSection === name}
                 className={`bb-song-page__section${selectedSection === name ? ' bb-song-page__section--active' : ''}`}
-                onClick={() => setSelectedSection(name)}
+                onClick={() => { selectionsRef.current.clear(); setSelectedSection(name); }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setSectionMenu({ name, x: event.clientX, y: event.clientY });
+                }}
               >
                 {name}
                 <small>{steps > 0 ? `${steps} st` : '—'}{times > 0 ? ` · ×${times}` : ''}</small>
               </button>
+              )
             );
           })}
           {formName ? (
@@ -333,7 +516,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
               <button
                 key={`${name}:${index}`}
                 type="button"
-                className={`bb-song-page__form-chip${name === selectedSection ? ' is-current' : ''}`}
+                className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
                 draggable
                 title={`${name}. Drag to reorder. Right-click to duplicate or remove.`}
                 onClick={() => { if (sections[name]) setSelectedSection(name); }}
@@ -361,7 +544,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
         <div className="bb-song-page__block bb-song-page__block--lanes">
           <div className="bb-song-page__label">
             Section {selectedSection} · role lanes
-            <span>time runs left to right. One row per channel. Drop a pattern or sequence from Banks.</span>
+            <span>time runs left to right. One row per channel. Drop a pattern or sequence from Banks. Click clips to select (Shift range, Ctrl/Cmd toggle); right-click for Group into sequence.</span>
           </div>
           <div className="bb-song-page__timeline">
             <div className="bb-song-page__ruler" style={{ width: 120 + timelineSteps * STEP_PX }}>
@@ -406,19 +589,25 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
                       return (
                         <div
                           key={`${item.name}:${index}`}
-                          data-song-chip=""
-                          className={`bb-song-page__chip${item.kind === 'seq' ? ' is-seq' : ''}`}
+                          data-song-clip=""
+                          className={`bb-song-page__clip${item.kind === 'seq' ? ' is-seq' : ''}${isClipSelected(role.role, index) ? ' is-selected' : ''}`}
                           style={{ left, width }}
                           draggable
-                          title={`${item.name} · ${item.steps} st. Drag along the lane.`}
+                          tabIndex={0}
+                          role="button"
+                          aria-selected={isClipSelected(role.role, index)}
+                          title={`${item.name} · ${item.steps} st. Drag along the lane. Click to select · Shift+click for a range · Ctrl/Cmd+click to toggle · right-click or Shift+F10 for actions.`}
+                          onClick={(event) => onClipClick(role.role, index, event)}
+                          onContextMenu={(event) => onClipContextMenu(role.role, index, event)}
+                          onKeyDown={(event) => onClipKey(role, index, event)}
                           onDragStart={(event) => {
                             event.stopPropagation();
                             localDrag.current = { kind: 'role', role: role.role, index };
                           }}
                           onDragEnd={() => { localDrag.current = null; setDropAt(null); }}
                         >
-                          <span className="bb-song-page__chip-name">{item.name}</span>
-                          <span className="bb-song-page__chip-len">{item.steps} st</span>
+                          <span className="bb-song-page__clip-name">{item.name}</span>
+                          <span className="bb-song-page__clip-len">{item.steps} st</span>
                           {item.contour.length > 0 ? (
                             <span className="bb-song-page__roll" aria-hidden="true">
                               {item.contour.map((sample, sampleIndex) => (
@@ -429,9 +618,9 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
                           {role.items.length > 1 ? (
                             <button
                               type="button"
-                              className="bb-song-page__chip-remove"
+                              className="bb-song-page__clip-remove"
                               aria-label={`Remove ${item.name} from ${role.role}`}
-                              onClick={() => deleteOnRole(role, index)}
+                              onClick={(event) => { event.stopPropagation(); deleteOnRole(role, index); }}
                             >
                               ×
                             </button>
@@ -465,6 +654,50 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
           <button type="button" onClick={() => { onFormMenu(formMenu.index, 'dup'); setFormMenu(null); }}>Duplicate</button>
           <button type="button" onClick={() => { onFormMenu(formMenu.index, 'del'); setFormMenu(null); }}>Remove</button>
           <button type="button" onClick={() => setFormMenu(null)}>Cancel</button>
+        </div>
+      ) : null}
+      {clipMenu ? (
+        <div className="bb-song-page__menu" style={{ left: clipMenu.x, top: clipMenu.y }} role="menu">
+          <button
+            type="button"
+            title="Create a new seq from a contiguous selection in one lane (refused across lanes or on cycles)"
+            onClick={() => { groupIntoSequence(); setClipMenu(null); }}
+          >
+            Group into sequence
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const role = active?.roles.find((entry) => entry.role === clipMenu.role);
+              if (role) deleteOnRole(role, clipMenu.index);
+              setClipMenu(null);
+            }}
+          >
+            Remove
+          </button>
+          <button type="button" onClick={() => setClipMenu(null)}>Cancel</button>
+        </div>
+      ) : null}
+      {sectionMenu ? (
+        <div className="bb-song-page__menu" style={{ left: sectionMenu.x, top: sectionMenu.y }} role="menu">
+          <button
+            type="button"
+            onClick={() => {
+              setRenaming(sectionMenu.name);
+              setRenameValue(sectionMenu.name);
+              setSectionMenu(null);
+            }}
+          >
+            Rename…
+          </button>
+          <button
+            type="button"
+            title="Delete the section definition and every form reference (refused when it is a form's last section)"
+            onClick={() => { deleteSectionByName(sectionMenu.name); setSectionMenu(null); }}
+          >
+            Delete
+          </button>
+          <button type="button" onClick={() => setSectionMenu(null)}>Cancel</button>
         </div>
       ) : null}
     </div>

@@ -20,6 +20,8 @@ export interface CompoundEditResult {
   ok: boolean;
   reason?: string;
   nextSource: string;
+  /** Name of the `seq` definition created by a group operation, when it succeeded. */
+  newSeqName?: string;
 }
 
 function isIdentifier(name: string): boolean {
@@ -34,7 +36,8 @@ function existingSeqNames(source: string): Set<string> {
   return names;
 }
 
-function suggestFreeSeqName(base: string, source: string): string {
+/** Suggest a free `seq` name (`group`, `group2`, …) not colliding with any `seq` or `pat`. */
+export function suggestFreeSeqName(base: string, source: string): string {
   const taken = new Set<string>(existingSeqNames(source));
   for (const span of listStatementSpans(source)) {
     if (span.kind === 'pat') taken.add(span.name);
@@ -47,7 +50,8 @@ function suggestFreeSeqName(base: string, source: string): string {
   return `${base}_copy`;
 }
 
-function insertSeqDefinition(source: string, name: string, body: string): string {
+/** Place a new `seq name = body` after the last existing `seq` (or at the top). */
+export function insertSeqDefinition(source: string, name: string, body: string): string {
   const lines = source.split(/\r\n|\r|\n/);
   const eol = source.includes('\r\n') ? '\r\n' : '\n';
   let lastSeqEnd = -1;
@@ -162,5 +166,5 @@ export function groupSequenceItems(
   const rewritten = rewriteSequenceItems(source, model, nextItems);
   if (!rewritten.ok) return { ok: false, reason: rewritten.reason, nextSource: source };
 
-  return { ok: true, nextSource: insertSeqDefinition(rewritten.nextSource, chosen, body) };
+  return { ok: true, nextSource: insertSeqDefinition(rewritten.nextSource, chosen, body), newSeqName: chosen };
 }
