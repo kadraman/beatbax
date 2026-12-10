@@ -82,9 +82,19 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
   renamingRef.current = renaming;
 
   const update = useCallback((nextSource: string, nextAst: unknown) => {
+    if (!nextSource.trim()) {
+      // Authoritative empty document (cleared or closed file): reset the page
+      // instead of keeping stale sections, clips and selection.
+      selectionsRef.current.clear();
+      setSource(nextSource);
+      setModel({ sections: {}, forms: {}, roleChannels: {} });
+      setSelectedSection(null);
+      return;
+    }
     const next = readSongPageModel(nextSource, nextAst);
     const kept = modelRef.current;
-    if (Object.keys(next.sections).length === 0 && !nextSource.trim() && Object.keys(kept.sections).length > 0) {
+    if (Object.keys(next.sections).length === 0 && Object.keys(kept.sections).length > 0) {
+      // Transient parse failure mid-edit: keep the last good model.
       return;
     }
     selectionsRef.current.clear();

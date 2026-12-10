@@ -677,10 +677,6 @@ interface SectionRenameResult {
   nextSource: string;
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function splitLines(source: string): string[] {
   return source.split(/\r\n|\r|\n/);
 }
@@ -820,21 +816,35 @@ export function renameSection(
   const head = stmt.match(/^section\s+[A-Za-z_][A-Za-z0-9_-]*/);
   const nameIndex = head ? head[0].lastIndexOf(oldName) : 0;
 
-  let next = applyColumnEdits(source, [{
+  const edits: ColumnEdit[] = [{
     line: section.loc.start.line,
     col: section.loc.start.column + nameIndex,
     len: oldName.length,
     text: clean,
-  }]);
+  }];
 
-  const lines = next.split(/\r\n|\r|\n/);
-  const re = new RegExp(`\\b${escapeRegex(oldName)}\\b`, 'g');
+  // Rewrite only exact section-reference tokens on each form declaration's RHS;
+  // the form identifier, unrelated hyphenated names (e.g. `intro-alt`) and
+  // comments stay untouched.
+  const lines = source.split(/\r\n|\r|\n/);
   for (const form of Object.values(ast.forms ?? {})) {
     if (!form.loc || !form.sectionNames.includes(oldName)) continue;
-    const line = form.loc.start.line;
-    lines[line - 1] = lines[line - 1]!.replace(re, clean);
+    const lineText = lines[form.loc.start.line - 1];
+    if (!lineText) continue;
+    const eq = lineText.indexOf('=');
+    if (eq < 0) continue;
+    const rhs = lineText.slice(eq + 1);
+    const commentAt = rhs.search(/#|\/\//);
+    const code = commentAt >= 0 ? rhs.slice(0, commentAt) : rhs;
+    const re = /[A-Za-z_][A-Za-z0-9_-]*/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(code)) !== null) {
+      if (match[0] === oldName) {
+        edits.push({ line: form.loc.start.line, col: eq + 1 + match.index + 1, len: oldName.length, text: clean });
+      }
+    }
   }
-  return { ok: true, nextSource: lines.join(newlineOf(source)) };
+  return { ok: true, nextSource: applyColumnEdits(source, edits) };
 }
 
 export interface SectionDeleteResult {

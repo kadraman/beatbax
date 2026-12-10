@@ -511,6 +511,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   }));
   cleanups.push(eventBus.on('pattern-tracker:open', ({ name }) => {
     if (currentEditingMode === 'code') applyEditingMode('visual');
+    // The tracker is only visible on the Sequence/Pattern pages; navigate there
+    // first so opening a pattern from Song/Instrument/Mix actually shows it.
+    if (currentEditingMode === 'visual'
+      && currentVisualPage !== 'sequence'
+      && currentVisualPage !== 'pattern') {
+      requestVisualPage('pattern');
+    }
     trackerPanel?.setSectionWindow(null);
     if (!patternGrid?.selectFirstBlockOf(name)) trackerPanel?.setBlockAnchor(null);
     trackerPanel?.selectPattern(name);

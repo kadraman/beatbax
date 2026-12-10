@@ -227,3 +227,26 @@ describe('section-form-writeback', () => {
   });
 
 });
+
+describe('review #290: renameSection touches only form RHS reference tokens', () => {
+  test('renaming a section preserves the form identifier, hyphenated names and comments', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'section intro { mel = a }',
+      'section intro-alt { mel = a }',
+      'form intro = intro > intro-alt # intro comment',
+      'channel 1 => inst lead role mel form intro',
+    ].join('\n');
+    const ast = parse(src);
+    const res = renameSection(src, ast, 'intro', 'verse');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('section verse { mel = a }');
+    // Form identifier unchanged; only the exact RHS reference token changed.
+    expect(res.nextSource).toContain('form intro = verse > intro-alt # intro comment');
+    expect(res.nextSource).toContain('section intro-alt { mel = a }');
+    expect(res.nextSource).toContain('channel 1 => inst lead role mel form intro');
+    expect(parse(res.nextSource).forms?.intro?.sectionNames).toEqual(['verse', 'intro-alt']);
+  });
+});

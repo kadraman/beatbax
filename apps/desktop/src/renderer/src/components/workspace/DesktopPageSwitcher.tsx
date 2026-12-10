@@ -64,18 +64,31 @@ export function createDesktopPageSwitcher(
   options: { initialPage: VisualPage; onPageChange?: (page: VisualPage) => void } = { initialPage: 'sequence' },
 ): DesktopPageSwitcherHandle {
   const handleRef: { current: DesktopPageSwitcherHandle | null } = { current: null };
+  // React mounts asynchronously; remember a page requested before the ref
+  // attaches so it is neither lost nor misreported by getPage().
+  let pendingPage: VisualPage | null = null;
   const root = mountReactRoot(container);
   root.render(
     <DesktopPageSwitcher
       initialPage={options.initialPage}
       onPageChange={options.onPageChange}
-      switcherRef={(handle) => { handleRef.current = handle; }}
+      switcherRef={(handle) => {
+        handleRef.current = handle;
+        if (handle && pendingPage != null) {
+          const pending = pendingPage;
+          pendingPage = null;
+          handle.setPage(pending);
+        }
+      }}
     />,
   );
   const dispose = () => unmountReactRoot(container, root);
   return {
-    setPage: (page) => handleRef.current?.setPage(page),
-    getPage: () => handleRef.current?.getPage() ?? options.initialPage,
+    setPage: (page) => {
+      if (handleRef.current) handleRef.current.setPage(page);
+      else pendingPage = page;
+    },
+    getPage: () => handleRef.current?.getPage() ?? pendingPage ?? options.initialPage,
     dispose,
   };
 }

@@ -248,12 +248,36 @@ function DesktopTrackerPanelView({
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
   const [newPatternOpen, setNewPatternOpen] = useState(false);
-  const [panelHeight, setPanelHeight] = useState<number | null>(() => readPanelHeight('alone'));
+  const [panelHeight, setPanelHeight] = useState<number | null>(() => {
+    const stored = readPanelHeight('alone');
+    return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
+  });
+  const resizeGestureRef = useRef<{ cleanup: () => void } | null>(null);
 
-  // Load the remembered height for the active edit scope (FR-010).
+  // Load the remembered height for the active edit scope (FR-010), clamped to
+  // the current workspace bounds.
   useEffect(() => {
-    setPanelHeight(readPanelHeight(scope));
+    const stored = readPanelHeight(scope);
+    setPanelHeight(stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(rootRef.current)));
   }, [scope]);
+
+  // Re-clamp when the workspace shrinks: a height saved in a larger window must
+  // not exceed the current bounds.
+  useEffect(() => {
+    const onWindowResize = () => {
+      setPanelHeight((current) => current == null
+        ? current
+        : clampPanelHeight(current, workspaceMaxHeight(rootRef.current)));
+    };
+    globalThis.addEventListener('resize', onWindowResize);
+    return () => globalThis.removeEventListener('resize', onWindowResize);
+  }, []);
+
+  // Remove any active resize gesture listeners on unmount.
+  useEffect(() => () => {
+    resizeGestureRef.current?.cleanup();
+    resizeGestureRef.current = null;
+  }, []);
 
   const patternNames = useMemo(() => {
     if (!source) return [];
@@ -728,22 +752,35 @@ function DesktopTrackerPanelView({
 
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    if (resizeGestureRef.current) return; // one active gesture at a time
     const root = rootRef.current;
+    const pointerId = event.pointerId;
     const startY = event.clientY;
     const startHeight = currentPanelHeight();
     const maxHeight = workspaceMaxHeight(root);
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return; // ignore unrelated pointers
       setPanelHeight(clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight));
     };
-    const up = (ev: PointerEvent) => {
+    const finish = (save: boolean) => (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
       setPanelHeight(next);
-      writePanelHeight(scope, next);
+      if (save) writePanelHeight(scope, next);
+      cleanup();
+    };
+    const up = finish(true);
+    const cancel = finish(false);
+    const cleanup = () => {
       globalThis.removeEventListener('pointermove', move);
       globalThis.removeEventListener('pointerup', up);
+      globalThis.removeEventListener('pointercancel', cancel);
+      if (resizeGestureRef.current?.cleanup === cleanup) resizeGestureRef.current = null;
     };
+    resizeGestureRef.current = { cleanup };
     globalThis.addEventListener('pointermove', move);
     globalThis.addEventListener('pointerup', up);
+    globalThis.addEventListener('pointercancel', cancel);
   };
 
   const handleResizeKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {

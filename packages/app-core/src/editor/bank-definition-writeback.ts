@@ -7,7 +7,7 @@
  */
 
 import type { AST, SequenceItem } from '@beatbax/engine';
-import { listStatementSpans, type StatementSpan } from '@beatbax/engine/parser';
+import { listStatementSpans, parse, type StatementSpan } from '@beatbax/engine/parser';
 import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
 import { suggestClonePatternName } from './pattern-naming.js';
 
@@ -85,10 +85,6 @@ function isIdentifier(name: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_-]*$/.test(name);
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function suggestFreeName(base: string, existing: Set<string>): string {
   if (!existing.has(base)) return base;
   for (let n = 2; n < 10000; n++) {
@@ -107,7 +103,74 @@ function itemRefEdits(items: SequenceItem[] | undefined, name: string, newName: 
   return edits;
 }
 
-/** Channel `seq`/`pat` list token edits (source-aware). */
+function offsetToLineCol(source: string, offset: number): { line: number; col: number } {
+  let line = 1;
+  let lineStart = 0;
+  const upto = Math.min(offset, source.length);
+  for (let i = 0; i < upto; i++) {
+    if (source[i] === '\n') {
+      line++;
+      lineStart = i + 1;
+    }
+  }
+  return { line, col: upto - lineStart + 1 };
+}
+
+interface ItemSpan {
+  /** Whole item including transforms and repeat suffix. */
+  start: number;
+  end: number;
+  /** Base reference name sub-range (the part rename replaces). */
+  baseStart: number;
+  baseEnd: number;
+}
+
+/**
+ * Scan one reference item (name, `:mod` transforms, `*N` repeat) starting at or
+ * after `i`, skipping separators. Returns null at the end of the list or a
+ * comment. Matching is token-exact: `a` never matches `bass-a` or the argument
+ * of `b:inst(a)`.
+ */
+function scanItem(text: string, i: number): ItemSpan | null {
+  while (i < text.length && /[\s,]/.test(text[i]!)) i++;
+  if (i >= text.length || text[i] === '#') return null;
+  if (text[i] === '/' && text[i + 1] === '/') return null;
+  if (!/[A-Za-z_]/.test(text[i]!)) return null;
+  const baseStart = i;
+  while (i < text.length && /[A-Za-z0-9_-]/.test(text[i]!)) i++;
+  const baseEnd = i;
+  while (text[i] === ':') {
+    i++;
+    while (i < text.length && /[A-Za-z0-9_-]/.test(text[i]!)) i++;
+    if (text[i] === '(') {
+      let depth = 0;
+      while (i < text.length) {
+        if (text[i] === '(') depth++;
+        else if (text[i] === ')') {
+          depth--;
+          i++;
+          if (depth === 0) break;
+          continue;
+        }
+        i++;
+      }
+    }
+  }
+  let j = i;
+  while (j < text.length && /[ \t]/.test(text[j]!)) j++;
+  if (text[j] === '*') {
+    i = j + 1;
+    while (i < text.length && /[ \t]/.test(text[i]!)) i++;
+    while (i < text.length && /[0-9]/.test(text[i]!)) i++;
+  }
+  return { start: baseStart, end: i, baseStart, baseEnd };
+}
+
+function baseNameOf(source: string, item: ItemSpan): string {
+  return source.slice(item.baseStart, item.baseEnd);
+}
+
+/** Channel `seq`/`pat` list reference-name edits, matched per item token only. */
 function channelRefEdits(source: string, ast: AST, name: string, newName: string): ColumnEdit[] {
   const edits: ColumnEdit[] = [];
   for (const channel of ast.channels ?? []) {
@@ -122,16 +185,95 @@ function channelRefEdits(source: string, ast: AST, name: string, newName: string
     if (!kw || kw.index === undefined) continue;
     const listStart = kw.index + kw[0].length;
     const listText = rhs.slice(listStart).split(/#|\/\//)[0]!;
-    const re = new RegExp(`\\b${escapeRegex(name)}\\b(?![A-Za-z0-9_-])`, 'g');
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(listText)) !== null) {
-      const col = channel.loc.start.column + arrow + 2 + listStart + match.index;
-      edits.push({ line: channel.loc.start.line, col, len: name.length, text: newName });
+    const listAbs = start + arrow + 2 + listStart;
+    const listEnd = listAbs + listText.length;
+    let i = listAbs;
+    while (i < listEnd) {
+      const item = scanItem(source, i);
+      if (!item) break;
+      if (baseNameOf(source, item) === name) {
+        const { line, col } = offsetToLineCol(source, item.baseStart);
+        edits.push({ line, col, len: item.baseEnd - item.baseStart, text: newName });
+      }
+      i = item.end;
     }
   }
   return edits;
 }
 
+/**
+ * Whole-item removal edit for delete: the complete reference (transforms,
+ * repeat suffix) plus one adjacent separator, so no orphaned `:mod` / `*N`
+ * remains.
+ */
+function removalEdit(source: string, item: ItemSpan): ColumnEdit {
+  let s = item.start;
+  let e = item.end;
+  while (e < source.length && (source[e] === ' ' || source[e] === '\t')) e++;
+  if (source[e] === ',') {
+    e++;
+    while (e < source.length && (source[e] === ' ' || source[e] === '\t')) e++;
+  } else if (e === item.end) {
+    while (s > 0 && (source[s - 1] === ' ' || source[s - 1] === '\t')) s--;
+    if (source[s - 1] === ',') s--;
+  }
+  const { line, col } = offsetToLineCol(source, s);
+  return { line, col, len: e - s, text: '' };
+}
+
+/** Removal edits across nested sequences, section roles, aliases and channel lists. */
+function allRefRemovalEdits(source: string, ast: AST, name: string): ColumnEdit[] {
+  const edits: ColumnEdit[] = [];
+  const collectItems = (items: SequenceItem[] | undefined) => {
+    for (const item of items ?? []) {
+      if (item.name !== name || !item.loc) continue;
+      const offset = lineColToOffset(source, item.loc.start.line, item.loc.start.column);
+      const span = scanItem(source, offset);
+      if (span && baseNameOf(source, span) === name) edits.push(removalEdit(source, span));
+    }
+  };
+  for (const items of Object.values(ast.sequenceItems ?? {})) collectItems(items);
+  for (const section of Object.values(ast.sections ?? {})) {
+    for (const role of section.roles ?? []) collectItems(role.items);
+  }
+  for (const alias of Object.values(ast.aliases ?? {})) collectItems(alias.items);
+  for (const channel of ast.channels ?? []) {
+    if (!channel.loc) continue;
+    const start = lineColToOffset(source, channel.loc.start.line, channel.loc.start.column);
+    const end = lineColToOffset(source, channel.loc.end.line, channel.loc.end.column);
+    const stmt = source.slice(start, end);
+    const arrow = stmt.indexOf('=>');
+    if (arrow < 0) continue;
+    const rhs = stmt.slice(arrow + 2);
+    const kw = rhs.match(/(?:^|\s)(seq|pat)\s+/);
+    if (!kw || kw.index === undefined) continue;
+    const listStart = kw.index + kw[0].length;
+    const listText = rhs.slice(listStart).split(/#|\/\//)[0]!;
+    const listAbs = start + arrow + 2 + listStart;
+    const listEnd = listAbs + listText.length;
+    let i = listAbs;
+    while (i < listEnd) {
+      const item = scanItem(source, i);
+      if (!item) break;
+      if (baseNameOf(source, item) === name) edits.push(removalEdit(source, item));
+      i = item.end;
+    }
+  }
+  return dedupeEdits(edits);
+}
+
+
+function dedupeEdits(edits: ColumnEdit[]): ColumnEdit[] {
+  // Expanded repeats can yield several AST items with the same loc; apply each
+  // source range only once.
+  const seen = new Set<string>();
+  return edits.filter((edit) => {
+    const key = `${edit.line}:${edit.col}:${edit.len}:${edit.text}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 function allRefEdits(source: string, ast: AST, name: string, newName: string): ColumnEdit[] {
   const edits: ColumnEdit[] = [];
@@ -147,7 +289,7 @@ function allRefEdits(source: string, ast: AST, name: string, newName: string): C
     edits.push(...itemRefEdits(alias.items, name, newName));
   }
   edits.push(...channelRefEdits(source, ast, name, newName));
-  return edits;
+  return dedupeEdits(edits);
 }
 
 /** Containers that reference `name` and would become empty if it were removed. */
@@ -294,7 +436,17 @@ export function deleteDefinition(
     };
   }
 
-  const withRefsRemoved = applyColumnEdits(source, allRefEdits(source, ast, name, ''));
-  return { ok: true, nextSource: removeLine(withRefsRemoved, span.loc.start.line) };
+  const withRefsRemoved = applyColumnEdits(source, allRefRemovalEdits(source, ast, name));
+  const nextSource = removeLine(withRefsRemoved, span.loc.start.line);
+  try {
+    parse(nextSource);
+  } catch {
+    return {
+      ok: false,
+      reason: `Deleting '${name}' would produce invalid source.`,
+      nextSource: source,
+    };
+  }
+  return { ok: true, nextSource, name };
 }
 

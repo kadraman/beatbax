@@ -241,4 +241,18 @@ describe('DesktopSongPage', () => {
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('mel = c a b');
   });
+
+  it('clears sections, clips and selection when the document is emptied (review #290 finding 5)', async () => {
+    await open(FORM_SONG);
+    expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
+    expect(chip('mel', 0)).not.toBeNull();
+
+    await act(async () => {
+      songPage.update('', null);
+    });
+
+    expect(container.querySelector('[data-section-name="verse"]')).toBeNull();
+    expect(container.querySelector('[data-song-clip-role]')).toBeNull();
+    expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
+  });
 });
