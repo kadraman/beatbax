@@ -41,7 +41,8 @@ import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slic
 import { channelStates } from '@beatbax/app-core/stores/channel.store';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
 import { DesktopSliceMatrix } from './DesktopSliceMatrix';
-import type { PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
+import { DesktopKnobBar } from './DesktopKnobBar';
+import type { EventBus, PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
 import { parse } from '@beatbax/engine/parser';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 import { icon } from '../../utils/icons';
@@ -91,6 +92,8 @@ export interface DesktopTrackerPanelOptions {
   onAuditionCell?: (audition: TrackerCellAudition) => void;
   /** After Clone Unique / Make unique, retarget Pattern Grid selection to the forked block. */
   onPatternCloned?: (info: { newPatternName: string; anchor: TrackerBlockAnchor }) => void;
+  /** T041 knob bar: routes instrument knob writes to the shared instrument session. */
+  eventBus?: EventBus;
 }
 
 const CELL_AUDITION_STORAGE_KEY = 'beatbax.tracker.auditionOnClick';
@@ -226,6 +229,7 @@ function DesktopTrackerPanelView({
   onStopSlice,
   onAuditionCell,
   onPatternCloned,
+  eventBus,
 }: DesktopTrackerPanelOptions & { panelRef: RefCallback<DesktopTrackerPanelHandle> }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const confirmedEditAllKeysRef = useRef<Set<string>>(new Set());
@@ -1515,6 +1519,19 @@ function DesktopTrackerPanelView({
         <div style={{ color: T.muted }}>{matrix ? 'Select an editable cell to edit its pattern.' : 'Select or parse a pattern to edit steps.'}</div>
       )}
 
+      {model && activePattern && eventBus && scope === 'alone' && (
+        <DesktopKnobBar
+          chip={(song as { chip?: string } | null)?.chip ?? ast?.chip ?? 'gameboy'}
+          ast={ast}
+          source={source}
+          model={model}
+          selectedStep={selectedStep}
+          eventBus={eventBus}
+          commitEdit={commitEdit}
+          gateSharedEdit={gateSharedEdit}
+        />
+      )}
+
       {model && effectDialogStep != null && (
         <TrackerEffectDialog
           stepNumber={effectDialogStep + 1}
@@ -1679,6 +1696,7 @@ export function createDesktopTrackerPanel(
       onStopSlice={options.onStopSlice}
       onAuditionCell={options.onAuditionCell}
       onPatternCloned={options.onPatternCloned}
+      eventBus={options.eventBus}
     />,
   );
 

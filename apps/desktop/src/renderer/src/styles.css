@@ -12992,3 +12992,50 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-menu__sep[hidden] { display: none; }
 
 
+
+/* T041 knob bar (117 US6): page tabs + up to four knobs, groovebox style. */
+.bb-knobbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-top: 1px solid var(--bb-tracker-border);
+  background: var(--bb-tracker-surface);
+}
+.bb-knobbar__tabs { display: flex; gap: 2px; }
+.bb-knobbar__tab {
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bb-tracker-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 7px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+.bb-knobbar__tab:hover { color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__tab--active {
+  border-color: var(--bb-tracker-border);
+  background: var(--bb-tracker-surface-2);
+  color: var(--bb-tracker-fg, #d4d4d4);
+}
+.bb-knobbar__knobs { display: flex; gap: 10px; align-items: flex-start; }
+.bb-knobbar__knob { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bb-knobbar__host { display: flex; }
+.bb-knobbar__label { font-size: 10px; font-weight: 600; color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__target { font-size: 9px; color: var(--bb-tracker-muted); text-transform: lowercase; }
+.bb-knobbar__prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 6px 10px;
+  background: #1c2333;
+  border: 1px solid #388bfd;
+  border-radius: 4px;
+  font-size: 12px;
+}

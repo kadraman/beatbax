@@ -379,6 +379,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   trackerPanel = createDesktopTrackerPanel(trackerPanelContainer, {
     applySource: (next, previous) => applyVisualEdit('pattern-editor', next, previous),
+    eventBus,
     onVisibilityChange: (visible) => {
       trackerVisible = visible;
       const pageShowsTracker = currentEditingMode === 'visual'

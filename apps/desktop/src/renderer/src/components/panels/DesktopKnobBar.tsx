@@ -1,0 +1,323 @@
+/**
+ * DesktopKnobBar — contextual groovebox knob bar attached to the step editor
+ * (117 US6 / 118 T041-T043). Four knobs per page from the pure knob model,
+ * page tabs, drag + keyboard via RotaryKnob, detents, and one undo per
+ * completed drag (changes accumulate during a gesture and commit once on
+ * release). Note/effect writes go through the tracker's shared-edit gate;
+ * named presets ask "this note only / all ×N" (T042); instrument knobs
+ * patch the shared instrument session (T043a), honouring Live/Apply (099).
+ */
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+
+import type { AST } from '@beatbax/engine';
+
+import type { KnobPage, KnobParam } from '@beatbax/app-core/editor/knob-model';
+import { knobPagesForSelection } from '@beatbax/app-core/editor/knob-model';
+import {
+  applyKnobParam,
+  countInstrumentUses,
+  effectOwnerHead,
+  knobNamedEffectInfo,
+  knobPercentToParam,
+  paramToKnobPercent,
+  readKnobParam,
+  type KnobWriteContext,
+} from '@beatbax/app-core/editor/knob-writes';
+import {
+  resolveTrackerInstrumentAtStep,
+  type PatternEditResult,
+  type PatternEditorModel,
+} from '@beatbax/app-core/editor/pattern-editor-model';
+import type { EventBus } from '@beatbax/app-core/utils/event-bus';
+import {
+  instrumentSessionDraft,
+  instrumentSessionSelected,
+} from '@beatbax/app-core/stores/instrument-session.store';
+
+import { useStoreValue } from '../../hooks/useStoreValue';
+import { RotaryKnob } from '../workspace/rotary-knob';
+
+export interface DesktopKnobBarProps {
+  chip: string;
+  ast: AST | null;
+  source: string;
+  model: PatternEditorModel | null;
+  selectedStep: number;
+  eventBus: EventBus;
+  /** Commit a pattern edit (previous-source gate + local state). */
+  commitEdit: (res: PatternEditResult) => void;
+  /** Shared-edit gate ("Edit all ×N" / clone unique) around a commit. */
+  gateSharedEdit: (
+    res: PatternEditResult,
+    replay: (source: string, model: PatternEditorModel) => PatternEditResult,
+  ) => void;
+}
+
+type NamedPrompt = { presetName: string; count: number; knobId: string; percent: number };
+type TruncatePrompt = { knobId: string; percent: number; currentLength: number; nextLength: number };
+
+function instrumentKind(type: string | undefined): 'pulse' | 'wave' | 'noise' {
+  if (type === 'wave') return 'wave';
+  if (type === 'noise') return 'noise';
+  return 'pulse';
+}
+
+export function DesktopKnobBar({
+  chip,
+  ast,
+  source,
+  model,
+  selectedStep,
+  eventBus,
+  commitEdit,
+  gateSharedEdit,
+}: DesktopKnobBarProps): React.JSX.Element | null {
+  const sessionInst = useStoreValue(instrumentSessionSelected);
+  const sessionDraft = useStoreValue(instrumentSessionDraft);
+
+  const instName = useMemo(
+    () => (model && ast ? resolveTrackerInstrumentAtStep(model, selectedStep, ast) : null),
+    [model, ast, selectedStep],
+  );
+  const instKind = instrumentKind(instName ? (ast?.insts as Record<string, { type?: string }> | undefined)?.[instName]?.type : undefined);
+  const hasNote = useMemo(
+    () => Boolean(model && effectOwnerHead(model, selectedStep)),
+    [model, selectedStep],
+  );
+
+  const pages = useMemo<KnobPage[]>(() => {
+    if (!model) return [];
+    if (!hasNote) return knobPagesForSelection('pattern', chip);
+    return [
+      ...knobPagesForSelection(`${instKind}-note` as Parameters<typeof knobPagesForSelection>[0], chip),
+      ...knobPagesForSelection(`${instKind}-instrument` as Parameters<typeof knobPagesForSelection>[0], chip),
+    ];
+  }, [model, hasNote, instKind, chip]);
+
+  const [pageId, setPageId] = useState<string>('NOTE');
+  const page = pages.find((p) => p.id === pageId) ?? pages[0] ?? null;
+  useEffect(() => {
+    if (page && !pages.some((p) => p.id === pageId)) setPageId(page.id);
+  }, [pages, pageId, page]);
+
+  // Keep the shared instrument session on the selected note's instrument.
+  useEffect(() => {
+    if (instName && instName !== sessionInst) {
+      eventBus.emit('instrument-editor:select', { name: instName });
+    }
+  }, [instName, sessionInst, eventBus]);
+
+  const knobsRef = useRef<Map<string, RotaryKnob>>(new Map());
+  const hostsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const draggingRef = useRef(false);
+  const pendingRef = useRef<Map<string, number>>(new Map());
+  const namedChoiceRef = useRef<'note' | 'all' | null>(null);
+  const [namedPrompt, setNamedPrompt] = useState<NamedPrompt | null>(null);
+  const [truncatePrompt, setTruncatePrompt] = useState<TruncatePrompt | null>(null);
+  const ctxRef = useRef<KnobWriteContext | null>(null);
+  ctxRef.current = model && ast ? { source, ast, model, stepIndex: selectedStep } : null;
+
+  const commitKnob = useCallback((knob: KnobParam, percent: number) => {
+    const ctx = ctxRef.current;
+    if (!ctx) return;
+    const value = knobPercentToParam(knob, percent);
+    // T042: named preset shared by ×N — ask once per gesture.
+    if (knob.target === 'effect' && namedChoiceRef.current === null) {
+      const info = knobNamedEffectInfo(ctx, knob);
+      if (info && info.count > 1) {
+        setNamedPrompt({ presetName: info.presetName, count: info.count, knobId: knob.id, percent });
+        return;
+      }
+    }
+    const res = applyKnobParam(ctx, knob, value, {
+      namedScope: namedChoiceRef.current ?? 'note',
+      truncateConfirmed: false,
+    });
+    if (res.kind === 'needs-truncate-confirm') {
+      setTruncatePrompt({ knobId: knob.id, percent, currentLength: res.currentLength, nextLength: res.nextLength });
+      return;
+    }
+    if (res.kind === 'edit' || res.kind === 'named-effect-all') {
+      const editResult = res.result;
+      const replay = (src: string, mdl: PatternEditorModel): PatternEditResult => {
+        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, value, { namedScope: namedChoiceRef.current ?? 'note' });
+        return r.kind === 'edit' || r.kind === 'named-effect-all' ? r.result : editResult;
+      };
+      if (res.kind === 'edit') gateSharedEdit(editResult, replay);
+      else commitEdit(editResult);
+    } else if (res.kind === 'instrument') {
+      // T043/T043a: route through the shared session (Live/Apply in 099).
+      eventBus.emit('instrument-editor:patch', { patch: { [res.property]: res.value } });
+    }
+    // no-target / unsupported: knob just doesn't move the model
+  }, [commitEdit, gateSharedEdit, eventBus]);
+
+  const commitTruncate = useCallback((confirmed: boolean) => {
+    const prompt = truncatePrompt;
+    setTruncatePrompt(null);
+    if (!prompt || !confirmed) return;
+    const ctx = ctxRef.current;
+    const knob = page?.knobs.find((k) => k.id === prompt.knobId);
+    if (!ctx || !knob) return;
+    const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true });
+    if (res.kind === 'edit') {
+      const editResult = res.result;
+      gateSharedEdit(editResult, (src, mdl) => {
+        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true });
+        return r.kind === 'edit' ? r.result : editResult;
+      });
+    }
+  }, [truncatePrompt, page, gateSharedEdit]);
+
+  const commitNamed = useCallback((scope: 'note' | 'all') => {
+    const prompt = namedPrompt;
+    setNamedPrompt(null);
+    if (!prompt) return;
+    namedChoiceRef.current = scope;
+    const ctx = ctxRef.current;
+    const knob = page?.knobs.find((k) => k.id === prompt.knobId);
+    if (!ctx || !knob) return;
+    const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope });
+    if (res.kind === 'edit' || res.kind === 'named-effect-all') {
+      const editResult = res.result;
+      const replay = (src: string, mdl: PatternEditorModel): PatternEditResult => {
+        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope });
+        return r.kind === 'edit' || r.kind === 'named-effect-all' ? r.result : editResult;
+      };
+      if (res.kind === 'edit') gateSharedEdit(editResult, replay);
+      else commitEdit(editResult);
+    }
+  }, [namedPrompt, page, commitEdit, gateSharedEdit]);
+
+  // (Re)create knob widgets for the current page and set their positions.
+  useEffect(() => {
+    if (!page) return;
+    const ctx = ctxRef.current;
+    for (const knob of page.knobs.slice(0, 4)) {
+      const host = hostsRef.current.get(knob.id);
+      if (!host) continue;
+      let widget = knobsRef.current.get(knob.id);
+      if (!widget) {
+        widget = new RotaryKnob(44);
+        widget.el.setAttribute('aria-label', knob.label);
+        widget.onChange((percent) => {
+          pendingRef.current.set(knob.id, percent);
+          if (!draggingRef.current) commitKnob(knob, percent);
+        });
+        host.appendChild(widget.el);
+        knobsRef.current.set(knob.id, widget);
+      }
+      const current = ctx ? readKnobParam(ctx, knob) : null;
+      if (knob.target === 'instrument' && knob.property && knob.property !== 'inst' && sessionDraft) {
+        const raw = (sessionDraft as Record<string, unknown>)[knob.property];
+        widget.setValue(paramToKnobPercent(knob, raw === undefined || raw === null ? null : String(raw)));
+      } else {
+        widget.setValue(paramToKnobPercent(knob, current));
+      }
+    }
+    // Remove widgets for knobs no longer on this page.
+    for (const [id, widget] of knobsRef.current) {
+      if (!page.knobs.slice(0, 4).some((k) => k.id === id)) {
+        widget.el.remove();
+        knobsRef.current.delete(id);
+      }
+    }
+    namedChoiceRef.current = null;
+  }, [page, model, selectedStep, source, ast, sessionDraft, commitKnob]);
+
+  // One undo per completed drag: commit the pending value on release.
+  useEffect(() => {
+    const onUp = () => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      const pending = [...pendingRef.current.entries()];
+      pendingRef.current.clear();
+      for (const [knobId, percent] of pending) {
+        const knob = page?.knobs.find((k) => k.id === knobId);
+        if (knob) commitKnob(knob, percent);
+      }
+    };
+    window.addEventListener('pointerup', onUp);
+    return () => window.removeEventListener('pointerup', onUp);
+  }, [page, commitKnob]);
+
+  const onKnobPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.button ?? 0) !== 0) return;
+    draggingRef.current = true;
+  }, []);
+
+  if (!model || !page) return null;
+
+  const instUses = instName && ast ? countInstrumentUses(ast, instName) : 0;
+  const targetCaption = (knob: KnobParam): string => {
+    if (knob.target === 'instrument' && knob.property !== 'inst') {
+      return instName ? `instrument ×${Math.max(1, instUses)}` : 'instrument';
+    }
+    return hasNote ? 'this note' : 'pattern';
+  };
+
+  return (
+    <div className="bb-knobbar" data-testid="knob-bar" data-page={page.id}>
+      <div className="bb-knobbar__tabs" role="tablist" aria-label="Knob pages">
+        {pages.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={p.id === page.id}
+            className={`bb-knobbar__tab${p.id === page.id ? ' bb-knobbar__tab--active' : ''}`}
+            onClick={() => setPageId(p.id)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="bb-knobbar__knobs" onPointerDown={onKnobPointerDown}>
+        {page.knobs.slice(0, 4).map((knob) => (
+          <div
+            key={knob.id}
+            className="bb-knobbar__knob"
+            data-knob={knob.id}
+            data-target={knob.target}
+            title={knob.unsupported ?? `${knob.label} — ${targetCaption(knob)}`}
+          >
+            <div
+              className="bb-knobbar__host"
+              ref={(el) => {
+                if (el) hostsRef.current.set(knob.id, el);
+                else hostsRef.current.delete(knob.id);
+              }}
+            />
+            <span className="bb-knobbar__label">{knob.label}</span>
+            <span className="bb-knobbar__target">{knob.unsupported ? 'unsupported' : targetCaption(knob)}</span>
+          </div>
+        ))}
+      </div>
+      {namedPrompt && (
+        <div className="bb-knobbar__prompt" role="alertdialog" data-testid="knob-named-prompt"
+          aria-label={`Named effect ${namedPrompt.presetName} is used ×${namedPrompt.count}`}>
+          <span><strong>{namedPrompt.presetName}</strong> is used ×{namedPrompt.count}. Edit this note only, or all uses?</span>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => commitNamed('note')}>This note only</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => commitNamed('all')}>All ×{namedPrompt.count}</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => setNamedPrompt(null)}>Cancel</button>
+        </div>
+      )}
+      {truncatePrompt && (
+        <div className="bb-knobbar__prompt" role="alertdialog" data-testid="knob-truncate-prompt"
+          aria-label="Shrink pattern">
+          <span>Shorten pattern from {truncatePrompt.currentLength} to {truncatePrompt.nextLength} steps? Trailing steps are dropped.</span>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => commitTruncate(true)}>Drop steps</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => commitTruncate(false)}>Cancel</button>
+        </div>
+      )}
+    </div>
+  );
+}

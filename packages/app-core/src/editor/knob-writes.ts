@@ -192,6 +192,45 @@ function effectEntryCatalogId(parsed: ReturnType<typeof parseEffectBody>, ast: A
   return null;
 }
 
+/** Steps across all patterns that sound through instrument `name` (for the "instrument ×N" knob label). */
+export function countInstrumentUses(ast: AST, name: string): number {
+  let count = 0;
+  for (const events of Object.values(ast.patternEvents ?? {})) {
+    let current: string | null = null;
+    for (const ev of events as Array<{ kind?: string; name?: string }>) {
+      if (ev.kind === 'inline-inst' || ev.kind === 'temp-inst') {
+        current = ev.name ?? null;
+        continue;
+      }
+      if (current === name && ev.kind === 'note') count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * When an effect knob targets a named preset used by more than one step, the UI
+ * asks "this note only" vs "all ×N" (US6 scenario 3). This reports the preset
+ * behind the current selection, or null for inline effects.
+ */
+export function knobNamedEffectInfo(ctx: KnobWriteContext, knob: KnobParam): { presetName: string; count: number } | null {
+  if (knob.target !== 'effect' || knob.effectId === undefined || !ctx.ast) return null;
+  const head = effectOwnerHead(ctx.model, ctx.stepIndex);
+  if (!head) return null;
+  if (head.kind === 'hit' && ctx.ast.effects?.[head.token]
+    && parseEffectBody(ctx.ast.effects[head.token]).catalogId === knob.effectId) {
+    return { presetName: head.token, count: countNotesUsingNamedEffect(ctx.ast, head.token) };
+  }
+  for (const body of head.effects) {
+    const parsed = parseEffectBody(body);
+    if (parsed.presetName && ctx.ast.effects?.[parsed.presetName]
+      && parseEffectBody(ctx.ast.effects[parsed.presetName]).catalogId === knob.effectId) {
+      return { presetName: parsed.presetName, count: countNotesUsingNamedEffect(ctx.ast, parsed.presetName) };
+    }
+  }
+  return null;
+}
+
 /**
  * Apply a knob turn to the write target. `value` is the semantic string from
  * `knobPercentToParam`. Note/effect writes return an `edit` (the caller runs
