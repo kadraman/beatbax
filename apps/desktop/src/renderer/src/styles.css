@@ -5009,6 +5009,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: #f0b849;
 }
 
+/* FR-009: all-rest pattern shown as silence in the step editor (non-colour cue + length). */
+.bb-tracker-panel__chip--silence {
+  border-color: rgba(138, 138, 138, 0.55);
+  background: repeating-linear-gradient(45deg, rgba(138, 138, 138, 0.22) 0 4px, rgba(59, 59, 59, 0.7) 4px 8px);
+  color: #b8b8b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+.bb-tracker-panel__steps--silence {
+  opacity: 0.55;
+  border-radius: 4px;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 6px, transparent 6px 12px);
+}
+
 .bb-tracker-panel__spacer {
   margin-left: auto;
   display: inline-flex;
@@ -5768,6 +5784,31 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   pointer-events: none;
 }
 .bb-pgrid__block:not(.bb-pgrid__block--filler):hover { filter: brightness(1.8); }
+
+/* FR-009: all-rest pattern on the grid — dimmed plus a non-colour hatch cue;
+   the block stays selectable and its length is shown in the badge. */
+.bb-pgrid__block--silence {
+  opacity: 0.55;
+}
+.bb-pgrid__block--silence::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 3px, transparent 3px 7px);
+  pointer-events: none;
+}
+.bb-pgrid__block--silence.bb-pgrid__block--selected { opacity: 0.8; }
+.bb-pgrid__block-silence {
+  position: relative;
+  z-index: 1;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+.bb-pgrid__block--silence .bb-pgrid__block-label { position: relative; z-index: 1; }
 
 .bb-pgrid__block--slice {
   outline: 2px solid rgba(255, 190, 70, 0.9);

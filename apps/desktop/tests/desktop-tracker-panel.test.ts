@@ -249,6 +249,28 @@ describe('DesktopTrackerPanel', () => {
     expect(cell('01')?.textContent).toContain('E4');
   });
 
+  it('FR-009: all-rest pattern shows a silence chip with its length; sustain-only does not', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat resty = . . . .',
+      'pat holdy = C4 _ _ _',
+      'seq main = resty holdy',
+      'channel 1 => inst lead seq main',
+      '',
+    ].join('\n'));
+
+    await act(async () => panel.selectPattern('resty'));
+    const chip = container.querySelector('[data-testid="tracker-silence-chip"]');
+    expect(chip).not.toBeNull();
+    expect(chip!.textContent).toContain('Silence · 4 steps');
+    expect(container.querySelector('.bb-tracker-panel')?.getAttribute('data-silence')).toBe('true');
+
+    await act(async () => panel.selectPattern('holdy'));
+    expect(container.querySelector('[data-testid="tracker-silence-chip"]')).toBeNull();
+    expect(container.querySelector('.bb-tracker-panel')?.getAttribute('data-silence')).toBeNull();
+  });
+
   it('plays and loops only the open pattern', async () => {
     await open('pat melody = C4 D4 E4 .\n');
 

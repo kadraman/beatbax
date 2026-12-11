@@ -468,6 +468,40 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(onApplySource).not.toHaveBeenCalled();
   });
 
+  it('FR-009: all-rest blocks are marked silence (dim + hatch + length) and stay selectable; sustain-only is not', async () => {
+    await load([
+      'chip gameboy',
+      'bpm 120',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'pat melody = C4 D4 E4 F4',
+      'pat resty = . . . .',
+      'pat holdy = C4 _ _ _',
+      'seq main = melody resty holdy',
+      'channel 1 => inst lead seq main',
+      'play',
+      '',
+    ].join('\n'));
+
+    const restBlock = container.querySelector<HTMLElement>('[data-label="resty"]');
+    const holdBlock = container.querySelector<HTMLElement>('[data-label="holdy"]');
+    const melodyBlock = container.querySelector<HTMLElement>('[data-label="melody"]');
+    expect(restBlock).not.toBeNull();
+    expect(restBlock!.dataset.silence).toBe('true');
+    expect(restBlock!.classList.contains('bb-pgrid__block--silence')).toBe(true);
+    // Length is always exposed (aria-label); the inline badge shows when the block is wide enough.
+    expect(restBlock!.getAttribute('aria-label')).toContain('silence, 4 steps');
+    expect(restBlock!.getAttribute('title')).toContain('all 4 steps are rests');
+
+    // Sustain-only and note patterns are not silence.
+    expect(holdBlock!.dataset.silence).toBeUndefined();
+    expect(holdBlock!.classList.contains('bb-pgrid__block--silence')).toBe(false);
+    expect(melodyBlock!.dataset.silence).toBeUndefined();
+
+    // Silence blocks stay selectable.
+    await act(async () => restBlock!.click());
+    expect(onSelectBlock).toHaveBeenCalledWith(expect.objectContaining({ patName: 'resty' }));
+  });
+
   it('paints the global playhead via DOM without needing a React state flush', () => {
     const cursor = container.querySelector<HTMLElement>('.bb-pgrid__cursor--global');
     expect(cursor).not.toBeNull();

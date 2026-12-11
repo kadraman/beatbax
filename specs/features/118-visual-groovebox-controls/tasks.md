@@ -21,7 +21,7 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 
 ## Phase C: Silence and auto-follow (US5, US1 remainder)
 
-- [ ] T050 Silence styling for all-rest patterns on grid, banks and step editor (dim plus hatch, length shown, still selectable); sustain-only patterns unchanged; tests
+- [x] T050 Silence styling for all-rest patterns on grid, banks and step editor (dim plus hatch, length shown, still selectable); sustain-only patterns unchanged; tests
 - [x] T051 Auto-follow: on by default, scroll only, never during a manual scroll; setting to turn it off (FR-008)
 
 ## Phase D: Docs, amendments and ship

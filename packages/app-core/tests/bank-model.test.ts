@@ -1,7 +1,7 @@
 jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/parser/index.ts'));
 
 import { parse } from '@beatbax/engine/parser';
-import { buildBankModel, resolveBankAst } from '../src/editor/bank-model';
+import { buildBankModel, collectPatternSilence, resolveBankAst } from '../src/editor/bank-model';
 
 const CLASSIC_NESTED = `chip gameboy
 inst lead type=pulse1
@@ -42,6 +42,17 @@ describe('buildBankModel', () => {
     expect(pat('hold').lengthSteps).toBe(2);
     expect(pat('empty').silence).toBe(true);
     expect(pat('empty').lengthSteps).toBe(1);
+  });
+
+  test('collectPatternSilence maps every authored pattern to silence + length (FR-009 source for grid/step editor)', () => {
+    const ast = parse(CLASSIC_NESTED);
+    const info = collectPatternSilence(CLASSIC_NESTED, ast);
+    expect(info.get('a')).toEqual({ silence: false, lengthSteps: 2 });
+    expect(info.get('rest')).toEqual({ silence: true, lengthSteps: 2 });
+    expect(info.get('hold')).toEqual({ silence: false, lengthSteps: 2 }); // sustain-only is NOT silence
+    expect(info.get('empty')).toEqual({ silence: true, lengthSteps: 1 });
+    expect(info.get('lonely')).toEqual({ silence: false, lengthSteps: 1 });
+    expect(collectPatternSilence(CLASSIC_NESTED, null).size).toBe(0);
   });
 
   test('generated section role sequences are read-only and tagged', () => {

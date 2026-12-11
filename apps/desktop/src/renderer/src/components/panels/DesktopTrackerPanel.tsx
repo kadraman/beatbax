@@ -29,6 +29,7 @@ import {
   type TrackerCellAudition,
 } from '@beatbax/app-core/editor/pattern-editor-model';
 import { insertNamedEffect } from '@beatbax/app-core/editor/tracker-effect-catalog';
+import { collectPatternSilence } from '@beatbax/app-core/editor/bank-model';
 import {
   createPatternOnChannel,
   listNewPatternChannels,
@@ -315,6 +316,11 @@ function DesktopTrackerPanelView({
     () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
     [ast, activePattern, blockAnchor],
   );
+
+  // FR-009: all-rest pattern in the step editor shows a silence chip (dim +
+  // hatch + length); sustain-only patterns are not silence.
+  const patternSilence = useMemo(() => collectPatternSilence(source, ast), [source, ast]);
+  const activeSilence = activePattern ? patternSilence.get(activePattern) : undefined;
   // FR-011: cap the Together/cycle display window at 64 steps so selecting a long
   // sequence stays usable; the Window playback buttons still use the full span.
   const rawWindow = sectionWindow ?? blockWindow;
@@ -812,7 +818,8 @@ function DesktopTrackerPanelView({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       data-testid="desktop-tracker-panel"
-      className="bb-tracker-panel"
+      data-silence={activeSilence?.silence ? 'true' : undefined}
+      className={`bb-tracker-panel${activeSilence?.silence ? ' bb-tracker-panel--silence' : ''}`}
       style={panelHeight != null ? { height: `${panelHeight}px`, overflowY: 'auto' } : undefined}
     >
       <div
@@ -862,6 +869,15 @@ function DesktopTrackerPanelView({
         </div>
         {song && activePattern && patternContext.usageCount === 0 ? (
           <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
+        ) : null}
+        {activePattern && activeSilence?.silence ? (
+          <span
+            className="bb-tracker-panel__chip bb-tracker-panel__chip--silence"
+            data-testid="tracker-silence-chip"
+            title={`All ${activeSilence.lengthSteps} steps are rests — this pattern plays silence`}
+          >
+            Silence · {activeSilence.lengthSteps} steps
+          </span>
         ) : null}
         {windowCapped && (
           <span
@@ -1246,6 +1262,7 @@ function DesktopTrackerPanelView({
       {model && editingEnabled && !ghostPick && !confirmClone ? (
         <>
           <div
+            className={activeSilence?.silence ? 'bb-tracker-panel__steps--silence' : undefined}
             style={{
               display: 'flex',
               flexDirection: 'column',

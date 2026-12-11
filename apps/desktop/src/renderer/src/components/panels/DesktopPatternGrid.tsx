@@ -26,6 +26,7 @@ import {
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
 import { patternStepCount } from '@beatbax/app-core/editor/pattern-editor-model';
+import { collectPatternSilence } from '@beatbax/app-core/editor/bank-model';
 import { VisualCommandRegistry, type VisualCommand } from '@beatbax/app-core/editor/visual-command-registry';
 import {
   arrangementBlocks, editArrangement, formBinding, inspectArrangementTarget, type ArrangementOperation,
@@ -977,6 +978,9 @@ function DesktopPatternGrid({
   }, [rows, globalEventTotal, sectionBlocks]);
 
   const { source, ast } = snapshot;
+  // FR-009: all-rest patterns render as silence (dim + hatch + length) on the
+  // grid blocks; sustain-only patterns are not silence.
+  const patternSilence = useMemo(() => collectPatternSilence(source, ast), [source, ast]);
   const bank = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of rows) {
@@ -1714,6 +1718,8 @@ function DesktopPatternGrid({
                           }
                           const blockLabel = seg.seqName ? `${seg.seqName} › ${seg.patName}` : seg.patName;
                           const chipLabel = abbreviatePatternName(seg.patName);
+                          const silenceInfo = patternSilence.get(seg.patName);
+                          const isSilent = silenceInfo?.silence === true;
                           const inSlice = sectionFocus
                             ? segmentMatchesSectionFocus(
                               { channelItemIndex: seg.channelItemIndex, repeatIndex: seg.repeatIndex, startStep, endStep },
@@ -1772,7 +1778,7 @@ function DesktopPatternGrid({
                               : '';
                           return (
                             <div
-                              aria-label={`Pattern block: ${blockLabel}${isMasterInstance ? ' (Master)' : isLinkedGhost ? ' (Linked)' : ''}. Click to highlight all uses and go to pattern; double-click to edit in Pattern Tracker.`}
+                              aria-label={`Pattern block: ${blockLabel}${isMasterInstance ? ' (Master)' : isLinkedGhost ? ' (Linked)' : ''}${isSilent ? ` (silence, ${silenceInfo!.lengthSteps} steps)` : ''}. Click to highlight all uses and go to pattern; double-click to edit in Pattern Tracker.`}
                               aria-pressed={selected}
                               className={[
                                 'bb-pgrid__block',
@@ -1782,10 +1788,12 @@ function DesktopPatternGrid({
                                 trackerOpenHere ? 'bb-pgrid__block--tracker-open' : '',
                                 isMasterInstance ? 'bb-pgrid__block--master' : '',
                                 isLinkedGhost ? 'bb-pgrid__block--linked-ghost' : '',
+                                isSilent ? 'bb-pgrid__block--silence' : '',
                               ].filter(Boolean).join(' ')}
                               data-label={seg.patName}
                               data-start-step={startStep}
                               data-end-step={endStep}
+                              data-silence={isSilent ? 'true' : undefined}
                               data-active-instance={isSameSeg ? 'true' : undefined}
                               data-tracker-open={trackerOpenHere ? 'true' : undefined}
                               data-linked-ghost={isLinkedGhost ? 'true' : undefined}
@@ -1825,7 +1833,7 @@ function DesktopPatternGrid({
                                   endStep,
                                 });
                               }}
-                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
+                              title={`${blockLabel}${linkHint}${isSilent ? `\nSilence — all ${silenceInfo!.lengthSteps} steps are rests` : ''}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
                             >
                               {(isMasterInstance || isLinkedGhost) && (
                                 <span
@@ -1836,6 +1844,11 @@ function DesktopPatternGrid({
                                 </span>
                               )}
                               <span aria-hidden="true" className="bb-pgrid__block-label">{chipLabel}</span>
+                              {isSilent && !compact ? (
+                                <span aria-hidden="true" className="bb-pgrid__block-silence">
+                                  silence · {silenceInfo!.lengthSteps}
+                                </span>
+                              ) : null}
                             </div>
                           );
                         })}
