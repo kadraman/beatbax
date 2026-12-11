@@ -881,6 +881,14 @@ function DesktopTrackerPanelView({
         {song && activePattern && patternContext.usageCount === 0 ? (
           <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
         ) : null}
+        {scope === 'ghosts' && ghostLane && (
+          <span
+            className="bb-tracker-panel__chip"
+            title="Faint tokens at the foot of each cell are the other channels playing at the same song step"
+          >
+            Ghosts: other channels at the same song steps
+          </span>
+        )}
 
         <div className="bb-tracker-panel__actions">
           <button
@@ -1298,25 +1306,6 @@ function DesktopTrackerPanelView({
                   key={step.stepIndex}
                   style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
                 >
-                  {ghostLane && (() => {
-                    const songStep = ghostLane.localToSong.get(step.stepIndex);
-                    const ghosts = songStep != null ? ghostLane.ghosts.get(songStep) : undefined;
-                    if (!ghosts || ghosts.length === 0) return null;
-                    return (
-                      <span className="bb-tracker-panel__ghosts" aria-label={`${ghosts.length} other channel${ghosts.length === 1 ? '' : 's'} play at this step`}>
-                        {ghosts.map((ghost) => (
-                          <span
-                            key={ghost.channelId}
-                            className="bb-tracker-panel__ghost"
-                            title={`Ch ${ghost.channelId}`}
-                            style={{ borderInlineStart: `2px solid ${getChannelColor((song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy', ghost.channelId)}` }}
-                          >
-                            {ghost.token}
-                          </span>
-                        ))}
-                      </span>
-                    );
-                  })()}
                   <button
                     type="button"
                     data-playhead={isPlaying ? 'true' : undefined}
@@ -1350,6 +1339,25 @@ function DesktopTrackerPanelView({
                     </span>
                     <span style={{ fontWeight: 600 }}>{step.token}</span>
                   </button>
+                  {ghostLane && (() => {
+                    const songStep = ghostLane.localToSong.get(step.stepIndex);
+                    const ghosts = songStep != null ? ghostLane.ghosts.get(songStep) : undefined;
+                    if (!ghosts || ghosts.length === 0) return null;
+                    return (
+                      <span className="bb-tracker-panel__ghosts" aria-label={`${ghosts.length} other channel${ghosts.length === 1 ? '' : 's'} play at this step`}>
+                        {ghosts.map((ghost) => (
+                          <span
+                            key={ghost.channelId}
+                            className="bb-tracker-panel__ghost"
+                            title={`Ch ${ghost.channelId}`}
+                            style={{ borderInlineStart: `2px solid ${getChannelColor((song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy', ghost.channelId)}` }}
+                          >
+                            {ghost.token}
+                          </span>
+                        ))}
+                      </span>
+                    );
+                  })()}
                   {covering && (
                     <button
                       type="button"

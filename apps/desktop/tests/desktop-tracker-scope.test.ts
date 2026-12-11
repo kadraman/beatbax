@@ -91,4 +91,43 @@ describe('step editor edit scope (T032)', () => {
     await act(async () => panel.setAllChannels(false));
     expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
   });
+
+  it('Ghosts render at the foot of the cell, after the cell button (117 mockup 03)', async () => {
+    await open();
+    await act(async () => button('Ghosts')!.click());
+    const ghosts = container.querySelector('.bb-tracker-panel__ghosts');
+    expect(ghosts).not.toBeNull();
+    expect(ghosts!.previousElementSibling?.tagName).toBe('BUTTON');
+    // Legend chip explains what ghosts are.
+    expect(container.textContent).toContain('Ghosts: other channels at the same song steps');
+  });
+
+  it('Together wraps matrix columns in pages of 16 and marks pattern runs', async () => {
+    const longSong = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 C4 C4 C4 C4 C4 C4 C4',
+      'seq s = a*4',
+      'channel 1 => inst lead seq s',
+      '',
+    ].join('\n');
+    const ast = parse(longSong);
+    await act(async () => {
+      panel.setParseState(longSong, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'a', seqName: 's', startStep: 0, endStep: 32 });
+      panel.show();
+    });
+    await act(async () => button('Together')!.click());
+
+    const pages = container.querySelectorAll('.bb-tracker-slice__grid[data-step-page]');
+    expect(pages).toHaveLength(2);
+    // 16 step headers per page (plus the label cell).
+    expect(pages[0].querySelectorAll('.bb-tracker-slice__step')).toHaveLength(16);
+    expect(pages[1].querySelectorAll('.bb-tracker-slice__step')).toHaveLength(16);
+    // a*4 = four 8-step passes: a run-start marker at steps 1, 9, 17, 25.
+    const runStarts = container.querySelectorAll('.bb-tracker-slice__cell[data-run-start="true"]');
+    expect(runStarts.length).toBe(4);
+    // Second page header names its song-step range.
+    expect(pages[1].querySelector('.bb-tracker-slice__label')?.textContent).toContain('17–32');
+  });
 });

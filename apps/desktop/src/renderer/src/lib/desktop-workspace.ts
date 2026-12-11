@@ -465,8 +465,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
     onOpenPattern: (name) => {
       applyVisualPage('pattern');
-      trackerPanel?.setBlockAnchor(null);
       trackerPanel?.setSectionWindow(null);
+      // Tether to the pattern's first grid block so Ghosts/Together (which need
+      // a window) are available immediately; clear only when it is unused.
+      if (!patternGrid?.selectFirstBlockOf(name)) trackerPanel?.setBlockAnchor(null);
       trackerPanel?.selectPattern(name);
       patternNavFlash.setPat(name);
       trackerPanel?.show();
