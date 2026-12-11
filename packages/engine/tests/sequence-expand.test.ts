@@ -1,5 +1,6 @@
 import * as seqs from '../src/sequences/expand';
 import { parse } from '../src/parser';
+import { configureLogging } from '../src/util/logger';
 
 describe('sequence expand (smoke)', () => {
   test('expandAllSequences is available', () => {
@@ -110,5 +111,37 @@ describe('expandSequenceItems — circular reference detection', () => {
     let result: Record<string, string[]> | undefined;
     expect(() => { result = seqs.expandAllSequences(seqDefs, pats); }).not.toThrow();
     expect(result!.clean).toEqual(['C4']);
+  });
+
+  test('parsed nested sequences expand deterministically', () => {
+    const ast = parse(`chip gameboy
+pat a = C4 D4
+pat b = E4 F4
+seq inner = a
+seq outer = inner b
+`);
+    const args = [ast.seqs, ast.pats, ast.insts] as const;
+    const first = seqs.expandAllSequences(...args);
+    const second = seqs.expandAllSequences(...args);
+    expect(first.outer).toEqual(['C4', 'D4', 'E4', 'F4']);
+    expect(second).toEqual(first);
+  });
+
+  test('a parsed sequence cycle warns and skips the recursive reference', () => {
+    const ast = parse(`chip gameboy
+pat a = C4
+seq loop = loop a
+`);
+    configureLogging({ level: 'warn', timestamps: false, colorize: false });
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(seqs.expandAllSequences(ast.seqs, ast.pats, ast.insts).loop).toEqual(['C4', 'C4']);
+      expect(warnSpy).toHaveBeenCalledWith('[diagnostics]', expect.stringContaining(
+        "Circular sequence reference detected: 'loop' — skipping to avoid infinite loop.",
+      ));
+    } finally {
+      warnSpy.mockRestore();
+      configureLogging({ level: 'error' });
+    }
   });
 });

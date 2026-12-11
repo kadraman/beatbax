@@ -123,7 +123,7 @@ describe('DesktopTrackerPanel', () => {
       panel.setBlockAnchor({ channelId: 1, patName: 'lead_pat', seqName: null, startStep: 0, endStep: 8 });
       panel.show();
     });
-    await act(async () => button('All Channels')!.click());
+    await act(async () => button('Together')!.click());
     const matrix = container.querySelector('[aria-label="All Channels step matrix"]')!;
     expect(matrix.querySelectorAll('.bb-tracker-slice__step')).toHaveLength(8);
     expect(matrix.textContent).toContain(':oct(-1):rev');
@@ -159,7 +159,7 @@ describe('DesktopTrackerPanel', () => {
       panel.setBlockAnchor({ channelId: 1, patName: 'lead_pat', seqName: null, startStep: 0, endStep: 4 });
       panel.show();
     });
-    await act(async () => button('All Channels')!.click());
+    await act(async () => button('Together')!.click());
     await act(async () => panel.setSongStep(0));
     // Primary pass (step 1) and linked ghost pass (step 3) share local pattern step 1.
     expect(byLabel('Channel 2, song step 1: bass_pat, pattern step 1')?.getAttribute('data-playhead')).toBe('true');

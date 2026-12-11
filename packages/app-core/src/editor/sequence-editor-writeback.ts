@@ -698,3 +698,43 @@ export function clonePatternSlot(
     itemIndex: index,
   };
 }
+
+/** Format an item for serialization (`name` or `name:mod1:mod2`). */
+export function formatSequenceItem(item: SequenceEditItem): string {
+  return formatSeqItem(item);
+}
+
+/** Rewrite a sequence/channel statement to exactly `nextItems` (exported for compound gestures). */
+export function rewriteSequenceItems(
+  source: string,
+  model: SequenceEditorModel,
+  nextItems: SequenceEditItem[],
+): SequenceEditResult {
+  return rewriteSequenceSource(source, model, nextItems);
+}
+
+/** Insert an existing item (with preserved modifiers) after `afterIndex`. */
+export function insertSequenceItemWithModifiers(
+  source: string,
+  model: SequenceEditorModel,
+  item: SequenceEditItem,
+  afterIndex: number | null = null,
+): SequenceEditResult {
+  if (model.readOnly) {
+    return {
+      ok: false,
+      reason: model.readOnlyReason ?? 'Sequence target is read-only.',
+      model,
+      nextSource: source,
+      requiresFlattenConfirm: false,
+      statementKey: model.statementKey,
+      sharedConsumers: model.sharedConsumers,
+    };
+  }
+  const nextItems = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+  const insertAt = afterIndex == null || afterIndex < 0
+    ? nextItems.length
+    : Math.min(afterIndex + 1, nextItems.length);
+  nextItems.splice(insertAt, 0, { name: item.name, modifiers: [...item.modifiers] });
+  return rewriteSequenceSource(source, model, nextItems);
+}

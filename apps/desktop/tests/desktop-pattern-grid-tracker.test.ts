@@ -22,7 +22,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   let onNavigate: jest.Mock;
   let onSelectBlock: jest.Mock;
   let onOpenInTracker: jest.Mock;
-  let onOpenBankPattern: jest.Mock;
   let onJumpToLine: jest.Mock;
   let onApplySource: jest.Mock;
   let onPickStart: jest.Mock;
@@ -46,7 +45,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     onNavigate = jest.fn();
     onSelectBlock = jest.fn();
     onOpenInTracker = jest.fn();
-    onOpenBankPattern = jest.fn();
     onJumpToLine = jest.fn();
     onApplySource = jest.fn();
     onPickStart = jest.fn();
@@ -56,7 +54,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
         onNavigate,
         onSelectBlock,
         onOpenInTracker,
-        onOpenBankPattern,
         onJumpToLine,
         onApplySource,
         onPickStart,
@@ -87,6 +84,26 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(target).toBeDefined();
     await act(async () => target!.click());
   };
+  const rightClick = async (selector: string) => {
+    const target = container.querySelector<HTMLElement>(selector);
+    expect(target).not.toBeNull();
+    await act(async () => {
+      target!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    });
+  };
+  const menuItem = async (label: string) => {
+    const item = Array.from(container.querySelectorAll<HTMLElement>('.bb-pgrid__context-menu-item'))
+      .find((button) => button.textContent?.includes(label));
+    expect(item).toBeDefined();
+    await act(async () => item!.click());
+  };
+  const keyDown = async (selector: string, key: string, init: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {}) => {
+    const target = container.querySelector<HTMLElement>(selector);
+    expect(target).not.toBeNull();
+    await act(async () => {
+      target!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init }));
+    });
+  };
   const choose = async (label: string, value: string) => {
     const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
     await act(async () => {
@@ -101,29 +118,16 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     return source;
   };
 
-  it('opens unused bank patterns without moving the placement target and inserts them only as references', async () => {
-    await load(SONG.replace('seq main', 'pat spare = C3\nseq main'));
-    await clickText('Pattern Bank ▸');
-    expect(container.querySelector('[aria-label="Pattern Bank patterns"]')?.textContent).toContain('melody Used ×2');
-    await clickText('spare Unused');
-    expect(onOpenBankPattern).toHaveBeenCalledWith('spare');
-    expect(onApplySource).not.toHaveBeenCalled();
-    await click('[aria-label="Insert spare onto active lane"]');
-    const next = await applyAndReload();
-    expect(next).toContain('seq main = melody melody fill spare');
-    expect(next.match(/^pat spare/gm)).toHaveLength(1);
-    expect(container.querySelector('[aria-label="Pattern Bank patterns"]')?.textContent).toContain('spare Used ×1');
-  });
-
   it('asks before swapping a compact pass, preserves modifiers, and inserts after that slot', async () => {
     await load(SONG.replace('melody melody fill', 'melody:oct(-1)*2 fill'));
-    await click('[data-label="melody"][data-start-step="4"]');
-    await clickText('Swap ▾');
+    await rightClick('[data-label="melody"][data-start-step="4"]');
+    await menuItem('Swap pattern');
     await choose('Swap pattern', 'fill');
     expect(onApplySource).not.toHaveBeenCalled();
     await clickText('Expand');
     expect(await applyAndReload()).toContain('seq main = melody:oct(-1) fill:oct(-1) fill');
-    await clickText('+ Insert');
+    await rightClick('[data-label="fill"][data-start-step="4"]');
+    await menuItem('Insert pattern');
     await choose('Insert pattern', 'melody');
     expect(onApplySource.mock.calls.at(-1)?.[0]).toContain('seq main = melody:oct(-1) fill:oct(-1) melody fill');
   });
@@ -151,13 +155,14 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     const cloned = await applyAndReload();
     expect(cloned).toContain('section theme_copy {');
     expect(cloned).toContain('form main = theme_copy > intro # keep this');
-    await click('[aria-label="Channel 2"] [data-label="fill"]');
-    await clickText('Swap ▾');
+    await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
+    await menuItem('Swap pattern');
     await choose('Swap pattern', 'melody');
     const swapped = await applyAndReload();
     expect(swapped).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody/);
     expect(swapped).toMatch(/section theme\s*\{\s*mel = fill\s+harm = fill/);
-    await clickText('+ Insert');
+    await rightClick('[aria-label="Channel 2"] [data-label="melody"]');
+    await menuItem('Insert pattern');
     await choose('Insert pattern', 'fill');
     expect(await applyAndReload()).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody fill/);
     expect(container.textContent).toMatch(/Section roles differ \(mel \d+, harm \d+\)/);
@@ -186,10 +191,12 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await click('[aria-label="Delete section reference"]');
     expect(container.textContent).toMatch(/last section/i);
     await click('[aria-label="Channel 2"] [data-label="fill"]');
-    await click('[aria-label="Delete this block from the sequence"]');
+    await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
+    await menuItem('Delete');
     expect(container.textContent).toMatch(/last item in a section role/i);
     expect(onApplySource).not.toHaveBeenCalled();
-    await clickText('+ Insert');
+    await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
+    await menuItem('Insert pattern');
     await choose('Insert pattern', 'melody');
     expect(await applyAndReload()).toMatch(/section intro\s*\{[^}]*= fill melody[^}]*\}/);
   });
@@ -263,8 +270,9 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     }));
 
     const editBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Edit fill in Pattern Tracker"]');
-    expect(editBtn).not.toBeNull();
-    await act(async () => editBtn!.click());
+    expect(editBtn).toBeNull();
+    await rightClick('.bb-pgrid__block[data-label="fill"]');
+    await menuItem('Edit');
     expect(onOpenInTracker).toHaveBeenCalledTimes(2);
   });
 
@@ -290,12 +298,8 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await act(async () => {
       melodyBlocks[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
-
-    const cloneBtn = Array.from(container.querySelectorAll('button')).find(
-      (el) => el.textContent === 'Clone Unique',
-    ) as HTMLButtonElement | undefined;
-    expect(cloneBtn).toBeTruthy();
-    await act(async () => cloneBtn!.click());
+    await rightClick('[data-label="melody"][data-start-step="4"]');
+    await menuItem('Clone Unique');
 
     expect(onApplySource).toHaveBeenCalledTimes(1);
     const next = onApplySource.mock.calls[0][0] as string;
@@ -322,7 +326,8 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await act(async () => {
       melodyBlocks()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
-    await click('[aria-label="Delete this block from the sequence"]');
+    await rightClick('[data-label="melody"][data-start-step="4"]');
+    await menuItem('Delete');
     expect(onApplySource).toHaveBeenCalledTimes(1);
     expect(live).toContain('seq main = melody fill');
 
@@ -330,11 +335,29 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await act(async () => {
       melodyBlocks()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
-    await click('[aria-label="Delete this block from the sequence"]');
+    await rightClick('[data-label="melody"][data-start-step="0"]');
+    await menuItem('Delete');
     expect(onApplySource).toHaveBeenCalledTimes(2);
     expect(onApplySource.mock.calls[1][1]).toBe(onApplySource.mock.calls[0][0]);
     expect(live).toContain('seq main = fill');
     expect(container.textContent).not.toMatch(/text changed/i);
+  });
+
+  it('duplicate via keyboard, context menu and drag copy all produce identical text (T016)', async () => {
+    // Keyboard (Ctrl/Cmd+D).
+    await keyDown('[data-label="melody"][data-start-step="4"]', 'd', { ctrlKey: true });
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    const viaKeyboard = onApplySource.mock.calls[0][0] as string;
+
+    // Context menu (Duplicate).
+    await load(SONG);
+    await rightClick('[data-label="melody"][data-start-step="4"]');
+    await menuItem('Duplicate');
+    expect(onApplySource).toHaveBeenCalledTimes(2);
+    const viaMenu = onApplySource.mock.calls[1][0] as string;
+
+    expect(viaKeyboard).toBe(viaMenu);
+    expect(viaKeyboard).toContain('seq main = melody melody melody fill');
   });
 
   it('outlines blocks matching the open Tracker pattern without dimming unselected blocks', async () => {

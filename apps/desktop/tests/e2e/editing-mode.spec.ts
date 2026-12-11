@@ -41,7 +41,7 @@ test('starts in Visual mode and switches to Code keeping the buffer and undo sta
     await page.locator('.bb-pgrid__block[data-label="lead_pat"]').dblclick({ timeout: 15_000 });
     const tracker = page.getByTestId('desktop-tracker-panel');
     await expect(tracker).toBeVisible();
-    await tracker.getByRole('button', { name: 'All Channels', exact: true }).click();
+    await tracker.getByRole('button', { name: 'Together', exact: true }).click();
     const matrix = tracker.getByRole('region', { name: 'All Channels step matrix' });
     await matrix.getByRole('button', { name: /Channel 1, song step 2: lead_pat/ }).click();
     await page.keyboard.press('g');

@@ -30,7 +30,7 @@ test('clones one compact pass, edits it in All Channels, and undoes each change'
     await page.locator('.bb-pgrid__block[data-label="lead_pat"]').dblclick({ timeout: 15_000 });
 
     const tracker = page.getByTestId('desktop-tracker-panel');
-    await tracker.getByRole('button', { name: 'All Channels', exact: true }).click();
+    await tracker.getByRole('button', { name: 'Together', exact: true }).click();
     const matrix = tracker.getByRole('region', { name: 'All Channels step matrix' });
     await matrix.getByRole('button', { name: /Channel 2, song step 3: bass_pat.*repeat/ }).click();
     await tracker.getByRole('button', { name: 'Clone / Unroll' }).click();

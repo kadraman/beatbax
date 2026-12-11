@@ -433,6 +433,19 @@ function DesktopToolbar({
       </div>
 
       <div className="bb-toolbar__group bb-toolbar__group--view bb-toolbar__group--right">
+        {caps.patternGrid ? (
+          <button
+            className="bb-toolbar__btn bb-toolbar__btn--icon"
+            hidden={editingMode !== 'visual'}
+            id="tb-banks"
+            onClick={() => eventBus.emit('visual-bank-toggle', undefined)}
+            title={`Banks (${toolbarShortcut('view.toggleBankDrawer')})`}
+            type="button"
+          >
+            <ToolbarIcon name="bars-3" />
+            <span className="bb-toolbar__btn-label">Banks</span>
+          </button>
+        ) : null}
         {caps.songVisualizer ? (
           <button
             aria-pressed={fullscreenVizActive}
