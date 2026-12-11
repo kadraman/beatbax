@@ -100,6 +100,14 @@ import {
   settingMidiInputDevice,
   settingMidiInputEnabled,
 } from '@beatbax/app-core/stores/settings.store';
+import {
+  instrumentSessionAst,
+  instrumentSessionBaseline,
+  instrumentSessionDraft,
+  instrumentSessionErrors,
+  instrumentSessionLive,
+  instrumentSessionSelected,
+} from '@beatbax/app-core/stores/instrument-session.store';
 import { getClientProfile } from '@beatbax/app-core/client-profile';
 import { detectShortcutPlatform, formatCommandShortcut } from '@beatbax/app-core/shortcuts';
 import { focusInstrumentEditorPanel, isInstrumentEditorTypingTarget, shouldHandleInstrumentPreviewKey } from '../../lib/instrument-editor-keys';
@@ -215,7 +223,7 @@ function InstrumentSampleField({
       });
       if (!picked?.path) return;
       const relative = localSampleRemainder(picked.path, songPath);
-      if (!relative.ok) {
+      if (relative.ok === false) {
         setStatus({ kind: 'error', text: relative.error });
         return;
       }
@@ -545,9 +553,9 @@ function DesktopInstrumentEditor({
   const [errors, setErrors] = useState<ValidationError[]>([]);
   const [activeNote, setActiveNote] = useState<string | null>(null);
   const [pianoOctave, setPianoOctave] = useState(4);
-  const [liveEdit, setLiveEditState] = useState(
-    () => storage.getJSON<boolean>(StorageKey.INSTRUMENT_EDITOR_LIVE_EDIT, true) ?? true,
-  );
+  // T043a: Live is part of the one shared instrument session (persisted atom),
+  // so the knob bar and this editor always agree.
+  const liveEdit = useStoreValue(instrumentSessionLive);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [renameUpdateRefs, setRenameUpdateRefs] = useState(true);
@@ -645,6 +653,14 @@ function DesktopInstrumentEditor({
   // While New is open, only candidate edits are "unsaved"; the prior inst draft is parked.
   const dirty = creating ? createDirty : selectedDirty;
   dirtyRef.current = dirty;
+
+  // T043a: publish the one shared instrument session so the Visual
+  // Instrument page and the step-editor knob bar read the same state.
+  useEffect(() => { instrumentSessionAst.set(ast); }, [ast]);
+  useEffect(() => { instrumentSessionSelected.set(selected); }, [selected]);
+  useEffect(() => { instrumentSessionDraft.set(draft); }, [draft]);
+  useEffect(() => { instrumentSessionBaseline.set(baseline); }, [baseline]);
+  useEffect(() => { instrumentSessionErrors.set(errors); }, [errors]);
 
   const chip = String(ast?.chip ?? 'gameboy').toLowerCase();
   chipRef.current = chip;
@@ -952,8 +968,7 @@ function DesktopInstrumentEditor({
     if (next && isInstrumentDraftDirty(baselineRef.current, draftRef.current)) {
       if (!commitToSource(draftRef.current)) return false;
     }
-    setLiveEditState(next);
-    storage.setJSON(StorageKey.INSTRUMENT_EDITOR_LIVE_EDIT, next);
+    instrumentSessionLive.set(next);
     return true;
   }, [commitToSource]);
 
@@ -1029,6 +1044,14 @@ function DesktopInstrumentEditor({
       syncPreviewOctave(next, chip, schema);
     }
   };
+
+  // T043a: knob-bar writes arrive here and go through the normal draft flow
+  // (Live on = commit immediately, Live off = draft only until Apply).
+  useEffect(() => {
+    return eventBus.on('instrument-editor:patch', ({ patch: partial }) => {
+      patch(partial as Partial<InstrumentNode>);
+    });
+  }, [eventBus, patch]);
 
   /** Draft shown/edited in panels: create candidate while New, else selected instrument. */
   const workingDraft = creating && createCandidate ? createCandidate.draft : draft;
