@@ -30,7 +30,7 @@ related:
 > pages and next-pass looping, the knob bar, silence/auto-follow and docs/QA continue in
 > [118](../../features/118-visual-groovebox-controls/spec.md) (slice 3 of #287).
 >
-> **Status: complete.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
+> **Status: complete.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](../../global/mockups/117-visual-composition-workspace/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
 
 ## Summary
 
