@@ -64,6 +64,8 @@ export interface DesktopTrackerPanelHandle {
   setSongStep: (step: number | null) => void;
   /** Reflect whether multi-channel arrangement slice playback is active, and its mode. */
   setSlicePlaying: (playing: boolean, mode?: 'once' | 'loop') => void;
+  /** Active pattern audition on the preview player (drives the This-pattern buttons), or null. */
+  setPatternPreview: (preview: { patternName: string; mode: 'once' | 'loop' } | null) => void;
   show: () => void;
   hide: () => void;
   isVisible: () => boolean;
@@ -248,6 +250,7 @@ function DesktopTrackerPanelView({
   const confirmedCloneKeys = useRef(new Set<string>());
   const [slicePlaying, setSlicePlaying] = useState(false);
   const [sliceMode, setSliceMode] = useState<'once' | 'loop'>('once');
+  const [patternPreview, setPatternPreview] = useState<{ patternName: string; mode: 'once' | 'loop' } | null>(null);
   const [auditionOnClick, setAuditionOnClick] = useState(readAuditionOnClick);
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
@@ -450,6 +453,9 @@ function DesktopTrackerPanelView({
     setSlicePlaying(playing, mode) {
       setSlicePlaying(playing);
       if (playing) setSliceMode(mode ?? 'once');
+    },
+    setPatternPreview(preview) {
+      setPatternPreview(preview);
     },
     show() {
       updateVisibility(true);
@@ -741,8 +747,11 @@ function DesktopTrackerPanelView({
     && audition.stepIndex < model.steps.length
     ? audition.stepIndex
     : null;
-  const playingOnce = audition?.mode === 'once';
-  const playingLoop = audition?.mode === 'loop';
+  // Button state comes from the preview player itself, not from playhead
+  // events, so Stop is always one click regardless of transport Loop.
+  const activePreview = patternPreview?.patternName === activePattern ? patternPreview : null;
+  const playingOnce = activePreview?.mode === 'once';
+  const playingLoop = activePreview?.mode === 'loop';
   const canAudition = Boolean(activePattern && model && model.steps.length > 0);
   const canPlaySlice = Boolean(onPlaySlice && activePattern && patternContext.usageCount > 0);
   // Only the button matching the active slice mode shows the stop state, so
@@ -884,41 +893,45 @@ function DesktopTrackerPanelView({
           />
           <button
             type="button"
-            className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${playingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+            className={`bb-tracker-panel__btn${playingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
             aria-label={playingOnce ? 'Stop pattern' : 'Play pattern'}
-            title={playingOnce ? 'Stop pattern playback' : 'Play only this pattern'}
+            title={playingOnce ? 'Stop this pattern' : 'Play only this pattern once (other channels stay silent)'}
             disabled={!canAudition}
             onClick={() => {
               if (!activePattern || !canAudition) return;
               if (playingOnce) onStopPattern?.();
               else onPlayPattern?.(activePattern, 'once');
             }}
-            dangerouslySetInnerHTML={{ __html: icon(playingOnce ? 'stop' : 'play') }}
-          />
+          >
+            <span dangerouslySetInnerHTML={{ __html: icon(playingOnce ? 'stop' : 'play') }} />
+            This pattern
+          </button>
           <button
             type="button"
-            className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${playingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+            className={`bb-tracker-panel__btn${playingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
             aria-label={playingLoop ? 'Stop pattern loop' : 'Loop pattern'}
-            title={playingLoop ? 'Stop pattern playback' : 'Loop only this pattern'}
+            title={playingLoop ? 'Stop this pattern loop' : 'Loop only this pattern — edits are heard on the next pass'}
             disabled={!canAudition}
             onClick={() => {
               if (!activePattern || !canAudition) return;
               if (playingLoop) onStopPattern?.();
               else onPlayPattern?.(activePattern, 'loop');
             }}
-            dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }}
-          />
+          >
+            <span dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }} />
+            This pattern ⟳
+          </button>
           {onPlaySlice && (
             <>
               <button
                 type="button"
-                className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlayingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+                className={`bb-tracker-panel__btn${slicePlayingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
                 aria-label={slicePlayingOnce ? 'Stop slice' : 'Play slice'}
                 title={
                   slicePlayingOnce
-                    ? 'Stop arrangement slice playback'
+                    ? 'Stop window playback'
                     : canPlaySlice
-                      ? 'Play all channels at this pattern’s song slice'
+                      ? 'Play everything in the tethered window once (all channels in it)'
                       : 'Place this pattern on a channel to hear it in song context'
                 }
                 disabled={!slicePlayingOnce && !canPlaySlice}
@@ -931,17 +944,19 @@ function DesktopTrackerPanelView({
                   if (playingOnce || playingLoop) onStopPattern?.();
                   onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'once');
                 }}
-                dangerouslySetInnerHTML={{ __html: icon(slicePlayingOnce ? 'stop' : 'waveform') }}
-              />
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingOnce ? 'stop' : 'waveform') }} />
+                Window
+              </button>
               <button
                 type="button"
-                className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlayingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+                className={`bb-tracker-panel__btn${slicePlayingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
                 aria-label={slicePlayingLoop ? 'Stop slice loop' : 'Loop slice'}
                 title={
                   slicePlayingLoop
                     ? 'Stop looping the arrangement window'
                     : canPlaySlice
-                      ? 'Loop everything in the window — edits are heard on the next pass'
+                      ? 'Loop the tethered window only (all channels in it) — edits are heard on the next pass'
                       : 'Place this pattern on a channel to hear it in song context'
                 }
                 disabled={!slicePlayingLoop && !canPlaySlice}
@@ -954,8 +969,10 @@ function DesktopTrackerPanelView({
                   if (playingOnce || playingLoop) onStopPattern?.();
                   onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'loop');
                 }}
-                dangerouslySetInnerHTML={{ __html: icon(slicePlayingLoop ? 'stop' : 'arrow-path') }}
-              />
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingLoop ? 'stop' : 'arrow-path') }} />
+                Window ⟳
+              </button>
             </>
           )}
         </div>
@@ -1605,6 +1622,7 @@ export function createDesktopTrackerPanel(
   let queuedPlayhead: PatternPreviewPlayhead | null | undefined;
   let queuedBlockAnchor: TrackerBlockAnchor | null | undefined;
   let queuedSlicePlaying: { playing: boolean; mode?: 'once' | 'loop' } | undefined;
+  let queuedPatternPreview: { patternName: string; mode: 'once' | 'loop' } | null | undefined;
   let queuedSectionWindow: SliceWindow | null | undefined;
   let queuedSongStep: number | null | undefined;
   let queuedAllChannels: boolean | undefined;
@@ -1645,6 +1663,10 @@ export function createDesktopTrackerPanel(
     if (queuedSlicePlaying !== undefined) {
       handle.setSlicePlaying(queuedSlicePlaying.playing, queuedSlicePlaying.mode);
       queuedSlicePlaying = undefined;
+    }
+    if (queuedPatternPreview !== undefined) {
+      handle.setPatternPreview(queuedPatternPreview);
+      queuedPatternPreview = undefined;
     }
     if (queuedSectionWindow !== undefined) {
       handle.setSectionWindow(queuedSectionWindow);
@@ -1703,6 +1725,10 @@ export function createDesktopTrackerPanel(
     setSlicePlaying(playing, mode) {
       if (currentHandle) currentHandle.setSlicePlaying(playing, mode);
       else queuedSlicePlaying = { playing, mode };
+    },
+    setPatternPreview(preview) {
+      if (currentHandle) currentHandle.setPatternPreview(preview);
+      else queuedPatternPreview = preview;
     },
     show() {
       if (currentHandle) currentHandle.show();

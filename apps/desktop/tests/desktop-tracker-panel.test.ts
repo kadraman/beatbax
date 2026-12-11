@@ -264,6 +264,7 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => {
       panel.setPlayhead({ patternName: 'melody', stepIndex: 3, active: true, mode: 'once' });
+      panel.setPatternPreview({ patternName: 'melody', mode: 'once' });
     });
     expect(container.querySelector('[data-playhead="true"]')?.textContent).toContain('.');
     expect(byLabel('Stop pattern')).not.toBeNull();
@@ -273,9 +274,19 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => {
       panel.setPlayhead({ patternName: 'other', stepIndex: 0, active: true, mode: 'loop' });
+      panel.setPatternPreview({ patternName: 'other', mode: 'loop' });
     });
     expect(container.querySelector('[data-playhead="true"]')).toBeNull();
+    // Preview state is what drives the buttons: another pattern's loop does
+    // not arm this pattern's Stop.
     expect(byLabel('Play pattern')).not.toBeNull();
+    expect(byLabel('Stop pattern loop')).toBeNull();
+
+    await act(async () => {
+      panel.setPatternPreview({ patternName: 'melody', mode: 'loop' });
+    });
+    expect(byLabel('Stop pattern loop')).not.toBeNull();
+    expect(byLabel('Stop pattern')).toBeNull();
   });
 
   it('highlights the sounding step during song playback without arming Play', async () => {

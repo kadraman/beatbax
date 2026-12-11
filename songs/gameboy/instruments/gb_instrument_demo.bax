@@ -83,7 +83,7 @@ inst wave_noise_like type=wave wave=[8,5,2,8,13,9,5,8,11,6,1,8,14,11,7,8,9,7,4,8
 # =============================================================================
 
 # Pulse duty cycle comparison (plays same melody with different duties)
-pat duty_demo_pat = C5 E5 G5 E5 C5 E5 G5 .
+pat duty_demo_pat = C4 E5 G5 E5 C5 E5 G5 .
 
 # Envelope comparison patterns - using sustained notes to hear envelope evolution
 # Each note sustains for 7 ticks, then 1 rest to separate them

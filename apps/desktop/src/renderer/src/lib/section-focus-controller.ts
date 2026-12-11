@@ -1,7 +1,6 @@
 import type { PlaybackManager } from '@beatbax/app-core/playback';
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
 import {
-  buildArrangementSliceSource,
   deriveSectionFocusIdentity,
   findArrangementSliceAnchorByName,
   findArrangementSliceAnchorAtCursor,
@@ -104,47 +103,34 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
 
   const playFocused = (loop?: boolean): boolean => {
     const ctx = opts.getSongContext();
-    if (!lastRequest || !ctx?.song) {
+    if (!lastRequest || !ctx?.song || !lastInfo) {
       opts.onStatus?.('Nothing focused to play');
       return false;
     }
     const useLoop = loop ?? opts.playbackManager.getLoop();
-    const result = buildArrangementSliceSource(
-      opts.getSource(),
-      ctx.song,
-      ctx.ast,
-      toAnchor(lastRequest),
-      { loop: useLoop },
-    );
-    if (!result) {
-      opts.onStatus?.('Could not build arrangement slice');
+    const window = lastInfo.window;
+    if (window.endStep <= window.startStep) {
+      opts.onStatus?.('Could not resolve the focus window');
       exit();
       return false;
     }
-    if (result.warning) opts.onStatus?.(result.warning);
     if (opts.playbackManager.isPlaying()) {
       opts.playbackManager.stop();
     }
     slicePlaybackActive = true;
     slicePlaybackLoop = useLoop;
-    opts.getPatternGrid()?.setSlicePlaybackRemap(true);
     const generation = ++slicePlayGeneration;
-    // FR-012 (spec 118): while looping, re-resolve the slice from the current
-    // document on every pass so edits are heard on the next pass at the latest,
-    // independent of transport Live.
-    const passSourceProvider = useLoop ? () => {
-      const ctx = opts.getSongContext();
-      if (!ctx?.song || !lastRequest) return null;
-      const rebuilt = buildArrangementSliceSource(
-        opts.getSource(),
-        ctx.song,
-        ctx.ast,
-        toAnchor(lastRequest),
-        { loop: true },
-      );
-      return rebuilt?.source ?? null;
-    } : undefined;
-    void opts.playbackManager.play(result.source, { ephemeral: true, passSourceProvider }).catch(() => {
+    // FR-012 (spec 118): play exactly the focus window of the full document —
+    // every channel trimmed to [startStep, endStep) — and, while looping,
+    // re-resolve the document on every pass so edits are heard on the next pass
+    // at the latest, independent of transport Live. Positions stay in absolute
+    // song coordinates, so no grid playhead remap is needed.
+    const passSourceProvider = useLoop ? () => opts.getSource() : undefined;
+    void opts.playbackManager.play(opts.getSource(), {
+      ephemeral: true,
+      range: { startStep: window.startStep, endStep: window.endStep, loop: useLoop, snap: 'step' },
+      passSourceProvider,
+    }).catch(() => {
       if (generation === slicePlayGeneration) {
         clearSlicePlaybackRemap();
       }

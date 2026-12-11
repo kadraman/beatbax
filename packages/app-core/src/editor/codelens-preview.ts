@@ -811,6 +811,24 @@ let _effectLoopTrigger: ((effectName: string) => void) | null = null;
 let _stopTrigger: (() => void) | null = null;
 let _editInstrumentTrigger: ((instName: string) => void) | null = null;
 let _editPatternTrigger: ((patternName: string) => void) | null = null;
+let _getActivePatternPreview: (() => ActivePatternPreview | null) | null = null;
+let _subscribePreviewState: ((listener: () => void) => () => void) | null = null;
+
+/** Active pattern audition on the preview player. */
+export interface ActivePatternPreview {
+  patternName: string;
+  mode: 'once' | 'loop';
+}
+
+/** Active pattern audition (pattern name + once/loop), or null when none is running. */
+export function getActivePatternPreview(): ActivePatternPreview | null {
+  return _getActivePatternPreview?.() ?? null;
+}
+
+/** Subscribe to preview-state changes (any preview start/stop/mode change). Returns unsubscribe. */
+export function subscribePreviewState(listener: () => void): () => void {
+  return _subscribePreviewState?.(listener) ?? (() => {});
+}
 let _commandsRegistered = false;
 let _codeLensSetupDispose: (() => void) | null = null;
 
@@ -1233,6 +1251,21 @@ export function setupCodeLensPreview(
     }
 
     await playNext();
+  };
+
+  _getActivePatternPreview = () => {
+    const key = previewState?.key;
+    if (!key) return null;
+    if (key.startsWith('loop:')) return { patternName: key.slice('loop:'.length), mode: 'loop' as const };
+    if (key.startsWith('pat:')) return { patternName: key.slice('pat:'.length), mode: 'once' as const };
+    return null;
+  };
+  _subscribePreviewState = (listener: () => void) => {
+    const wrapped = () => listener();
+    changeListeners.push(wrapped);
+    return () => {
+      changeListeners = changeListeners.filter((l) => l !== wrapped);
+    };
   };
 
   _seqPreviewTrigger = async (seqName: string) => {

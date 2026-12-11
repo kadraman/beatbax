@@ -2,7 +2,7 @@ import { countValidationWarningBadge } from '@beatbax/app-core/types/validation'
 import type { AppContext, ParsePipelineHooks } from '@beatbax/app-core';
 import { isParseSuccessValid } from '@beatbax/app-core/parse/parse-validity';
 import { insertHelpSnippetBlock, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
-import { triggerInstNotePreview, stopInstPreview, previewNamedPattern, stopNamedPatternPreview } from '@beatbax/app-core/editor/codelens-preview';
+import { triggerInstNotePreview, stopInstPreview, previewNamedPattern, stopNamedPatternPreview, getActivePatternPreview, subscribePreviewState } from '@beatbax/app-core/editor/codelens-preview';
 import { buildChannelTimelines, trackerStepAtSongStep } from '@beatbax/app-core/editor/arrangement-slice';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
 import { loadExampleSong } from './load-example-song';
@@ -450,6 +450,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       );
     },
   });
+  trackerPanel.setPatternPreview(getActivePatternPreview());
   if (currentEditingMode === 'visual' && shouldShowPatternTracker(capabilities)) {
     trackerPanel.show();
   }
@@ -488,10 +489,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       clearSongPlayhead();
       return;
     }
-    let songStep = localStep;
-    if (sectionFocusController?.isSlicePlaybackActive()) {
-      songStep += sectionFocusController.getFocusInfo()?.window.startStep ?? 0;
-    }
+    // Slice playback runs as a window range, so position steps are already
+    // absolute song steps — no focus-window offset.
+    const songStep = localStep;
     trackerPanel.setSongStep(songStep);
     if (!patternName) return;
     if (songTimelineSong !== ctx.song || !songTimelines) {
@@ -1304,6 +1304,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     return tryPlayRequestedRange(playbackManager, getSource);
   };
 
+  // Pattern audition runs on its own preview player: keep the tracker's
+  // This-pattern buttons in sync with the real preview state, and stop the
+  // preview when transport playback takes over so the two never overlap.
+  cleanups.push(subscribePreviewState(() => {
+    trackerPanel?.setPatternPreview(getActivePatternPreview());
+  }));
+
   // Stop returns the pending start to the beginning unless a loop range is active.
   const onStopRangeReset = (): void => {
     if (!getActivePlaybackLoopRange()) setPlaybackStartStep(null);
@@ -1531,6 +1538,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         Boolean(sectionFocusController?.isSlicePlaybackActive()),
         sectionFocusController?.getSlicePlaybackMode() ?? 'once',
       );
+      // Transport/slice playback owns the audio now — end any pattern audition.
+      if (!sectionFocusController?.isSlicePlaybackActive()) stopNamedPatternPreview();
     }),
     eventBus.on('playback:resumed', () => {
       patternGrid?.resumePositions();
