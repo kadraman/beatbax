@@ -790,6 +790,7 @@ describe('DesktopTrackerPanel', () => {
     expect(onPlaySlice).toHaveBeenCalledWith(
       'bassline',
       expect.objectContaining({ channelId: 2, patName: 'bassline', seqName: 'bass_seq' }),
+      'once',
     );
 
     await act(async () => panel.setSlicePlaying(true));
@@ -803,5 +804,63 @@ describe('DesktopTrackerPanel', () => {
     expect(onActivePatternChange).toHaveBeenLastCalledWith('unused_pat');
     expect(container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent).toContain('Unused');
     expect((byLabel('Play slice') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('wraps step cells into rows of 16 (spec 118 T033)', async () => {
+    const steps = Array.from({ length: 32 }, (_, i) => (i % 4 === 3 ? '.' : 'C4')).join(' ');
+    await open(`pat long = ${steps}\n`);
+
+    const pages = container.querySelectorAll('[data-step-page]');
+    expect(pages).toHaveLength(2);
+    // 16 step cells per page; the append-rest button sits in the last page.
+    expect(pages[0].querySelectorAll('button')).toHaveLength(16);
+    expect(pages[1].querySelectorAll('button')).toHaveLength(17);
+    expect(pages[0].querySelector('button')?.textContent).toContain('01');
+    expect(pages[1].querySelector('button')?.textContent).toContain('17');
+  });
+
+  it('keeps short patterns on a single step page', async () => {
+    await open('pat melody = C4 D4 E4 .\n');
+
+    const pages = container.querySelectorAll('[data-step-page]');
+    expect(pages).toHaveLength(1);
+    expect(pages[0].querySelectorAll('button')).toHaveLength(5); // 4 cells + append rest
+  });
+
+  it('loops everything in the window from the step editor (spec 118 T034)', async () => {
+    const onPlaySlice = jest.fn();
+    const onStopSlice = jest.fn();
+    await act(async () => panel.dispose());
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, {
+        applySource,
+        onVisibilityChange,
+        onPlayPattern,
+        onStopPattern,
+        onPlaySlice,
+        onStopSlice,
+        onAuditionCell,
+      });
+    });
+
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'pat melody = C4 D4 E4 .',
+      'seq main = melody melody',
+      'channel 1 => inst lead seq main',
+      'play',
+    ].join('\n'));
+
+    await act(async () => byLabel('Loop slice')?.click());
+    expect(onPlaySlice).toHaveBeenCalledWith('melody', null, 'loop');
+
+    await act(async () => byLabel('Play slice')?.click());
+    expect(onPlaySlice).toHaveBeenCalledWith('melody', null, 'once');
+
+    await act(async () => panel.setSlicePlaying(true));
+    expect(byLabel('Stop slice loop')).not.toBeNull();
+    await act(async () => byLabel('Stop slice loop')?.click());
+    expect(onStopSlice).toHaveBeenCalledTimes(1);
   });
 });

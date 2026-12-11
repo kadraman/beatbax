@@ -82,8 +82,8 @@ export interface DesktopTrackerPanelOptions {
   /** Audition only the pattern open in the tracker. */
   onPlayPattern?: (patternName: string, mode: 'once' | 'loop') => void;
   onStopPattern?: () => void;
-  /** Play all channels in the tethered Pattern Grid slice (or first channel occurrence). */
-  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null) => void;
+  /** Play all channels in the tethered Pattern Grid slice (or first channel occurrence). `mode: 'loop'` loops the window and picks up edits each pass (FR-012). */
+  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null, mode: 'once' | 'loop') => void;
   onStopSlice?: () => void;
   /** Audition one clicked cell. Omitted clicks still select the cell. */
   onAuditionCell?: (audition: TrackerCellAudition) => void;
@@ -138,6 +138,9 @@ const CELL_MIN_HEIGHT: Record<CellZoom, number> = {
   md: 38,
   lg: 46, // >= 44 CSS px for touch targets (spec 105 US5)
 };
+
+/** Step cells are presented in pages of 16 (spec 118 T033 / specs/global/ui-vocabulary.md). */
+const STEP_PAGE_SIZE = 16;
 
 /** Theme tokens from `.bb-tracker-panel` CSS variables (dark + light). */
 const T = {
@@ -330,6 +333,17 @@ function DesktopTrackerPanelView({
     && row.cells.some((cell) => cell.songStep === slicePick.songStep && cell.patName === activePattern
       && !cell.readOnlyReason));
   const editingEnabled = scope !== 'together' || (!!slicePick && !!validSlicePick);
+
+  // Desktop wraps each group of 16 step cells into its own row (T033); the
+  // pattern length itself stays variable.
+  const stepPages = useMemo(() => {
+    if (!model) return [] as PatternEditorModel['steps'][];
+    const pages: PatternEditorModel['steps'][] = [];
+    for (let i = 0; i < model.steps.length; i += STEP_PAGE_SIZE) {
+      pages.push(model.steps.slice(i, i + STEP_PAGE_SIZE));
+    }
+    return pages;
+  }, [model]);
 
   // "Alone with ghosts": map the selected pattern's local steps to song steps, and
   // collect the other channels' notes at those steps for a faint overlay.
@@ -889,29 +903,54 @@ function DesktopTrackerPanelView({
             dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }}
           />
           {onPlaySlice && (
-            <button
-              type="button"
-              className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlaying ? ' bb-tracker-panel__btn--active' : ''}`}
-              aria-label={slicePlaying ? 'Stop slice' : 'Play slice'}
-              title={
-                slicePlaying
-                  ? 'Stop arrangement slice playback'
-                  : canPlaySlice
-                    ? 'Play all channels at this pattern’s song slice'
-                    : 'Place this pattern on a channel to hear it in song context'
-              }
-              disabled={!slicePlaying && !canPlaySlice}
-              onClick={() => {
-                if (slicePlaying) {
-                  onStopSlice?.();
-                  return;
+            <>
+              <button
+                type="button"
+                className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlaying ? ' bb-tracker-panel__btn--active' : ''}`}
+                aria-label={slicePlaying ? 'Stop slice' : 'Play slice'}
+                title={
+                  slicePlaying
+                    ? 'Stop arrangement slice playback'
+                    : canPlaySlice
+                      ? 'Play all channels at this pattern’s song slice'
+                      : 'Place this pattern on a channel to hear it in song context'
                 }
-                if (!activePattern || !canPlaySlice) return;
-                if (playingOnce || playingLoop) onStopPattern?.();
-                onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null);
-              }}
-              dangerouslySetInnerHTML={{ __html: icon(slicePlaying ? 'stop' : 'waveform') }}
-            />
+                disabled={!slicePlaying && !canPlaySlice}
+                onClick={() => {
+                  if (slicePlaying) {
+                    onStopSlice?.();
+                    return;
+                  }
+                  if (!activePattern || !canPlaySlice) return;
+                  if (playingOnce || playingLoop) onStopPattern?.();
+                  onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'once');
+                }}
+                dangerouslySetInnerHTML={{ __html: icon(slicePlaying ? 'stop' : 'waveform') }}
+              />
+              <button
+                type="button"
+                className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlaying ? ' bb-tracker-panel__btn--active' : ''}`}
+                aria-label={slicePlaying ? 'Stop slice loop' : 'Loop slice'}
+                title={
+                  slicePlaying
+                    ? 'Stop arrangement slice playback'
+                    : canPlaySlice
+                      ? 'Loop everything in the window — edits are heard on the next pass'
+                      : 'Place this pattern on a channel to hear it in song context'
+                }
+                disabled={!slicePlaying && !canPlaySlice}
+                onClick={() => {
+                  if (slicePlaying) {
+                    onStopSlice?.();
+                    return;
+                  }
+                  if (!activePattern || !canPlaySlice) return;
+                  if (playingOnce || playingLoop) onStopPattern?.();
+                  onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'loop');
+                }}
+                dangerouslySetInnerHTML={{ __html: icon(slicePlaying ? 'stop' : 'arrow-path') }}
+              />
+            </>
           )}
         </div>
 
@@ -1196,14 +1235,21 @@ function DesktopTrackerPanelView({
           <div
             style={{
               display: 'flex',
-              alignItems: 'flex-end',
+              flexDirection: 'column',
               gap: '4px',
               overflowX: 'auto',
               paddingBottom: '4px',
               touchAction: 'none',
             }}
+            data-testid="tracker-step-pages"
           >
-            {model.steps.map((step) => {
+            {stepPages.map((page, pageIndex) => (
+            <div
+              key={pageIndex}
+              data-step-page={pageIndex}
+              style={{ display: 'flex', alignItems: 'flex-end', gap: '4px' }}
+            >
+            {page.map((step) => {
               const isSelected = step.stepIndex === selectedStep;
               const isPlaying = step.stepIndex === playingStep;
               const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
@@ -1314,8 +1360,7 @@ function DesktopTrackerPanelView({
                 </div>
               );
             })}
-
-            {!model.readOnly && (
+            {pageIndex === stepPages.length - 1 && !model.readOnly && (
               <button
                 type="button"
                 onClick={() => handleSetStep(model.steps.length, { kind: 'rest', value: '.' })}
@@ -1333,6 +1378,8 @@ function DesktopTrackerPanelView({
                 +
               </button>
             )}
+            </div>
+            ))}
           </div>
 
           {!model.readOnly && (

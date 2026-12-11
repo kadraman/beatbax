@@ -6,9 +6,9 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 
 ## Phase A: Step cells in pages of 16 + next-pass looping (US4 remainder)
 
-- [ ] T033 Step cells in pages of 16 (desktop rows of 16)
-- [ ] T034 Play This pattern and Everything in the window, with loop; window loop re-resolves each pass independent of transport Live (FR-012); loop follows selection only on request
-- [ ] T035 Integration test: edit during loop heard on the next pass with Live off; audio never drops the loop
+- [x] T033 Step cells in pages of 16 (desktop rows of 16)
+- [x] T034 Play This pattern and Everything in the window, with loop; window loop re-resolves each pass independent of transport Live (FR-012); loop follows selection only on request
+- [x] T035 Integration test: edit during loop heard on the next pass with Live off; audio never drops the loop
 
 ## Phase B: Knob bar, channel colours, overlays (US6)
 

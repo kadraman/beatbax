@@ -515,4 +515,70 @@ describe('createSectionFocusController', () => {
 
     expect(play).not.toHaveBeenCalled();
   });
+
+  it('looped slice playback attaches a passSourceProvider that rebuilds from the current document (FR-012)', () => {
+    const dancefloor = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, dancefloor.song, dancefloor.ast);
+    const mainSeg = timelines[0].segments.find((s) => s.seqName === 'lead_main')!;
+
+    let source = DANCEFLOOR_SHAPED;
+    const { controller, play } = createMockController({
+      getSource: () => source,
+      getSongContext: () => dancefloor,
+    });
+
+    controller.enter({
+      channelId: 1,
+      startStep: mainSeg.startStep,
+      endStep: mainSeg.endStep,
+      seqName: 'lead_main',
+      patName: mainSeg.patName,
+      channelItemIndex: mainSeg.channelItemIndex,
+    }, { play: true, loop: true });
+
+    expect(play).toHaveBeenCalledTimes(1);
+    const [playedSource, playOptions] = play.mock.calls[0] as [
+      string,
+      { ephemeral?: boolean; passSourceProvider?: () => string | null },
+    ];
+    expect(playOptions.ephemeral).toBe(true);
+    expect(String(playedSource)).toContain('play auto repeat');
+    expect(typeof playOptions.passSourceProvider).toBe('function');
+
+    // The provider re-resolves the slice from the current document, so an edit
+    // made while looping is heard on the next pass even with transport Live off.
+    source = DANCEFLOOR_SHAPED.replace('pat a = C4 E4 G4 C5', 'pat a = C4 E4 G4 D5');
+    const rebuilt = playOptions.passSourceProvider!();
+    expect(typeof rebuilt).toBe('string');
+    expect(rebuilt).toContain('D5');
+    expect(rebuilt).toContain('play auto repeat');
+  });
+
+  it('non-looped slice playback does not attach a passSourceProvider', () => {
+    const dancefloor = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, dancefloor.song, dancefloor.ast);
+    const mainSeg = timelines[0].segments.find((s) => s.seqName === 'lead_main')!;
+
+    const { controller, play } = createMockController({
+      getSource: () => DANCEFLOOR_SHAPED,
+      getSongContext: () => dancefloor,
+    });
+
+    controller.enter({
+      channelId: 1,
+      startStep: mainSeg.startStep,
+      endStep: mainSeg.endStep,
+      seqName: 'lead_main',
+      patName: mainSeg.patName,
+      channelItemIndex: mainSeg.channelItemIndex,
+    }, { play: true });
+
+    expect(play).toHaveBeenCalledTimes(1);
+    const [playedSource, playOptions] = play.mock.calls[0] as [
+      string,
+      { ephemeral?: boolean; passSourceProvider?: () => string | null },
+    ];
+    expect(String(playedSource)).not.toContain('repeat');
+    expect(playOptions.passSourceProvider).toBeUndefined();
+  });
 });

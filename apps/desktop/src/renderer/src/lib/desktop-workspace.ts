@@ -399,12 +399,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onStopPattern: () => {
       stopNamedPatternPreview();
     },
-    onPlaySlice: (patternName, anchor) => {
+    onPlaySlice: (patternName, anchor, mode) => {
       stopNamedPatternPreview();
       if (!sectionFocusController) {
         statusBar?.setStatus('Parse the song first to focus a section');
         return;
       }
+      const loop = mode === 'loop';
       if (anchor && anchor.patName === patternName) {
         enterSectionSlice({
           channelId: anchor.channelId,
@@ -415,10 +416,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
           channelItemIndex: anchor.channelItemIndex,
           repeatIndex: anchor.repeatIndex,
           autoPlay: true,
+          loop,
         });
       } else {
         bottomTabs.show('output');
-        sectionFocusController.focusAtName(patternName, { play: true });
+        sectionFocusController.focusAtName(patternName, { play: true, loop });
       }
     },
     onStopSlice: () => {
