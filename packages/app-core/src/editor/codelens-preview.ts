@@ -811,8 +811,6 @@ let _effectLoopTrigger: ((effectName: string) => void) | null = null;
 let _stopTrigger: (() => void) | null = null;
 let _editInstrumentTrigger: ((instName: string) => void) | null = null;
 let _editPatternTrigger: ((patternName: string) => void) | null = null;
-let _getActivePatternPreview: (() => ActivePatternPreview | null) | null = null;
-let _subscribePreviewState: ((listener: () => void) => () => void) | null = null;
 
 /** Active pattern audition on the preview player. */
 export interface ActivePatternPreview {
@@ -820,14 +818,36 @@ export interface ActivePatternPreview {
   mode: 'once' | 'loop';
 }
 
-/** Active pattern audition (pattern name + once/loop), or null when none is running. */
-export function getActivePatternPreview(): ActivePatternPreview | null {
-  return _getActivePatternPreview?.() ?? null;
+// Module-level preview state so subscribers work regardless of when
+// setupCodeLensPreview runs (the desktop subscribes during workspace setup,
+// before the editor setup assigns the trigger bridges).
+let _activePatternPreview: ActivePatternPreview | null = null;
+const _previewStateListeners = new Set<() => void>();
+
+function patternPreviewFromKey(key: string | undefined): ActivePatternPreview | null {
+  if (!key) return null;
+  if (key.startsWith('loop:')) return { patternName: key.slice('loop:'.length), mode: 'loop' };
+  if (key.startsWith('pat:')) return { patternName: key.slice('pat:'.length), mode: 'once' };
+  return null;
 }
 
-/** Subscribe to preview-state changes (any preview start/stop/mode change). Returns unsubscribe. */
+function setActivePatternPreview(preview: ActivePatternPreview | null): void {
+  _activePatternPreview = preview;
+  _previewStateListeners.forEach((listener) => listener());
+}
+
+/** Active pattern audition (pattern name + once/loop), or null when none is running. */
+export function getActivePatternPreview(): ActivePatternPreview | null {
+  return _activePatternPreview;
+}
+
+/** Subscribe to pattern-preview state changes; fires immediately with the current state. Returns unsubscribe. */
 export function subscribePreviewState(listener: () => void): () => void {
-  return _subscribePreviewState?.(listener) ?? (() => {});
+  _previewStateListeners.add(listener);
+  listener();
+  return () => {
+    _previewStateListeners.delete(listener);
+  };
 }
 let _commandsRegistered = false;
 let _codeLensSetupDispose: (() => void) | null = null;
@@ -957,7 +977,10 @@ export function setupCodeLensPreview(
   let changeListeners: ProviderListener[] = [];
   // `notifyChange` fires listeners with the provider instance (IEvent<this> contract)
   let providerInstance: monaco.languages.CodeLensProvider;
-  const notifyChange = () => changeListeners.forEach(l => l(providerInstance));
+  const notifyChange = () => {
+    setActivePatternPreview(patternPreviewFromKey(previewState?.key));
+    changeListeners.forEach(l => l(providerInstance));
+  };
 
   function previewIsCurrent(generation: number): boolean {
     return generation === previewGeneration;
@@ -1251,21 +1274,6 @@ export function setupCodeLensPreview(
     }
 
     await playNext();
-  };
-
-  _getActivePatternPreview = () => {
-    const key = previewState?.key;
-    if (!key) return null;
-    if (key.startsWith('loop:')) return { patternName: key.slice('loop:'.length), mode: 'loop' as const };
-    if (key.startsWith('pat:')) return { patternName: key.slice('pat:'.length), mode: 'once' as const };
-    return null;
-  };
-  _subscribePreviewState = (listener: () => void) => {
-    const wrapped = () => listener();
-    changeListeners.push(wrapped);
-    return () => {
-      changeListeners = changeListeners.filter((l) => l !== wrapped);
-    };
   };
 
   _seqPreviewTrigger = async (seqName: string) => {

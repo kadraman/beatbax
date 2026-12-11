@@ -144,6 +144,9 @@ const CELL_MIN_HEIGHT: Record<CellZoom, number> = {
 /** Step cells are presented in pages of 16 (spec 118 T033 / specs/global/ui-vocabulary.md). */
 const STEP_PAGE_SIZE = 16;
 
+/** FR-011: the Together/cycle window is capped at 64 steps for display. */
+const MAX_WINDOW_STEPS = 64;
+
 /** Theme tokens from `.bb-tracker-panel` CSS variables (dark + light). */
 const T = {
   surface: 'var(--bb-tracker-surface)',
@@ -313,7 +316,15 @@ function DesktopTrackerPanelView({
     () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
     [ast, activePattern, blockAnchor],
   );
-  const window = sectionWindow ?? blockWindow;
+  // FR-011: cap the Together/cycle display window at 64 steps so selecting a long
+  // sequence stays usable; the Window playback buttons still use the full span.
+  const rawWindow = sectionWindow ?? blockWindow;
+  const window = useMemo(() => {
+    if (!rawWindow) return null;
+    if (rawWindow.endStep - rawWindow.startStep <= MAX_WINDOW_STEPS) return rawWindow;
+    return { startStep: rawWindow.startStep, endStep: rawWindow.startStep + MAX_WINDOW_STEPS };
+  }, [rawWindow]);
+  const windowCapped = !!rawWindow && !!window && rawWindow.endStep - rawWindow.startStep > MAX_WINDOW_STEPS;
   const canShowMatrix = !!(song && ast && window && window.endStep > window.startStep
     && activePattern && patternContext.usageCount > 0);
   const matrix = useMemo(
@@ -887,6 +898,14 @@ function DesktopTrackerPanelView({
             title="Faint tokens at the foot of each cell are the other channels playing at the same song step"
           >
             Ghosts: other channels at the same song steps
+          </span>
+        )}
+        {windowCapped && (
+          <span
+            className="bb-tracker-panel__chip bb-tracker-panel__chip--warn"
+            title={`Showing the first ${MAX_WINDOW_STEPS} steps of the window; the Window buttons still play the whole block`}
+          >
+            Window capped at {MAX_WINDOW_STEPS} steps (FR-011)
           </span>
         )}
 

@@ -130,4 +130,27 @@ describe('step editor edit scope (T032)', () => {
     // Second page header names its song-step range.
     expect(pages[1].querySelector('.bb-tracker-slice__label')?.textContent).toContain('17–32');
   });
+
+  it('Together caps a long window at 64 steps with a notice (FR-011)', async () => {
+    const longSong = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4 C4',
+      'seq s = a*4',
+      'channel 1 => inst lead seq s',
+      '',
+    ].join('\n');
+    const ast = parse(longSong);
+    await act(async () => {
+      panel.setParseState(longSong, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'a', seqName: 's', startStep: 0, endStep: 128 });
+      panel.show();
+    });
+    await act(async () => button('Together')!.click());
+
+    // 128-step block capped to 64 display steps = 4 pages of 16.
+    const pages = container.querySelectorAll('.bb-tracker-slice__grid[data-step-page]');
+    expect(pages).toHaveLength(4);
+    expect(container.textContent).toContain('Window capped at 64 steps');
+  });
 });
