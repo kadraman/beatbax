@@ -6,8 +6,8 @@
  */
 
 import type { AST, SequenceItem } from '@beatbax/engine';
-import { listStatementSpans } from '@beatbax/engine/parser';
-import { insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
+import { listStatementSpans, parse } from '@beatbax/engine/parser';
+import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
 import { suggestClonePatternName } from './pattern-naming.js';
 
 /** Minimal source span used by section/form AST nodes. */
@@ -280,6 +280,18 @@ function existingPatNames(source: string): string[] {
   return names;
 }
 
+function existingSeqNames(source: string): string[] {
+  const names: string[] = [];
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'seq') names.push(span.name);
+  }
+  return names;
+}
+
+function isDefinedArrangementItem(source: string, name: string): boolean {
+  return existingPatNames(source).includes(name) || existingSeqNames(source).includes(name);
+}
+
 function existingSectionNames(ast: AST): string[] {
   return Object.keys(ast.sections ?? {});
 }
@@ -535,10 +547,10 @@ export function swapSectionRoleItem(
   if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
   const name = newPatternName.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
-    return failRole(source, model, 'Pattern name must start with a letter or underscore.');
+    return failRole(source, model, 'Item name must start with a letter or underscore.');
   }
-  if (!existingPatNames(source).includes(name)) {
-    return failRole(source, model, `Pattern '${name}' is not defined.`);
+  if (!isDefinedArrangementItem(source, name)) {
+    return failRole(source, model, `Pattern or sequence '${name}' is not defined.`);
   }
   const mutated = withMutatedRoleItems(model, (items) => {
     if (index < 0 || index >= items.length) return { error: `Index ${index} out of range.` };
@@ -559,10 +571,10 @@ export function insertSectionRoleItem(
   if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
   const name = patternName.trim();
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
-    return failRole(source, model, 'Pattern name must start with a letter or underscore.');
+    return failRole(source, model, 'Item name must start with a letter or underscore.');
   }
-  if (!existingPatNames(source).includes(name)) {
-    return failRole(source, model, `Pattern '${name}' is not defined.`);
+  if (!isDefinedArrangementItem(source, name)) {
+    return failRole(source, model, `Pattern or sequence '${name}' is not defined.`);
   }
   const mutated = withMutatedRoleItems(model, (items) => {
     const next = items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
@@ -589,6 +601,22 @@ export function deleteSectionRoleItem(
     next.splice(index, 1);
     return next;
   });
+  if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
+  return rewriteSectionRoles(source, model, mutated.roles);
+}
+
+/** Rewrite one role's item list to exactly `nextItems` (exported for compound gestures such as group-into-sequence). */
+export function rewriteSectionRoleItems(
+  source: string,
+  model: SectionRoleEditorModel,
+  nextItems: SectionRoleEditItem[],
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  if (nextItems.length === 0) {
+    return failRole(source, model, 'Cannot empty a section role.');
+  }
+  const mutated = withMutatedRoleItems(model, () =>
+    nextItems.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })));
   if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
   return rewriteSectionRoles(source, model, mutated.roles);
 }
@@ -641,4 +669,246 @@ export function cloneSectionRoleItem(
     nextSource: insertPatternDefinition(rewritten.nextSource, newPatternName, rhs),
     newPatternName,
   };
+}
+
+interface SectionRenameResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+}
+
+function splitLines(source: string): string[] {
+  return source.split(/\r\n|\r|\n/);
+}
+
+function newlineOf(source: string): string {
+  return source.includes('\r\n') ? '\r\n' : '\n';
+}
+
+interface ColumnEdit {
+  line: number;
+  col: number;
+  len: number;
+  text: string;
+}
+
+function applyColumnEdits(source: string, edits: ColumnEdit[]): string {
+  const lines = splitLines(source);
+  const byLine = new Map<number, ColumnEdit[]>();
+  for (const edit of edits) {
+    const arr = byLine.get(edit.line) ?? [];
+    arr.push(edit);
+    byLine.set(edit.line, arr);
+  }
+  for (const [line, arr] of byLine) {
+    arr.sort((a, b) => b.col - a.col);
+    let text = lines[line - 1]!;
+    for (const edit of arr) {
+      const start = edit.col - 1;
+      if (start < 0 || start + edit.len > text.length) continue;
+      text = text.slice(0, start) + edit.text + text.slice(start + edit.len);
+    }
+    lines[line - 1] = text;
+  }
+  return lines.join(newlineOf(source));
+}
+
+function defaultRoleNames(ast: AST): string[] {
+  return String(ast.chip ?? '').toLowerCase() === 'nes'
+    ? ['mel', 'harm', 'bass', 'perc', 'dmc']
+    : ['mel', 'harm', 'bass', 'perc'];
+}
+
+function freeName(base: string, taken: Set<string>): string {
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 10000; n++) {
+    const candidate = `${base}${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}_copy`;
+}
+
+function allDefinitionNames(ast: AST): Set<string> {
+  const names = new Set<string>();
+  for (const key of Object.keys(ast.pats ?? {})) names.add(key);
+  for (const key of Object.keys(ast.seqs ?? {})) names.add(key);
+  return names;
+}
+
+interface CreateSectionResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+  sectionName?: string;
+  formName?: string;
+}
+
+/**
+ * Create a valid first section for a classic (no `form`) song. Because 008
+ * rejects empty sections, roles are scaffolded with collision-free rest
+ * patterns; a new `form` references the section once. Existing classic channel
+ * bindings are left untouched.
+ */
+export function createFirstSectionScaffold(
+  source: string,
+  ast: AST,
+  options: { sectionName?: string; formName?: string } = {},
+): CreateSectionResult {
+  if (Object.keys(ast.forms ?? {}).length > 0) {
+    return { ok: false, reason: 'Song already has a form; add the section to it instead.', nextSource: source };
+  }
+
+  const roles = existingSectionNames(ast).length > 0
+    ? (ast.sections?.[existingSectionNames(ast)[0]!]?.roles.map((role) => role.role) ?? defaultRoleNames(ast))
+    : defaultRoleNames(ast);
+
+  const taken = allDefinitionNames(ast);
+  const sectionName = freeName(
+    options.sectionName?.trim() || 'intro',
+    new Set(existingSectionNames(ast)),
+  );
+  const formName = freeName(options.formName?.trim() || 'main', new Set(Object.keys(ast.forms ?? {})));
+  const restName = freeName(`${sectionName}_rest`, taken);
+
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  const roleLines = roles.map((role) => `  ${role} = ${restName}`);
+  const sectionBlock = [`section ${sectionName} {`, ...roleLines, '}'].join(eol);
+  const formLine = `form ${formName} = ${sectionName}`;
+
+  const lines = source.split(/\r\n|\r|\n/);
+  let anchor = -1;
+  let patLine = -1;
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'pat') patLine = Math.max(patLine, span.loc.end.line);
+    if (span.kind === 'channel' && anchor === -1) anchor = span.loc.start.line;
+  }
+  if (anchor === -1) anchor = lines.length + 1;
+  if (patLine === -1) {
+    // Insert the rest pattern before the section/form anchor.
+    lines.splice(anchor - 1, 0, `pat ${restName} = .`, sectionBlock, formLine);
+    return { ok: true, nextSource: lines.join(eol), sectionName, formName };
+  }
+  lines.splice(anchor - 1, 0, sectionBlock, formLine);
+  lines.splice(patLine, 0, `pat ${restName} = .`);
+  return { ok: true, nextSource: lines.join(eol), sectionName, formName };
+}
+
+/**
+ * Rename a section header and every `form` reference to it.
+ */
+export function renameSection(
+  source: string,
+  ast: AST,
+  oldName: string,
+  newName: string,
+): SectionRenameResult {
+  const section = ast.sections?.[oldName];
+  if (!section?.loc) return { ok: false, reason: `Section '${oldName}' is not defined.`, nextSource: source };
+  const clean = newName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(clean)) {
+    return { ok: false, reason: 'Name must start with a letter or underscore.', nextSource: source };
+  }
+  if (clean !== oldName && existingSectionNames(ast).includes(clean)) {
+    return { ok: false, reason: `Section '${clean}' already exists.`, nextSource: source };
+  }
+
+  const stmt = extractStatementText(source, { loc: section.loc } as never);
+  const head = stmt.match(/^section\s+[A-Za-z_][A-Za-z0-9_-]*/);
+  const nameIndex = head ? head[0].lastIndexOf(oldName) : 0;
+
+  const edits: ColumnEdit[] = [{
+    line: section.loc.start.line,
+    col: section.loc.start.column + nameIndex,
+    len: oldName.length,
+    text: clean,
+  }];
+
+  // Rewrite only exact section-reference tokens on each form declaration's RHS;
+  // the form identifier, unrelated hyphenated names (e.g. `intro-alt`) and
+  // comments stay untouched.
+  const lines = source.split(/\r\n|\r|\n/);
+  for (const form of Object.values(ast.forms ?? {})) {
+    if (!form.loc || !form.sectionNames.includes(oldName)) continue;
+    const lineText = lines[form.loc.start.line - 1];
+    if (!lineText) continue;
+    const eq = lineText.indexOf('=');
+    if (eq < 0) continue;
+    const rhs = lineText.slice(eq + 1);
+    const commentAt = rhs.search(/#|\/\//);
+    const code = commentAt >= 0 ? rhs.slice(0, commentAt) : rhs;
+    const re = /[A-Za-z_][A-Za-z0-9_-]*/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(code)) !== null) {
+      if (match[0] === oldName) {
+        edits.push({ line: form.loc.start.line, col: eq + 1 + match.index + 1, len: oldName.length, text: clean });
+      }
+    }
+  }
+  return { ok: true, nextSource: applyColumnEdits(source, edits) };
+}
+
+export interface SectionDeleteResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+  sectionName: string;
+  /** Forms the section was removed from, with the number of references removed. */
+  removedFromForms?: Array<{ formName: string; count: number }>;
+}
+
+/**
+ * Delete a `section` definition and every `form` reference to it in one compound
+ * edit (117 US2 scenario 3). Refused when the section would be the last entry of
+ * any form (the 008/113 posture: a form cannot become empty).
+ */
+export function deleteSection(
+  source: string,
+  ast: AST,
+  sectionName: string,
+): SectionDeleteResult {
+  const fail = (reason: string): SectionDeleteResult => ({
+    ok: false, reason, nextSource: source, sectionName,
+  });
+  const section = ast.sections?.[sectionName];
+  if (!section?.loc) return fail(`Section '${sectionName}' is not defined.`);
+
+  const referencingForms = Object.entries(ast.forms ?? {})
+    .filter(([, form]) => (form.sectionNames ?? []).includes(sectionName));
+  for (const [formName, form] of referencingForms) {
+    if ((form.sectionNames ?? []).length <= 1) {
+      return fail(`Cannot delete the last section in form '${formName}'.`);
+    }
+  }
+
+  // 1. Remove every form reference, one form per pass with a re-parse in between
+  //    so later spans stay valid.
+  let current = source;
+  let currentAst = ast;
+  const removedFromForms: Array<{ formName: string; count: number }> = [];
+  for (const [formName, form] of referencingForms) {
+    const before = (form.sectionNames ?? []).length;
+    const names = (form.sectionNames ?? []).filter((name) => name !== sectionName);
+    const model = inspectFormTarget(current, currentAst, formName);
+    if (model.readOnly) return fail(model.readOnlyReason ?? `Form '${formName}' is read-only.`);
+    const res = rewriteFormList(current, model, names);
+    if (!res.ok) return fail(res.reason ?? `Could not update form '${formName}'.`);
+    current = res.nextSource;
+    removedFromForms.push({ formName, count: before - names.length });
+    try {
+      currentAst = parse(current);
+    } catch {
+      return fail('Form edit produced invalid source.');
+    }
+  }
+
+  // 2. Remove the section definition block (whole lines).
+  const nextSection = currentAst.sections?.[sectionName];
+  if (!nextSection?.loc) return fail(`Section '${sectionName}' could not be located after form edits.`);
+  const range = rangeOf(current, nextSection.loc);
+  const start = lineStartOf(current, range.start);
+  const newlineAt = current.indexOf('\n', range.end);
+  const end = newlineAt === -1 ? current.length : newlineAt + 1;
+  const nextSource = current.slice(0, start) + current.slice(end);
+
+  return { ok: true, nextSource, sectionName, removedFromForms };
 }

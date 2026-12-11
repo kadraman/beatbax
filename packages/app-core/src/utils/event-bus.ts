@@ -88,6 +88,8 @@ export interface BeatBaxEvents {
   'instrument-editor:open': { name?: string };
   /** Open the Pattern Tracker on a `pat` definition (CodeLens Edit). */
   'pattern-tracker:open': { name: string };
+  /** Toggle the Visual bank drawer (spec 117). */
+  'visual-bank-toggle': undefined;
   /** Toolbar (or other) selection. Reveals the inst line and does not open the modal. */
   'instrument-editor:select': { name: string };
   /** Names and labels currently shown in the instrument picker. */

@@ -136,6 +136,8 @@ export const StorageKey = {
   ACTIVE_RIGHT_TAB: 'ui.activeRightTab',
   /** Desktop editing mode ('visual' | 'code'). Default visual. Spec 116. */
   EDITING_MODE: 'ui.editingMode',
+  /** Visual Mode active page ('song' | 'sequence' | 'pattern' | 'instrument' | 'mix'). Default sequence. Spec 117. */
+  VISUAL_PAGE: 'ui.visualPage',
   /** Toolbar visible state (boolean). */
   PANEL_VIS_TOOLBAR: 'panel.toolbar',
   /** Transport bar visible state (boolean). */

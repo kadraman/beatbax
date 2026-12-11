@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>117 mockup 08 — FM-1 character-grid screens</title>
+<style>
+  :root { --ch1:#2f7cd6; --ch2:#56cfe1; --ch3:#4ec9b0; --ch4:#e0a24e; --dim:#6a6e7a; --text:#e6e6e6; --accent:#f5d76e; }
+  body { background:#0e1014; color:var(--text); font:12px/1.35 ui-monospace, Menlo, Consolas, monospace; margin:16px; }
+  h1 { font-size:15px; }
+  .row { display:flex; gap:16px; flex-wrap:wrap; margin-top:12px; }
+  .shot { width:240px; }
+  .cap { color:var(--dim); margin:6px 0 2px; font-size:11px; }
+  .fm1 { width:240px; height:240px; background:#000; color:var(--text);
+         display:grid; grid-template-columns:repeat(24,10px); grid-template-rows:repeat(20,12px);
+         font:10px/12px ui-monospace, Menlo, Consolas, monospace; outline:1px solid #2a2c33; }
+  .g { width:10px; height:12px; display:grid; place-items:center; overflow:hidden; white-space:pre; }
+  .c1{color:var(--ch1)} .c2{color:var(--ch2)} .c3{color:var(--ch3)} .c4{color:var(--ch4)}
+  .dim{color:var(--dim)} .acc{color:var(--accent)} .sel{background:#ffe000;color:#000}
+  .n2 { font-size:10px; color:var(--dim); margin-top:8px; max-width:240px; }
+</style>
+</head>
+<body>
+<h1>08 · FM-1 240 × 240 character grid (24 × 20 cells of 10 × 12 px)</h1>
+<div class="row" id="root"></div>
+<script>
+function fit(s){ const t = (s||'').slice(0,24); return t + ' '.repeat(Math.max(0, 24 - t.length)); }
+function cls(i, name){ return i === name ? ' g sel' : ' g ' + (name||''); }
+// lines: array of 20 strings; sel rows may carry an object {text, sel:[start,end]}
+function screen(lines){
+  const cells = [];
+  for (let r=0;r<20;r++){
+    const row = lines[r] ?? '';
+    const text = typeof row === 'string' ? row : row.text;
+    const sel = typeof row === 'string' ? null : row.sel;
+    const t = fit(text);
+    for (let c=0;c<24;c++){
+      const isSel = sel && c >= sel[0] && c < sel[1];
+      cells.push(`<span class="g${isSel?' sel':''}">${t[c] === ' ' ? '&nbsp;' : t[c]}</span>`);
+    }
+  }
+  return cells.join('');
+}
+const screens = {
+  song: [
+    'SONG             0+0 STOP',
+    'SECTIONS',
+    ' INTRO  VERSE  CHORUS +',
+    'FORM main',
+    ' I V C V C B C       ',
+    'CHORUS ROLES',
+    '1 MEL  lead_b chorus_lead',
+    '2 HARM harm_a*3',
+    '3 BASS bass_line',
+    '4 PERC drums_main',
+    '-----------------------',
+    'SECTION      chorus',
+    'FORM POS     3/7',
+    'ROLE         mel',
+    'LEN          64',
+    'SEQ next page',
+    'HOLD HOME FOR HELP',
+    '', '', '', ''
+  ],
+  sequence: [
+    'SEQUENCE         0+0 STOP',
+    '1 2 3 4',
+    '1 lead_a lead_a lead_b',
+    '2 rest   harm_a harm_a',
+    '3 bass_a bass_a',
+    '4 drm4 drm4 drm4 fill',
+    '-----------------------',
+    'lead_a 16st linked x4',
+    'EDIT: menu SELECT: pick',
+    'PATTERN      lead_a',
+    'POS          bar 4',
+    'LANE         1 PU1',
+    'ZOOM         4 bars',
+    'SEQ next page',
+    'HOLD HOME FOR HELP',
+    '', '', '', '', '', ''
+  ],
+  pattern: [
+    'PATTERN          0+0 STOP',
+    'CH1 LEAD        PG 1/1',
+    ' 1 C4        9 G4',
+    ' 2 .        10 .',
+    ' 3 .        11 .',
+    ' 4 .        12 .',
+    ' 5 E4       13 C5',
+    ' 6 ####     14 .',
+    ' 7 .        15 .',
+    ' 8 .        16 .',
+    '-----------------------',
+    'STEP 5: NOTE E4 LEN 2',
+    'PITCH       E4',
+    'LENGTH      2',
+    'INST        lead',
+    'PAN         C',
+    'ENV LFO ARP FX pages',
+    'HOLD HOME FOR HELP',
+    '', '', ''
+  ],
+  instrument: [
+    'INSTRUMENT       0+0 STOP',
+    '1/4 LEAD       PULSE1',
+    'SOUND',
+    'DUTY       50%',
+    'VOLUME     12',
+    'ENV DIR    down',
+    'ENV PER    3',
+    '-----------------------',
+    'LIVE OFF: DRAFT',
+    'SAVE = apply',
+    'DUTY        50%',
+    'VOLUME      12',
+    'ENV DIR     down',
+    'ENV PER     3',
+    'ENV LFO ARP FX pages',
+    'HOLD HOME FOR HELP',
+    '', '', '', '', ''
+  ],
+  mix: [
+    'MIX              0+0 STOP',
+    'MUTE/SOLO: NOT SAVED',
+    '1 LEAD   [####] 15 ON',
+    '2 HARM   [####] 15 ON',
+    '3 BASS   [####]100 ON',
+    '4 HAT    [####] 15 MUTE',
+    '-----------------------',
+    'PAN 1      C',
+    'PAN 2      L',
+    'PAN 3      C',
+    'PAN 4      R',
+    'K1 PAN 1         C',
+    'K2 PAN 2         L',
+    'K3 PAN 3         C',
+    'K4 PAN 4         R',
+    'HOLD HOME FOR HELP',
+    '', '', '', '', ''
+  ]
+};
+const titles = {
+  song: 'Song — section buttons and form (amends the FM-1 Song screen)',
+  sequence: 'Sequence — channel lanes, selected block outlined',
+  pattern: 'Pattern — 16 steps as two columns of eight, NOTE knobs',
+  instrument: 'Instrument — SOUND page, Live off draft',
+  mix: 'Mix — mute / solo, pan knobs'
+};
+document.getElementById('root').innerHTML =
+  Object.entries(screens).map(([key, lines]) =>
+    `<div class="shot"><div class="cap">${titles[key]}</div><div class="fm1">${screen(lines)}</div></div>`).join('');
+</script>
+<div class="n2">Rendering constraints: 24 × 20 character cells of 10 × 12 px, a 3 × 5 font at 2× (6 × 10 glyph), the fixed RGB565 palette, a full-width yellow cursor, transport text <code>0+0 STOP</code>, and K1–K4 as four labelled text/value rows. The 2026-12-08 emulator check confirmed those primitives on the current Song screen. These section, sequence, and step layouts are the amended screens and are not on that firmware.</div>
+</body>
+</html>

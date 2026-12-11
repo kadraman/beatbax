@@ -208,6 +208,9 @@ export {
   clonePatternSlot,
   swapSequenceItem,
   insertSequenceItem,
+  formatSequenceItem,
+  rewriteSequenceItems,
+  insertSequenceItemWithModifiers,
 } from './sequence-editor-writeback.js';
 export type {
   SequenceEditTarget,
@@ -228,6 +231,10 @@ export {
   insertSectionRoleItem,
   deleteSectionRoleItem,
   cloneSectionRoleItem,
+  createFirstSectionScaffold,
+  renameSection,
+  rewriteSectionRoleItems,
+  deleteSection,
 } from './section-form-writeback.js';
 export type {
   SourceSpan,
@@ -237,6 +244,7 @@ export type {
   SectionRoleEditItem,
   SectionRoleEditorModel,
   SectionRoleEditResult,
+  SectionDeleteResult,
 } from './section-form-writeback.js';
 export { projectSliceStepMatrix } from './slice-step-matrix.js';
 export type {
@@ -245,6 +253,56 @@ export type {
   SliceChannelRow,
   SliceStepMatrix,
 } from './slice-step-matrix.js';
+export { buildBankModel, resolveBankAst } from './bank-model.js';
+export {
+  computeTogetherWindow,
+  CYCLE_WINDOW_CAP,
+} from './together-window.js';
+export { knobPagesForSelection } from './knob-model.js';
+export type {
+  KnobPageId,
+  KnobTarget,
+  KnobParam,
+  KnobPage,
+} from './knob-model.js';
+export type {
+  TogetherWindowModel,
+  TogetherRowModel,
+} from './together-window.js';
+export type {
+  PatternBankEntry,
+  SequenceBankEntry,
+  BankModel,
+} from './bank-model.js';
+export {
+  renameDefinition,
+  duplicateDefinition,
+  deleteDefinition,
+} from './bank-definition-writeback.js';
+export type {
+  DefinitionKind,
+  DefinitionWriteResult,
+} from './bank-definition-writeback.js';
+export {
+  transferSequenceItem,
+  copySequenceItem,
+  groupSequenceItems,
+  suggestFreeSeqName,
+  insertSeqDefinition,
+} from './arrangement-transaction.js';
+export type { CompoundEditResult } from './arrangement-transaction.js';
+export {
+  groupSelectedBlocksIntoSequence,
+  seqReferences,
+} from './group-selection.js';
+export type {
+  GroupLaneTarget,
+  LaneBlockSelection,
+  GroupSelectionResult,
+} from './group-selection.js';
+export { VisualSelection } from './visual-selection.js';
+export { VisualCommandRegistry } from './visual-command-registry.js';
+export type { VisualCommand } from './visual-command-registry.js';
 export {
   suggestPatternName,
   patternNameStem,

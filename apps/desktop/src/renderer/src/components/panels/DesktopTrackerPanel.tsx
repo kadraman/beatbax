@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefCallback,
 } from 'react';
 import type { Root } from 'react-dom/client';
@@ -37,6 +38,7 @@ import {
 } from '@beatbax/app-core/editor/slice-step-matrix';
 import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
 import { channelStates } from '@beatbax/app-core/stores/channel.store';
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
 import { DesktopSliceMatrix } from './DesktopSliceMatrix';
 import type { PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
@@ -67,6 +69,8 @@ export interface DesktopTrackerPanelHandle {
   isVisible: () => boolean;
   /** Prefer All Channels when the slice matrix is available (spec 116 Visual Mode). */
   setAllChannels: (on: boolean) => void;
+  /** Set the edit scope (Alone / Alone with ghosts / Together). */
+  setScope: (scope: EditScope) => void;
   dispose: () => void;
 }
 
@@ -151,6 +155,53 @@ const T = {
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const OCTAVES = [2, 3, 4, 5, 6] as const;
 
+/** Step editor height bounds (spec 117 FR-010). */
+export const PANEL_MIN_HEIGHT = 160;
+export const PANEL_MAX_HEIGHT_FRACTION = 0.7;
+const PANEL_HEIGHT_STORAGE_PREFIX = 'beatbax.tracker.height';
+const PANEL_RESIZE_STEP = 20;
+
+/** Step-editor edit scope (spec 117 FR-011 / T032). Height is remembered per scope. */
+export type EditScope = 'alone' | 'ghosts' | 'together';
+
+function panelHeightStorageKey(scope: EditScope): string {
+  return `${PANEL_HEIGHT_STORAGE_PREFIX}.${scope}`;
+}
+
+export function clampPanelHeight(value: number, max: number): number {
+  const upper = Math.max(PANEL_MIN_HEIGHT, max);
+  return Math.max(PANEL_MIN_HEIGHT, Math.min(upper, Math.round(value)));
+}
+
+export function readPanelHeight(scope: EditScope): number | null {
+  try {
+    const raw = localStorage.getItem(panelHeightStorageKey(scope));
+    if (raw == null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePanelHeight(scope: EditScope, height: number): void {
+  try {
+    localStorage.setItem(panelHeightStorageKey(scope), String(Math.round(height)));
+  } catch {
+    /* preference stays in memory for this view */
+  }
+}
+
+/** 70% of the workspace height (the layout host two parents up), with a window fallback. */
+function workspaceMaxHeight(el: HTMLElement | null): number {
+  const workspace = el?.parentElement?.parentElement ?? null;
+  const workspaceHeight = workspace?.getBoundingClientRect().height ?? 0;
+  const max = Math.round(workspaceHeight * PANEL_MAX_HEIGHT_FRACTION);
+  if (max >= PANEL_MIN_HEIGHT) return max;
+  const fallback = Math.round(window.innerHeight * PANEL_MAX_HEIGHT_FRACTION);
+  return fallback >= PANEL_MIN_HEIGHT ? fallback : 600;
+}
+
 interface PendingSharedEdit {
   pendingEdit: PatternEditResult;
   replay: (source: string, model: PatternEditorModel) => PatternEditResult;
@@ -185,7 +236,7 @@ function DesktopTrackerPanelView({
   const [blockAnchor, setBlockAnchor] = useState<TrackerBlockAnchor | null>(null);
   const [blockWindow, setBlockWindow] = useState<SliceWindow | null>(null);
   const [sectionWindow, setSectionWindow] = useState<SliceWindow | null>(null);
-  const [allChannels, setAllChannels] = useState(false);
+  const [scope, setScope] = useState<EditScope>('alone');
   const [songStep, setSongStep] = useState<number | null>(null);
   const [slicePick, setSlicePick] = useState<SliceStepCell | null>(null);
   const [ghostPick, setGhostPick] = useState<SliceStepCell | null>(null);
@@ -197,6 +248,36 @@ function DesktopTrackerPanelView({
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
   const [newPatternOpen, setNewPatternOpen] = useState(false);
+  const [panelHeight, setPanelHeight] = useState<number | null>(() => {
+    const stored = readPanelHeight('alone');
+    return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
+  });
+  const resizeGestureRef = useRef<{ cleanup: () => void } | null>(null);
+
+  // Load the remembered height for the active edit scope (FR-010), clamped to
+  // the current workspace bounds.
+  useEffect(() => {
+    const stored = readPanelHeight(scope);
+    setPanelHeight(stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(rootRef.current)));
+  }, [scope]);
+
+  // Re-clamp when the workspace shrinks: a height saved in a larger window must
+  // not exceed the current bounds.
+  useEffect(() => {
+    const onWindowResize = () => {
+      setPanelHeight((current) => current == null
+        ? current
+        : clampPanelHeight(current, workspaceMaxHeight(rootRef.current)));
+    };
+    globalThis.addEventListener('resize', onWindowResize);
+    return () => globalThis.removeEventListener('resize', onWindowResize);
+  }, []);
+
+  // Remove any active resize gesture listeners on unmount.
+  useEffect(() => () => {
+    resizeGestureRef.current?.cleanup();
+    resizeGestureRef.current = null;
+  }, []);
 
   const patternNames = useMemo(() => {
     if (!source) return [];
@@ -229,8 +310,8 @@ function DesktopTrackerPanelView({
   const canShowMatrix = !!(song && ast && window && window.endStep > window.startStep
     && activePattern && patternContext.usageCount > 0);
   const matrix = useMemo(
-    () => allChannels && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
-    [allChannels, canShowMatrix, source, song, ast, window],
+    () => (scope === 'ghosts' || scope === 'together') && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
+    [scope, canShowMatrix, source, song, ast, window],
   );
   const sliceModels = useMemo(() => {
     const models = new Map<string, PatternEditorModel>();
@@ -248,11 +329,37 @@ function DesktopTrackerPanelView({
   const validSlicePick = matrix && slicePick && matrix.rows.some((row) => row.channelId === slicePick.channelId
     && row.cells.some((cell) => cell.songStep === slicePick.songStep && cell.patName === activePattern
       && !cell.readOnlyReason));
-  const editingEnabled = !matrix || (!!slicePick && !!validSlicePick);
+  const editingEnabled = scope !== 'together' || (!!slicePick && !!validSlicePick);
+
+  // "Alone with ghosts": map the selected pattern's local steps to song steps, and
+  // collect the other channels' notes at those steps for a faint overlay.
+  const ghostLane = useMemo(() => {
+    if (scope !== 'ghosts' || !matrix || !activePattern) return null;
+    const selectedRow = matrix.rows.find((row) => row.cells.some((cell) => cell.patName === activePattern && !cell.isGhostRepeat));
+    if (!selectedRow) return null;
+    const localToSong = new Map<number, number>();
+    for (const cell of selectedRow.cells) {
+      if (cell.patName === activePattern && !cell.isGhostRepeat && !localToSong.has(cell.localStep)) {
+        localToSong.set(cell.localStep, cell.songStep);
+      }
+    }
+    const ghosts = new Map<number, Array<{ channelId: number; token: string }>>();
+    for (const row of matrix.rows) {
+      if (row.channelId === selectedRow.channelId) continue;
+      for (const cell of row.cells) {
+        if (cell.isGhostRepeat) continue;
+        const token = sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? cell.patName;
+        const arr = ghosts.get(cell.songStep) ?? [];
+        arr.push({ channelId: row.channelId, token });
+        ghosts.set(cell.songStep, arr);
+      }
+    }
+    return { localToSong, ghosts };
+  }, [scope, matrix, activePattern, sliceModels]);
   useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
   useEffect(() => {
-    if (allChannels && !canShowMatrix) setAllChannels(false);
-  }, [allChannels, canShowMatrix]);
+    if (scope !== 'alone' && !canShowMatrix) setScope('alone');
+  }, [scope, canShowMatrix]);
 
   useEffect(() => {
     onActivePatternChange?.(visible ? activePattern : null);
@@ -338,7 +445,10 @@ function DesktopTrackerPanelView({
       return visible;
     },
     setAllChannels(on) {
-      setAllChannels(Boolean(on));
+      setScope(on ? 'together' : 'alone');
+    },
+    setScope(next) {
+      setScope(next);
     },
     dispose() {
       // handled by unmountReactRoot
@@ -635,6 +745,53 @@ function DesktopTrackerPanelView({
   const canEditEffects = selectedKind === 'note' || selectedKind === 'hit';
   const canEditInstrument = selectedKind === 'note' || selectedKind === 'hit' || selectedKind === 'rest';
 
+  const currentPanelHeight = (): number => {
+    const natural = rootRef.current?.getBoundingClientRect().height ?? 0;
+    return panelHeight ?? Math.max(PANEL_MIN_HEIGHT, natural);
+  };
+
+  const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (resizeGestureRef.current) return; // one active gesture at a time
+    const root = rootRef.current;
+    const pointerId = event.pointerId;
+    const startY = event.clientY;
+    const startHeight = currentPanelHeight();
+    const maxHeight = workspaceMaxHeight(root);
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return; // ignore unrelated pointers
+      setPanelHeight(clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight));
+    };
+    const finish = (save: boolean) => (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
+      setPanelHeight(next);
+      if (save) writePanelHeight(scope, next);
+      cleanup();
+    };
+    const up = finish(true);
+    const cancel = finish(false);
+    const cleanup = () => {
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', up);
+      globalThis.removeEventListener('pointercancel', cancel);
+      if (resizeGestureRef.current?.cleanup === cleanup) resizeGestureRef.current = null;
+    };
+    resizeGestureRef.current = { cleanup };
+    globalThis.addEventListener('pointermove', move);
+    globalThis.addEventListener('pointerup', up);
+    globalThis.addEventListener('pointercancel', cancel);
+  };
+
+  const handleResizeKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowUp' ? PANEL_RESIZE_STEP : -PANEL_RESIZE_STEP;
+    const next = clampPanelHeight(currentPanelHeight() + delta, workspaceMaxHeight(rootRef.current));
+    setPanelHeight(next);
+    writePanelHeight(scope, next);
+  };
+
   return (
     <div
       ref={rootRef}
@@ -642,7 +799,18 @@ function DesktopTrackerPanelView({
       onKeyDown={handleKeyDown}
       data-testid="desktop-tracker-panel"
       className="bb-tracker-panel"
+      style={panelHeight != null ? { height: `${panelHeight}px`, overflowY: 'auto' } : undefined}
     >
+      <div
+        className="bb-tracker-panel__resize"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize step editor height"
+        tabIndex={0}
+        title="Drag to resize · Arrow keys adjust"
+        onPointerDown={beginResize}
+        onKeyDown={handleResizeKey}
+      />
       <div className="bb-tracker-panel__header">
         <label className="bb-tracker-panel__pattern">
           <select
@@ -668,15 +836,18 @@ function DesktopTrackerPanelView({
           </select>
         </label>
 
-        <div className="bb-tracker-panel__actions" role="group" aria-label="Tracker view">
-          <button type="button" className="bb-tracker-panel__btn" aria-pressed={!matrix} onClick={() => {
-            setAllChannels(false);
+        <div className="bb-tracker-panel__actions" role="group" aria-label="Edit scope">
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'alone'} onClick={() => {
+            setScope('alone');
             setGhostPick(null);
             setConfirmClone(null);
-          }}>1 Lane</button>
-          <button type="button" className="bb-tracker-panel__btn" aria-pressed={!!matrix} disabled={!canShowMatrix}
+          }}>Alone</button>
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'ghosts'} disabled={!canShowMatrix}
+            title={canShowMatrix ? 'Show other channels faintly behind this pattern' : 'Open a placed block or focus a section to see ghosts'}
+            onClick={() => { setScope('ghosts'); setGhostPick(null); }}>Ghosts</button>
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'together'} disabled={!canShowMatrix}
             title={canShowMatrix ? 'Show the aligned song channels' : 'Open a placed block or focus a section to see All Channels'}
-            onClick={() => setAllChannels(true)}>All Channels</button>
+            onClick={() => setScope('together')}>Together</button>
         </div>
         {song && activePattern && patternContext.usageCount === 0 ? (
           <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
@@ -853,7 +1024,7 @@ function DesktopTrackerPanelView({
         </div>
       </div>
 
-      {matrix && (
+      {scope === 'together' && matrix && (
         <DesktopSliceMatrix matrix={matrix}
           chip={(song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy'}
           channels={channelInfo}
@@ -1058,6 +1229,25 @@ function DesktopTrackerPanelView({
                   key={step.stepIndex}
                   style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
                 >
+                  {ghostLane && (() => {
+                    const songStep = ghostLane.localToSong.get(step.stepIndex);
+                    const ghosts = songStep != null ? ghostLane.ghosts.get(songStep) : undefined;
+                    if (!ghosts || ghosts.length === 0) return null;
+                    return (
+                      <span className="bb-tracker-panel__ghosts" aria-label={`${ghosts.length} other channel${ghosts.length === 1 ? '' : 's'} play at this step`}>
+                        {ghosts.map((ghost) => (
+                          <span
+                            key={ghost.channelId}
+                            className="bb-tracker-panel__ghost"
+                            title={`Ch ${ghost.channelId}`}
+                            style={{ borderInlineStart: `2px solid ${getChannelColor((song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy', ghost.channelId)}` }}
+                          >
+                            {ghost.token}
+                          </span>
+                        ))}
+                      </span>
+                    );
+                  })()}
                   <button
                     type="button"
                     data-playhead={isPlaying ? 'true' : undefined}
@@ -1365,6 +1555,7 @@ export function createDesktopTrackerPanel(
   let queuedSectionWindow: SliceWindow | null | undefined;
   let queuedSongStep: number | null | undefined;
   let queuedAllChannels: boolean | undefined;
+  let queuedScope: EditScope | undefined;
 
   const refCallback: RefCallback<DesktopTrackerPanelHandle> = (handle) => {
     currentHandle = handle;
@@ -1377,6 +1568,10 @@ export function createDesktopTrackerPanel(
     if (queuedAllChannels !== undefined) {
       handle.setAllChannels(queuedAllChannels);
       queuedAllChannels = undefined;
+    }
+    if (queuedScope !== undefined) {
+      handle.setScope(queuedScope);
+      queuedScope = undefined;
     }
     while (queuedParse.length > 0) {
       const next = queuedParse.shift()!;
@@ -1470,6 +1665,10 @@ export function createDesktopTrackerPanel(
     setAllChannels(on) {
       if (currentHandle) currentHandle.setAllChannels(on);
       else queuedAllChannels = on;
+    },
+    setScope(next) {
+      if (currentHandle) currentHandle.setScope(next);
+      else queuedScope = next;
     },
     dispose() {
       unmountReactRoot(container, root);

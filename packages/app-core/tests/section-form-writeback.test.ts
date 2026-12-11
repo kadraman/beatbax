@@ -4,6 +4,7 @@ import { parse } from '@beatbax/engine/parser';
 import {
   cloneSectionInForm,
   cloneSectionRoleItem,
+  createFirstSectionScaffold,
   deleteFormSection,
   deleteSectionRoleItem,
   duplicateFormSection,
@@ -12,6 +13,7 @@ import {
   inspectSectionRoleTarget,
   moveFormSection,
   moveSectionRoleItem,
+  renameSection,
   swapSectionRoleItem,
 } from '../src/editor/section-form-writeback.js';
 
@@ -36,6 +38,26 @@ describe('section-form-writeback', () => {
     'channel 1 => inst lead role mel form main',
     'channel 2 => inst bass role bass form main',
   ].join('\n');
+
+  test('insertSectionRoleItem accepts a sequence name as a role item', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'seq chorus_lead = a a',
+      'section intro {',
+      '  mel = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = insertSectionRoleItem(src, model, 'chorus_lead', 0);
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('mel = a chorus_lead');
+  });
+
 
   test('moves, duplicates, and refuses deleting the last form section', () => {
     const ast = parse(song);
@@ -161,5 +183,70 @@ describe('section-form-writeback', () => {
     expect(result.ok).toBe(true);
     expect(result.nextSource).toBe(source.replace('mel_b:oct(-1) # keep lead', 'mel_b:oct(-1) mel_a # keep lead'));
     expect(parse(result.nextSource).sections?.theme?.roles).toHaveLength(2);
+  });
+
+  test('createFirstSectionScaffold builds a valid rest-backed section/form on a classic song', () => {
+    const classic = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'seq main = a',
+      'channel 1 => inst lead seq main',
+    ].join('\n');
+    const ast = parse(classic);
+    const res = createFirstSectionScaffold(classic, ast);
+    expect(res.ok).toBe(true);
+    expect(res.sectionName).toBe('intro');
+    expect(res.formName).toBe('main');
+    expect(res.nextSource).toContain('pat intro_rest = .');
+    expect(res.nextSource).toContain('section intro {');
+    expect(res.nextSource).toContain('  mel = intro_rest');
+    expect(res.nextSource).toContain('form main = intro');
+    const reparsed = parse(res.nextSource);
+    expect(reparsed.sections?.intro).toBeDefined();
+    expect(reparsed.forms?.main?.sectionNames).toEqual(['intro']);
+    // Classic channel binding is unchanged.
+    expect(res.nextSource).toContain('channel 1 => inst lead seq main');
+  });
+
+  test('renameSection updates the section header and every form reference', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'section intro { mel = a }',
+      'form main = intro > intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const res = renameSection(src, ast, 'intro', 'verse');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('section verse { mel = a }');
+    expect(res.nextSource).toContain('form main = verse > verse');
+    expect(parse(res.nextSource).sections?.verse).toBeDefined();
+  });
+
+});
+
+describe('review #290: renameSection touches only form RHS reference tokens', () => {
+  test('renaming a section preserves the form identifier, hyphenated names and comments', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'section intro { mel = a }',
+      'section intro-alt { mel = a }',
+      'form intro = intro > intro-alt # intro comment',
+      'channel 1 => inst lead role mel form intro',
+    ].join('\n');
+    const ast = parse(src);
+    const res = renameSection(src, ast, 'intro', 'verse');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('section verse { mel = a }');
+    // Form identifier unchanged; only the exact RHS reference token changed.
+    expect(res.nextSource).toContain('form intro = verse > intro-alt # intro comment');
+    expect(res.nextSource).toContain('section intro-alt { mel = a }');
+    expect(res.nextSource).toContain('channel 1 => inst lead role mel form intro');
+    expect(parse(res.nextSource).forms?.intro?.sectionNames).toEqual(['verse', 'intro-alt']);
   });
 });
