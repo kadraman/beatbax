@@ -858,9 +858,18 @@ describe('DesktopTrackerPanel', () => {
     await act(async () => byLabel('Play slice')?.click());
     expect(onPlaySlice).toHaveBeenCalledWith('melody', null, 'once');
 
-    await act(async () => panel.setSlicePlaying(true));
+    await act(async () => panel.setSlicePlaying(true, 'loop'));
+    // Only the loop button turns into a stop button; Play slice stays idle.
     expect(byLabel('Stop slice loop')).not.toBeNull();
+    expect(byLabel('Stop slice')).toBeNull();
+    expect(byLabel('Play slice')).not.toBeNull();
     await act(async () => byLabel('Stop slice loop')?.click());
     expect(onStopSlice).toHaveBeenCalledTimes(1);
+
+    // In once mode the Play slice button is the one showing stop.
+    await act(async () => panel.setSlicePlaying(true, 'once'));
+    expect(byLabel('Stop slice')).not.toBeNull();
+    expect(byLabel('Stop slice loop')).toBeNull();
+    expect(byLabel('Loop slice')).not.toBeNull();
   });
 });

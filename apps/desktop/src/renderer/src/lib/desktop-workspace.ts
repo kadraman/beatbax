@@ -1524,11 +1524,17 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     eventBus.on('playback:paused', () => patternGrid?.pausePositions()),
     eventBus.on('playback:started', () => {
       patternGrid?.resumePositions();
-      trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
+      trackerPanel?.setSlicePlaying(
+        Boolean(sectionFocusController?.isSlicePlaybackActive()),
+        sectionFocusController?.getSlicePlaybackMode() ?? 'once',
+      );
     }),
     eventBus.on('playback:resumed', () => {
       patternGrid?.resumePositions();
-      trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
+      trackerPanel?.setSlicePlaying(
+        Boolean(sectionFocusController?.isSlicePlaybackActive()),
+        sectionFocusController?.getSlicePlaybackMode() ?? 'once',
+      );
     }),
     eventBus.on('editing-mode:set', ({ mode }) => {
       applyEditingMode(normalizeEditingMode(mode));

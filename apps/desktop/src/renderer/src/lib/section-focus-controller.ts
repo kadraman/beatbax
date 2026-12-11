@@ -39,6 +39,8 @@ export interface SectionFocusController {
   refresh: () => void;
   isActive: () => boolean;
   isSlicePlaybackActive: () => boolean;
+  /** Mode of the active slice playback ('loop' when the window loops), or null when inactive. */
+  getSlicePlaybackMode: () => 'once' | 'loop' | null;
   getFocusInfo: () => SectionFocusInfo | null;
   dispose: () => void;
 }
@@ -49,10 +51,12 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
   let lastInfo: SectionFocusInfo | null = null;
   let lastIdentity: SectionFocusIdentity | null = null;
   let slicePlaybackActive = false;
+  let slicePlaybackLoop = false;
   let slicePlayGeneration = 0;
 
   const clearSlicePlaybackRemap = (): void => {
     slicePlaybackActive = false;
+    slicePlaybackLoop = false;
     opts.getPatternGrid()?.setSlicePlaybackRemap(false);
   };
 
@@ -122,6 +126,7 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
       opts.playbackManager.stop();
     }
     slicePlaybackActive = true;
+    slicePlaybackLoop = useLoop;
     opts.getPatternGrid()?.setSlicePlaybackRemap(true);
     const generation = ++slicePlayGeneration;
     // FR-012 (spec 118): while looping, re-resolve the slice from the current
@@ -288,6 +293,7 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
     refresh,
     isActive: () => active,
     isSlicePlaybackActive: () => slicePlaybackActive,
+    getSlicePlaybackMode: () => (slicePlaybackActive ? (slicePlaybackLoop ? 'loop' : 'once') : null),
     getFocusInfo: () => lastInfo,
     dispose: () => {
       unsubStopped();

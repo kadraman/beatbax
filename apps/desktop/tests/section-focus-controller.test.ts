@@ -537,6 +537,7 @@ describe('createSectionFocusController', () => {
     }, { play: true, loop: true });
 
     expect(play).toHaveBeenCalledTimes(1);
+    expect(controller.getSlicePlaybackMode()).toBe('loop');
     const [playedSource, playOptions] = play.mock.calls[0] as [
       string,
       { ephemeral?: boolean; passSourceProvider?: () => string | null },
@@ -574,11 +575,37 @@ describe('createSectionFocusController', () => {
     }, { play: true });
 
     expect(play).toHaveBeenCalledTimes(1);
+    expect(controller.getSlicePlaybackMode()).toBe('once');
     const [playedSource, playOptions] = play.mock.calls[0] as [
       string,
       { ephemeral?: boolean; passSourceProvider?: () => string | null },
     ];
     expect(String(playedSource)).not.toContain('repeat');
     expect(playOptions.passSourceProvider).toBeUndefined();
+  });
+
+  it('getSlicePlaybackMode clears when slice playback stops', () => {
+    const dancefloor = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, dancefloor.song, dancefloor.ast);
+    const mainSeg = timelines[0].segments.find((s) => s.seqName === 'lead_main')!;
+
+    const { controller, emitPlaybackStopped } = createMockController({
+      getSource: () => DANCEFLOOR_SHAPED,
+      getSongContext: () => dancefloor,
+    });
+
+    expect(controller.getSlicePlaybackMode()).toBeNull();
+    controller.enter({
+      channelId: 1,
+      startStep: mainSeg.startStep,
+      endStep: mainSeg.endStep,
+      seqName: 'lead_main',
+      patName: mainSeg.patName,
+      channelItemIndex: mainSeg.channelItemIndex,
+    }, { play: true, loop: true });
+    expect(controller.getSlicePlaybackMode()).toBe('loop');
+
+    emitPlaybackStopped();
+    expect(controller.getSlicePlaybackMode()).toBeNull();
   });
 });
