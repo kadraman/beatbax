@@ -74,6 +74,7 @@ describe('PlaybackManager per-pass re-resolve (FR-012, spec 118)', () => {
   let eventBus: EventBus;
   let manager: PlaybackManager;
   let playASTSpy: jest.SpyInstance;
+  let stopSpy: jest.SpyInstance;
   let playedAst: any;
   let playedOptions: any;
 
@@ -87,7 +88,7 @@ describe('PlaybackManager per-pass re-resolve (FR-012, spec 118)', () => {
       playedAst = ast;
       playedOptions = options;
     });
-    jest.spyOn(Player.prototype, 'stop').mockImplementation(() => {});
+    stopSpy = jest.spyOn(Player.prototype, 'stop').mockImplementation(() => {});
     eventBus = new EventBus();
     manager = new PlaybackManager(eventBus);
   });
@@ -195,6 +196,29 @@ describe('PlaybackManager per-pass re-resolve (FR-012, spec 118)', () => {
     expect(playedOptions).toEqual({ lengthSteps: 4 });
     expect(manager.getActiveRange()).toEqual({ startStep: 4, endStep: 8, loop: true });
     expect(manager.isPlaying()).toBe(true);
+  });
+
+  it('Stop during an in-flight pass rebuild does not sound another pass', async () => {
+    const provider = jest.fn(() => SLICE_V1);
+    await manager.play(SLICE_V1, { ephemeral: true, passSourceProvider: provider });
+    const player = manager.getPlayer() as any;
+    expect(playASTSpy.mock.calls.length).toBe(1);
+
+    // A pass ends and Stop lands while the rebuild is still scheduling.
+    player.onComplete!();
+    manager.stop();
+    await flush();
+
+    // The rebuild attempted one more pass (playAST #2) and Stop undid it with a
+    // second player.stop() — without the undo there would be only one stop call.
+    expect(playASTSpy.mock.calls.length).toBe(2);
+    expect(stopSpy.mock.calls.length).toBe(2);
+    expect(manager.isPlaying()).toBe(false);
+
+    // No further passes happen after Stop.
+    player.onComplete?.();
+    await flush();
+    expect(playASTSpy.mock.calls.length).toBe(2);
   });
 
   it('does not rebuild passes when the play is not looped', async () => {

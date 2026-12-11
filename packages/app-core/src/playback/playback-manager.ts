@@ -151,6 +151,8 @@ export class PlaybackManager {
   private _lastPassSource: string | null = null;
   /** Guards against overlapping per-pass rebuilds. */
   private _passGeneration = 0;
+  /** Set by stop(), cleared by play(); lets a pass rebuild undo itself when Stop lands mid-schedule. */
+  private _stopRequested = false;
 
   constructor(
     private eventBus: EventBus,
@@ -202,6 +204,7 @@ export class PlaybackManager {
       this._passSourceProvider = options.passSourceProvider ?? null;
       this._rangeRequest = options.range ?? null;
       this._passGeneration += 1;
+      this._stopRequested = false;
 
       // Reset error state
       this.state.error = null;
@@ -724,7 +727,14 @@ export class PlaybackManager {
     this.setupPositionTracking(player, resolvedForTracking, new Map(), new Map());
     try {
       await player.playAST(enginePlayable, passOptions);
-      if (generation !== this._passGeneration) return;
+      if (generation !== this._passGeneration) {
+        // Stop() landed while this pass was being scheduled — undo it so the
+        // loop does not sound one more pass after Stop.
+        if (this._stopRequested) {
+          try { player.stop(); } catch { /* ignore */ }
+        }
+        return;
+      }
       this._startPositionTimer(player);
       this._emitElapsedPosition(player);
       if (this._range) this._emitRangeStartPositions();
@@ -738,6 +748,7 @@ export class PlaybackManager {
    * Stop playback
    */
   stop(): void {
+    this._stopRequested = true;
     if (!this.player) return;
 
     try {

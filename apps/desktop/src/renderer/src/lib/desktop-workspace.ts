@@ -394,6 +394,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       syncGridTrackerState();
     },
     onPlayPattern: (patternName, mode) => {
+      // Pattern audition runs on its own preview player; stop any slice/window
+      // playback first so the two never sound at once (FR-012 pairing).
+      if (sectionFocusController?.isSlicePlaybackActive()) sectionFocusController.exit();
       previewNamedPattern(patternName, mode);
     },
     onStopPattern: () => {
