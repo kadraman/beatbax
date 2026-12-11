@@ -91,12 +91,14 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
       setSelectedSection(null);
       return;
     }
-    const next = readSongPageModel(nextSource, nextAst);
-    const kept = modelRef.current;
-    if (Object.keys(next.sections).length === 0 && Object.keys(kept.sections).length > 0) {
-      // Transient parse failure mid-edit: keep the last good model.
+    // Retain the last good model only when the document does not parse at all.
+    // A valid document with zero sections (classic song, or all sections removed
+    // in Code mode) must update the model and source.
+    const parsed = parseQuiet(nextSource);
+    if (!parsed && Object.keys(modelRef.current.sections).length > 0) {
       return;
     }
+    const next = readSongPageModel(nextSource, parsed ?? nextAst);
     selectionsRef.current.clear();
     setSource(nextSource);
     setModel(next);

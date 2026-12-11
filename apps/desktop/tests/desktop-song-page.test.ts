@@ -255,4 +255,39 @@ describe('DesktopSongPage', () => {
     expect(container.querySelector('[data-song-clip-role]')).toBeNull();
     expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
   });
+
+  it('accepts a valid section-free document after a section song without stale clips (review #290)', async () => {
+    await open(FORM_SONG);
+    expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
+    expect(chip('mel', 0)).not.toBeNull();
+
+    const classic = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'seq main = a',
+      'channel 1 => inst lead seq main',
+      '',
+    ].join('\n');
+    await open(classic);
+
+    // Model and source both switch to the section-free document.
+    expect(container.querySelector('[data-section-name="verse"]')).toBeNull();
+    expect(container.querySelector('[data-song-clip-role]')).toBeNull();
+    expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
+
+    // A subsequent source-backed edit does not restore stale content.
+    await open(classic.replace('pat a = C4 D4', 'pat a = E4 F4'));
+    expect(container.querySelector('[data-section-name="verse"]')).toBeNull();
+    expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
+  });
+
+  it('keeps the last good model only when the document does not parse (review #290)', async () => {
+    await open(FORM_SONG);
+    await act(async () => {
+      songPage.update('section verse {', null); // unparseable mid-edit
+    });
+    expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
+    expect(chip('mel', 0)).not.toBeNull();
+  });
 });
