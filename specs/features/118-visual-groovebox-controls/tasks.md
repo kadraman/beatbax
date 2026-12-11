@@ -1,6 +1,6 @@
 # Tasks: Visual groovebox controls (118)
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md); parent slice [117](../117-visual-composition-workspace/) (spec/plan/research/mockups, shared contracts).
+**Input**: [spec.md](spec.md), [plan.md](plan.md); parent slice [117](../../complete/117-visual-composition-workspace/) (spec/plan/research/mockups, shared contracts).
 
 Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/issues/287). Task IDs keep their 117 numbers so history stays traceable. Each phase adds its tests and ends with `npm test` passing. Already done in 117 and relied on here: T030 (step-editor height), T031 (Together window model), T032 (scope switcher), T040 (knob bar model).
 
@@ -30,4 +30,4 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 - [ ] T060a Add `docs/qa/visual-composition-workspace.md` for responsive layouts, keyboard/pointer-only use, AltGr, themes, chip counts, undo and audible next-pass looping
 - [ ] T061 Amendment notes linking to 117 in specs 105 (FR-013), 113 (FR-005, block grips) and 116 (availability table)
 - [ ] T062 Verify desktop against `specs/global/ui-vocabulary.md` and FM-1 mockups (SC-005); confirm SC-006 regression suites pass
-- [ ] T063 Update [specs/STATUS.md](../../STATUS.md) and move this folder to `specs/complete/118-visual-groovebox-controls/` when shipped (117 moves to `complete/` with its own PR)
+- [ ] T063 Update [specs/STATUS.md](../../STATUS.md) and move this folder to `specs/complete/118-visual-groovebox-controls/` when shipped (117 is in `specs/complete/` since #290)

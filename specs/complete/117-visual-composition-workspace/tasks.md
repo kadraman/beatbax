@@ -6,7 +6,7 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 
 > **Slice 2 of #287.** This branch ships Phases 0–2 (pages, bank drawer, drag-and-drop, Song page) plus the finished
 > step-editor items T030/T031/T032 and knob-model T040. The remaining phases continue in
-> [specs/features/118-visual-groovebox-controls/tasks.md](../118-visual-groovebox-controls/tasks.md) (slice 3 of #287),
+> [specs/features/118-visual-groovebox-controls/tasks.md](../../features/118-visual-groovebox-controls/tasks.md) (slice 3 of #287),
 > which keeps the original task IDs T033+.
 
 ## Phase 0: Mockups, vocabulary and language docs
@@ -45,13 +45,13 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 - [x] T030 Height-resizable step editor with min / max, remembered per editing mode (FR-010)
 - [x] T031 App-core Together window model: 113 window, repeat passes, continues and loop-restart markers, 64-step capped Cycle window with fallback warning, editable mask; unit tests
 - [x] T032 Scope switcher Alone / Alone with ghosts / Together; `:rev` / `:rot` read-only, `:oct` with pitch-offset notice
-- T033–T035 (16-cell pages, next-pass window looping, loop integration test) continue in [118](../118-visual-groovebox-controls/tasks.md)
+- T033–T035 (16-cell pages, next-pass window looping, loop integration test) continue in [118](../../features/118-visual-groovebox-controls/tasks.md)
 
 ## Phase 4: Knob bar and channel colours (US6) — model only
 
 - [x] T040 App-core knob bar model: selection to pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN) per the US6 table, labels and ranges from the chip editor schema, no note volume; unit tests per chip
-- T041–T045 (knob bar UI, effect/instrument knobs, shared draft session, channel-colour conformance, overlays) continue in [118](../118-visual-groovebox-controls/tasks.md)
+- T041–T045 (knob bar UI, effect/instrument knobs, shared draft session, channel-colour conformance, overlays) continue in [118](../../features/118-visual-groovebox-controls/tasks.md)
 
 ## Phases 5–6 (silence, auto-follow, docs, QA, ship)
 
-Continue in [specs/features/118-visual-groovebox-controls/tasks.md](../118-visual-groovebox-controls/tasks.md). When this branch's PR merges, move this folder to `specs/complete/117-visual-composition-workspace/` and update [specs/STATUS.md](../../STATUS.md) (T063 there covers 118's ship).
+Continue in [specs/features/118-visual-groovebox-controls/tasks.md](../../features/118-visual-groovebox-controls/tasks.md). Shipped in #290: this folder now lives at `specs/complete/117-visual-composition-workspace/` and [specs/STATUS.md](../../STATUS.md) is updated (T063 in 118 covers 118's ship).

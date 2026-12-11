@@ -2,11 +2,11 @@
 title: "Visual composition workspace"
 id: 117
 slug: "visual-composition-workspace"
-status: planned
+status: "complete"
 authors:
   - "kadraman"
 created: "2026-12-06"
-updated: "2026-12-10"
+updated: "2026-12-11"
 issue: "https://github.com/kadraman/beatbax/issues/287"
 area: "desktop"
 related:
@@ -25,12 +25,12 @@ related:
 
 # Feature Specification: Visual composition workspace
 
-> **Status: planned — slice 2 of #287.** This branch ships pages, the bank drawer, drag-and-drop arranging and the
+> **Status: complete — slice 2 of #287 (shipped in #290).** This slice shipped pages, the bank drawer, drag-and-drop arranging and the
 > Song page (Phases 0–2) plus the finished step-editor items T030/T031/T032 and knob-model T040. Step-editor 16-cell
 > pages and next-pass looping, the knob bar, silence/auto-follow and docs/QA continue in
-> [118](../118-visual-groovebox-controls/spec.md) (slice 3 of #287).
+> [118](../../features/118-visual-groovebox-controls/spec.md) (slice 3 of #287).
 >
-> **Status: planned.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
+> **Status: complete.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
 
 ## Summary
 

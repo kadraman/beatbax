@@ -1,6 +1,6 @@
 # Plan: Visual groovebox controls (118)
 
-Continuation of [117](../117-visual-composition-workspace/plan.md) — slice 3 of [#287](https://github.com/kadraman/beatbax/issues/287). 117's plan holds the shared architecture (pages/layout, bank drawer, Pattern Grid, Song page, shortcuts); this plan only sequences the remaining work. All 117 invariants apply (one undoable source edit per gesture + immediate parse; no plugin imports from core; no language changes).
+Continuation of [117](../../complete/117-visual-composition-workspace/plan.md) — slice 3 of [#287](https://github.com/kadraman/beatbax/issues/287). 117's plan holds the shared architecture (pages/layout, bank drawer, Pattern Grid, Song page, shortcuts); this plan only sequences the remaining work. All 117 invariants apply (one undoable source edit per gesture + immediate parse; no plugin imports from core; no language changes).
 
 ## Phase order
 

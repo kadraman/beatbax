@@ -38,7 +38,7 @@ Research and mockups come before `plan.md`. Record findings and decisions here, 
 | Knob bar: pulse note, shared effect prompt, noise note, instrument with Live off | [06-knob-bar.png](mockups/png/06-knob-bar.png) |
 | FM-1 240 × 240 screens at 2× and 1×, button map | [07-fm1-screens.png](mockups/png/07-fm1-screens.png) |
 
-To view the sources, serve the folder (for example `python -m http.server --directory specs/features/117-visual-composition-workspace/mockups`) and open `index.html`.
+To view the sources, serve the folder (for example `python -m http.server --directory specs/complete/117-visual-composition-workspace/mockups`) and open `index.html`.
 
 Planned list:
 
@@ -335,4 +335,4 @@ The panel skin also shows `SCL`, `OCT−` / `OCT+`, `SAVE`, `REC`, `GLO`, `MASTE
 - [S14] Felucca wiki and controls: https://github.com/hugelton/Felucca/wiki , https://github.com/hugelton/Felucca/wiki/Controls ; [S14b] FM-1 emulator: https://github.com/joakimeriksson/fm1-emu/wiki
 - [S15] GB Studio music editor (hUGE): https://gbstudio.dev/docs/assets/music/music-huge
 - [S16] Pattern-language polymeter example (general precedent only): https://nimbus-docs.pages.dev/dsl/seq
-- Repo documents: `specs/features/117-visual-composition-workspace/spec.md`; FM-1 `specs/global/ui.md`, `hardware.md`; `specs/complete/005-graphical-composer/spec.md`; `specs/complete/003-gameboy-renderer/research.md`; `specs/complete/002-bax-round-trip/spec.md`; `specs/complete/008-effect-parity/spec.md`.
+- Repo documents: `specs/complete/117-visual-composition-workspace/spec.md`; FM-1 `specs/global/ui.md`, `hardware.md`; `specs/complete/005-graphical-composer/spec.md`; `specs/complete/003-gameboy-renderer/research.md`; `specs/complete/002-bax-round-trip/spec.md`; `specs/complete/008-effect-parity/spec.md`.
