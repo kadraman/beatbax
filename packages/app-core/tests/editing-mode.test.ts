@@ -3,6 +3,7 @@ import {
   EDITING_MODE_DEFAULT,
   isCodeOnlyPanel,
   isVisualOnlyPanel,
+  isVisualOverlayPanel,
 } from '../src/utils/editing-mode.js';
 
 describe('editing mode (spec 116)', () => {
@@ -32,6 +33,16 @@ describe('editing mode (spec 116)', () => {
     for (const panel of ['toolbar', 'transport-bar', 'channel-mixer', 'instrument-editor']) {
       expect(isCodeOnlyPanel(panel)).toBe(false);
       expect(isVisualOnlyPanel(panel)).toBe(false);
+    }
+  });
+
+  it('T045: overlay panels are a subset of code-only panels; output/problems are not overlays', () => {
+    for (const panel of ['song-visualizer', 'channels', 'help', 'ai-assistant']) {
+      expect(isVisualOverlayPanel(panel)).toBe(true);
+      expect(isCodeOnlyPanel(panel)).toBe(true);
+    }
+    for (const panel of ['output', 'problems', 'toolbar', 'pattern-grid']) {
+      expect(isVisualOverlayPanel(panel)).toBe(false);
     }
   });
 });

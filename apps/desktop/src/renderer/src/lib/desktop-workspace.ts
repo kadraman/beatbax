@@ -21,7 +21,7 @@ import {
   setPlaybackStartStep,
 } from '@beatbax/app-core/stores/playback-range.store';
 import { settingDefaultBpm, settingSongArtist, settingShowSongVisualizer, settingShowChannelMixer, settingShowPatternGrid, settingShowPatternTracker, settingEditingMode, settingFeaturePatternGrid, settingFeatureSongVisualizer } from '@beatbax/app-core/stores/settings.store';
-import { isCodeOnlyPanel, normalizeEditingMode, type EditingMode } from '@beatbax/app-core/utils/editing-mode';
+import { isCodeOnlyPanel, isVisualOverlayPanel, normalizeEditingMode, type EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { shouldShowLegacySongVisualizerTab } from '@beatbax/app-core/utils/song-visualizer-panel';
@@ -698,13 +698,62 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   vizOverlayHost.id = 'bb-viz-overlay-host';
   document.body.appendChild(vizOverlayHost);
   cleanups.push(() => vizOverlayHost.remove());
+
+  // T045: generic Visual-mode overlay host. Code-pane panels (song visualizer,
+  // help, copilot) rehost here while open in Visual mode, so they overlay the
+  // Visual layout instead of forcing a switch to Code.
+  const panelOverlayHost = document.createElement('div');
+  panelOverlayHost.id = 'bb-panel-overlay-host';
+  panelOverlayHost.hidden = true;
+  const panelOverlayHeader = document.createElement('div');
+  panelOverlayHeader.className = 'bb-panel-overlay__header';
+  const panelOverlayTitle = document.createElement('span');
+  panelOverlayTitle.className = 'bb-panel-overlay__title';
+  const panelOverlayClose = document.createElement('button');
+  panelOverlayClose.type = 'button';
+  panelOverlayClose.className = 'bb-panel-overlay__close';
+  panelOverlayClose.setAttribute('aria-label', 'Close overlay');
+  panelOverlayClose.textContent = 'Close';
+  panelOverlayHeader.append(panelOverlayTitle, panelOverlayClose);
+  panelOverlayHost.appendChild(panelOverlayHeader);
+  document.body.appendChild(panelOverlayHost);
+  cleanups.push(() => panelOverlayHost.remove());
+
+  const PANEL_OVERLAY_TITLES: Record<string, string> = {
+    'channels': 'Song Visualizer',
+    'song-visualizer': 'Song Visualizer',
+    'help': 'Help',
+    'ai-assistant': 'Copilot',
+  };
+  let panelOverlay: { panel: string; container: HTMLElement; home: HTMLElement } | null = null;
+  const hidePanelOverlay = (): void => {
+    if (!panelOverlay) return;
+    const { container, home } = panelOverlay;
+    panelOverlay = null;
+    panelOverlayHost.hidden = true;
+    if (container.parentElement === panelOverlayHost) home.appendChild(container);
+  };
+  const showPanelOverlay = (panel: string, container: HTMLElement, home: HTMLElement): void => {
+    if (panelOverlay?.panel === panel && container.parentElement === panelOverlayHost) return;
+    hidePanelOverlay();
+    panelOverlay = { panel, container, home };
+    panelOverlayTitle.textContent = PANEL_OVERLAY_TITLES[panel] ?? panel;
+    panelOverlayHost.appendChild(container);
+    panelOverlayHost.hidden = false;
+  };
+  panelOverlayClose.addEventListener('click', () => {
+    if (panelOverlay) eventBus.emit('panel:toggled', { panel: panelOverlay.panel, visible: false });
+  });
+
   const songVisualizer: DesktopSongVisualizerHandle = createDesktopSongVisualizer(ccContainer, {
     eventBus,
     playbackManager,
     onPlay: () => transportBar.playButton.click(),
     onStop: () => transportBar.stopButton.click(),
     onPerformanceModeChange: (active) => {
-      const target = active ? vizOverlayHost : rightTabs.tabContents.channels!;
+      const target = active
+        ? vizOverlayHost
+        : (panelOverlay?.panel === 'channels' ? panelOverlayHost : rightTabs.tabContents.channels!);
       if (ccContainer.parentElement !== target) target.appendChild(ccContainer);
       toolbarRef.current?.setFullscreenVisualizerActive?.(active);
     },
@@ -1033,6 +1082,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     } else {
       layoutHost.classList.remove('bb-mode-visual');
       clearVisualPageClasses();
+      // Any Visual-mode overlay moves its panel back into the right pane before it shows.
+      hidePanelOverlay();
       songPageHost.style.display = 'none';
       instrumentPageHost.style.display = 'none';
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.
@@ -1257,9 +1308,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   panelMenuBridge.toggle = (id: PanelMenuId): void => {
     const s = panelMenuBridge.getState();
-    // Code-only panels are hidden in Visual, so a toggle there always means "show it in Code".
+    // Code-only panels are hidden in Visual: overlay panels toggle their Visual
+    // overlay, the rest mean "show it in Code".
     if (currentEditingMode === 'visual' && isCodeOnlyPanel(id)) {
-      eventBus.emit('panel:toggled', { panel: id, visible: true });
+      if (isVisualOverlayPanel(id)) {
+        const open = panelOverlay?.panel === id && !panelOverlayHost.hidden;
+        eventBus.emit('panel:toggled', { panel: id, visible: !open });
+      } else {
+        eventBus.emit('panel:toggled', { panel: id, visible: true });
+      }
       return;
     }
     switch (id) {
@@ -1557,15 +1614,36 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       if (mode !== currentEditingMode) applyEditingMode(mode);
     }),
     eventBus.on('panel:toggled', ({ panel, visible }) => {
-      if (visible && isCodeOnlyPanel(panel)) ensureCodeMode();
+      // T045: in Visual mode the overlay panels open on top instead of switching to Code.
+      const overlayInVisual = currentEditingMode === 'visual' && isVisualOverlayPanel(panel);
+      if (visible && isCodeOnlyPanel(panel) && !overlayInVisual) ensureCodeMode();
       if (panel === 'output') visible ? bottomTabs.show('output') : bottomTabs.close('output');
       if (panel === 'problems') visible ? bottomTabs.show('problems') : bottomTabs.close('problems');
       if (panel === 'song-visualizer' || panel === 'channels') {
         if (visible && capabilities.export && !isFeatureEnabled(FeatureFlag.SONG_VISUALIZER)) return;
         visible ? rightTabs.show('channels') : rightTabs.close('channels');
         settingShowSongVisualizer.set(visible);
+        if (overlayInVisual && !songVisualizer.isPerformanceMode()) {
+          visible
+            ? showPanelOverlay('channels', ccContainer, rightTabs.tabContents.channels!)
+            : hidePanelOverlay();
+        }
       }
-      if (panel === 'help') visible ? rightTabs.show('help') : rightTabs.close('help');
+      if (panel === 'help') {
+        visible ? rightTabs.show('help') : rightTabs.close('help');
+        if (overlayInVisual) {
+          visible
+            ? showPanelOverlay('help', helpContainer, rightTabs.tabContents.help!)
+            : hidePanelOverlay();
+        }
+      }
+      if (panel === 'ai-assistant' && overlayInVisual && copilot) {
+        const aiHome = rightTabs.tabContents.ai!;
+        const aiContainer = copilot.getContainer();
+        if (aiContainer) {
+          visible ? showPanelOverlay('ai-assistant', aiContainer, aiHome) : hidePanelOverlay();
+        }
+      }
       if (panel === 'channel-mixer') {
         if (!isFeatureEnabled(FeatureFlag.CHANNEL_MIXER)) return;
         channelMixer?.[visible ? 'show' : 'hide']?.();

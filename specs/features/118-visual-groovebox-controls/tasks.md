@@ -17,7 +17,7 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 - [ ] T043 Instrument knobs via instrument writeback, following Instrument Editor Live / Apply (099)
 - [ ] T043a Extract one shared instrument selection/draft/Live/Apply session for the Visual Instrument page, 103 modal and knob bar; dirty navigation and audition tests
 - [x] T044 Verify the single per-chip channel colour and number source (`@beatbax/ui-tokens/channel-meta`) on grid, step editor, mixer and visualizer; add conformance tests rather than another palette (FR-014)
-- [ ] T045 Visualizer, Help and Copilot open as overlays or on demand in Visual Mode
+- [x] T045 Visualizer, Help and Copilot open as overlays or on demand in Visual Mode
 
 ## Phase C: Silence and auto-follow (US5, US1 remainder)
 
