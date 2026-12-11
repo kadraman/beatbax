@@ -30,7 +30,7 @@ related:
 > pages and next-pass looping, the knob bar, silence/auto-follow and docs/QA continue in
 > [118](../../features/118-visual-groovebox-controls/spec.md) (slice 3 of #287).
 >
-> **Status: complete.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](../../global/mockups/117-visual-composition-workspace/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
+> **Status: complete.** Open questions were answered from [research.md](research.md), author decisions on 2026-12-07, and the implementation review recorded in decisions 14–18 below. The first mockups are in [mockups/](../../global/mockups/index.html); their review fixed the remaining shortcuts and the FM-1 rendering constraints. On 2026-12-08 the current `beatbax-fm1-composer` Song screen was checked in the Felucca panel emulator (T001a).
 
 ## Summary
 
@@ -249,7 +249,7 @@ This feature amends the following; each amended spec gets a note linking here wh
 - **SC-002**: Every arranging action is reachable by drag, by context menu and by keyboard, and no text action row appears on block selection.
 - **SC-003**: Editing a pattern Together with patterns of different lengths never edits a repeat pass by mistake, and live edits are heard while looping.
 - **SC-004**: All-rest patterns are distinguishable from music at a glance on every surface.
-- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the FM-1 mockups, and the primitives the current FM-1 composer draws have been checked in the emulator (T001a: character rows, yellow full-row cursor, K1–K4 text rows). Full implementation and emulator validation of the amended FM-1 pages is tracked separately by FM-1 feature 012.
+- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the shared Desktop mockups in `specs/global/mockups/`. (FM-1 device-screen layout and emulator validation are tracked in the FM-1 repository, not here.)
 - **SC-006**: All existing Code Mode, web-lite and export tests pass unchanged.
 
 ## Assumptions

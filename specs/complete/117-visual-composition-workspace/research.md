@@ -4,7 +4,7 @@
 
 Research and mockups come before `plan.md`. Record findings and decisions here, then answer the spec's open questions.
 
-**Status**: pass 2 complete, decisions accepted 2026-12-07. Verification items were checked against the BeatBax repo (see [Verified in the repo](#verified-in-the-repo-2026-12-07)), and the author answered the conflicts (see [Author decisions](#author-decisions-2026-12-07)). The accepted decisions are copied into [spec.md](spec.md#resolved-decisions). A first set of mockups exists in [mockups/](../../global/mockups/117-visual-composition-workspace/index.html). The current composer Song screen was checked in the emulator on 2026-12-08 (T001a).
+**Status**: pass 2 complete, decisions accepted 2026-12-07. Verification items were checked against the BeatBax repo (see [Verified in the repo](#verified-in-the-repo-2026-12-07)), and the author answered the conflicts (see [Author decisions](#author-decisions-2026-12-07)). The accepted decisions are copied into [spec.md](spec.md#resolved-decisions). A first set of mockups exists in [mockups/](../../global/mockups/index.html). The current composer Song screen was checked in the emulator on 2026-12-08 (T001a).
 
 ## How this pass was done, and its limits
 
@@ -25,20 +25,19 @@ Research and mockups come before `plan.md`. Record findings and decisions here, 
 
 ## Mockups to produce
 
-**Produced 2026-12-07** in [mockups/](../../global/mockups/117-visual-composition-workspace/index.html): HTML/CSS sources sharing [`vocab.css`](../../global/mockups/117-visual-composition-workspace/vocab.css) and [`vocab.js`](../../global/mockups/117-visual-composition-workspace/vocab.js), with PNG captures in `../../global/mockups/117-visual-composition-workspace/png/`. Data is illustrative. The current composer Song screen was checked in the emulator on 2026-12-08 ([Emulator check](#emulator-check-t001a-2026-12-08)). Amended FM-1 screens are still unchecked on hardware; that validation belongs to FM-1 feature 012.
+**Produced 2026-12-07** in [mockups/](../../global/mockups/index.html): HTML/CSS sources sharing [`vocab.css`](../../global/mockups/vocab.css) and [`vocab.js`](../../global/mockups/vocab.js), with PNG captures in `../../global/mockups/png/`. Data is illustrative. The current composer Song screen was checked in the emulator on 2026-12-08 ([Emulator check](#emulator-check-t001a-2026-12-08)). Amended FM-1 screens are still unchecked on hardware; that validation belongs to FM-1 feature 012.
 
 | Mockup | Image |
 |--------|-------|
-| Sequence page, 1920 px (drawer pushes) | [01-sequence-page-1920.png](../../global/mockups/117-visual-composition-workspace/png/01-sequence-page-1920.png) |
-| Sequence page, 1024 px (drawer overlays) | [01-sequence-page-1024.png](../../global/mockups/117-visual-composition-workspace/png/01-sequence-page-1024.png) |
-| Song page: section buttons, form, role lanes, sequence drop, classic-song notice | [02-song-page.png](../../global/mockups/117-visual-composition-workspace/png/02-song-page.png) |
-| Step editor: Alone, Alone + ghosts, Together, Cycle window, pages of 16 | [03-step-editor-scopes.png](../../global/mockups/117-visual-composition-workspace/png/03-step-editor-scopes.png) |
-| Context menu, bank drag, copy drag, refused drop, keyboard path | [04-context-menu-drag.png](../../global/mockups/117-visual-composition-workspace/png/04-context-menu-drag.png) |
-| Silence on grid, banks and step editor | [05-silence.png](../../global/mockups/117-visual-composition-workspace/png/05-silence.png) |
-| Knob bar: pulse note, shared effect prompt, noise note, instrument with Live off | [06-knob-bar.png](../../global/mockups/117-visual-composition-workspace/png/06-knob-bar.png) |
-| FM-1 240 × 240 screens at 2× and 1×, button map | [07-fm1-screens.png](../../global/mockups/117-visual-composition-workspace/png/07-fm1-screens.png) |
+| Sequence page, 1920 px (drawer pushes) | [01-sequence-page-1920.png](../../global/mockups/png/01-sequence-page-1920.png) |
+| Sequence page, 1024 px (drawer overlays) | [01-sequence-page-1024.png](../../global/mockups/png/01-sequence-page-1024.png) |
+| Song page: section buttons, form, role lanes, sequence drop, classic-song notice | [02-song-page.png](../../global/mockups/png/02-song-page.png) |
+| Step editor: Alone, Alone + ghosts, Together, Cycle window, pages of 16 | [03-step-editor-scopes.png](../../global/mockups/png/03-step-editor-scopes.png) |
+| Context menu, bank drag, copy drag, refused drop, keyboard path | [04-context-menu-drag.png](../../global/mockups/png/04-context-menu-drag.png) |
+| Silence on grid, banks and step editor | [05-silence.png](../../global/mockups/png/05-silence.png) |
+| Knob bar: pulse note, shared effect prompt, noise note, instrument with Live off | [06-knob-bar.png](../../global/mockups/png/06-knob-bar.png) |
 
-To view the sources, serve the folder (for example `python -m http.server --directory specs/global/mockups/117-visual-composition-workspace`) and open `index.html`.
+To view the sources, serve the folder (for example `python -m http.server --directory specs/global/mockups`) and open `index.html`.
 
 Planned list:
 

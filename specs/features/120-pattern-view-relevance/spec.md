@@ -1,5 +1,5 @@
 ---
-title: "Pattern view relevance and FM-1 alignment (the groovebox editor on a small screen)"
+title: "Pattern view relevance (Desktop): the Pattern page's job next to the Sequence page"
 id: 120
 slug: "pattern-view-relevance"
 status: draft
@@ -14,69 +14,66 @@ related:
   - "specs/features/118-visual-groovebox-controls/spec.md"
   - "specs/features/119-sequence-view-editing/spec.md"
   - "specs/global/ui-vocabulary.md"
-  - "specs/global/mockups/117-visual-composition-workspace/"
+  - "specs/global/mockups/"
 ---
 
-# Feature Specification: Pattern view relevance and FM-1 alignment
+# Feature Specification: Pattern view relevance (Desktop)
 
-> **Status: draft.** Opened after manual QA of 117/118 (2026-12-11). The
-> Pattern page currently duplicates the Sequence page minus the grid, and its
-> value is unclear on desktop — but it is the surface that matters for the FM-1
-> application (240 × 240, pages of 16, four knobs, overlays).
+> **Status: draft.** Opened after manual QA of 117/118 (2026-12-11). Desktop app
+> only — FM-1 device layout is spec'd in the FM-1 repository. Spec 118 finishes
+> the reusable groovebox controls (pages of 16, knob bar, Window/This-pattern
+> transport); this spec decides what the Pattern page itself is for on
+> Desktop.
 
 ## Summary
 
-Make the **Pattern page** the groovebox-style step editor it was designed to be
-(FM-1-relevant: bank drawer, 16-cell pages, knob bar, scope switcher, Window /
-This-pattern transport), and disassemble what it duplicates from the Sequence
-page so each page has one clear job. Spec 118 finishes the reusable groovebox
-controls; this spec decides the page's content and FM-1 parity.
+Give the **Pattern page** one clear job on Desktop — the step editor for the
+selected pattern with the bank drawer, scope switcher (Alone / Together) and
+playback controls — and remove what duplicated the Sequence page or served only
+the FM-1 device.
 
 ## Problem
 
-- On desktop, the Pattern page looks like the Sequence page without the grid —
-  users ask "what is the point of this page?".
-- The FM-1 device has limited screen estate; the Pattern page (pages of 16,
-  knob bar, overlays) is the right primary surface there, per
-  `specs/global/ui-vocabulary.md`.
-- Ghosts mode's value (other channels' notes at the foot of each cell) is
-  unclear next to Together — needs a decision: keep as the compact
-  context view for small screens, or drop/merge.
+- On Desktop, the Pattern page looked like the Sequence page minus the grid,
+  so its value was unclear.
+- The Ghosts scope (other channels' notes overlaid on the edited pattern) was
+  only valuable on a tiny device screen; on Desktop, Together already shows all
+  channels.
 
 ## User scenarios
 
-### User Story 1 — Pattern page has one clear job (Priority: P1)
+### User Story 1 — Pattern page does one thing well (Priority: P1)
 
-**Independent test**: from the Pattern page alone, a user can edit the selected
-pattern (steps, effects, instrument via knob bar), audition it (This pattern /
-This pattern ⟳) or its window (Window / Window ⟳), and switch patterns from
-the bank drawer — without the Pattern Grid.
+**Independent test**: from the Pattern page a user can pick a pattern from the
+bank drawer, edit its steps/effects/instrument (knob bar per 118), audition it
+(This pattern / This pattern ⟳) or its tethered window (Window / Window ⟳),
+and switch scope Alone / Together — without the Pattern Grid.
 
-### User Story 2 — FM-1 parity of the Pattern page (Priority: P2)
+### User Story 2 — No duplicate surfaces (Priority: P2)
 
-**Independent test**: every Pattern-page element has a counterpart in
-`specs/global/ui-vocabulary.md` and the FM-1 mockups (07-fm1-screens,
-08-fm1-character-grid); pages of 16, four-knob bar, overlays.
+**Independent test**: every control on the Pattern page has a distinct job from
+the Sequence page; removed Ghosts mode leaves no dead UI, styles or docs
+references.
 
-### User Story 3 — Ghosts earns its place or goes (Priority: P2)
+## Decisions (recorded 2026-12-11, from manual QA review)
 
-**Independent test**: either Ghosts is documented as the compact
-"other channels at the same steps" view for small screens (with the foot-of-cell
-rendering from 118), or it is removed. Decision needed.
-
-## Requirements
-
-- TBD — pending the Sequence-vs-Pattern disassembly (119) and the Ghosts decision.
+1. **Ghosts scope removed** from Desktop (implemented in 118 branch): Together
+   is the multi-channel view; Ghosts added no Desktop value. FM-1 keeps its own
+   compact context view in its repo.
+2. **No "where am I" mini-overview strip on the Pattern page** — not relevant on
+   Desktop; the tether chip in the editor header (Ch · seq · steps x–y) already
+   gives block context.
+3. FM-1 mockups removed from `specs/global/mockups/`; mockups there are Desktop
+   only, flat layout (no per-spec subfolder).
 
 ## Open questions
 
-1. Should the Pattern page gain a mini overview of where the current pattern's
-   blocks sit (a thin strip), or stay grid-less?
-2. Ghosts: keep (FM-1 context view) or remove?
-3. Should the bank drawer be the pattern picker on the Pattern page (current),
-   or a dropdown (current) plus drawer?
+1. Bank drawer vs dropdown as the pattern picker on the Pattern page — keep
+   both (current) or simplify to one?
+2. Should the Pattern page show the "Used ×N" chip with click-to-jump to each
+   block on the Sequence page (currently a static chip)?
 
 ## References
 
-- [117 mockups (shared)](../../global/mockups/117-visual-composition-workspace/) — 03-step-editor-scopes, 06-knob-bar, 07-fm1-screens, 08-fm1-character-grid
+- [Desktop mockups (shared)](../../global/mockups/) — 03-step-editor-scopes, 06-knob-bar
 - [ui-vocabulary.md](../../global/ui-vocabulary.md)
