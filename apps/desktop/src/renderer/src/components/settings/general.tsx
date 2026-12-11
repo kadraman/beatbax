@@ -9,6 +9,7 @@ import {
   settingEditingMode,
   settingShowChannelMixer,
   settingShowSongVisualizer,
+  settingPatternGridAutoFollow,
   settingVizBgEffect,
   settingVizBgImage,
   settingFeatureChannelMixer,
@@ -26,6 +27,7 @@ export function GeneralSettingsSection(): React.JSX.Element {
   const editingMode = useStoreValue(settingEditingMode);
   const showChannelMixer = useStoreValue(settingShowChannelMixer);
   const showSongVisualizer = useStoreValue(settingShowSongVisualizer);
+  const autoFollow = useStoreValue(settingPatternGridAutoFollow);
   const vizBgEffect = useStoreValue(settingVizBgEffect);
   const vizBgImage = useStoreValue(settingVizBgImage);
   const featureChannelMixer = useStoreValue(settingFeatureChannelMixer);
@@ -123,6 +125,12 @@ export function GeneralSettingsSection(): React.JSX.Element {
           settingShowSongVisualizer.set(value);
           eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: value });
         }}
+      />
+      <ToggleRow
+        checked={autoFollow}
+        label="Auto-follow Pattern Grid"
+        onChange={(value) => settingPatternGridAutoFollow.set(value)}
+        title="Scroll newly added, duplicated or moved blocks into view. Scroll only — never changes zoom, and never overrides a manual scroll (FR-008)."
       />
 
       <div>

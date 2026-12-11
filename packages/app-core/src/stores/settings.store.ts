@@ -124,6 +124,8 @@ export const settingEditingMode = choiceAtom<EditingMode>(
 export const settingShowToolbar        = boolAtom(StorageKey.PANEL_VIS_TOOLBAR,        true);
 export const settingShowTransportBar   = boolAtom(StorageKey.PANEL_VIS_TRANSPORT_BAR,  true);
 export const settingShowPatternGrid    = boolAtom(StorageKey.PANEL_VIS_PATTERN_GRID,   false);
+/** FR-008 (spec 117/118): keep newly added/duplicated/moved blocks in view — scroll only, default on. */
+export const settingPatternGridAutoFollow = boolAtom(StorageKey.PANEL_VIS_PATTERN_GRID_AUTO_FOLLOW, true);
 export const settingShowPatternTracker = boolAtom(StorageKey.PANEL_VIS_PATTERN_TRACKER, false);
 export const settingShowInstrumentEditor = boolAtom(StorageKey.PANEL_VIS_INSTRUMENT_EDITOR, false);
 export const settingShowChannelMixer   = boolAtom(StorageKey.PANEL_VIS_CHANNEL_MIXER,  true);

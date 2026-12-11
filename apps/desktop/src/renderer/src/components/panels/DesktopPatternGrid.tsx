@@ -34,6 +34,8 @@ import type { AST } from '@beatbax/engine';
 import { buildChannelTimelines, listArrangementSections, segmentMatchesSectionFocus } from '@beatbax/app-core/editor/arrangement-slice';
 import { collectStepBoundaries, type LoopRange } from '@beatbax/app-core/playback/playback-range';
 import { playbackBpm, playbackStatus } from '@beatbax/app-core/stores/playback.store';
+import { settingPatternGridAutoFollow } from '@beatbax/app-core/stores/settings.store';
+import { useStoreValue } from '../../hooks/useStoreValue';
 import {
   clearPlaybackLoopRange,
   getActivePlaybackLoopRange,
@@ -599,18 +601,48 @@ function DesktopPatternGrid({
     ? (scrollLeft / maxScrollLeft) * Math.max(0, scrollTrackWidth - hScrollThumbWidth)
     : 0;
 
+  const lastManualScrollRef = useRef(0);
+  const lastProgrammaticScrollRef = useRef(0);
+  const autoFollow = useStoreValue(settingPatternGridAutoFollow);
+
   const setScrollerScrollLeft = useCallback((next: number): void => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     const clamped = Math.min(maxScrollLeft, Math.max(0, next));
+    lastProgrammaticScrollRef.current = Date.now();
     scroller.scrollLeft = clamped;
     setScrollLeft(scroller.scrollLeft);
   }, [maxScrollLeft]);
+
+  // FR-008 auto-follow (spec 117/118): keep the selected — including newly
+  // added, duplicated or moved — block in view. Scroll only, never changes
+  // zoom, and never overrides a recent manual scroll.
+  useEffect(() => {
+    if (!autoFollow || !selectedSeg) return;
+    if (Date.now() - lastManualScrollRef.current < 750) return;
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const px = pxPerStepRef.current;
+    const left = selectedSeg.startStep * px;
+    const right = selectedSeg.endStep * px;
+    const view = scroller.clientWidth;
+    const cur = scroller.scrollLeft;
+    const margin = 4 * px;
+    if (right > cur + view - margin) setScrollerScrollLeft(right - view + margin);
+    else if (left < cur + margin) setScrollerScrollLeft(left - margin);
+  }, [autoFollow, selectedSeg, pxPerStep, setScrollerScrollLeft]);
 
   const onScrollerScroll = useCallback((): void => {
     if (hScrollDraggingRef.current) return;
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    // Scrolls we initiate ourselves (auto-follow, zoom-about-anchor) are not
+    // "manual" — only user wheel/touch/scrollbar drags count (FR-008).
+    if (Date.now() - lastProgrammaticScrollRef.current < 150) {
+      setScrollLeft(scroller.scrollLeft);
+      return;
+    }
+    lastManualScrollRef.current = Date.now();
     setScrollLeft(scroller.scrollLeft);
   }, []);
 

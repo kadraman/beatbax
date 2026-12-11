@@ -149,6 +149,8 @@ export const StorageKey = {
   PANEL_VIS_CHANNEL_MIXER_CODE: 'panel.channel-mixer.code',
   /** Pattern grid visible state (boolean). */
   PANEL_VIS_PATTERN_GRID: 'panel.pattern-grid',
+  /** Pattern grid auto-follow: scroll new/selected blocks into view (boolean, default on). */
+  PANEL_VIS_PATTERN_GRID_AUTO_FOLLOW: 'panel.pattern-grid.auto-follow',
   /** Pattern tracker visible state (boolean). Absent means closed. */
   PANEL_VIS_PATTERN_TRACKER: 'panel.pattern-tracker',
   /** Instrument editor (right-pane) visible state (boolean). */
