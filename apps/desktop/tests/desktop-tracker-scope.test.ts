@@ -49,14 +49,13 @@ describe('step editor edit scope (T032)', () => {
     return Array.from(container.querySelectorAll('button')).find((el) => el.textContent === text);
   }
 
-  it('offers Alone, Ghosts and Together scopes', async () => {
+  it('offers Alone and Together scopes (Ghosts removed — Desktop-only, spec 120 decision)', async () => {
     await open();
     expect(button('Alone')).toBeDefined();
-    expect(button('Ghosts')).toBeDefined();
     expect(button('Together')).toBeDefined();
-    // Alone by default: no matrix, no ghosts.
+    expect(button('Ghosts')).toBeUndefined();
+    // Alone by default: no matrix.
     expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
-    expect(container.querySelector('.bb-tracker-panel__ghost')).toBeNull();
   });
 
   it('Together shows the multi-channel matrix', async () => {
@@ -65,23 +64,12 @@ describe('step editor edit scope (T032)', () => {
     expect(container.querySelector('[aria-label="All Channels step matrix"]')).not.toBeNull();
   });
 
-  it('Ghosts shows faint notes from other channels behind the selected pattern', async () => {
+  it('returns to Alone to hide the matrix', async () => {
     await open();
-    await act(async () => button('Ghosts')!.click());
-    // No full matrix, but the single lane plus a faint ghost strip remain.
-    expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
-    const ghosts = container.querySelectorAll('.bb-tracker-panel__ghost');
-    expect(ghosts.length).toBeGreaterThan(0);
-    const tokens = Array.from(ghosts).map((el) => el.textContent);
-    expect(tokens).toContain('C3'); // bass_pat note ghosting the lead lane
-  });
-
-  it('returns to Alone to hide context', async () => {
-    await open();
-    await act(async () => button('Ghosts')!.click());
-    expect(container.querySelector('.bb-tracker-panel__ghost')).not.toBeNull();
+    await act(async () => button('Together')!.click());
+    expect(container.querySelector('[aria-label="All Channels step matrix"]')).not.toBeNull();
     await act(async () => button('Alone')!.click());
-    expect(container.querySelector('.bb-tracker-panel__ghost')).toBeNull();
+    expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
   });
 
   it('setScope on the handle maps setAllChannels for compatibility', async () => {
@@ -90,16 +78,6 @@ describe('step editor edit scope (T032)', () => {
     expect(container.querySelector('[aria-label="All Channels step matrix"]')).not.toBeNull();
     await act(async () => panel.setAllChannels(false));
     expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
-  });
-
-  it('Ghosts render at the foot of the cell, after the cell button (117 mockup 03)', async () => {
-    await open();
-    await act(async () => button('Ghosts')!.click());
-    const ghosts = container.querySelector('.bb-tracker-panel__ghosts');
-    expect(ghosts).not.toBeNull();
-    expect(ghosts!.previousElementSibling?.tagName).toBe('BUTTON');
-    // Legend chip explains what ghosts are.
-    expect(container.textContent).toContain('Ghosts: other channels at the same song steps');
   });
 
   it('Together wraps matrix columns in pages of 16 and marks pattern runs', async () => {

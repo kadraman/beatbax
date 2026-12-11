@@ -38,7 +38,6 @@ import {
 } from '@beatbax/app-core/editor/slice-step-matrix';
 import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
 import { channelStates } from '@beatbax/app-core/stores/channel.store';
-import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
 import { DesktopSliceMatrix } from './DesktopSliceMatrix';
 import type { PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
@@ -71,7 +70,7 @@ export interface DesktopTrackerPanelHandle {
   isVisible: () => boolean;
   /** Prefer All Channels when the slice matrix is available (spec 116 Visual Mode). */
   setAllChannels: (on: boolean) => void;
-  /** Set the edit scope (Alone / Alone with ghosts / Together). */
+  /** Set the edit scope (Alone / Together). */
   setScope: (scope: EditScope) => void;
   dispose: () => void;
 }
@@ -170,7 +169,7 @@ const PANEL_HEIGHT_STORAGE_PREFIX = 'beatbax.tracker.height';
 const PANEL_RESIZE_STEP = 20;
 
 /** Step-editor edit scope (spec 117 FR-011 / T032). Height is remembered per scope. */
-export type EditScope = 'alone' | 'ghosts' | 'together';
+export type EditScope = 'alone' | 'together';
 
 function panelHeightStorageKey(scope: EditScope): string {
   return `${PANEL_HEIGHT_STORAGE_PREFIX}.${scope}`;
@@ -328,7 +327,7 @@ function DesktopTrackerPanelView({
   const canShowMatrix = !!(song && ast && window && window.endStep > window.startStep
     && activePattern && patternContext.usageCount > 0);
   const matrix = useMemo(
-    () => (scope === 'ghosts' || scope === 'together') && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
+    () => scope === 'together' && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
     [scope, canShowMatrix, source, song, ast, window],
   );
   const sliceModels = useMemo(() => {
@@ -360,31 +359,6 @@ function DesktopTrackerPanelView({
     return pages;
   }, [model]);
 
-  // "Alone with ghosts": map the selected pattern's local steps to song steps, and
-  // collect the other channels' notes at those steps for a faint overlay.
-  const ghostLane = useMemo(() => {
-    if (scope !== 'ghosts' || !matrix || !activePattern) return null;
-    const selectedRow = matrix.rows.find((row) => row.cells.some((cell) => cell.patName === activePattern && !cell.isGhostRepeat));
-    if (!selectedRow) return null;
-    const localToSong = new Map<number, number>();
-    for (const cell of selectedRow.cells) {
-      if (cell.patName === activePattern && !cell.isGhostRepeat && !localToSong.has(cell.localStep)) {
-        localToSong.set(cell.localStep, cell.songStep);
-      }
-    }
-    const ghosts = new Map<number, Array<{ channelId: number; token: string }>>();
-    for (const row of matrix.rows) {
-      if (row.channelId === selectedRow.channelId) continue;
-      for (const cell of row.cells) {
-        if (cell.isGhostRepeat) continue;
-        const token = sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? cell.patName;
-        const arr = ghosts.get(cell.songStep) ?? [];
-        arr.push({ channelId: row.channelId, token });
-        ghosts.set(cell.songStep, arr);
-      }
-    }
-    return { localToSong, ghosts };
-  }, [scope, matrix, activePattern, sliceModels]);
   useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
   useEffect(() => {
     if (scope !== 'alone' && !canShowMatrix) setScope('alone');
@@ -882,9 +856,6 @@ function DesktopTrackerPanelView({
             setGhostPick(null);
             setConfirmClone(null);
           }}>Alone</button>
-          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'ghosts'} disabled={!canShowMatrix}
-            title={canShowMatrix ? 'Show other channels faintly behind this pattern' : 'Open a placed block or focus a section to see ghosts'}
-            onClick={() => { setScope('ghosts'); setGhostPick(null); }}>Ghosts</button>
           <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'together'} disabled={!canShowMatrix}
             title={canShowMatrix ? 'Show the aligned song channels' : 'Open a placed block or focus a section to see All Channels'}
             onClick={() => setScope('together')}>Together</button>
@@ -892,14 +863,6 @@ function DesktopTrackerPanelView({
         {song && activePattern && patternContext.usageCount === 0 ? (
           <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
         ) : null}
-        {scope === 'ghosts' && ghostLane && (
-          <span
-            className="bb-tracker-panel__chip"
-            title="Faint tokens at the foot of each cell are the other channels playing at the same song step"
-          >
-            Ghosts: other channels at the same song steps
-          </span>
-        )}
         {windowCapped && (
           <span
             className="bb-tracker-panel__chip bb-tracker-panel__chip--warn"
@@ -1358,25 +1321,6 @@ function DesktopTrackerPanelView({
                     </span>
                     <span style={{ fontWeight: 600 }}>{step.token}</span>
                   </button>
-                  {ghostLane && (() => {
-                    const songStep = ghostLane.localToSong.get(step.stepIndex);
-                    const ghosts = songStep != null ? ghostLane.ghosts.get(songStep) : undefined;
-                    if (!ghosts || ghosts.length === 0) return null;
-                    return (
-                      <span className="bb-tracker-panel__ghosts" aria-label={`${ghosts.length} other channel${ghosts.length === 1 ? '' : 's'} play at this step`}>
-                        {ghosts.map((ghost) => (
-                          <span
-                            key={ghost.channelId}
-                            className="bb-tracker-panel__ghost"
-                            title={`Ch ${ghost.channelId}`}
-                            style={{ borderInlineStart: `2px solid ${getChannelColor((song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy', ghost.channelId)}` }}
-                          >
-                            {ghost.token}
-                          </span>
-                        ))}
-                      </span>
-                    );
-                  })()}
                   {covering && (
                     <button
                       type="button"
