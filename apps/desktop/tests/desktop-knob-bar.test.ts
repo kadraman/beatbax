@@ -217,6 +217,24 @@ describe('DesktopKnobBar (T041-T043)', () => {
     expect(patternLine).toBe('pat melody = C4:3 D4 E4 F4');
   });
 
+  it('stacks tabs and the target caption above the knobs, with each knob value (mockup 06)', async () => {
+    const bar = knobBar()!;
+    const head = bar.querySelector('.bb-knobbar__head');
+    expect(head).not.toBeNull();
+    // Tabs stay in the head row, never beside the knobs: switching pages cannot
+    // shift the knob row.
+    expect(head!.querySelectorAll('.bb-knobbar__tab').length).toBeGreaterThanOrEqual(4);
+    expect(bar.querySelector('.bb-knobbar__knobs')!.previousElementSibling).toBe(head);
+
+    const caption = bar.querySelector('[data-testid="knob-target-caption"]');
+    expect(caption!.textContent).toContain('this note');
+    expect(caption!.textContent).toContain('step 1, C4');
+
+    const value = (id: string) => bar.querySelector(`[data-testid="knob-value-${id}"]`)?.textContent;
+    expect(value('note.pitch')).toBe('C4');
+    expect(value('note.length')).toBe('1');
+  });
+
   it('no instrument knobs remain: turning every page never emits an instrument patch', async () => {
     for (const tab of ['NOTE', 'VIB', 'ARP', 'BEND']) {
       await clickTab(tab);

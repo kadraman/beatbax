@@ -23,6 +23,7 @@ Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop
 | Every block action reachable by keyboard (Enter/Space select, context menu keys) | _ | 113 FR-005 pointer-only equivalents |
 | Bank drawer items insert without drag (click-to-edit, + append) | _ | |
 | Knob bar fully operable by keyboard (arrows, PageUp/Down, Shift fine) | _ | US6 |
+| Knob bar head: tabs + "Writes to …" caption above the knobs, value under each dial; switching pages does not shift the knob row (mockup 06) | _ | T074 |
 | Overlay panels closable by keyboard (Close button focusable, Esc where wired) | _ | T045 |
 | AltGr / non-US layouts: F4, Ctrl+1…5 work; no layout-dependent keys in the knob bar | _ | 116 |
 

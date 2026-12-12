@@ -12993,16 +12993,20 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 
 
-/* T041 knob bar (117 US6): page tabs + up to four knobs, groovebox style. */
+/* T041 knob bar (117 US6, mockup 06/01 layout): tabs and the "Writes to ..."
+   caption stacked above the knobs so switching pages never shifts the row. */
 .bb-knobbar {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 6px 8px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
   border-top: 1px solid var(--bb-tracker-border);
   background: var(--bb-tracker-surface);
 }
+.bb-knobbar__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bb-knobbar__target-caption { font-size: 11px; color: var(--bb-tracker-muted); }
+.bb-knobbar__target-caption strong { font-weight: 600; color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__value { font-size: 11px; font-weight: 700; color: var(--bb-tracker-fg, #d4d4d4); }
 .bb-knobbar__tabs { display: flex; gap: 2px; }
 .bb-knobbar__tab {
   border: 1px solid transparent;
@@ -13022,7 +13026,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   background: var(--bb-tracker-surface-2);
   color: var(--bb-tracker-fg, #d4d4d4);
 }
-.bb-knobbar__knobs { display: flex; gap: 10px; align-items: flex-start; }
+.bb-knobbar__knobs { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
 .bb-knobbar__knob { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .bb-knobbar__host { display: flex; }
 .bb-knobbar__label { font-size: 10px; font-weight: 600; color: var(--bb-tracker-fg, #d4d4d4); }
@@ -13056,13 +13060,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-tracker-panel__editor--right .bb-knobbar {
   flex: 0 0 264px;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   border-top: none;
   border-left: 1px solid var(--bb-tracker-border);
 }
-.bb-tracker-panel__editor--right .bb-knobbar__knobs { flex-wrap: wrap; }
-.bb-tracker-panel__editor--right .bb-knobbar__shrink { margin-left: 0; }
 
 /* Length knob: what a shorter note does with the cells it releases. */
 .bb-knobbar__shrink { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }

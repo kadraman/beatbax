@@ -8,6 +8,11 @@
  * patch the shared instrument session (T043a), honouring Live/Apply (099).
  * Shrinking a note's length follows the "Shrink" option in the bar (release the
  * freed cells to rests, or delete them), persisted in settings.
+ *
+ * Layout per mockup 06 / 01 (vocab.css .knobbar): tabs and the "Writes to ..."
+ * target caption stacked above the knobs, and each knob shows its current value
+ * between label and target — never tabs beside the knobs, which shifted the
+ * row every time the page changed.
  */
 
 import {
@@ -30,6 +35,7 @@ import {
   knobPercentToParam,
   paramToKnobPercent,
   readKnobParam,
+  semitoneToToken,
   type KnobWriteContext,
 } from '@beatbax/app-core/editor/knob-writes';
 import {
@@ -62,6 +68,17 @@ export interface DesktopKnobBarProps {
 
 type NamedPrompt = { presetName: string; count: number; knobId: string; percent: number };
 type TruncatePrompt = { knobId: string; percent: number; currentLength: number; nextLength: number };
+
+/** The knob's current value, in the vocabulary the mockups show under the dial. */
+function displayKnobValue(ctx: KnobWriteContext, knob: KnobParam): string {
+  const current = readKnobParam(ctx, knob);
+  if (current == null) return '—';
+  if (knob.id === 'note.pitch') {
+    const semi = Number(current);
+    return Number.isFinite(semi) ? semitoneToToken(semi) : current;
+  }
+  return current;
+}
 
 function instrumentKind(type: string | undefined): 'pulse' | 'wave' | 'noise' {
   if (type === 'wave') return 'wave';
@@ -259,12 +276,19 @@ export function DesktopKnobBar({
 
   if (!model || !page) return null;
 
+  const ctx = ctxRef.current;
   const targetCaption = (): string => (hasNote ? 'this note' : 'pattern');
+  // "Writes to this note (step 7, G5)" / "Writes to this pattern (melody · 16 steps)".
+  const head = ctx ? effectOwnerHead(model, selectedStep) : null;
+  const targetDetail = hasNote
+    ? (head ? `step ${head.stepIndex + 1}, ${head.token}` : 'no note')
+    : `pattern ${model.patternName} · ${model.steps.length} steps`;
   // The length knob is the only knob a shrink choice applies to.
   const showShrinkToggle = page.knobs.some((k) => k.id === 'note.length');
 
   return (
     <div className="bb-knobbar" data-testid="knob-bar" data-page={page.id}>
+      <div className="bb-knobbar__head">
       <div className="bb-knobbar__tabs" role="tablist" aria-label="Knob pages">
         {pages.map((p) => (
           <button
@@ -289,6 +313,10 @@ export function DesktopKnobBar({
           </button>
         )}
       </div>
+      <div className="bb-knobbar__target-caption" data-testid="knob-target-caption">
+        Writes to <strong>{targetCaption()}</strong>{targetDetail && ` (${targetDetail})`}
+      </div>
+      </div>
       <div className="bb-knobbar__knobs" onPointerDown={onKnobPointerDown}>
         {page.knobs.slice(0, 4).map((knob) => (
           <div
@@ -306,6 +334,9 @@ export function DesktopKnobBar({
               }}
             />
             <span className="bb-knobbar__label">{knob.label}</span>
+            <span className="bb-knobbar__value" data-testid={`knob-value-${knob.id}`}>
+              {ctx && !knob.unsupported ? displayKnobValue(ctx, knob) : '—'}
+            </span>
             <span className="bb-knobbar__target">{knob.unsupported ? 'unsupported' : targetCaption()}</span>
           </div>
         ))}
