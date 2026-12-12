@@ -1,9 +1,10 @@
 # Specification status index
 
-Assign the next feature id as **121** (one past the highest id below). Process: [README.md](README.md).
+Assign the next feature id as **122** (one past the highest id below). Process: [README.md](README.md).
 
 ## Active (`specs/features/`)
 
+- **121** `step-editor-mockup-conformance` (Desktop: restyle the Pattern page step editor to the shared mockups — cell vocabulary with channel colour and beat emphasis, step-number ruler, FX lane, row labels, header title line, Together restart/continues markers; knob bar head already shipped as 118 T074) — draft — desktop — issue: TBD — [specs/features/121-step-editor-mockup-conformance/](specs/features/121-step-editor-mockup-conformance/)
 - **119** `sequence-view-editing` (Desktop: disassemble Sequence-vs-Pattern page value; make long-sequence selection usable in the Sequence view — overview, bounded windows; decisions recorded in the spec: editor stays docked, no split/trim/modifier popover for now; opened after 118 manual QA) — draft — desktop — issue: TBD — [specs/features/119-sequence-view-editing/](specs/features/119-sequence-view-editing/)
 - **120** `pattern-view-relevance` (Desktop: Pattern page as the step-editor page next to Sequence — bank drawer + 16-cell pages + knob bar; Ghosts removed, no mini-overview strip; shared Desktop mockups in `specs/global/mockups/`) — draft — desktop — issue: TBD — [specs/features/120-pattern-view-relevance/](specs/features/120-pattern-view-relevance/)
 - **115** `copilot-midi-import-config` (deferred: Copilot drafts sibling `.import.json` from MIDI inspect; no implementation yet) — draft — desktop — issue: https://github.com/kadraman/beatbax/issues/288 — [specs/features/115-copilot-midi-import-config/](specs/features/115-copilot-midi-import-config/)
