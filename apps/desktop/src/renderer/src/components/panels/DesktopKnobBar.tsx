@@ -23,7 +23,6 @@ import type { KnobPage, KnobParam } from '@beatbax/app-core/editor/knob-model';
 import { knobPagesForSelection } from '@beatbax/app-core/editor/knob-model';
 import {
   applyKnobParam,
-  countInstrumentUses,
   effectOwnerHead,
   knobNamedEffectInfo,
   knobPercentToParam,
@@ -37,10 +36,7 @@ import {
   type PatternEditorModel,
 } from '@beatbax/app-core/editor/pattern-editor-model';
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
-import {
-  instrumentSessionDraft,
-  instrumentSessionSelected,
-} from '@beatbax/app-core/stores/instrument-session.store';
+import { instrumentSessionSelected } from '@beatbax/app-core/stores/instrument-session.store';
 
 import { useStoreValue } from '../../hooks/useStoreValue';
 import { RotaryKnob } from '../workspace/rotary-knob';
@@ -81,7 +77,6 @@ export function DesktopKnobBar({
   gateSharedEdit,
 }: DesktopKnobBarProps): React.JSX.Element | null {
   const sessionInst = useStoreValue(instrumentSessionSelected);
-  const sessionDraft = useStoreValue(instrumentSessionDraft);
 
   const instName = useMemo(
     () => (model && ast ? resolveTrackerInstrumentAtStep(model, selectedStep, ast) : null),
@@ -93,13 +88,12 @@ export function DesktopKnobBar({
     [model, selectedStep],
   );
 
+  // Note-level and pattern-level knobs only; instrument sound is owned by the
+  // Instrument Editor (the "Edit instrument" action below opens it).
   const pages = useMemo<KnobPage[]>(() => {
     if (!model) return [];
     if (!hasNote) return knobPagesForSelection('pattern', chip);
-    return [
-      ...knobPagesForSelection(`${instKind}-note` as Parameters<typeof knobPagesForSelection>[0], chip),
-      ...knobPagesForSelection(`${instKind}-instrument` as Parameters<typeof knobPagesForSelection>[0], chip),
-    ];
+    return knobPagesForSelection(`${instKind}-note` as Parameters<typeof knobPagesForSelection>[0], chip);
   }, [model, hasNote, instKind, chip]);
 
   const [pageId, setPageId] = useState<string>('NOTE');
@@ -216,12 +210,7 @@ export function DesktopKnobBar({
         knobsRef.current.set(knob.id, widget);
       }
       const current = ctx ? readKnobParam(ctx, knob) : null;
-      if (knob.target === 'instrument' && knob.property && knob.property !== 'inst' && sessionDraft) {
-        const raw = (sessionDraft as Record<string, unknown>)[knob.property];
-        widget.setValue(paramToKnobPercent(knob, raw === undefined || raw === null ? null : String(raw)));
-      } else {
-        widget.setValue(paramToKnobPercent(knob, current));
-      }
+      widget.setValue(paramToKnobPercent(knob, current));
     }
     // Remove widgets for knobs no longer on this page.
     for (const [id, widget] of knobsRef.current) {
@@ -231,7 +220,7 @@ export function DesktopKnobBar({
       }
     }
     namedChoiceRef.current = null;
-  }, [page, model, selectedStep, source, ast, sessionDraft, commitKnob]);
+  }, [page, model, selectedStep, source, ast, commitKnob]);
 
   // One undo per completed drag: commit the pending value on release.
   useEffect(() => {
@@ -256,13 +245,7 @@ export function DesktopKnobBar({
 
   if (!model || !page) return null;
 
-  const instUses = instName && ast ? countInstrumentUses(ast, instName) : 0;
-  const targetCaption = (knob: KnobParam): string => {
-    if (knob.target === 'instrument' && knob.property !== 'inst') {
-      return instName ? `instrument ×${Math.max(1, instUses)}` : 'instrument';
-    }
-    return hasNote ? 'this note' : 'pattern';
-  };
+  const targetCaption = (): string => (hasNote ? 'this note' : 'pattern');
 
   return (
     <div className="bb-knobbar" data-testid="knob-bar" data-page={page.id}>
@@ -279,6 +262,16 @@ export function DesktopKnobBar({
             {p.id}
           </button>
         ))}
+        {instName && (
+          <button
+            type="button"
+            className="bb-knobbar__tab bb-knobbar__tab--action"
+            title={`Open ${instName} in the Instrument Editor (sound, sweep, envelope live there)`}
+            onClick={() => eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: true })}
+          >
+            Edit instrument →
+          </button>
+        )}
       </div>
       <div className="bb-knobbar__knobs" onPointerDown={onKnobPointerDown}>
         {page.knobs.slice(0, 4).map((knob) => (
@@ -287,7 +280,7 @@ export function DesktopKnobBar({
             className="bb-knobbar__knob"
             data-knob={knob.id}
             data-target={knob.target}
-            title={knob.unsupported ?? `${knob.label} — ${targetCaption(knob)}`}
+            title={knob.unsupported ?? `${knob.label} — ${targetCaption()}`}
           >
             <div
               className="bb-knobbar__host"
@@ -297,7 +290,7 @@ export function DesktopKnobBar({
               }}
             />
             <span className="bb-knobbar__label">{knob.label}</span>
-            <span className="bb-knobbar__target">{knob.unsupported ? 'unsupported' : targetCaption(knob)}</span>
+            <span className="bb-knobbar__target">{knob.unsupported ? 'unsupported' : targetCaption()}</span>
           </div>
         ))}
       </div>

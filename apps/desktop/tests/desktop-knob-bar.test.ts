@@ -84,18 +84,38 @@ describe('DesktopKnobBar (T041-T043)', () => {
     await act(async () => (tab as HTMLButtonElement).click());
   };
 
-  it('shows note pages + instrument pages with 4 knobs max and target labels', async () => {
+  it('shows note pages with note-level knobs only (no SOUND/SWEEP — those live in the Instrument Editor)', async () => {
     expect(knobBar()).not.toBeNull();
     const tabs = Array.from(container.querySelectorAll('.bb-knobbar__tab')).map((t) => t.textContent);
-    expect(tabs).toEqual(['NOTE', 'VIB', 'ARP', 'BEND', 'SOUND', 'SWEEP']); // shared vocabulary page names (SC-005)
+    expect(tabs).toEqual(['NOTE', 'VIB', 'ARP', 'BEND', 'Edit instrument →']); // shared vocabulary page names (SC-005)
     const knobs = Array.from(container.querySelectorAll('.bb-knobbar__knob')).map((k) => k.getAttribute('data-knob'));
-    expect(knobs).toEqual(['note.pitch', 'note.length', 'note.inst', 'note.pan']);
+    expect(knobs).toEqual(['note.pitch', 'note.length', 'note.pan']);
     const target = container.querySelector('[data-knob="note.pitch"] .bb-knobbar__target');
     expect(target?.textContent).toBe('this note');
+    // VIB page has only Depth/Rate; ARP only offsets (no malformed arp:,7 knobs)
+    await clickTab('VIB');
+    expect(Array.from(container.querySelectorAll('.bb-knobbar__knob')).map((k) => k.getAttribute('data-knob')))
+      .toEqual(['vib.depth', 'vib.rate']);
+    await clickTab('ARP');
+    expect(Array.from(container.querySelectorAll('.bb-knobbar__knob')).map((k) => k.getAttribute('data-knob')))
+      .toEqual(['arp.offsets']);
+  });
 
-    await clickTab('SOUND');
-    const soundTarget = container.querySelector('[data-knob="inst.duty"] .bb-knobbar__target');
-    expect(soundTarget?.textContent).toMatch(/^instrument ×\d+$/);
+  it('"Edit instrument →" opens the Instrument Editor for the selected note instrument', async () => {
+    const toggles: Array<{ panel: string; visible: boolean }> = [];
+    bus.on('panel:toggled', (p) => toggles.push(p));
+    const btn = Array.from(container.querySelectorAll('.bb-knobbar__tab--action'))
+      .find((b) => b.textContent?.includes('Edit instrument'));
+    expect(btn).toBeDefined();
+    await act(async () => (btn as HTMLButtonElement).click());
+    expect(toggles).toContainEqual({ panel: 'instrument-editor', visible: true });
+  });
+
+  it('Game Boy pan knob writes gb:pan L/C/R detents (not numeric pan=)', async () => {
+    await key(knobCanvas('note.pan')!, 'PageUp'); // no pan yet -> detent 0 = L
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('gb:pan:L');
+    expect(applySource.mock.calls[0][0]).not.toContain('pan=');
   });
 
   it('keyboard turn commits one edit per keypress (pitch knob)', async () => {
@@ -159,14 +179,13 @@ describe('DesktopKnobBar (T041-T043)', () => {
     expect(next).toContain('effect wob = vib:4,6'); // preset untouched
   });
 
-  it('T043: instrument knob routes a patch to the shared session event', async () => {
-    await clickTab('SOUND');
-    const canvas = knobCanvas('inst.duty')!;
-    // duty=50 is detent index 2 of [12.5,25,50,75] (66.7%); PageUp x2 -> index 3 = 75
-    await key(canvas, 'PageUp');
-    await key(canvas, 'PageUp');
-    expect(patches.length).toBeGreaterThan(0);
-    expect(patches.at(-1)).toEqual({ duty: '75' });
-    expect(applySource).not.toHaveBeenCalled(); // instrument knobs don't touch pattern source
+  it('no instrument knobs remain: turning every page never emits an instrument patch', async () => {
+    for (const tab of ['NOTE', 'VIB', 'ARP', 'BEND']) {
+      await clickTab(tab);
+      for (const knobEl of Array.from(container.querySelectorAll('.bb-knobbar__knob canvas'))) {
+        await key(knobEl as HTMLCanvasElement, 'ArrowUp');
+      }
+    }
+    expect(patches).toHaveLength(0); // instrument sound is edited in the Instrument Editor only
   });
 });

@@ -41,12 +41,13 @@ The **Banks** button opens the drawer with all `pat`s and `seq`s: usage counts (
 
 Below the steps, the knob bar shows up to **four rotary knobs** per page with page tabs:
 
-- **Note selection**: `NOTE` (pitch, length, instrument, pan), `VIB` (depth, rate, waveform, delay), `ARP`, `BEND`, plus the instrument's `SOUND` / `SWEEP` pages.
+- **Note selection**: `NOTE` (pitch, length, pan — on Game Boy pan is the `gb:pan:L/C/R` hardware routing, on other chips the stereo `pan` effect), `VIB` (depth, rate), `ARP` (semitone offsets), `BEND` (semitones).
 - **No note selected**: the `PATTERN` page (pattern length, persistent instrument).
+- Instrument sound (duty, envelope, sweep, wave…) is **not** knobbed — the **Edit instrument →** action in the tab row opens the selected note's instrument in the Instrument Editor, where those controls live. Length grows by pushing later cells right; shrinking releases the extra cells to rests.
 - Drag a knob vertically (Shift = fine), scroll, or use arrow keys / PageUp / PageDown. Enumerated parameters step through detents. **One completed drag = one undo.**
 - Labels say what a knob writes: *this note* for note/effect knobs, *instrument ×N* for instrument knobs.
 - A knob on a **shared named effect** asks *This note only* or *All ×N*.
-- **Instrument knobs follow the Instrument Editor's Live setting**: with Live on each valid change is written immediately; with Live off the change stays a draft until **Apply** (same as the Instrument page/modal).
+- Instrument edits made in the Instrument Editor follow its Live setting: with Live on each valid change is written immediately; with Live off the change stays a draft until **Apply**.
 
 ## Overlays in Visual Mode
 

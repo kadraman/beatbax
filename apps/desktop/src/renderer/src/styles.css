@@ -13039,3 +13039,4 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-radius: 4px;
   font-size: 12px;
 }
+.bb-knobbar__tab--action { margin-left: 6px; border-color: var(--bb-tracker-border); color: var(--bb-tracker-fg, #d4d4d4); text-transform: none; letter-spacing: 0; }

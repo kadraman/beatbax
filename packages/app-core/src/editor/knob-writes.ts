@@ -13,6 +13,7 @@ import type { AST } from '@beatbax/engine';
 import type { KnobParam } from './knob-model.js';
 import {
   draftEffectBody,
+  EFFECT_CATALOG,
   formatEffectBody,
   insertNamedEffect,
   parseEffectBody,
@@ -106,6 +107,12 @@ export function paramToKnobPercent(knob: KnobParam, value: string | null): numbe
     if (idx < 0) return 0;
     return knob.detents.length > 1 ? (idx / (knob.detents.length - 1)) * 100 : 0;
   }
+  // Numeric `pan` is a -1..1 stereo position, not 0..100.
+  if (knob.effectId === 'pan') {
+    const num = value !== null ? Number(value) : NaN;
+    if (!Number.isFinite(num)) return 50;
+    return Math.max(0, Math.min(100, (num + 1) * 50));
+  }
   const num = value !== null ? Number(value) : NaN;
   if (Number.isFinite(num)) return Math.max(0, Math.min(100, num));
   return 0;
@@ -123,6 +130,9 @@ export function knobPercentToParam(knob: KnobParam, percent: number): string {
   }
   if (typeof knob.detents === 'number' && knob.detents > 0) {
     return String(Math.round(p / knob.detents) * knob.detents);
+  }
+  if (knob.effectId === 'pan') {
+    return (p / 50 - 1).toFixed(1);
   }
   return String(Math.round(p));
 }
@@ -193,6 +203,15 @@ function effectEntryCatalogId(parsed: ReturnType<typeof parseEffectBody>, ast: A
 }
 
 /** Steps across all patterns that sound through instrument `name` (for the "instrument ×N" knob label). */
+/** Defaults for required effect params when a knob creates the effect on a bare note. */
+const EFFECT_PARAM_DEFAULTS: Record<string, string> = {
+  'vib.depth': '4',
+  'vib.rate': '6',
+  'bend.semitones': '2',
+  'arp.offsets': '4,7',
+  'pan.position': '0',
+};
+
 export function countInstrumentUses(ast: AST, name: string): number {
   let count = 0;
   for (const events of Object.values(ast.patternEvents ?? {})) {
@@ -320,9 +339,18 @@ export function applyKnobParam(
   const effects = [...head.effects];
   const idx = effects.findIndex((body) => effectEntryCatalogId(parseEffectBody(body), ast) === knob.effectId);
   if (idx < 0) {
-    // No such effect yet: add a draft with this one param set.
-    const entry = effects.map((body) => parseEffectBody(body));
+    // No such effect yet: create it, seeding required params with defaults so
+    // the body is never malformed (e.g. `vib:,6`).
+    const entry = EFFECT_CATALOG.find((e) => e.id === knob.effectId);
+    if (!entry) return { kind: 'unsupported', reason: 'Unknown effect.' };
     const values: string[] = [];
+    for (let i = 0; i <= knob.effectIndex; i++) values.push('');
+    for (let i = 0; i < entry.params.length; i++) {
+      const param = entry.params[i];
+      if (param.required && (values[i] ?? '') === '') {
+        values[i] = param.options?.[0] ?? EFFECT_PARAM_DEFAULTS[`${knob.effectId}.${param.name}`] ?? '';
+      }
+    }
     values[knob.effectIndex] = value;
     const body = draftEffectBody(knob.effectId, values);
     if (!body) return { kind: 'unsupported', reason: 'Effect cannot be drafted.' };

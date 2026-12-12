@@ -50,11 +50,11 @@ describe('knob-writes', () => {
     expect(knobPercentToParam(pitch, paramToKnobPercent(pitch, '67'))).toBe('67');
   });
 
-  test('detent knobs map index <-> percent', () => {
-    const wave = knob('VIB', 'vib.waveform');
-    expect(knobPercentToParam(wave, 0)).toBe('triangle');
-    expect(knobPercentToParam(wave, 100)).toBe('square');
-    expect(paramToKnobPercent(wave, 'sine')).toBeCloseTo((1 / 5) * 100);
+  test('detent knobs map index <-> percent (gb:pan L/C/R)', () => {
+    const pan = knob('NOTE', 'note.pan');
+    expect(knobPercentToParam(pan, 0)).toBe('L');
+    expect(knobPercentToParam(pan, 100)).toBe('R');
+    expect(paramToKnobPercent(pan, 'C')).toBe(50);
   });
 
   test('note pitch knob writes the note token and keeps effects', () => {
@@ -83,12 +83,58 @@ describe('knob-writes', () => {
     if (res.kind === 'edit') expect(res.result.nextSource).toContain('pat melody = E4 _ D4 E4 wob F4');
   });
 
-  test('instrument knob on a note sets the step marker', () => {
-    const ctx = ctxFor(SONG, 2);
-    const res = applyKnobParam(ctx, knob('NOTE', 'note.inst'), 'bass');
+  test('pattern instrument knob (pat.inst) sets the persistent marker at step 0', () => {
+    const ctx = ctxFor(SONG, 0);
+    const res = applyKnobParam(ctx, knob('PATTERN', 'pat.inst', 'pattern'), 'bass');
     if (res.kind === 'edit') {
       expect(res.result.ok).toBe(true);
-      expect(res.result.nextSource).toContain('inst bass'); // notes:null writes the persistent inline marker
+      expect(res.result.nextSource).toContain('inst bass');
+    } else throw new Error('expected edit');
+  });
+
+  test('creating an effect from a bare note seeds required params (no `vib:,6`)', () => {
+    const ctx = ctxFor(SONG, 0); // C4 has no vib
+    const rate = knob('VIB', 'vib.rate');
+    const res = applyKnobParam(ctx, rate, '8');
+    if (res.kind === 'edit') expect(res.result.nextSource).toContain('C4<vib:4,8>');
+    else throw new Error('expected edit');
+    const depth = applyKnobParam(ctx, knob('VIB', 'vib.depth'), '9');
+    if (depth.kind === 'edit') expect(depth.result.nextSource).toContain('C4<vib:9,6>');
+    else throw new Error('expected edit');
+    const arp = applyKnobParam(ctx, knob('ARP', 'arp.offsets'), '7');
+    if (arp.kind === 'edit') expect(arp.result.nextSource).toContain('C4<arp:7>'); // single param, no `arp:,7`
+    else throw new Error('expected edit');
+  });
+
+  test('Game Boy pan knob writes gb:pan L/C/R; other chips write numeric pan=-1..1', () => {
+    const gbPan = knob('NOTE', 'note.pan'); // gameboy ctx
+    expect(gbPan.effectId).toBe('gb:pan');
+    expect(knobPercentToParam(gbPan, 0)).toBe('L');
+    expect(knobPercentToParam(gbPan, 100)).toBe('R');
+    const res = applyKnobParam(ctxFor(SONG, 0), gbPan, 'L');
+    if (res.kind === 'edit') expect(res.result.nextSource).toContain('C4<gb:pan:L>');
+    else throw new Error('expected edit');
+
+    const snesPan = knobPagesForSelection('pulse-note', 'snes').find((p) => p.id === 'NOTE')!.knobs.find((k) => k.id === 'note.pan')!;
+    expect(snesPan.effectId).toBe('pan');
+    expect(knobPercentToParam(snesPan, 0)).toBe('-1.0');
+    expect(paramToKnobPercent(snesPan, '1')).toBe(100);
+    const res2 = applyKnobParam(ctxFor(SONG.replace('chip gameboy', 'chip snes'), 0), snesPan, '-1');
+    if (res2.kind === 'edit') expect(res2.result.nextSource).toContain('C4<pan=-1>');
+    else throw new Error('expected edit');
+  });
+
+  test('note length grows by pushing cells right; shrinking releases cells to rests (length unchanged)', () => {
+    const ctx = ctxFor(SONG, 0); // C4:2 then D4 E4 ...
+    const grow = applyKnobParam(ctx, knob('NOTE', 'note.length'), '4');
+    if (grow.kind === 'edit') {
+      // later cells shifted right, not overwritten
+      expect(grow.result.nextSource).toContain('pat melody = C4:4 D4 E4 wob F4');
+    } else throw new Error('expected edit');
+    const shrink = applyKnobParam(ctx, knob('NOTE', 'note.length'), '1');
+    if (shrink.kind === 'edit') {
+      // freed cell becomes a rest; pattern length and later cells unchanged
+      expect(shrink.result.nextSource).toContain('pat melody = C4 . D4 E4 wob F4');
     } else throw new Error('expected edit');
   });
 
@@ -137,18 +183,10 @@ describe('knob-writes', () => {
     if (confirmed.kind === 'edit') expect(confirmed.result.nextSource).toContain('pat melody = C4:2');
   });
 
-  test('pattern instrument knob sets the persistent marker at step 0', () => {
+  test('pat.inst returns an edit (pattern marker), not an instrument-session patch', () => {
     const ctx = ctxFor(SONG, 0);
     const res = applyKnobParam(ctx, knob('PATTERN', 'pat.inst', 'pattern'), 'bass');
-    if (res.kind === 'edit') expect(res.result.nextSource).toContain('inst bass');
-    else throw new Error('expected edit');
-  });
-
-  test('instrument property knobs return a session patch', () => {
-    const ctx = ctxFor(SONG, 0);
-    const duty = knob('SOUND', 'inst.duty', 'pulse-instrument');
-    const res = applyKnobParam(ctx, duty, '25');
-    expect(res).toEqual({ kind: 'instrument', property: 'duty', value: '25' });
+    expect(res.kind).toBe('edit');
   });
 
   test('rest step has no note target', () => {
