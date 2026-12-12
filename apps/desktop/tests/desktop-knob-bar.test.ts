@@ -217,6 +217,14 @@ describe('DesktopKnobBar (T041-T043)', () => {
     expect(patternLine).toBe('pat melody = C4:3 D4 E4 F4');
   });
 
+  it('sits as a sibling of the step canvas in the editor region, never inside the scrolling steps', async () => {
+    const editor = container.querySelector('.bb-tracker-panel__editor');
+    expect(editor).not.toBeNull();
+    expect(knobBar()!.parentElement).toBe(editor);
+    expect(editor!.querySelector('.bb-tracker-panel__canvas [data-testid="knob-bar"]')).toBeNull();
+    expect(editor!.querySelector('.bb-tracker-panel__steps')).not.toBeNull();
+  });
+
   it('stacks tabs and the target caption above the knobs, with each knob value (mockup 06)', async () => {
     const bar = knobBar()!;
     const head = bar.querySelector('.bb-knobbar__head');

@@ -158,7 +158,7 @@ export function GeneralSettingsSection(): React.JSX.Element {
         value={trackerKnobLayout}
       />
 
-      <NoteText>Auto docks the knobs beside the steps when the window is wide enough to still show a full row of 16 step cells, and keeps them below otherwise. Either way the bar stays pinned to the bottom of the step editor, so a longer pattern no longer scrolls it out of view.</NoteText>
+      <NoteText>Auto docks the knobs beside the steps when the step editor is at least 1100px wide (the 1920 mockup) and keeps them below on narrower ones (the 1024 mockup). Either way only the step cells scroll, so a longer pattern never pushes the knobs out of view.</NoteText>
 
       <RadioGroup
         label="Step cells"

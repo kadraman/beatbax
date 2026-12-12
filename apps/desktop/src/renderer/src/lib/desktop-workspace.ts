@@ -188,12 +188,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   const trackerPanelContainer = document.createElement('div');
   trackerPanelContainer.id = 'bb-tracker-panel-host';
   trackerPanelContainer.style.display = 'none';
-  // Sit under the Pattern Grid and scroll inside this box. The grid keeps its
-  // tracks; this drawer shrinks instead of painting over them.
+  // Sit under the Pattern Grid. The drawer is a bounded flex box: the grid keeps
+  // its tracks, and the step editor scrolls inside its own canvas so the header
+  // and knob bar stay put.
   trackerPanelContainer.style.flex = '0 1 auto';
   trackerPanelContainer.style.minHeight = '0';
   trackerPanelContainer.style.maxHeight = '40vh';
-  trackerPanelContainer.style.overflowY = 'auto';
+  trackerPanelContainer.style.overflowY = 'hidden';
   layoutHost.appendChild(trackerPanelContainer);
 
   const pageSwitcherHost = document.createElement('div');

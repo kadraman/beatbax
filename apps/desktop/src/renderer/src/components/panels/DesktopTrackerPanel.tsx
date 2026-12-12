@@ -40,7 +40,7 @@ import {
 import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
 import { channelStates } from '@beatbax/app-core/stores/channel.store';
 import { settingTrackerKnobLayout, settingTrackerStepRows } from '@beatbax/app-core/stores/settings.store';
-import { resolveKnobBarPlacement, stepRows } from '@beatbax/app-core/editor/step-editor-options';
+import { stepRows } from '@beatbax/app-core/editor/step-editor-options';
 import { useStoreValue } from '../../hooks/useStoreValue';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
 import { DesktopSliceMatrix } from './DesktopSliceMatrix';
@@ -264,7 +264,6 @@ function DesktopTrackerPanelView({
   const [newPatternOpen, setNewPatternOpen] = useState(false);
   const knobLayoutSetting = useStoreValue(settingTrackerKnobLayout);
   const stepRowLayout = useStoreValue(settingTrackerStepRows);
-  const [panelWidth, setPanelWidth] = useState(0);
   const [panelHeight, setPanelHeight] = useState<number | null>(() => {
     const stored = readPanelHeight('alone');
     return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
@@ -368,19 +367,6 @@ function DesktopTrackerPanelView({
     () => stepRows(model?.steps ?? [], stepRowLayout),
     [model, stepRowLayout],
   );
-
-  // Measure the panel so `auto` knob placement can decide between the two
-  // mockup layouts (right when the steps keep a full row of 16, below otherwise).
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const measure = () => setPanelWidth(Math.round(el.getBoundingClientRect().width));
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
   useEffect(() => {
@@ -778,7 +764,6 @@ function DesktopTrackerPanelView({
 
   const minW = CELL_MIN_WIDTH[cellZoom];
   const minH = CELL_MIN_HEIGHT[cellZoom];
-  const knobPlacement = resolveKnobBarPlacement(knobLayoutSetting, panelWidth, minW);
   const selectedKind = model?.steps[selectedStep]?.kind;
   const canEditEffects = selectedKind === 'note' || selectedKind === 'hit';
   const canEditInstrument = selectedKind === 'note' || selectedKind === 'hit' || selectedKind === 'rest';
@@ -838,7 +823,7 @@ function DesktopTrackerPanelView({
       data-testid="desktop-tracker-panel"
       data-silence={activeSilence?.silence ? 'true' : undefined}
       className={`bb-tracker-panel${activeSilence?.silence ? ' bb-tracker-panel--silence' : ''}`}
-      style={panelHeight != null ? { height: `${panelHeight}px`, overflowY: 'auto' } : undefined}
+      style={panelHeight != null ? { height: `${panelHeight}px`, maxHeight: '100%' } : undefined}
     >
       <div
         className="bb-tracker-panel__resize"
@@ -1278,15 +1263,15 @@ function DesktopTrackerPanelView({
       )}
 
       <div
-        className={`bb-tracker-panel__editor bb-tracker-panel__editor--${knobPlacement}`}
-        data-knob-layout={knobPlacement}
+        className={`bb-tracker-panel__editor bb-tracker-panel__editor--${knobLayoutSetting}`}
+        data-knob-layout={knobLayoutSetting}
         data-step-rows={stepRowLayout}
       >
       <div className="bb-tracker-panel__canvas">
       {model && editingEnabled && !ghostPick && !confirmClone ? (
         <>
           <div
-            className={activeSilence?.silence ? 'bb-tracker-panel__steps--silence' : undefined}
+            className={`bb-tracker-panel__steps${activeSilence?.silence ? ' bb-tracker-panel__steps--silence' : ''}`}
             style={{
               display: 'flex',
               flexDirection: 'column',

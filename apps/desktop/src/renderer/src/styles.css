@@ -4810,8 +4810,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex: 0 1 auto;
   min-height: 0;
   max-height: 40vh;
-  overflow-x: hidden;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: #161b22;
 }
 
@@ -4820,6 +4821,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-tracker-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: bb-tracker;
   --bb-tracker-bg: #161b22;
   --bb-tracker-surface: #0d1117;
   --bb-tracker-surface-2: #21262d;
@@ -13045,18 +13051,24 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-knobbar__tab--action { margin-left: 6px; border-color: var(--bb-tracker-border); color: var(--bb-tracker-fg, #d4d4d4); text-transform: none; letter-spacing: 0; }
 
-/* Step editor layout (spec 118 follow-up): steps and knob bar either stacked —
-   the bar pinned to the bottom of the panel so a longer pattern cannot push it
-   out of view — or side by side on wide windows (01-sequence-page mockups). */
-.bb-tracker-panel__editor { display: flex; gap: 8px; min-width: 0; }
-.bb-tracker-panel__editor--below { flex-direction: column; }
+/* Step editor layout (spec 118 T071): the panel never scrolls as a whole —
+   only the step cells scroll, inside their own canvas, so the header and the
+   knob bar always stay put. The knob bar docks beside the steps on wide panels
+   (01-sequence-page-1920 mockup) and stacks below on narrow ones (1024 mockup);
+   `auto` lets a container query decide from the real panel width. */
+.bb-tracker-panel__editor { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; min-height: 0; }
 .bb-tracker-panel__editor--right { flex-direction: row; align-items: stretch; }
-.bb-tracker-panel__canvas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; }
-.bb-tracker-panel__editor--below .bb-knobbar {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.28);
+.bb-tracker-panel__canvas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.bb-tracker-panel__steps { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+@container bb-tracker (min-width: 1100px) {
+  .bb-tracker-panel__editor--auto { flex-direction: row; align-items: stretch; }
+  .bb-tracker-panel__editor--auto .bb-knobbar {
+    flex: 0 0 264px;
+    align-items: stretch;
+    border-top: none;
+    border-left: 1px solid var(--bb-tracker-border);
+  }
+  .bb-tracker-panel__editor--auto .bb-knobbar__knobs { flex-wrap: wrap; }
 }
 .bb-tracker-panel__editor--right .bb-knobbar {
   flex: 0 0 264px;
@@ -13064,6 +13076,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-top: none;
   border-left: 1px solid var(--bb-tracker-border);
 }
+.bb-tracker-panel__editor--right .bb-knobbar__knobs { flex-wrap: wrap; }
 
 /* Length knob: what a shorter note does with the cells it releases. */
 .bb-knobbar__shrink { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }

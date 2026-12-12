@@ -1,11 +1,9 @@
 import {
-  KNOB_BAR_DOCK_WIDTH,
+  KNOB_BAR_AUTO_MIN_WIDTH,
   STEP_ROW_BREAK,
-  dockedKnobBarMinWidth,
   normalizeKnobBarPlacement,
   normalizeNoteLengthShrink,
   normalizeStepRowLayout,
-  resolveKnobBarPlacement,
   stepRows,
 } from '../src/editor/step-editor-options';
 
@@ -25,6 +23,13 @@ describe('step-editor-options', () => {
     expect(normalizeStepRowLayout(7)).toBe('wrap');
   });
 
+  test('auto knob placement is CSS-driven from 1100px of panel width (mockups 01)', () => {
+    // The dock/below decision lives in a container query in styles.css; this
+    // constant is the contract between the setting and that rule.
+    expect(KNOB_BAR_AUTO_MIN_WIDTH).toBe(1100);
+    expect(normalizeKnobBarPlacement('auto')).toBe('auto');
+  });
+
   test('stepRows wraps at 16 by default and keeps one row for scroll', () => {
     const steps = Array.from({ length: 32 }, (_, i) => i);
     const wrapped = stepRows(steps, 'wrap');
@@ -41,22 +46,4 @@ describe('step-editor-options', () => {
     expect(stepRows([], 'scroll')).toEqual([]);
   });
 
-  test('auto knob placement docks beside the steps only when a full row still fits', () => {
-    const md = 42; // CELL_MIN_WIDTH.md
-    const min = dockedKnobBarMinWidth(md);
-    expect(min).toBe(STEP_ROW_BREAK * (md + 4) + 32 + KNOB_BAR_DOCK_WIDTH);
-
-    expect(resolveKnobBarPlacement('auto', min - 1, md)).toBe('below');
-    expect(resolveKnobBarPlacement('auto', min, md)).toBe('right');
-    // Narrow (1024 mockup) stays below; wide (1920 mockup) docks right.
-    expect(resolveKnobBarPlacement('auto', 1000, md)).toBe('below');
-    expect(resolveKnobBarPlacement('auto', 1600, md)).toBe('right');
-    // Smaller cells dock sooner.
-    expect(resolveKnobBarPlacement('auto', 1000, 34)).toBe('right');
-
-    // Explicit choices win, and an unmeasured panel never docks.
-    expect(resolveKnobBarPlacement('below', 2400, md)).toBe('below');
-    expect(resolveKnobBarPlacement('right', 400, md)).toBe('right');
-    expect(resolveKnobBarPlacement('auto', 0, md)).toBe('below');
-  });
 });

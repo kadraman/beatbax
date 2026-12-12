@@ -860,15 +860,20 @@ describe('DesktopTrackerPanel', () => {
     expect(pages[1].querySelector('button')?.textContent).toContain('17');
   });
 
-  it('lays the knob bar out below the steps by default and beside them on request', async () => {
+  it('docks the knob bar per the setting, with `auto` decided by a container query (mockups 01)', async () => {
     await open('pat melody = C4 D4 E4 F4\n');
 
     const editor = container.querySelector('.bb-tracker-panel__editor');
     expect(editor).not.toBeNull();
-    // jsdom reports no width, so `auto` resolves to the stacked layout.
-    expect(editor!.getAttribute('data-knob-layout')).toBe('below');
-    expect(editor!.className).toContain('bb-tracker-panel__editor--below');
-    expect(editor!.querySelector('.bb-tracker-panel__canvas')).not.toBeNull();
+    // `auto` is resolved in CSS (@container bb-tracker, styles.css), so the DOM
+    // carries the setting, not a measured guess.
+    expect(editor!.getAttribute('data-knob-layout')).toBe('auto');
+    expect(editor!.className).toContain('bb-tracker-panel__editor--auto');
+    // Only the step cells scroll: the steps sit in their own scroller inside
+    // the canvas, so a longer pattern cannot push the knob bar out of view.
+    const canvas = editor!.querySelector('.bb-tracker-panel__canvas');
+    expect(canvas).not.toBeNull();
+    expect(canvas!.querySelector('.bb-tracker-panel__steps')).not.toBeNull();
 
     await act(async () => settingTrackerKnobLayout.set('right'));
     expect(editor!.getAttribute('data-knob-layout')).toBe('right');
