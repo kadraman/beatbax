@@ -153,6 +153,12 @@ export const StorageKey = {
   PANEL_VIS_PATTERN_GRID_AUTO_FOLLOW: 'panel.pattern-grid.auto-follow',
   /** Pattern tracker visible state (boolean). Absent means closed. */
   PANEL_VIS_PATTERN_TRACKER: 'panel.pattern-tracker',
+  /** Step editor: what the cells a shorter note releases become ('rests' | 'delete'). */
+  TRACKER_LENGTH_SHRINK: 'ui.tracker.lengthShrink',
+  /** Step editor knob bar placement ('auto' | 'below' | 'right'). */
+  TRACKER_KNOB_LAYOUT: 'ui.tracker.knobLayout',
+  /** Step editor step rows ('wrap' = rows of 16 | 'scroll' = one scrolling row). */
+  TRACKER_STEP_ROWS: 'ui.tracker.stepRows',
   /** Instrument editor (right-pane) visible state (boolean). */
   PANEL_VIS_INSTRUMENT_EDITOR: 'panel.instrument-editor',
   /** Legacy (right-pane) channel mixer visible state (boolean). */

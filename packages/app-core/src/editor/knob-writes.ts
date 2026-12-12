@@ -11,6 +11,7 @@
 import type { AST } from '@beatbax/engine';
 
 import type { KnobParam } from './knob-model.js';
+import type { NoteLengthShrink } from './step-editor-options.js';
 import {
   draftEffectBody,
   EFFECT_CATALOG,
@@ -37,6 +38,15 @@ export interface KnobWriteContext {
   model: PatternEditorModel;
   /** Selected step in the active pattern. */
   stepIndex: number;
+}
+
+export interface KnobWriteOptions {
+  /** Shared named effect: edit this note only (default) or every use. */
+  namedScope?: 'note' | 'all';
+  /** Allow a shrink that drops pattern steps (the caller prompted first). */
+  truncateConfirmed?: boolean;
+  /** What a shorter note length does with the cells it releases (default rests). */
+  shrink?: NoteLengthShrink;
 }
 
 export type KnobWriteResult =
@@ -261,7 +271,7 @@ export function applyKnobParam(
   ctx: KnobWriteContext,
   knob: KnobParam,
   value: string,
-  opts: { namedScope?: 'note' | 'all'; truncateConfirmed?: boolean } = {},
+  opts: KnobWriteOptions = {},
 ): KnobWriteResult {
   const { source, model, ast, stepIndex } = ctx;
 
@@ -293,7 +303,7 @@ export function applyKnobParam(
     if (knob.id === 'note.length') {
       const len = Number(value);
       if (!Number.isFinite(len)) return { kind: 'unsupported', reason: 'Length must be a number.' };
-      return { kind: 'edit', result: setStepSpanLength(source, model, head.stepIndex, len) };
+      return { kind: 'edit', result: setStepSpanLength(source, model, head.stepIndex, len, { shrink: opts.shrink }) };
     }
     if (knob.id !== 'note.pitch') {
       return { kind: 'unsupported', reason: `Unknown note knob ${knob.id}.` };

@@ -138,6 +138,14 @@ describe('knob-writes', () => {
     } else throw new Error('expected edit');
   });
 
+  test('shrink: delete drops the freed cells instead of leaving rests', () => {
+    const ctx = ctxFor(SONG, 0); // C4:2 then D4 E4 wob F4 (6 steps)
+    const res = applyKnobParam(ctx, knob('NOTE', 'note.length'), '1', { shrink: 'delete' });
+    if (res.kind !== 'edit') throw new Error('expected edit');
+    expect(res.result.nextSource).toContain('pat melody = C4 D4 E4 wob F4');
+    expect(res.result.model.steps).toHaveLength(5); // the pattern got shorter
+  });
+
   test('inline effect knob rewrites the param on this note only', () => {
     const ctx = ctxFor(SONG, 4); // hit step with `wob` preset token
     const vibDepth = knob('VIB', 'vib.depth');

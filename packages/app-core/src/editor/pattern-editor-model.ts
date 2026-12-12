@@ -6,6 +6,7 @@
 import type { AST, PatternEvent } from '@beatbax/engine';
 import { listStatementSpans, type StatementSpan } from '@beatbax/engine/parser';
 import { findChannelForNamedItem } from './preview-channel-resolve.js';
+import type { NoteLengthShrink } from './step-editor-options.js';
 
 export type TrackerStepKind = 'note' | 'rest' | 'sustain' | 'hit';
 
@@ -562,16 +563,20 @@ export function setPatternLength(
 
 /**
  * Set the length (in steps) of the note/hit span at `stepIndex`. Growing
- * inserts sustain steps after the span (later steps shift right); shrinking
- * turns the dropped span steps into rests. One call = one edit result (US6
- * length knob = one undo per drag).
+ * inserts sustain steps after the span (later steps shift right). Shrinking
+ * releases the dropped span steps to rests by default, keeping the pattern
+ * length and its alignment with the other channels; with
+ * `opts.shrink === 'delete'` those cells are removed instead and later cells
+ * shift left. One call = one edit result (US6 length knob = one undo per drag).
  */
 export function setStepSpanLength(
   source: string,
   model: PatternEditorModel,
   stepIndex: number,
   nextLength: number,
+  opts: { shrink?: NoteLengthShrink } = {},
 ): PatternEditResult {
+  const shrink = opts.shrink ?? 'rests';
   if (model.readOnly) return rejectEdit(model, source, model.readOnlyReason ?? 'Pattern is read-only.');
   const headIdx = noteHeadIndex(model, stepIndex);
   if (headIdx === null) return rejectEdit(model, source, 'No note at this step.');
@@ -621,12 +626,35 @@ export function setStepSpanLength(
       });
     }
     nextSteps.forEach((s, i) => { s.stepIndex = i; });
+  } else if (shrink === 'delete') {
+    // Delete the released cells instead of leaving rests: later cells shift left
+    // and the pattern gets shorter.
+    nextSteps.splice(headIdx + next, cur - next);
+    nextSteps.forEach((s, i) => { s.stepIndex = i; });
   }
   const delta = next - cur;
   const insertAtOld = headIdx + cur;
-  const markers = model.instMarkers
-    .filter((m) => m.stepIndex <= nextSteps.length)
-    .map((m) => ({ ...m, stepIndex: delta > 0 && m.stepIndex >= insertAtOld ? m.stepIndex + delta : m.stepIndex }));
+  let markers: TrackerInstMarker[];
+  if (delta > 0) {
+    markers = model.instMarkers
+      .filter((m) => m.stepIndex <= nextSteps.length)
+      .map((m) => ({ ...m, stepIndex: m.stepIndex >= insertAtOld ? m.stepIndex + delta : m.stepIndex }));
+  } else if (shrink === 'delete') {
+    // Markers after the deleted cells shift left; a marker on a deleted cell moves
+    // to the cell that follows, so the instrument change is kept.
+    const seen = new Set<number>();
+    markers = [];
+    for (const m of model.instMarkers) {
+      const stepIndex = m.stepIndex >= insertAtOld
+        ? m.stepIndex + delta
+        : m.stepIndex >= headIdx + next ? headIdx + next : m.stepIndex;
+      if (stepIndex > nextSteps.length || seen.has(stepIndex)) continue;
+      seen.add(stepIndex);
+      markers.push({ ...m, stepIndex });
+    }
+  } else {
+    markers = model.instMarkers.filter((m) => m.stepIndex <= nextSteps.length);
+  }
   return rewritePatSource(source, model, nextSteps, markers);
 }
 
