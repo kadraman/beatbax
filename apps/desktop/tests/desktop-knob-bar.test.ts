@@ -243,6 +243,45 @@ describe('DesktopKnobBar (T041-T043)', () => {
     expect(value('note.length')).toBe('1');
   });
 
+  it('a keyboard turn commits immediately and is not requeued for a later drag', async () => {
+    // Keyboard turn on the pitch knob: one committed edit, nothing left pending.
+    await key(knobCanvas('note.pitch')!, 'ArrowUp');
+    expect(applySource).toHaveBeenCalledTimes(1);
+
+    // A later drag on the length knob commits once on release — and must not
+    // replay the already-committed keyboard value (extra undo, wrong target).
+    const knobsRow = container.querySelector('.bb-knobbar__knobs')!;
+    const canvas = knobCanvas('note.length')!;
+    await act(async () => {
+      canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientY: 100 }));
+      knobsRow.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      window.dispatchEvent(new MouseEvent('mousemove', { clientY: 40 })); // drag up -> longer note
+      window.dispatchEvent(new MouseEvent('mouseup', {}));
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    });
+    expect(applySource).toHaveBeenCalledTimes(2); // keyboard + one drag, no stale replay
+    const dragNext = applySource.mock.calls[1][0] as string;
+    expect(dragNext).toMatch(/pat melody = C#4:\d+ wob/); // the drag changed length, not pitch again
+  });
+
+  it('drops a named-effect confirmation when the selection changes while it is open', async () => {
+    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    await act(async () => cell('02')!.click()); // step index 1, the wob hit
+    await clickTab('VIB');
+    await key(knobCanvas('vib.depth')!, 'ArrowUp');
+    const prompt = container.querySelector('[data-testid="knob-named-prompt"]');
+    expect(prompt).not.toBeNull();
+    expect(applySource).not.toHaveBeenCalled();
+
+    // Selecting another cell while the prompt is open invalidates it: confirming
+    // must not apply the edit to the new selection.
+    await act(async () => cell('01')!.click());
+    expect(container.querySelector('[data-testid="knob-named-prompt"]')).toBeNull();
+    expect(applySource).not.toHaveBeenCalled();
+  });
+
   it('no instrument knobs remain: turning every page never emits an instrument patch', async () => {
     for (const tab of ['NOTE', 'VIB', 'ARP', 'BEND']) {
       await clickTab(tab);

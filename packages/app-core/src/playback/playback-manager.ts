@@ -669,12 +669,17 @@ export class PlaybackManager {
     let nextPlayable: any = null;
     let nextResolved: any = null;
     let nextPassOptions: { lengthSteps?: number } | undefined;
+    let nextRange: any = null;
+    let freshSource: string | null = null;
     try {
       const fresh = provider();
       if (fresh != null && fresh !== this._lastPassSource) {
+        freshSource = fresh;
         const ast = parse(fresh);
         let resolvedAST = ast;
         if ((ast as any).imports && (ast as any).imports.length > 0) {
+          // Async point: nothing shared is written until the generation check
+          // below, so a rebuild suspended here cannot corrupt a newer session.
           resolvedAST = await resolveImports(ast as any, buildImportResolverOptions({ onWarn: () => {} }));
         }
         const resolved = resolveSong(resolvedAST as any, { onWarn: () => {} });
@@ -685,7 +690,7 @@ export class PlaybackManager {
           nextPassOptions = sliced.range.loop
             ? { lengthSteps: sliced.range.endStep - sliced.range.startStep }
             : undefined;
-          this._range = {
+          nextRange = {
             ...sliced.range,
             fullSteps: sliced.fullSteps,
             stepSeconds: 60 / (((resolved as any).bpm as number) || 120) / 4,
@@ -701,16 +706,21 @@ export class PlaybackManager {
         }
         if (nextPlayable != null) {
           nextResolved = resolved;
-          this._lastPlayable = nextPlayable;
-          this._lastPassOptions = nextPassOptions;
-          this._lastPassSource = fresh;
-          this.state.ast = resolved;
         }
       }
     } catch (err) {
       log.error('Window loop re-resolve failed; replaying the last good pass:', err);
     }
-    if (generation !== this._passGeneration) return; // superseded by a newer pass
+    if (generation !== this._passGeneration) return; // superseded by a newer pass or Stop
+
+    // Publish the rebuilt pass only if this rebuild is still the current one.
+    if (nextPlayable != null) {
+      if (nextRange) this._range = nextRange;
+      this._lastPlayable = nextPlayable;
+      this._lastPassOptions = nextPassOptions;
+      this._lastPassSource = freshSource;
+      this.state.ast = nextResolved;
+    }
 
     const playable = nextPlayable ?? this._lastPlayable;
     const resolvedForTracking = nextResolved ?? this.state.ast;

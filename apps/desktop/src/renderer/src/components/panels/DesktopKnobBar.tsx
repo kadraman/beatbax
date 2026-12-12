@@ -66,8 +66,14 @@ export interface DesktopKnobBarProps {
   ) => void;
 }
 
-type NamedPrompt = { presetName: string; count: number; knobId: string; percent: number };
-type TruncatePrompt = { knobId: string; percent: number; currentLength: number; nextLength: number };
+/** A confirmation is bound to the selection + source revision it was opened for. */
+interface PromptTarget {
+  source: string;
+  stepIndex: number;
+  pattern: string | null;
+}
+type NamedPrompt = PromptTarget & { presetName: string; count: number; knobId: string; percent: number };
+type TruncatePrompt = PromptTarget & { knobId: string; percent: number; currentLength: number; nextLength: number };
 
 /** The knob's current value, in the vocabulary the mockups show under the dial. */
 function displayKnobValue(ctx: KnobWriteContext, knob: KnobParam): string {
@@ -143,12 +149,13 @@ export function DesktopKnobBar({
   const commitKnob = useCallback((knob: KnobParam, percent: number) => {
     const ctx = ctxRef.current;
     if (!ctx) return;
+    const target: PromptTarget = { source: ctx.source, stepIndex: ctx.stepIndex, pattern: ctx.model.patternName ?? null };
     const value = knobPercentToParam(knob, percent);
     // T042: named preset shared by ×N — ask once per gesture.
     if (knob.target === 'effect' && namedChoiceRef.current === null) {
       const info = knobNamedEffectInfo(ctx, knob);
       if (info && info.count > 1) {
-        setNamedPrompt({ presetName: info.presetName, count: info.count, knobId: knob.id, percent });
+        setNamedPrompt({ ...target, presetName: info.presetName, count: info.count, knobId: knob.id, percent });
         return;
       }
     }
@@ -158,7 +165,7 @@ export function DesktopKnobBar({
       shrink,
     });
     if (res.kind === 'needs-truncate-confirm') {
-      setTruncatePrompt({ knobId: knob.id, percent, currentLength: res.currentLength, nextLength: res.nextLength });
+      setTruncatePrompt({ ...target, knobId: knob.id, percent, currentLength: res.currentLength, nextLength: res.nextLength });
       return;
     }
     if (res.kind === 'edit' || res.kind === 'named-effect-all') {
@@ -192,6 +199,9 @@ export function DesktopKnobBar({
     const ctx = ctxRef.current;
     const knob = page?.knobs.find((k) => k.id === prompt.knobId);
     if (!ctx || !knob) return;
+    if (ctx.source !== prompt.source || ctx.stepIndex !== prompt.stepIndex || (ctx.model.patternName ?? null) !== prompt.pattern) {
+      return; // opened for another selection/revision — dropped, not applied elsewhere
+    }
     const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true, shrink });
     if (res.kind === 'edit') {
       const editResult = res.result;
@@ -210,6 +220,9 @@ export function DesktopKnobBar({
     const ctx = ctxRef.current;
     const knob = page?.knobs.find((k) => k.id === prompt.knobId);
     if (!ctx || !knob) return;
+    if (ctx.source !== prompt.source || ctx.stepIndex !== prompt.stepIndex || (ctx.model.patternName ?? null) !== prompt.pattern) {
+      return; // opened for another selection/revision — dropped, not applied elsewhere
+    }
     const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope, shrink });
     if (res.kind === 'edit' || res.kind === 'named-effect-all') {
       const editResult = res.result;
@@ -221,6 +234,14 @@ export function DesktopKnobBar({
       else commitEdit(editResult);
     }
   }, [namedPrompt, page, commitEdit, gateSharedEdit, shrink]);
+
+  // A confirmation is bound to the selection and source revision it was opened
+  // for: if either changes while it is open, drop it instead of applying the
+  // confirmed edit to a different target.
+  useEffect(() => {
+    setNamedPrompt((p) => (p ? null : p));
+    setTruncatePrompt((p) => (p ? null : p));
+  }, [source, selectedStep, model?.patternName]);
 
   // (Re)create knob widgets for the current page and set their positions.
   useEffect(() => {
@@ -234,8 +255,16 @@ export function DesktopKnobBar({
         widget = new RotaryKnob(44);
         widget.el.setAttribute('aria-label', knob.label);
         widget.onChange((percent) => {
-          pendingRef.current.set(knob.id, percent);
-          if (!draggingRef.current) commitKnobRef.current(knob, percent);
+          if (draggingRef.current) {
+            // Queue only during a drag; the gesture commits once on release.
+            pendingRef.current.set(knob.id, percent);
+          } else {
+            // Keyboard/wheel turn: commit now and keep it out of the pending
+            // map, or a later pointer release would reapply this value to
+            // whatever is selected by then (extra undo, wrong target).
+            pendingRef.current.delete(knob.id);
+            commitKnobRef.current(knob, percent);
+          }
         });
         host.appendChild(widget.el);
         knobsRef.current.set(knob.id, widget);
@@ -251,6 +280,8 @@ export function DesktopKnobBar({
       }
     }
     namedChoiceRef.current = null;
+    pendingRef.current.clear();
+    draggingRef.current = false;
   }, [page, model, selectedStep, source, ast, commitKnob]);
 
   // One undo per completed drag: commit the pending value on release.
