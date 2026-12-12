@@ -3583,7 +3583,9 @@ function SubpatternRows({
     commit(draftRef.current, { collapseEmpty: true });
   };
 
-  const onEditKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>, index: number, field: SubpatEditField) => {
+  // Enter commits the cell edit by blurring; the row and field are already
+  // bound in the input's onChange, so the handler needs only the event.
+  const onEditKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     (event.target as HTMLInputElement).blur();
@@ -3649,7 +3651,7 @@ function SubpatternRows({
                   updateRow(index, { empty: false, offset: Math.trunc(value) }, { collapseEmpty: false });
                 }}
                 onBlur={() => finishEdit(index, 'offset')}
-                onKeyDown={(event) => onEditKeyDown(event, index, 'offset')}
+                onKeyDown={(event) => onEditKeyDown(event)}
               />
             </label>
             <label className="bb-inst-editor__subpat-field">
@@ -3682,7 +3684,7 @@ function SubpatternRows({
                   }, { collapseEmpty: false });
                 }}
                 onBlur={() => finishEdit(index, 'vol')}
-                onKeyDown={(event) => onEditKeyDown(event, index, 'vol')}
+                onKeyDown={(event) => onEditKeyDown(event)}
               />
             </label>
             <label className="bb-inst-editor__subpat-field">
@@ -3712,7 +3714,7 @@ function SubpatternRows({
                   updateRow(index, { empty: false, timbre: Math.trunc(value) }, { collapseEmpty: false });
                 }}
                 onBlur={() => finishEdit(index, 'timbre')}
-                onKeyDown={(event) => onEditKeyDown(event, index, 'timbre')}
+                onKeyDown={(event) => onEditKeyDown(event)}
               />
             </label>
             <label className="bb-inst-editor__subpat-field bb-inst-editor__subpat-field--fx">
@@ -3748,7 +3750,7 @@ function SubpatternRows({
                     }, { collapseEmpty: false });
                   }}
                   onBlur={() => finishEdit(index, 'fxCode')}
-                  onKeyDown={(event) => onEditKeyDown(event, index, 'fxCode')}
+                  onKeyDown={(event) => onEditKeyDown(event)}
                 />
                 <span className="bb-inst-editor__subpat-fx-sep">,</span>
                 <input
@@ -3781,7 +3783,7 @@ function SubpatternRows({
                     }, { collapseEmpty: false });
                   }}
                   onBlur={() => finishEdit(index, 'fxParam')}
-                  onKeyDown={(event) => onEditKeyDown(event, index, 'fxParam')}
+                  onKeyDown={(event) => onEditKeyDown(event)}
                 />
               </span>
             </label>
@@ -3815,7 +3817,7 @@ function SubpatternRows({
                   }, { collapseEmpty: false });
                 }}
                 onBlur={() => finishEdit(index, 'jump')}
-                onKeyDown={(event) => onEditKeyDown(event, index, 'jump')}
+                onKeyDown={(event) => onEditKeyDown(event)}
               />
             </label>
             <label className="bb-inst-editor__subpat-field bb-inst-editor__subpat-field--check">
