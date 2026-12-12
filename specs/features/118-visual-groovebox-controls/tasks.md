@@ -26,8 +26,8 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 
 ## Phase D: Docs, amendments and ship
 
-- [ ] T060 User docs for Visual Mode pages, bank drawer, drag and drop, edit scopes, knob bar and shortcuts
-- [ ] T060a Add `docs/qa/visual-composition-workspace.md` for responsive layouts, keyboard/pointer-only use, AltGr, themes, chip counts, undo and audible next-pass looping
-- [ ] T061 Amendment notes linking to 117 in specs 105 (FR-013), 113 (FR-005, block grips) and 116 (availability table)
-- [ ] T062 Verify desktop against `specs/global/ui-vocabulary.md` and the shared Desktop mockups in `specs/global/mockups/` (SC-005); confirm SC-006 regression suites pass
+- [x] T060 User docs for Visual Mode pages, bank drawer, drag and drop, edit scopes, knob bar and shortcuts
+- [x] T060a Add `docs/qa/visual-composition-workspace.md` for responsive layouts, keyboard/pointer-only use, AltGr, themes, chip counts, undo and audible next-pass looping
+- [x] T061 Amendment notes linking to 117 in specs 105 (FR-013), 113 (FR-005, block grips) and 116 (availability table)
+- [x] T062 Verify desktop against `specs/global/ui-vocabulary.md` and the shared Desktop mockups in `specs/global/mockups/` (SC-005); confirm SC-006 regression suites pass
 - [ ] T063 Update [specs/STATUS.md](../../STATUS.md) and move this folder to `specs/complete/118-visual-groovebox-controls/` when shipped (117 is in `specs/complete/` since #290)

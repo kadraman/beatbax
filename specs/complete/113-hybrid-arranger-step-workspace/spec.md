@@ -129,3 +129,9 @@ Evolve BeatBax Desktop’s Pattern Grid and Pattern Tracker ([105](../../complet
 - Composition (`section` / `form`): [specs/complete/008-song-composition-abstractions/spec.md](../../complete/008-song-composition-abstractions/spec.md)
 - Arrangement slice playback: [specs/complete/087-pattern-combination-preview/spec.md](../../complete/087-pattern-combination-preview/spec.md)
 - Timing inspector alignment: [specs/features/015-song-timing-pattern-grid-inspector/spec.md](../015-song-timing-pattern-grid-inspector/spec.md)
+
+## Amendment (117/118)
+
+- **FR-005**: the Pattern Bank strip is the **bank drawer** in Visual Mode (117), which also lists sequences and the all-rest **silence** tag (118 T050).
+- **Block grips**: the row of text action buttons on a selected block is replaced by a context menu, keyboard and drag (117 FR-007); blocks stay selectable and show Master / Linked badges.
+- Long selections auto-follow (scroll only, never during a manual scroll; setting in Settings → General) — 118 T051 / FR-008. See [117](../117-visual-composition-workspace/spec.md) and [118](../118-visual-groovebox-controls/spec.md).

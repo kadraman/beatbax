@@ -1,0 +1,59 @@
+# Visual composition workspace — QA checklist (specs 117 + 118)
+
+Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop, edit scopes, knob bar, silence, auto-follow, overlays and looping. Automated coverage lives in `apps/desktop/tests/` (`desktop-knob-bar`, `desktop-pattern-grid-*`, `desktop-tracker-*`, `channel-color-conformance`, `instrument-session`) and `apps/desktop/tests/e2e/editing-mode.spec.ts`.
+
+**Result values:** `Pass` | `Fail` | `Skip` | `_` (not run)
+
+## Responsive layouts
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Narrow window (~800px): grid + step editor stack, knob bar wraps without overlap | _ | |
+| Wide window: Together window caps at 64 steps, Window buttons still play the full block | _ | FR-011 |
+| Step editor resize handle and keyboard resize keep cells readable | _ | T030 |
+| Zoom (cell size SM/MD/LG, fit) keeps pages of 16 aligned | _ | T033 |
+
+## Keyboard / pointer-only use
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Every block action reachable by keyboard (Enter/Space select, context menu keys) | _ | 113 FR-005 pointer-only equivalents |
+| Bank drawer items insert without drag (click-to-edit, + append) | _ | |
+| Knob bar fully operable by keyboard (arrows, PageUp/Down, Shift fine) | _ | US6 |
+| Overlay panels closable by keyboard (Close button focusable, Esc where wired) | _ | T045 |
+| AltGr / non-US layouts: F4, Ctrl+1…5 work; no layout-dependent keys in the knob bar | _ | 116 |
+
+## Themes and chips
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Light and dark themes: silence hatch, knob bar, overlays readable | _ | |
+| gameboy / nes / genesis: channel colours and labels come from the single per-chip source on grid, song page, Together matrix, mixer, visualizer | _ | FR-014 / T044 conformance tests |
+| Chips with more channels than the palette fall back to labelled `Ch N` | _ | |
+
+## Undo and editing
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| One knob drag = one undo; keypress = one undo; Apply on instrument knobs = one undo | _ | US6 |
+| Shared pattern edit prompts Make unique / Edit all ×N; Clone Unique retargets selection | _ | 113 |
+| Named-effect knob prompt This note only / All ×N; All ×N edits the `effect` line once | _ | T042 |
+| Instrument knob with Live off stays a draft until Apply; with Live on commits immediately | _ | 099 / T043 |
+| Pattern length knob: growing appends rests; shrinking asks before dropping steps | _ | |
+
+## Audio / looping
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| This pattern / Window once + loop start and stop from their buttons; Stop registers in one click | _ | FR-012, slice stop fixes |
+| Loop (window) picks up an edit on the next pass with Live off; audio never drops the loop | _ | T034/T035 |
+| Transport Loop + slice Loop exclusivity: stopping one does not require toggling the other | _ | |
+| Silence patterns play nothing but stay selectable; sustain-only patterns sound | _ | FR-009 / T050 |
+
+## Overlays (Visual Mode)
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Ctrl/Cmd+Shift+V, Shift+F1, Alt+Shift+I open Visualizer / Help / Copilot as overlays without leaving Visual | _ | T045 e2e |
+| Close button and re-pressing the shortcut dismiss; switching to Code returns panels to the side pane | _ | |
+| Output / Problems still switch to Code Mode | _ | |

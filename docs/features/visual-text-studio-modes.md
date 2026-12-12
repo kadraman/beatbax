@@ -15,14 +15,14 @@ Switch modes from **View → Visual Mode / Code Mode**, the **Visual | Code** sw
 | Pattern Tracker | Yes | No |
 | Monaco source editor | No (still mounted) | Yes |
 | Problems / Output | No (status-bar counts open it in Code) | Yes |
-| Side panel: Visualizer, Help, Copilot | No | Yes |
+| Side panel: Visualizer, Help, Copilot | Overlays (118) | Yes |
 | Wrap / Fold toolbar buttons | No | Yes |
 | Find / Replace / Command Palette | Switches to Code | Yes |
 | Channel mixer | Yes (visibility remembered per mode) | Yes |
 | Fullscreen Visualizer | Yes | Yes |
 | Toolbar, transport, status bar, Instrument Editor | Yes | Yes |
 
-Opening a Code-only panel from Visual Mode (Help, `Shift+F1`, Copilot, the Visualizer tab, Output, Problems, or the status-bar error / warning counts) switches to Code Mode first.
+From Visual Mode, the Visualizer (`Ctrl/Cmd+Shift+V`), Help (`Shift+F1`) and Copilot (`Alt+Shift+I`) open as right-side **overlays** and stay in Visual Mode; Output, Problems and the status-bar error / warning counts switch to Code Mode first. See [Visual composition workspace](visual-composition-workspace.md).
 
 Cross-links between the modes:
 

@@ -276,7 +276,7 @@ export function DesktopKnobBar({
             className={`bb-knobbar__tab${p.id === page.id ? ' bb-knobbar__tab--active' : ''}`}
             onClick={() => setPageId(p.id)}
           >
-            {p.label}
+            {p.id}
           </button>
         ))}
       </div>

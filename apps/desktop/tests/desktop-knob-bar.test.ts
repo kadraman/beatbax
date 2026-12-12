@@ -87,13 +87,13 @@ describe('DesktopKnobBar (T041-T043)', () => {
   it('shows note pages + instrument pages with 4 knobs max and target labels', async () => {
     expect(knobBar()).not.toBeNull();
     const tabs = Array.from(container.querySelectorAll('.bb-knobbar__tab')).map((t) => t.textContent);
-    expect(tabs).toEqual(['Note', 'Vibrato', 'Arpeggio', 'Bend', 'Sound', 'Sweep']);
+    expect(tabs).toEqual(['NOTE', 'VIB', 'ARP', 'BEND', 'SOUND', 'SWEEP']); // shared vocabulary page names (SC-005)
     const knobs = Array.from(container.querySelectorAll('.bb-knobbar__knob')).map((k) => k.getAttribute('data-knob'));
     expect(knobs).toEqual(['note.pitch', 'note.length', 'note.inst', 'note.pan']);
     const target = container.querySelector('[data-knob="note.pitch"] .bb-knobbar__target');
     expect(target?.textContent).toBe('this note');
 
-    await clickTab('Sound');
+    await clickTab('SOUND');
     const soundTarget = container.querySelector('[data-knob="inst.duty"] .bb-knobbar__target');
     expect(soundTarget?.textContent).toMatch(/^instrument ×\d+$/);
   });
@@ -130,7 +130,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
     // Select the first wob hit step (step index 1).
     const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
     await act(async () => cell('02')!.click()); // step index 1 = first wob hit
-    await clickTab('Vibrato');
+    await clickTab('VIB');
     const canvas = knobCanvas('vib.depth')!;
     await key(canvas, 'ArrowUp'); // 4 -> 6
     const prompt = container.querySelector('[data-testid="knob-named-prompt"]');
@@ -148,7 +148,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   it('T042: "this note only" inlines the edited body on that step', async () => {
     const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
     await act(async () => cell('02')!.click());
-    await clickTab('Vibrato');
+    await clickTab('VIB');
     await key(knobCanvas('vib.depth')!, 'ArrowUp');
     const prompt = container.querySelector('[data-testid="knob-named-prompt"]')!;
     const noteBtn = Array.from(prompt.querySelectorAll('button')).find((b) => b.textContent === 'This note only')!;
@@ -160,7 +160,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   });
 
   it('T043: instrument knob routes a patch to the shared session event', async () => {
-    await clickTab('Sound');
+    await clickTab('SOUND');
     const canvas = knobCanvas('inst.duty')!;
     // duty=50 is detent index 2 of [12.5,25,50,75] (66.7%); PageUp x2 -> index 3 = 75
     await key(canvas, 'PageUp');
