@@ -2,6 +2,10 @@ import { act } from 'react';
 import { parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
 import {
+  settingTrackerKnobLayout,
+  settingTrackerStepRows,
+} from '@beatbax/app-core/stores/settings.store';
+import {
   createDesktopTrackerPanel,
   type DesktopTrackerPanelHandle,
 } from '../src/renderer/src/components/panels/DesktopTrackerPanel';
@@ -40,6 +44,10 @@ describe('DesktopTrackerPanel', () => {
   afterEach(async () => {
     await act(async () => panel.dispose());
     container.remove();
+    settingTrackerKnobLayout.set('auto');
+    settingTrackerStepRows.set('wrap');
+    localStorage.removeItem('ui.tracker.knobLayout');
+    localStorage.removeItem('ui.tracker.stepRows');
   });
 
   async function open(source: string): Promise<void> {
@@ -850,6 +858,43 @@ describe('DesktopTrackerPanel', () => {
     expect(pages[1].querySelectorAll('button')).toHaveLength(17);
     expect(pages[0].querySelector('button')?.textContent).toContain('01');
     expect(pages[1].querySelector('button')?.textContent).toContain('17');
+  });
+
+  it('lays the knob bar out below the steps by default and beside them on request', async () => {
+    await open('pat melody = C4 D4 E4 F4\n');
+
+    const editor = container.querySelector('.bb-tracker-panel__editor');
+    expect(editor).not.toBeNull();
+    // jsdom reports no width, so `auto` resolves to the stacked layout.
+    expect(editor!.getAttribute('data-knob-layout')).toBe('below');
+    expect(editor!.className).toContain('bb-tracker-panel__editor--below');
+    expect(editor!.querySelector('.bb-tracker-panel__canvas')).not.toBeNull();
+
+    await act(async () => settingTrackerKnobLayout.set('right'));
+    expect(editor!.getAttribute('data-knob-layout')).toBe('right');
+    expect(editor!.className).toContain('bb-tracker-panel__editor--right');
+
+    await act(async () => settingTrackerKnobLayout.set('below'));
+    expect(editor!.getAttribute('data-knob-layout')).toBe('below');
+  });
+
+  it('keeps every step in one row when the step cells are set to scroll', async () => {
+    const steps = Array.from({ length: 32 }, (_, i) => (i % 4 === 3 ? '.' : 'C4')).join(' ');
+    await open(`pat long = ${steps}
+`);
+
+    const editor = () => container.querySelector('.bb-tracker-panel__editor')!;
+    expect(editor().getAttribute('data-step-rows')).toBe('wrap');
+    expect(container.querySelectorAll('[data-step-page]')).toHaveLength(2);
+
+    await act(async () => settingTrackerStepRows.set('scroll'));
+    expect(editor().getAttribute('data-step-rows')).toBe('scroll');
+    const pages = container.querySelectorAll('[data-step-page]');
+    expect(pages).toHaveLength(1); // one row, scrolled sideways instead of wrapped
+    expect(pages[0].querySelectorAll('button')).toHaveLength(33); // 32 cells + append rest
+
+    await act(async () => settingTrackerStepRows.set('wrap'));
+    expect(container.querySelectorAll('[data-step-page]')).toHaveLength(2);
   });
 
   it('keeps short patterns on a single step page', async () => {

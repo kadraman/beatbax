@@ -6,6 +6,8 @@
  * release). Note/effect writes go through the tracker's shared-edit gate;
  * named presets ask "this note only / all ×N" (T042); instrument knobs
  * patch the shared instrument session (T043a), honouring Live/Apply (099).
+ * Shrinking a note's length follows the "Shrink" option in the bar (release the
+ * freed cells to rests, or delete them), persisted in settings.
  */
 
 import {
@@ -37,6 +39,7 @@ import {
 } from '@beatbax/app-core/editor/pattern-editor-model';
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
 import { instrumentSessionSelected } from '@beatbax/app-core/stores/instrument-session.store';
+import { settingTrackerLengthShrink } from '@beatbax/app-core/stores/settings.store';
 
 import { useStoreValue } from '../../hooks/useStoreValue';
 import { RotaryKnob } from '../workspace/rotary-knob';
@@ -77,6 +80,7 @@ export function DesktopKnobBar({
   gateSharedEdit,
 }: DesktopKnobBarProps): React.JSX.Element | null {
   const sessionInst = useStoreValue(instrumentSessionSelected);
+  const shrink = useStoreValue(settingTrackerLengthShrink);
 
   const instName = useMemo(
     () => (model && ast ? resolveTrackerInstrumentAtStep(model, selectedStep, ast) : null),
@@ -134,6 +138,7 @@ export function DesktopKnobBar({
     const res = applyKnobParam(ctx, knob, value, {
       namedScope: namedChoiceRef.current ?? 'note',
       truncateConfirmed: false,
+      shrink,
     });
     if (res.kind === 'needs-truncate-confirm') {
       setTruncatePrompt({ knobId: knob.id, percent, currentLength: res.currentLength, nextLength: res.nextLength });
@@ -142,7 +147,10 @@ export function DesktopKnobBar({
     if (res.kind === 'edit' || res.kind === 'named-effect-all') {
       const editResult = res.result;
       const replay = (src: string, mdl: PatternEditorModel): PatternEditResult => {
-        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, value, { namedScope: namedChoiceRef.current ?? 'note' });
+        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, value, {
+          namedScope: namedChoiceRef.current ?? 'note',
+          shrink,
+        });
         return r.kind === 'edit' || r.kind === 'named-effect-all' ? r.result : editResult;
       };
       if (res.kind === 'edit') gateSharedEdit(editResult, replay);
@@ -152,7 +160,13 @@ export function DesktopKnobBar({
       eventBus.emit('instrument-editor:patch', { patch: { [res.property]: res.value } });
     }
     // no-target / unsupported: knob just doesn't move the model
-  }, [commitEdit, gateSharedEdit, eventBus]);
+  }, [commitEdit, gateSharedEdit, eventBus, shrink]);
+
+  // Widgets are created once per page and keep their own onChange closure, so
+  // they must call through a ref to see the latest settings (e.g. the shrink
+  // choice) rather than the ones captured when they were built.
+  const commitKnobRef = useRef(commitKnob);
+  commitKnobRef.current = commitKnob;
 
   const commitTruncate = useCallback((confirmed: boolean) => {
     const prompt = truncatePrompt;
@@ -161,15 +175,15 @@ export function DesktopKnobBar({
     const ctx = ctxRef.current;
     const knob = page?.knobs.find((k) => k.id === prompt.knobId);
     if (!ctx || !knob) return;
-    const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true });
+    const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true, shrink });
     if (res.kind === 'edit') {
       const editResult = res.result;
       gateSharedEdit(editResult, (src, mdl) => {
-        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true });
+        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, knobPercentToParam(knob, prompt.percent), { truncateConfirmed: true, shrink });
         return r.kind === 'edit' ? r.result : editResult;
       });
     }
-  }, [truncatePrompt, page, gateSharedEdit]);
+  }, [truncatePrompt, page, gateSharedEdit, shrink]);
 
   const commitNamed = useCallback((scope: 'note' | 'all') => {
     const prompt = namedPrompt;
@@ -179,17 +193,17 @@ export function DesktopKnobBar({
     const ctx = ctxRef.current;
     const knob = page?.knobs.find((k) => k.id === prompt.knobId);
     if (!ctx || !knob) return;
-    const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope });
+    const res = applyKnobParam(ctx, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope, shrink });
     if (res.kind === 'edit' || res.kind === 'named-effect-all') {
       const editResult = res.result;
       const replay = (src: string, mdl: PatternEditorModel): PatternEditResult => {
-        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope });
+        const r = applyKnobParam({ ...ctx, source: src, model: mdl }, knob, knobPercentToParam(knob, prompt.percent), { namedScope: scope, shrink });
         return r.kind === 'edit' || r.kind === 'named-effect-all' ? r.result : editResult;
       };
       if (res.kind === 'edit') gateSharedEdit(editResult, replay);
       else commitEdit(editResult);
     }
-  }, [namedPrompt, page, commitEdit, gateSharedEdit]);
+  }, [namedPrompt, page, commitEdit, gateSharedEdit, shrink]);
 
   // (Re)create knob widgets for the current page and set their positions.
   useEffect(() => {
@@ -204,7 +218,7 @@ export function DesktopKnobBar({
         widget.el.setAttribute('aria-label', knob.label);
         widget.onChange((percent) => {
           pendingRef.current.set(knob.id, percent);
-          if (!draggingRef.current) commitKnob(knob, percent);
+          if (!draggingRef.current) commitKnobRef.current(knob, percent);
         });
         host.appendChild(widget.el);
         knobsRef.current.set(knob.id, widget);
@@ -246,6 +260,8 @@ export function DesktopKnobBar({
   if (!model || !page) return null;
 
   const targetCaption = (): string => (hasNote ? 'this note' : 'pattern');
+  // The length knob is the only knob a shrink choice applies to.
+  const showShrinkToggle = page.knobs.some((k) => k.id === 'note.length');
 
   return (
     <div className="bb-knobbar" data-testid="knob-bar" data-page={page.id}>
@@ -294,6 +310,31 @@ export function DesktopKnobBar({
           </div>
         ))}
       </div>
+      {showShrinkToggle && (
+        <div className="bb-knobbar__shrink" data-testid="knob-length-shrink">
+          <span className="bb-knobbar__label">Shrink</span>
+          <div className="bb-knobbar__opts" role="group" aria-label="What a shorter note does with its freed cells">
+            <button
+              type="button"
+              className={`bb-knobbar__opt${shrink === 'rests' ? ' bb-knobbar__opt--active' : ''}`}
+              aria-pressed={shrink === 'rests'}
+              title="Shorter notes release their freed cells back to rests; the pattern keeps its length"
+              onClick={() => settingTrackerLengthShrink.set('rests')}
+            >
+              Rests
+            </button>
+            <button
+              type="button"
+              className={`bb-knobbar__opt${shrink === 'delete' ? ' bb-knobbar__opt--active' : ''}`}
+              aria-pressed={shrink === 'delete'}
+              title="Shorter notes delete their freed cells; later cells shift left and the pattern gets shorter"
+              onClick={() => settingTrackerLengthShrink.set('delete')}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
       {namedPrompt && (
         <div className="bb-knobbar__prompt" role="alertdialog" data-testid="knob-named-prompt"
           aria-label={`Named effect ${namedPrompt.presetName} is used ×${namedPrompt.count}`}>

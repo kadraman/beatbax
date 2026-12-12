@@ -13,6 +13,7 @@ import { parse } from '@beatbax/engine/parser';
 
 import { EventBus } from '@beatbax/app-core/utils/event-bus';
 import { instrumentSessionDraft, instrumentSessionSelected } from '@beatbax/app-core/stores/instrument-session.store';
+import { settingTrackerLengthShrink } from '@beatbax/app-core/stores/settings.store';
 
 import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../src/renderer/src/components/panels/DesktopTrackerPanel';
 
@@ -68,6 +69,8 @@ describe('DesktopKnobBar (T041-T043)', () => {
   afterEach(async () => {
     await act(async () => panel.dispose());
     container.remove();
+    settingTrackerLengthShrink.set('rests');
+    localStorage.removeItem('ui.tracker.lengthShrink');
   });
 
   const knobBar = () => container.querySelector('[data-testid="knob-bar"]');
@@ -177,6 +180,41 @@ describe('DesktopKnobBar (T041-T043)', () => {
     const next = applySource.mock.calls[0][0] as string;
     expect(next).toContain('C4 vib:6,6 E4 wob'); // only this step inlined
     expect(next).toContain('effect wob = vib:4,6'); // preset untouched
+  });
+
+  it('length shrink follows the Shrink toggle: rests by default, Delete removes cells', async () => {
+    const LONG = [
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'pat melody = C4:4 D4 E4 F4',
+      'seq main = melody',
+      'channel 1 => inst lead seq main',
+      '',
+    ].join('\n');
+    await act(async () => panel.setParseState(LONG, parse(LONG)));
+
+    const toggle = container.querySelector('[data-testid="knob-length-shrink"]');
+    expect(toggle).not.toBeNull();
+    const opt = (label: string) => Array.from(toggle!.querySelectorAll('button'))
+      .find((b) => b.textContent === label) as HTMLButtonElement;
+    expect(opt('Rests').getAttribute('aria-pressed')).toBe('true');
+
+    // Default: the freed cells become rests and the pattern keeps its length.
+    await key(knobCanvas('note.length')!, 'ArrowDown'); // length 4 -> 2
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('pat melody = C4:2 . . D4 E4 F4');
+
+    // Switch to Delete: the freed cell is removed and later cells shift left.
+    await act(async () => opt('Delete').click());
+    expect(settingTrackerLengthShrink.get()).toBe('delete');
+    expect(opt('Delete').getAttribute('aria-pressed')).toBe('true');
+    // Reopen the untouched pattern and shrink again with Delete selected.
+    await act(async () => panel.setParseState(LONG, parse(LONG)));
+    await key(knobCanvas('note.length')!, 'ArrowDown'); // length 4 -> 2, cells deleted
+    expect(applySource).toHaveBeenCalledTimes(2);
+    // Cells were removed, not released: the pattern line lost two steps.
+    const patternLine = (applySource.mock.calls[1][0] as string).match(/pat melody = .*/)?.[0];
+    expect(patternLine).toBe('pat melody = C4:2 D4 E4 F4');
   });
 
   it('no instrument knobs remain: turning every page never emits an instrument patch', async () => {

@@ -31,3 +31,11 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 - [x] T061 Amendment notes linking to 117 in specs 105 (FR-013), 113 (FR-005, block grips) and 116 (availability table)
 - [x] T062 Verify desktop against `specs/global/ui-vocabulary.md` and the shared Desktop mockups in `specs/global/mockups/` (SC-005); confirm SC-006 regression suites pass
 - [x] T063 Update [specs/STATUS.md](../../STATUS.md) and move this folder to `specs/complete/118-visual-groovebox-controls/` when shipped (117 is in `specs/complete/` since #290)
+
+## Post-ship follow-ups
+
+Feedback from manual QA after ship (2026-12-12). All keep `.bax` text as the source of truth and stay Desktop-only.
+
+- [x] T070 Length shrink option: the Length knob can either release the cells a shorter note gives up back to rests (default, pattern length unchanged) or delete them (later cells shift left, pattern shortens). `setStepSpanLength(..., { shrink })` in `pattern-editor-model.ts`, threaded through `applyKnobParam`; persisted as `ui.tracker.lengthShrink`; toggle beside the knobs on the NOTE page and in Settings → General → Step editor.
+- [x] T071 Knob bar placement and pinning: the bar no longer scrolls out of view when a pattern grows past the visible rows (pinned to the bottom of the step editor), and it follows the two sequence-page mockups — beside the steps on a wide window, below on a narrow one. `resolveKnobBarPlacement` in `app-core/editor/step-editor-options.ts`; persisted as `ui.tracker.knobLayout`.
+- [x] T072 Step rows option: rows of 16 (default) or one row that scrolls sideways. `stepRows` in `app-core/editor/step-editor-options.ts`; persisted as `ui.tracker.stepRows`; amends the step-cell line in [specs/global/ui-vocabulary.md](../../global/ui-vocabulary.md).

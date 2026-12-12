@@ -48,7 +48,7 @@ Other FM-1 chips require their own feature spec and must define an explicit pale
 
 ## Step cell
 
-A step cell represents one sixteenth-note position in the authored pattern projection. Cells are presented in pages or wrapped rows of **16**; pattern length itself remains variable.
+A step cell represents one sixteenth-note position in the authored pattern projection. Cells are presented in pages or wrapped rows of **16**, or as **one row that scrolls sideways** (Desktop: a user choice, default rows of 16); pattern length itself remains variable.
 
 Shared states:
 

@@ -33,7 +33,7 @@ The **Banks** button opens the drawer with all `pat`s and `seq`s: usage counts (
 
 ## Step editor (Pattern Tracker)
 
-- Steps are shown in pages of 16. Click a cell to select it; play it with **This pattern** / **Loop**.
+- Steps are shown in rows of 16 by default; **Settings → General → Step editor → Step cells** switches to **One row** that scrolls sideways. Click a cell to select it; play it with **This pattern** / **Loop**.
 - **Edit scope**: *Alone* edits only the open pattern; *Together* shows the aligned song channels in the selected window (capped at 64 steps for display; the Window buttons still play the whole block).
 - Every pattern edit that is shared (used ×N, tethered to a block) asks **Make unique for this block** or **Edit all ×N**.
 
@@ -43,10 +43,12 @@ Below the steps, the knob bar shows up to **four rotary knobs** per page with pa
 
 - **Note selection**: `NOTE` (pitch, length, pan — on Game Boy pan is the `gb:pan:L/C/R` hardware routing, on other chips the stereo `pan` effect), `VIB` (depth, rate), `ARP` (semitone offsets), `BEND` (semitones).
 - **No note selected**: the `PATTERN` page (pattern length, persistent instrument).
-- Instrument sound (duty, envelope, sweep, wave…) is **not** knobbed — the **Edit instrument →** action in the tab row opens the selected note's instrument in the Instrument Editor, where those controls live. Length grows by pushing later cells right; shrinking releases the extra cells to rests.
+- Instrument sound (duty, envelope, sweep, wave…) is **not** knobbed — the **Edit instrument →** action in the tab row opens the selected note's instrument in the Instrument Editor, where those controls live.
+- **Length** grows by pushing later cells right. Shrinking follows the **Shrink** option beside the knobs (same choice in Settings): **Rests** leaves the freed cells as rests, so the pattern keeps its length and stays aligned with the other channels; **Delete** removes them, so later cells shift left and the pattern gets shorter.
 - Drag a knob vertically (Shift = fine), scroll, or use arrow keys / PageUp / PageDown. Enumerated parameters step through detents. **One completed drag = one undo.**
 - Labels say what a knob writes: *this note* for note/effect knobs, *instrument ×N* for instrument knobs.
 - A knob on a **shared named effect** asks *This note only* or *All ×N*.
+- The bar sits **below** the steps or **beside** them; **Settings → General → Step editor → Knob bar** picks Auto (Auto docks it beside the steps when the window is wide enough to keep a full row of 16 cells, and below otherwise — the two sequence-page mockups), Beside the steps or Below the steps. Either way the bar stays pinned, so growing a pattern past the panel height no longer scrolls it out of view.
 - Instrument edits made in the Instrument Editor follow its Live setting: with Live on each valid change is written immediately; with Live off the change stays a draft until **Apply**.
 
 ## Overlays in Visual Mode

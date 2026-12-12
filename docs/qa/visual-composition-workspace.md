@@ -9,9 +9,12 @@ Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop
 | Check | Result | Notes |
 |-------|--------|-------|
 | Narrow window (~800px): grid + step editor stack, knob bar wraps without overlap | _ | |
+| Knob bar stays visible as the pattern grows past one row (pinned to the bottom of the step editor) | _ | T071 |
+| Auto knob placement: beside the steps on a wide window, below on a narrow one (Settings → Step editor → Knob bar) | _ | T071 |
+| Step cells: Rows of 16 wraps at every bar; One row scrolls sideways and stays on one line | _ | T072 |
 | Wide window: Together window caps at 64 steps, Window buttons still play the full block | _ | FR-011 |
 | Step editor resize handle and keyboard resize keep cells readable | _ | T030 |
-| Zoom (cell size SM/MD/LG, fit) keeps pages of 16 aligned | _ | T033 |
+| Zoom (cell size SM/MD/LG, fit) keeps rows of 16 aligned | _ | T033 |
 
 ## Keyboard / pointer-only use
 
@@ -36,6 +39,7 @@ Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop
 | Check | Result | Notes |
 |-------|--------|-------|
 | One knob drag = one undo; keypress = one undo; Apply on instrument knobs = one undo | _ | US6 |
+| Length knob: growing pushes later cells right; shrinking with Shrink = Rests leaves rests (length unchanged), with Delete removes the cells (pattern shortens); instrument markers after the note keep pointing at their cells | _ | T070 |
 | Shared pattern edit prompts Make unique / Edit all ×N; Clone Unique retargets selection | _ | 113 |
 | Named-effect knob prompt This note only / All ×N; All ×N edits the `effect` line once | _ | T042 |
 | Instrument knob with Live off stays a draft until Apply; with Live on commits immediately | _ | 099 / T043 |

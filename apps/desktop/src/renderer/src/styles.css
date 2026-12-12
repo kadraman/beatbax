@@ -13040,3 +13040,48 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 12px;
 }
 .bb-knobbar__tab--action { margin-left: 6px; border-color: var(--bb-tracker-border); color: var(--bb-tracker-fg, #d4d4d4); text-transform: none; letter-spacing: 0; }
+
+/* Step editor layout (spec 118 follow-up): steps and knob bar either stacked —
+   the bar pinned to the bottom of the panel so a longer pattern cannot push it
+   out of view — or side by side on wide windows (01-sequence-page mockups). */
+.bb-tracker-panel__editor { display: flex; gap: 8px; min-width: 0; }
+.bb-tracker-panel__editor--below { flex-direction: column; }
+.bb-tracker-panel__editor--right { flex-direction: row; align-items: stretch; }
+.bb-tracker-panel__canvas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.bb-tracker-panel__editor--below .bb-knobbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.28);
+}
+.bb-tracker-panel__editor--right .bb-knobbar {
+  flex: 0 0 264px;
+  flex-direction: column;
+  align-items: flex-start;
+  border-top: none;
+  border-left: 1px solid var(--bb-tracker-border);
+}
+.bb-tracker-panel__editor--right .bb-knobbar__knobs { flex-wrap: wrap; }
+.bb-tracker-panel__editor--right .bb-knobbar__shrink { margin-left: 0; }
+
+/* Length knob: what a shorter note does with the cells it releases. */
+.bb-knobbar__shrink { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }
+.bb-knobbar__opts { display: flex; gap: 2px; }
+.bb-knobbar__opt {
+  border: 1px solid var(--bb-tracker-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bb-tracker-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  cursor: pointer;
+  text-transform: lowercase;
+}
+.bb-knobbar__opt:hover { color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__opt--active {
+  background: var(--bb-tracker-surface-2);
+  border-color: var(--bb-tracker-accent);
+  color: var(--bb-tracker-fg, #d4d4d4);
+}

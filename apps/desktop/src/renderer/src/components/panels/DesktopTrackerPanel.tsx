@@ -39,6 +39,9 @@ import {
 } from '@beatbax/app-core/editor/slice-step-matrix';
 import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
 import { channelStates } from '@beatbax/app-core/stores/channel.store';
+import { settingTrackerKnobLayout, settingTrackerStepRows } from '@beatbax/app-core/stores/settings.store';
+import { resolveKnobBarPlacement, stepRows } from '@beatbax/app-core/editor/step-editor-options';
+import { useStoreValue } from '../../hooks/useStoreValue';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
 import { DesktopSliceMatrix } from './DesktopSliceMatrix';
 import { DesktopKnobBar } from './DesktopKnobBar';
@@ -143,9 +146,6 @@ const CELL_MIN_HEIGHT: Record<CellZoom, number> = {
   md: 38,
   lg: 46, // >= 44 CSS px for touch targets (spec 105 US5)
 };
-
-/** Step cells are presented in pages of 16 (spec 118 T033 / specs/global/ui-vocabulary.md). */
-const STEP_PAGE_SIZE = 16;
 
 /** FR-011: the Together/cycle window is capped at 64 steps for display. */
 const MAX_WINDOW_STEPS = 64;
@@ -262,6 +262,9 @@ function DesktopTrackerPanelView({
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
   const [newPatternOpen, setNewPatternOpen] = useState(false);
+  const knobLayoutSetting = useStoreValue(settingTrackerKnobLayout);
+  const stepRowLayout = useStoreValue(settingTrackerStepRows);
+  const [panelWidth, setPanelWidth] = useState(0);
   const [panelHeight, setPanelHeight] = useState<number | null>(() => {
     const stored = readPanelHeight('alone');
     return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
@@ -358,16 +361,26 @@ function DesktopTrackerPanelView({
       && !cell.readOnlyReason));
   const editingEnabled = scope !== 'together' || (!!slicePick && !!validSlicePick);
 
-  // Desktop wraps each group of 16 step cells into its own row (T033); the
+  // Desktop either wraps each group of 16 step cells into its own row (T033,
+  // default) or keeps one row that scrolls sideways — the user's choice; the
   // pattern length itself stays variable.
-  const stepPages = useMemo(() => {
-    if (!model) return [] as PatternEditorModel['steps'][];
-    const pages: PatternEditorModel['steps'][] = [];
-    for (let i = 0; i < model.steps.length; i += STEP_PAGE_SIZE) {
-      pages.push(model.steps.slice(i, i + STEP_PAGE_SIZE));
-    }
-    return pages;
-  }, [model]);
+  const stepPages = useMemo<PatternEditorModel['steps'][]>(
+    () => stepRows(model?.steps ?? [], stepRowLayout),
+    [model, stepRowLayout],
+  );
+
+  // Measure the panel so `auto` knob placement can decide between the two
+  // mockup layouts (right when the steps keep a full row of 16, below otherwise).
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const measure = () => setPanelWidth(Math.round(el.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
   useEffect(() => {
@@ -765,6 +778,7 @@ function DesktopTrackerPanelView({
 
   const minW = CELL_MIN_WIDTH[cellZoom];
   const minH = CELL_MIN_HEIGHT[cellZoom];
+  const knobPlacement = resolveKnobBarPlacement(knobLayoutSetting, panelWidth, minW);
   const selectedKind = model?.steps[selectedStep]?.kind;
   const canEditEffects = selectedKind === 'note' || selectedKind === 'hit';
   const canEditInstrument = selectedKind === 'note' || selectedKind === 'hit' || selectedKind === 'rest';
@@ -1263,6 +1277,12 @@ function DesktopTrackerPanelView({
         </div>
       )}
 
+      <div
+        className={`bb-tracker-panel__editor bb-tracker-panel__editor--${knobPlacement}`}
+        data-knob-layout={knobPlacement}
+        data-step-rows={stepRowLayout}
+      >
+      <div className="bb-tracker-panel__canvas">
       {model && editingEnabled && !ghostPick && !confirmClone ? (
         <>
           <div
@@ -1518,6 +1538,7 @@ function DesktopTrackerPanelView({
       ) : (
         <div style={{ color: T.muted }}>{matrix ? 'Select an editable cell to edit its pattern.' : 'Select or parse a pattern to edit steps.'}</div>
       )}
+      </div>
 
       {model && activePattern && eventBus && scope === 'alone' && (
         <DesktopKnobBar
@@ -1531,6 +1552,7 @@ function DesktopTrackerPanelView({
           gateSharedEdit={gateSharedEdit}
         />
       )}
+      </div>
 
       {model && effectDialogStep != null && (
         <TrackerEffectDialog
