@@ -49,7 +49,7 @@ Below the steps, the knob bar shows up to **four rotary knobs** per page with pa
 - The bar's head stacks the page tabs and a **Writes to this note (step 7, G5)** caption above the knobs — switching pages never shifts the knob row — and each knob shows its current value between label and target.
 - Labels say what a knob writes: *this note* for note/effect knobs, *instrument ×N* for instrument knobs.
 - A knob on a **shared named effect** asks *This note only* or *All ×N*.
-- The bar sits **below** the steps or **beside** them; **Settings → General → Step editor → Knob bar** picks Auto (Auto docks it beside the steps when the window is wide enough to keep a full row of 16 cells, and below otherwise — the two sequence-page mockups), Beside the steps or Below the steps. Either way the bar stays pinned, so growing a pattern past the panel height no longer scrolls it out of view.
+- The bar sits **beside** the steps or **below** them; **Settings → General → Step editor → Knob bar** picks Auto (Auto docks it beside the steps when the step editor is at least 1100px wide — the 1920 mockup — and below on narrower ones — the 1024 mockup), Beside the steps or Below the steps. Either way only the step cells scroll, so growing a pattern never scrolls the knobs out of view.
 - Instrument edits made in the Instrument Editor follow its Live setting: with Live on each valid change is written immediately; with Live off the change stays a draft until **Apply**.
 
 ## Overlays in Visual Mode

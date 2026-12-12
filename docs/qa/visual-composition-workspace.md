@@ -9,8 +9,8 @@ Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop
 | Check | Result | Notes |
 |-------|--------|-------|
 | Narrow window (~800px): grid + step editor stack, knob bar wraps without overlap | _ | |
-| Knob bar stays visible as the pattern grows past one row (pinned to the bottom of the step editor) | _ | T071 |
-| Auto knob placement: beside the steps on a wide window, below on a narrow one (Settings → Step editor → Knob bar) | _ | T071 |
+| Knob bar stays visible as the pattern grows past one row — only the cells scroll, the panel never does | _ | T071 |
+| Auto knob placement: beside the steps from 1100px of editor width up, below on narrower ones (Settings → Step editor → Knob bar) | _ | T071 |
 | Step cells: Rows of 16 wraps at every bar; One row scrolls sideways and stays on one line | _ | T072 |
 | Wide window: Together window caps at 64 steps, Window buttons still play the full block | _ | FR-011 |
 | Step editor resize handle and keyboard resize keep cells readable | _ | T030 |

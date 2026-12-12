@@ -32,12 +32,16 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 - [x] T062 Verify desktop against `specs/global/ui-vocabulary.md` and the shared Desktop mockups in `specs/global/mockups/` (SC-005); confirm SC-006 regression suites pass
 - [x] T063 Update [specs/STATUS.md](../../STATUS.md) and move this folder to `specs/complete/118-visual-groovebox-controls/` when shipped (117 is in `specs/complete/` since #290)
 
+## Completion note (2026-12-12)
+
+118's success criteria are met: `npm test` green per phase and at ship, desktop typecheck clean, QA checklist written (`docs/qa/visual-composition-workspace.md`), regression suites (117 SC-006) unchanged and passing. The one 117 SC-005 item that manual QA found not yet true — the step-editor canvas matching the shared mockups cell-for-cell — is tracked as [121](../../features/121-step-editor-mockup-conformance/) and deliberately not part of this slice.
+
 ## Post-ship follow-ups
 
 Feedback from manual QA after ship (2026-12-12). All keep `.bax` text as the source of truth and stay Desktop-only.
 
 - [x] T070 Length shrink option: the Length knob can either release the cells a shorter note gives up back to rests (default, pattern length unchanged) or delete them (later cells shift left, pattern shortens). `setStepSpanLength(..., { shrink })` in `pattern-editor-model.ts`, threaded through `applyKnobParam`; persisted as `ui.tracker.lengthShrink`; toggle beside the knobs on the NOTE page and in Settings → General → Step editor.
-- [x] T071 Knob bar placement and pinning: the bar no longer scrolls out of view when a pattern grows past the visible rows (pinned to the bottom of the step editor), and it follows the two sequence-page mockups — beside the steps on a wide window, below on a narrow one. `resolveKnobBarPlacement` in `app-core/editor/step-editor-options.ts`; persisted as `ui.tracker.knobLayout`.
+- [x] T071 Knob bar placement and pinning: the panel no longer scrolls as a whole — only the step cells scroll inside their own canvas (`bb-tracker-panel__steps`), so the header and knob bar always stay put — and the bar follows the two sequence-page mockups: beside the steps on wide panels, below on narrow ones. `auto` is resolved by a container query (`@container bb-tracker (min-width: 1100px)` in `styles.css`, contract `KNOB_BAR_AUTO_MIN_WIDTH` in `app-core/editor/step-editor-options.ts`); persisted as `ui.tracker.knobLayout`.
 - [x] T074 Knob bar head per mockup 06/01: tabs and the "Writes to this note (step 7, G5)" target caption stack above the knobs instead of sitting beside them, and each knob shows its current value between label and target — switching pages no longer shifts the knob row.
 - [x] T073 Length knob detents: `note.length` and `pat.length` now sweep 1–64 whole steps across the full 270° turn (`KNOB_LENGTH_DETENTS` in `knob-model.ts`) instead of mapping the step count straight onto the dial, and values beyond the range clamp to the top of the dial instead of hiding at 0% (`paramToKnobPercent` in `knob-writes.ts`).
 - [x] T072 Step rows option: rows of 16 (default) or one row that scrolls sideways. `stepRows` in `app-core/editor/step-editor-options.ts`; persisted as `ui.tracker.stepRows`; amends the step-cell line in [specs/global/ui-vocabulary.md](../../global/ui-vocabulary.md).
