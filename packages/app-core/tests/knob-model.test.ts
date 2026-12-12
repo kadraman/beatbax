@@ -1,4 +1,4 @@
-import { knobPagesForSelection } from '../src/editor/knob-model';
+import { KNOB_LENGTH_DETENTS, knobPagesForSelection } from '../src/editor/knob-model';
 
 describe('knob-model', () => {
   test('pulse note pages are NOTE/VIB/ARP/BEND with note-level knobs only', () => {
@@ -40,6 +40,23 @@ describe('knob-model', () => {
 
   test('instrument selections have no knob pages — the Instrument Editor owns sound', () => {
     expect(knobPagesForSelection('pulse-note', 'gameboy').every((p) => p.id !== 'SOUND' && p.id !== 'SWEEP')).toBe(true);
+  });
+
+  test('length knobs detent at whole steps 1..64 across the full turn', () => {
+    for (const kind of ['pulse-note', 'noise-note', 'pattern'] as const) {
+      const pages = knobPagesForSelection(kind, 'gameboy');
+      for (const page of pages) {
+        for (const knob of page.knobs) {
+          if (knob.id === 'note.length' || knob.id === 'pat.length') {
+            expect(knob.detents).toEqual(KNOB_LENGTH_DETENTS);
+            expect(knob.detents).toHaveLength(64);
+            const detents = knob.detents as string[];
+            expect(detents[0]).toBe('1');
+            expect(detents[63]).toBe('64');
+          }
+        }
+      }
+    }
   });
 
   test('pattern page has Length and Instrument knobs', () => {

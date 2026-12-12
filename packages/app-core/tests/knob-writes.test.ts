@@ -50,6 +50,22 @@ describe('knob-writes', () => {
     expect(knobPercentToParam(pitch, paramToKnobPercent(pitch, '67'))).toBe('67');
   });
 
+  test('length knobs sweep 1..64 steps across the full turn and clamp beyond it', () => {
+    const length = knob('NOTE', 'note.length');
+    expect(paramToKnobPercent(length, '1')).toBe(0);
+    expect(paramToKnobPercent(length, '64')).toBe(100);
+    expect(paramToKnobPercent(length, '32')).toBeCloseTo((31 / 63) * 100, 5);
+    expect(knobPercentToParam(length, 0)).toBe('1');
+    expect(knobPercentToParam(length, 100)).toBe('64');
+    expect(knobPercentToParam(length, 50)).toBe('33'); // round(31.5) = 32 -> detent 32 = '33'
+    // Values past the range clamp to the top of the dial instead of hiding at 0%.
+    expect(paramToKnobPercent(length, '80')).toBe(100);
+    expect(paramToKnobPercent(length, null)).toBe(0);
+    const patLength = knob('PATTERN', 'pat.length', 'pattern');
+    expect(patLength.detents).toHaveLength(64);
+    expect(knobPercentToParam(patLength, 100)).toBe('64');
+  });
+
   test('detent knobs map index <-> percent (gb:pan L/C/R)', () => {
     const pan = knob('NOTE', 'note.pan');
     expect(knobPercentToParam(pan, 0)).toBe('L');

@@ -114,8 +114,13 @@ export function paramToKnobPercent(knob: KnobParam, value: string | null): numbe
   if (Array.isArray(knob.detents)) {
     if (value === null) return 0;
     const idx = knob.detents.indexOf(value);
-    if (idx < 0) return 0;
-    return knob.detents.length > 1 ? (idx / (knob.detents.length - 1)) * 100 : 0;
+    if (idx >= 0) return knob.detents.length > 1 ? (idx / (knob.detents.length - 1)) * 100 : 0;
+    // A numeric value beyond the detent list (e.g. a note longer than 64 steps)
+    // clamps to the nearest end of the dial instead of hiding at 0%.
+    const numeric = knob.detents.every((d) => Number.isFinite(Number(d)));
+    const v = Number(value);
+    if (numeric && Number.isFinite(v)) return v < Number(knob.detents[0]) ? 0 : 100;
+    return 0;
   }
   // Numeric `pan` is a -1..1 stereo position, not 0..100.
   if (knob.effectId === 'pan') {

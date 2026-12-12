@@ -199,10 +199,10 @@ describe('DesktopKnobBar (T041-T043)', () => {
       .find((b) => b.textContent === label) as HTMLButtonElement;
     expect(opt('Rests').getAttribute('aria-pressed')).toBe('true');
 
-    // Default: the freed cells become rests and the pattern keeps its length.
-    await key(knobCanvas('note.length')!, 'ArrowDown'); // length 4 -> 2
+    // Default: the freed cell becomes a rest and the pattern keeps its length.
+    await key(knobCanvas('note.length')!, 'ArrowDown'); // length 4 -> 3 (one detent per arrow)
     expect(applySource).toHaveBeenCalledTimes(1);
-    expect(applySource.mock.calls[0][0]).toContain('pat melody = C4:2 . . D4 E4 F4');
+    expect(applySource.mock.calls[0][0]).toContain('pat melody = C4:3 . D4 E4 F4');
 
     // Switch to Delete: the freed cell is removed and later cells shift left.
     await act(async () => opt('Delete').click());
@@ -210,11 +210,11 @@ describe('DesktopKnobBar (T041-T043)', () => {
     expect(opt('Delete').getAttribute('aria-pressed')).toBe('true');
     // Reopen the untouched pattern and shrink again with Delete selected.
     await act(async () => panel.setParseState(LONG, parse(LONG)));
-    await key(knobCanvas('note.length')!, 'ArrowDown'); // length 4 -> 2, cells deleted
+    await key(knobCanvas('note.length')!, 'ArrowDown'); // length 4 -> 3, cell deleted
     expect(applySource).toHaveBeenCalledTimes(2);
-    // Cells were removed, not released: the pattern line lost two steps.
+    // Cells were removed, not released: the pattern line lost a step.
     const patternLine = (applySource.mock.calls[1][0] as string).match(/pat melody = .*/)?.[0];
-    expect(patternLine).toBe('pat melody = C4:2 D4 E4 F4');
+    expect(patternLine).toBe('pat melody = C4:3 D4 E4 F4');
   });
 
   it('no instrument knobs remain: turning every page never emits an instrument patch', async () => {

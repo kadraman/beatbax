@@ -12,6 +12,17 @@ export type KnobPageId = 'NOTE' | 'VIB' | 'ARP' | 'BEND' | 'SOUND' | 'SWEEP' | '
 
 export type KnobTarget = 'note' | 'effect' | 'instrument';
 
+/**
+ * Length knobs (note length, pattern length) detent at whole steps and sweep
+ * 1..64 across the full 270° turn — 64 is the step-window display cap (FR-011).
+ * Longer values clamp to the top of the dial instead of hiding at 0%.
+ */
+export const KNOB_LENGTH_MAX = 64;
+export const KNOB_LENGTH_DETENTS: string[] = Array.from(
+  { length: KNOB_LENGTH_MAX },
+  (_, i) => String(i + 1),
+);
+
 export interface KnobParam {
   /** Stable id used by the write command. */
   id: string;
@@ -75,7 +86,7 @@ export function knobPagesForSelection(
       id: 'PATTERN',
       label: 'Pattern',
       knobs: [
-        { id: 'pat.length', label: 'Length', target: 'note' },
+        { id: 'pat.length', label: 'Length', target: 'note', detents: KNOB_LENGTH_DETENTS },
         { id: 'pat.inst', label: 'Instrument', target: 'instrument', property: 'inst' },
       ],
     });
@@ -87,7 +98,7 @@ export function knobPagesForSelection(
       id: 'NOTE',
       label: 'Note',
       knobs: [
-        { id: 'note.length', label: 'Length', target: 'note' },
+        { id: 'note.length', label: 'Length', target: 'note', detents: KNOB_LENGTH_DETENTS },
         panKnob,
       ],
     });
@@ -97,7 +108,7 @@ export function knobPagesForSelection(
       label: 'Note',
       knobs: [
         { id: 'note.pitch', label: 'Pitch', target: 'note' },
-        { id: 'note.length', label: 'Length', target: 'note' },
+        { id: 'note.length', label: 'Length', target: 'note', detents: KNOB_LENGTH_DETENTS },
         panKnob,
       ],
     });

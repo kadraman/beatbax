@@ -44,7 +44,7 @@ Below the steps, the knob bar shows up to **four rotary knobs** per page with pa
 - **Note selection**: `NOTE` (pitch, length, pan — on Game Boy pan is the `gb:pan:L/C/R` hardware routing, on other chips the stereo `pan` effect), `VIB` (depth, rate), `ARP` (semitone offsets), `BEND` (semitones).
 - **No note selected**: the `PATTERN` page (pattern length, persistent instrument).
 - Instrument sound (duty, envelope, sweep, wave…) is **not** knobbed — the **Edit instrument →** action in the tab row opens the selected note's instrument in the Instrument Editor, where those controls live.
-- **Length** grows by pushing later cells right. Shrinking follows the **Shrink** option beside the knobs (same choice in Settings): **Rests** leaves the freed cells as rests, so the pattern keeps its length and stays aligned with the other channels; **Delete** removes them, so later cells shift left and the pattern gets shorter.
+- **Length** detents at whole steps and sweeps 1–64 across the full turn of the knob (values past 64 clamp to the top). Growing pushes later cells right. Shrinking follows the **Shrink** option beside the knobs (same choice in Settings): **Rests** leaves the freed cells as rests, so the pattern keeps its length and stays aligned with the other channels; **Delete** removes them, so later cells shift left and the pattern gets shorter.
 - Drag a knob vertically (Shift = fine), scroll, or use arrow keys / PageUp / PageDown. Enumerated parameters step through detents. **One completed drag = one undo.**
 - Labels say what a knob writes: *this note* for note/effect knobs, *instrument ×N* for instrument knobs.
 - A knob on a **shared named effect** asks *This note only* or *All ×N*.
