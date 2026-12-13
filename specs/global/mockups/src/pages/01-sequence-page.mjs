@@ -7,7 +7,7 @@ export default {
   .narrow .knobbar { width: auto; border-left: 0; border-top: 1px solid var(--edge); display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; }
   .narrow .knobbar .knobs { grid-template-columns: repeat(4, 1fr); }
   .narrow .knob .dial { width: 44px; height: 44px; }
-  .narrow .knob .dial::before { -webkit-mask: radial-gradient(circle, transparent 24px, #000 25px); mask: radial-gradient(circle, transparent 24px, #000 25px); }
+  .narrow .knob .dial::before { -webkit-mask: radial-gradient(circle, transparent 24px, var(--text) 25px); mask: radial-gradient(circle, transparent 24px, var(--text) 25px); }
   .narrow .knob .dial::after { height: 16px; }
   .narrow .topbar { gap: 8px; }
   .narrow .hide-narrow { display: none; }

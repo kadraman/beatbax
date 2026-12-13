@@ -39,7 +39,7 @@ const menu = \`
     <div class="mi"><span>Paste after</span><span class="k">Ctrl+V</span></div>
     <div class="mi"><span>Group into sequence</span><span class="k"></span></div>
     <div class="sep"></div>
-    <div class="mi" style="color:#ff8fa0"><span>Delete</span><span class="k">Del</span></div>
+    <div class="mi" style="color:var(--bb-color-status-danger)"><span>Delete</span><span class="k">Del</span></div>
   </div>\`;
 
 const pA = \`
@@ -82,7 +82,7 @@ const pD = \`
       ], 'readonly refuse')}</div>
     <div class="block ghostdrag ch1" style="left:\${120 + 20 * px}px;top:120px;height:44px;width:\${16 * px}px;position:absolute"><div class="bn">lead_c</div><div class="bl">16 st</div></div>
     <span class="cursor" style="left:\${120 + 20 * px + 40}px;top:140px"></span>
-    <span class="copy-badge" style="left:\${120 + 20 * px + 56}px;top:156px;background:var(--danger);color:#fff">&times;</span>
+    <span class="copy-badge" style="left:\${120 + 20 * px + 56}px;top:156px;background:var(--danger);color:var(--ink-on-accent)">&times;</span>
     <div class="tooltip err" style="left:\${120 + 8 * px}px;top:200px">Can't drop here: Pulse 2 plays <b>cat(…)</b>, which is edited in code. <span class="btn small" style="margin-left:8px">Go to code</span></div>
   </div>\`;
 
