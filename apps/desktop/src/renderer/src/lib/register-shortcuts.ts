@@ -11,7 +11,7 @@ import { KeyboardShortcuts } from '../utils/keyboard-shortcuts';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
 import type { DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
-import type { DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
+import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import type { DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
 import type { SectionFocusController } from './section-focus-controller';
 import { createPatternGridShortcutHandlers } from './pattern-grid-shortcuts';

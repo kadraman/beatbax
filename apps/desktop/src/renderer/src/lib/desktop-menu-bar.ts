@@ -17,7 +17,7 @@ import { MenuBar } from '../components/shell/menu-bar';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import { blurChromeFocus, suppressChromeTabFocus } from './desktop-focus';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
-import type { DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
+import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import type { DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
 
 function readPanelVis(key: string, defaultVal = true): boolean {

@@ -3,7 +3,7 @@
  * (component-guidelines.md §1.12). Exposes parts with bb-menu__* classes.
  */
 import { Menu as BaseMenu } from '@base-ui-components/react/menu';
-import type { ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 import { cx } from '../utils/cx';
 import './Menu.css';
@@ -11,6 +11,10 @@ import './Menu.css';
 export interface MenuRootProps {
   trigger: ReactNode;
   triggerClassName?: string;
+  /** Extra props forwarded to the trigger button (id, title, disabled, data-*). */
+  triggerProps?: ButtonHTMLAttributes<HTMLButtonElement>;
+  /** Extra class on the popup (e.g. a legacy layout class during migration). */
+  popupClassName?: string;
   items: ReactNode;
   /** aria-label for the popup (role="menu"). */
   label: string;
@@ -18,15 +22,20 @@ export interface MenuRootProps {
   align?: 'start' | 'center' | 'end';
 }
 
-export function MenuRoot({ trigger, triggerClassName, items, label, side = 'bottom', align = 'start' }: MenuRootProps): React.JSX.Element {
+export function MenuRoot({ trigger, triggerClassName, triggerProps, popupClassName, items, label, side = 'bottom', align = 'start' }: MenuRootProps): React.JSX.Element {
+  const { className: triggerPropClass, ...restTriggerProps } = triggerProps ?? {};
   return (
     <BaseMenu.Root>
-      <BaseMenu.Trigger className={cx('bb-menu__trigger', triggerClassName)} data-testid="bb-menu-trigger">
+      <BaseMenu.Trigger
+        className={cx('bb-menu__trigger', triggerClassName, triggerPropClass)}
+        data-testid="bb-menu-trigger"
+        {...restTriggerProps}
+      >
         {trigger}
       </BaseMenu.Trigger>
       <BaseMenu.Portal>
         <BaseMenu.Positioner side={side} align={align} aria-label={label}>
-          <BaseMenu.Popup className="bb-menu__popup" data-testid="bb-menu-popup">
+          <BaseMenu.Popup className={cx('bb-menu__popup', popupClassName)} data-testid="bb-menu-popup">
             {items}
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
@@ -44,9 +53,11 @@ export interface MenuItemProps {
   shortcut?: string;
   danger?: boolean;
   className?: string;
+  /** Extra props forwarded to the item element (data-*, aria-*). */
+  [key: `data-${string}`]: string | undefined;
 }
 
-export function MenuItem({ children, onClick, disabled, checked, shortcut, danger, className }: MenuItemProps): React.JSX.Element {
+export function MenuItem({ children, onClick, disabled, checked, shortcut, danger, className, ...rest }: MenuItemProps): React.JSX.Element {
   return (
     <BaseMenu.Item
       className={cx('bb-menu__item', danger && 'bb-menu__item--danger', className)}
@@ -54,6 +65,7 @@ export function MenuItem({ children, onClick, disabled, checked, shortcut, dange
       closeOnClick
       onClick={onClick}
       data-testid="bb-menu-item"
+      {...rest}
     >
       {checked !== undefined ? (
         <span className="bb-menu__check" aria-hidden="true">{checked ? '✓' : ''}</span>

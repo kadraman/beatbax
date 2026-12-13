@@ -111,6 +111,28 @@ describe('Menu (Base UI adapter)', () => {
     expect(items[0].getAttribute('role')).toBe('menuitem');
     expect(items[1].textContent).toContain('Ctrl+N');
   });
+
+  it('forwards triggerProps (id/disabled) and popupClassName/data-* on items', async () => {
+    await render(
+      <MenuRoot
+        label="Export"
+        popupClassName="legacy-popover"
+        trigger="Export"
+        triggerProps={{ id: 'tb-export-menu', disabled: false, title: 'Export' }}
+        items={<MenuItem data-format="json">JSON</MenuItem>}
+      />,
+    );
+    const trigger = $('[data-testid="bb-menu-trigger"]') as HTMLButtonElement;
+    expect(trigger.id).toBe('tb-export-menu');
+    expect(trigger.title).toBe('Export');
+    await act(async () => {
+      trigger.click();
+    });
+    const popup = document.querySelector('[data-testid="bb-menu-popup"]') as HTMLElement;
+    expect(popup.className).toContain('legacy-popover');
+    const item = document.querySelector('[data-testid="bb-menu-item"]') as HTMLElement;
+    expect(item.getAttribute('data-format')).toBe('json');
+  });
 });
 
 describe('Tabs (Base UI adapter)', () => {

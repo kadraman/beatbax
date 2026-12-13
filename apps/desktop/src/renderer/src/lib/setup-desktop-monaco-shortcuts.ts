@@ -9,7 +9,7 @@ import type { DesktopCopilotHandle } from './desktop-copilot';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
 import type { DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
 import type { DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
-import type { DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
+import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import type { SectionFocusController } from './section-focus-controller';
 import { createPatternGridShortcutHandlers } from './pattern-grid-shortcuts';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';

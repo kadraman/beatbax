@@ -53,7 +53,7 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P4: Incremental migration (strangler — one surface per PR)
 
-- [ ] T040 [US1,US4] Migrate toolbar to `features/toolbar/DesktopToolbar.tsx` on primitives; delete old path
+- [x] T040 [US1,US4] Migrate toolbar to `features/toolbar/DesktopToolbar.tsx` on primitives; delete old path
 - [ ] T041 [US1] Transport bar → `features/transport/` (incl. `rotary-knob` colour tokens)
 - [ ] T042 [US1] Page switcher + bank drawer → `features/`
 - [ ] T043 [US1] Panels one by one (Pattern grid, Song page, Mixer, Visualizer, Instrument editor, Tracker, Copilot, Settings) → `features/<name>/`; channel colours via `channel-meta.ts` only (FR-007)

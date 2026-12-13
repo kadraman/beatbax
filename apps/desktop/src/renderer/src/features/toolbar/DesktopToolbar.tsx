@@ -14,7 +14,7 @@ import { isInstrumentEditorAllowed } from '@beatbax/app-core/utils/instrument-ed
 import { exporterRegistry } from '@beatbax/app-core/plugins/browser-exporter-registry';
 import type { EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { settingEditingMode } from '@beatbax/app-core/stores/settings.store';
-import { icon } from '../../utils/icons';
+import { Button, Icon, MenuItem, MenuRoot, type ButtonProps } from '../../design-system';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
 const toolbarShortcut = (id: ShortcutCommandId) =>
@@ -85,7 +85,13 @@ const ICON_CLASS = 'w-4 h-4 inline-block align-text-bottom';
 const TOOLBAR_DENSITIES = ['full', 'compact', 'tight'] as const;
 
 function ToolbarIcon({ name }: { name: string }): React.JSX.Element {
-  return <span dangerouslySetInnerHTML={{ __html: icon(name, ICON_CLASS) }} />;
+  return <Icon name={name} className={ICON_CLASS} />;
+}
+
+/** Toolbar buttons are the design-system Button preset to ghost/sm; legacy
+ * bb-toolbar__* layout classes still apply on top during the strangler. */
+function ToolbarButton(props: ButtonProps): React.JSX.Element {
+  return <Button variant="ghost" size="sm" {...props} />;
 }
 
 function resolveUiChipId(chip: string): string {
@@ -134,8 +140,6 @@ function DesktopToolbar({
   visibleRef.current = visible;
   const rootRef = useRef<HTMLDivElement>(null);
   const [modeHost] = useState(() => document.getElementById('bb-title-bar-center'));
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   // Narrow windows: drop labels, then fold Export into a menu, only as far as needed to fit.
   const fitToWidth = useCallback(() => {
@@ -158,22 +162,6 @@ function DesktopToolbar({
     observer.observe(el);
     return () => observer.disconnect();
   }, [fitToWidth]);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!exportMenuRef.current?.contains(event.target as Node)) setExportMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExportMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [exportMenuOpen]);
 
   const exporters = useMemo(() => exporterRegistry.all().slice().sort((a, b) => {
     const aUniversal = a.supportedChips.includes('*');
@@ -249,7 +237,7 @@ function DesktopToolbar({
 
   const modeSwitch = caps.patternGrid ? (
           <div className="bb-toolbar__mode" role="group" aria-label="Editing mode">
-            <button
+            <ToolbarButton
               aria-pressed={editingMode === 'visual'}
               className={`bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__mode-btn${editingMode === 'visual' ? ' bb-toolbar__btn--active' : ''}`}
               id="tb-mode-visual"
@@ -259,8 +247,8 @@ function DesktopToolbar({
             >
               <ToolbarIcon name="squares-2x2" />
               <span className="bb-toolbar__btn-label">Visual</span>
-            </button>
-            <button
+            </ToolbarButton>
+            <ToolbarButton
               aria-pressed={editingMode === 'code'}
               className={`bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__mode-btn${editingMode === 'code' ? ' bb-toolbar__btn--active' : ''}`}
               id="tb-mode-code"
@@ -270,7 +258,7 @@ function DesktopToolbar({
             >
               <ToolbarIcon name="code-bracket" />
               <span className="bb-toolbar__btn-label">Code</span>
-            </button>
+            </ToolbarButton>
           </div>
   ) : null;
 
@@ -283,32 +271,32 @@ function DesktopToolbar({
         </>
       )) : null}
       <div className="bb-toolbar__group bb-toolbar__group--file">
-        <button className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-new" id="tb-new" onClick={onNew} title={`New song (${toolbarShortcut('file.new')})`} type="button">
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-new" id="tb-new" onClick={onNew} title={`New song (${toolbarShortcut('file.new')})`} type="button">
           <ToolbarIcon name="document-plus" />
           <span className="bb-toolbar__btn-label">New</span>
-        </button>
-        <button className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-save" id="tb-save" onClick={onSave} title={`Save .bax file (${toolbarShortcut('file.save')})`} type="button">
+        </ToolbarButton>
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-save" id="tb-save" onClick={onSave} title={`Save .bax file (${toolbarShortcut('file.save')})`} type="button">
           <ToolbarIcon name="document-check" />
           <span className="bb-toolbar__btn-label">Save</span>
-        </button>
-        <button className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-open" id="tb-open" onClick={openFile} title={`Open .bax file (${toolbarShortcut('file.open')})`} type="button">
+        </ToolbarButton>
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon bb-toolbar__item--pri-open" id="tb-open" onClick={openFile} title={`Open .bax file (${toolbarShortcut('file.open')})`} type="button">
           <ToolbarIcon name="folder-open" />
           <span className="bb-toolbar__btn-label">Open</span>
-        </button>
+        </ToolbarButton>
       </div>
 
       <div className="bb-toolbar__separator bb-toolbar__sep--edit" aria-hidden="true" />
 
       <div className="bb-toolbar__group bb-toolbar__group--edit">
-        <button className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-undo" onClick={onUndo} title={`Undo (${toolbarShortcut('edit.undo')})`} type="button">
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-undo" onClick={onUndo} title={`Undo (${toolbarShortcut('edit.undo')})`} type="button">
           <ToolbarIcon name="arrow-uturn-left" />
           <span className="bb-toolbar__btn-label">Undo</span>
-        </button>
-        <button className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-redo" onClick={onRedo} title={`Redo (${toolbarShortcut('edit.redo')})`} type="button">
+        </ToolbarButton>
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-redo" onClick={onRedo} title={`Redo (${toolbarShortcut('edit.redo')})`} type="button">
           <ToolbarIcon name="arrow-uturn-right" />
           <span className="bb-toolbar__btn-label">Redo</span>
-        </button>
-        <button
+        </ToolbarButton>
+        <ToolbarButton
           className={`bb-toolbar__btn bb-toolbar__btn--icon${wrapActive ? ' bb-toolbar__btn--active' : ''}`}
           hidden={codeEditorHidden}
           id="tb-wrap"
@@ -322,8 +310,8 @@ function DesktopToolbar({
         >
           <ToolbarIcon name="arrow-path" />
           <span className="bb-toolbar__btn-label">Wrap</span>
-        </button>
-        <button
+        </ToolbarButton>
+        <ToolbarButton
           className={`bb-toolbar__btn bb-toolbar__btn--icon${foldActive ? ' bb-toolbar__btn--active' : ''}`}
           hidden={codeEditorHidden}
           id="tb-fold-comments"
@@ -333,7 +321,7 @@ function DesktopToolbar({
         >
           <ToolbarIcon name={foldActive ? 'chevron-up' : 'chevron-down'} />
           <span className="bb-toolbar__btn-label">Fold</span>
-        </button>
+        </ToolbarButton>
       </div>
 
       {caps.export ? (
@@ -349,7 +337,7 @@ function DesktopToolbar({
               const iconName = plugin.uiContributions?.toolbarIcon ?? EXPORTER_DEFAULT_ICONS[plugin.id] ?? 'document-arrow-down';
               const originalTitle = `Export as ${plugin.label} (.${plugin.extension.replace(/^\./, '')})`;
               return (
-                <button
+                <ToolbarButton
                   className="bb-toolbar__btn bb-toolbar__btn--export"
                   data-format={plugin.id}
                   data-supported-chips={universal ? undefined : supported.join(',')}
@@ -362,57 +350,51 @@ function DesktopToolbar({
                 >
                   <ToolbarIcon name={iconName} />
                   <span className="bb-toolbar__btn-label">{label}</span>
-                </button>
+                </ToolbarButton>
               );
             })}
           </div>
-          <div className="bb-toolbar__group bb-toolbar__export-menu" ref={exportMenuRef}>
-            <button
-              aria-expanded={exportMenuOpen}
-              aria-haspopup="menu"
-              className="bb-toolbar__btn bb-toolbar__btn--icon"
-              disabled={!exportEnabled || visibleExporters.length === 0}
-              id="tb-export-menu"
-              onClick={() => setExportMenuOpen((open) => !open)}
-              title={exportEnabled ? 'Export' : 'Export (parse first)'}
-              type="button"
-            >
-              <ToolbarIcon name="document-arrow-down" />
-              <span className="bb-toolbar__btn-label">Export</span>
-              <ToolbarIcon name="chevron-down" />
-            </button>
-            {exportMenuOpen ? (
-              <div className="bb-toolbar__export-popover" role="menu" aria-label="Export">
-                {visibleExporters.map((plugin) => (
-                  <button
-                    className="bb-toolbar__export-item"
-                    data-format={plugin.id}
-                    key={plugin.id}
-                    onClick={() => {
-                      setExportMenuOpen(false);
-                      onExport(plugin.id as ExportFormat);
-                    }}
-                    role="menuitem"
-                    type="button"
-                  >
-                    <ToolbarIcon name={plugin.uiContributions?.toolbarIcon ?? EXPORTER_DEFAULT_ICONS[plugin.id] ?? 'document-arrow-down'} />
-                    <span>{plugin.label} (.{plugin.extension.replace(/^\./, '')})</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
+          <div className="bb-toolbar__group bb-toolbar__export-menu">
+            <MenuRoot
+              label="Export"
+              popupClassName="bb-toolbar__export-popover"
+              triggerClassName="bb-toolbar__btn bb-toolbar__btn--icon"
+              triggerProps={{
+                disabled: !exportEnabled || visibleExporters.length === 0,
+                id: 'tb-export-menu',
+                title: exportEnabled ? 'Export' : 'Export (parse first)',
+              }}
+              trigger={(
+                <>
+                  <ToolbarIcon name="document-arrow-down" />
+                  <span className="bb-toolbar__btn-label">Export</span>
+                  <ToolbarIcon name="chevron-down" />
+                </>
+              )}
+              items={visibleExporters.map((plugin) => (
+                <MenuItem
+                  className="bb-toolbar__export-item"
+                  data-format={plugin.id}
+                  key={plugin.id}
+                  onClick={() => onExport(plugin.id as ExportFormat)}
+                >
+                  <ToolbarIcon name={plugin.uiContributions?.toolbarIcon ?? EXPORTER_DEFAULT_ICONS[plugin.id] ?? 'document-arrow-down'} />
+                  <span>{plugin.label} (.{plugin.extension.replace(/^\./, '')})</span>
+                </MenuItem>
+              ))}
+            />
           </div>
         </>
       ) : null}
 
       <div className="bb-toolbar__separator bb-toolbar__sep--verify" aria-hidden="true" />
       <div className="bb-toolbar__group bb-toolbar__group--verify">
-        <button className="bb-toolbar__btn" id="tb-verify" onClick={verify} title="Validate the current song (Alt+V)" type="button">
+        <ToolbarButton className="bb-toolbar__btn" id="tb-verify" onClick={verify} title="Validate the current song (Alt+V)" type="button">
           <ToolbarIcon name="check-circle" />
           <span className="bb-toolbar__btn-label">Verify</span>
-        </button>
+        </ToolbarButton>
         {instrumentEditorOn ? (
-          <button
+          <ToolbarButton
             aria-label={`Instrument Editor (${toolbarShortcut('view.toggleInstrumentEditor')})`}
             className="bb-toolbar__btn"
             id="tb-inst-edit"
@@ -424,7 +406,7 @@ function DesktopToolbar({
           >
             <ToolbarIcon name="queue-list" />
             <span className="bb-toolbar__btn-label">Instruments</span>
-          </button>
+          </ToolbarButton>
         ) : null}
       </div>
 
@@ -434,7 +416,7 @@ function DesktopToolbar({
 
       <div className="bb-toolbar__group bb-toolbar__group--view bb-toolbar__group--right">
         {caps.patternGrid ? (
-          <button
+          <ToolbarButton
             className="bb-toolbar__btn bb-toolbar__btn--icon"
             hidden={editingMode !== 'visual'}
             id="tb-banks"
@@ -444,10 +426,10 @@ function DesktopToolbar({
           >
             <ToolbarIcon name="bars-3" />
             <span className="bb-toolbar__btn-label">Banks</span>
-          </button>
+          </ToolbarButton>
         ) : null}
         {caps.songVisualizer ? (
-          <button
+          <ToolbarButton
             aria-pressed={fullscreenVizActive}
             className={`bb-toolbar__btn bb-toolbar__btn--icon${fullscreenVizActive ? ' bb-toolbar__btn--active' : ''}`}
             id="tb-fullscreen-viz"
@@ -457,14 +439,14 @@ function DesktopToolbar({
           >
             <ToolbarIcon name="arrows-pointing-out" />
             <span className="bb-toolbar__btn-label">Visualizer</span>
-          </button>
+          </ToolbarButton>
         ) : null}
-        <button className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-theme" onClick={onToggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} type="button">
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-theme" onClick={onToggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} type="button">
           <ToolbarIcon name={theme === 'dark' ? 'sun' : 'moon'} />
           <span className="bb-toolbar__btn-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
-        </button>
+        </ToolbarButton>
         {caps.settingsPanel ? (
-          <button
+          <ToolbarButton
             aria-label={`Settings (${toolbarShortcut('tools.openSettings')})`}
             className="bb-toolbar__btn bb-toolbar__btn--icon"
             id="tb-settings"
@@ -474,7 +456,7 @@ function DesktopToolbar({
           >
             <ToolbarIcon name="cog-6-tooth" />
             <span className="bb-toolbar__btn-label">Settings</span>
-          </button>
+          </ToolbarButton>
         ) : null}
       </div>
     </div>
