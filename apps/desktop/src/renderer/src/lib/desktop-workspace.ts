@@ -86,7 +86,7 @@ import { setupInstrumentEditorNav } from './instrument-editor-nav';
 import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../components/panels/DesktopSongVisualizer';
 import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
-import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
+import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../components/workspace/DesktopPageSwitcher';
 import { createDesktopSongPage, type DesktopSongPageHandle } from '../components/panels/DesktopSongPage';
 import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../components/panels/DesktopBankDrawer';

@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { getClientProfile } from '@beatbax/app-core/client-profile';
 import { attachTransportBarFit } from '@beatbax/app-core/playback/transport-bar-fit';
 import { detectShortcutPlatform, formatCommandShortcut } from '@beatbax/app-core/shortcuts';
+import { Button, Icon } from '../../design-system';
+
 import { RotaryKnob } from './rotary-knob';
 
 const applyShortcut = formatCommandShortcut(
@@ -62,20 +64,20 @@ function DesktopTransportBar(): React.JSX.Element {
         <div className="bb-transport__nudge-wrap bb-transport__nudge-wrap--pri-3">
           <span className="bb-transport__nudge-label">BPM</span>
           <div className="bb-transport__nudge-row">
-            <button aria-label="BPM -1" className="bb-transport__nudge-btn" data-button="bpm-down" title="BPM -1" type="button">«</button>
-            <button aria-label="BPM +1" className="bb-transport__nudge-btn" data-button="bpm-up" title="BPM +1" type="button">»</button>
+            <Button aria-label="BPM -1" className="bb-transport__nudge-btn" data-button="bpm-down" title="BPM -1" type="button" variant="ghost" size="sm">«</Button>
+            <Button aria-label="BPM +1" className="bb-transport__nudge-btn" data-button="bpm-up" title="BPM +1" type="button" variant="ghost" size="sm">»</Button>
           </div>
         </div>
 
         <div className="bb-transport__separator" />
-        <button aria-label="Rewind to start" className="bb-transport__btn bb-transport__btn--rewind bb-transport__btn--pri-4" data-button="rewind" title="Rewind to start" type="button">⏮</button>
-        <button aria-label="Play current song (F5 in desktop)" className="bb-transport__btn bb-transport__btn--play" data-button="play" title="Play current song (F5 in desktop)" type="button">▶ Play</button>
-        <button aria-label="Pause playback" className="bb-transport__btn bb-transport__btn--pause bb-transport__btn--pri-5" data-button="pause" title="Pause playback" type="button">⏸ Pause</button>
-        <button aria-label="Stop playback (F8 in desktop)" className="bb-transport__btn bb-transport__btn--stop" data-button="stop" title="Stop playback (F8 in desktop)" type="button">⏹ Stop</button>
-        <button aria-label={`Apply & re-play (${applyShortcut})`} className="bb-transport__btn bb-transport__btn--apply bb-transport__btn--pri-5" data-button="apply" title={`Apply & re-play (${applyShortcut})`} type="button">↻ Apply</button>
-        <button aria-label="Toggle live-play mode" className="bb-transport__btn bb-transport__btn--live bb-live-btn bb-transport__btn--pri-5" data-button="live" title="Toggle live-play mode" type="button">⚡ Live</button>
-        <button aria-label="Toggle loop playback" className="bb-transport__btn bb-transport__btn--loop bb-loop-btn bb-transport__btn--pri-2" data-button="loop" title="Toggle loop playback" type="button">⟳ Loop</button>
-        <button aria-label="Arm recording (coming soon)" className="bb-transport__btn bb-transport__btn--record" data-button="record" disabled title="Arm recording (coming soon)" type="button">● Rec</button>
+        <Button aria-label="Rewind to start" className="bb-transport__btn bb-transport__btn--rewind bb-transport__btn--pri-4" data-button="rewind" title="Rewind to start" type="button" variant="ghost" size="sm"><Icon name="chevron-double-left" className="w-4 h-4 inline-block align-text-bottom" /></Button>
+        <Button aria-label="Play current song (F5 in desktop)" className="bb-transport__btn bb-transport__btn--play" data-button="play" title="Play current song (F5 in desktop)" type="button" variant="ghost" size="sm"><Icon name="play" className="w-4 h-4 inline-block align-text-bottom" /> Play</Button>
+        <Button aria-label="Pause playback" className="bb-transport__btn bb-transport__btn--pause bb-transport__btn--pri-5" data-button="pause" title="Pause playback" type="button" variant="ghost" size="sm"><Icon name="pause" className="w-4 h-4 inline-block align-text-bottom" /> Pause</Button>
+        <Button aria-label="Stop playback (F8 in desktop)" className="bb-transport__btn bb-transport__btn--stop" data-button="stop" title="Stop playback (F8 in desktop)" type="button" variant="ghost" size="sm"><Icon name="stop" className="w-4 h-4 inline-block align-text-bottom" /> Stop</Button>
+        <Button aria-label={`Apply & re-play (${applyShortcut})`} className="bb-transport__btn bb-transport__btn--apply bb-transport__btn--pri-5" data-button="apply" title={`Apply & re-play (${applyShortcut})`} type="button" variant="ghost" size="sm"><Icon name="arrow-path" className="w-4 h-4 inline-block align-text-bottom" /> Apply</Button>
+        <Button aria-label="Toggle live-play mode" className="bb-transport__btn bb-transport__btn--live bb-live-btn bb-transport__btn--pri-5" data-button="live" title="Toggle live-play mode" type="button" variant="ghost" size="sm"><Icon name="bolt" className="w-4 h-4 inline-block align-text-bottom" /> Live</Button>
+        <Button aria-label="Toggle loop playback" className="bb-transport__btn bb-transport__btn--loop bb-loop-btn bb-transport__btn--pri-2" data-button="loop" title="Toggle loop playback" type="button" variant="ghost" size="sm"><Icon name="arrow-uturn-left" className="w-4 h-4 inline-block align-text-bottom" /> Loop</Button>
+        <Button aria-label="Arm recording (coming soon)" className="bb-transport__btn bb-transport__btn--record" data-button="record" disabled title="Arm recording (coming soon)" type="button" variant="ghost" size="sm">● Rec</Button>
       </div>
 
       <div className="bb-transport__separator bb-transport__separator--post-record" />

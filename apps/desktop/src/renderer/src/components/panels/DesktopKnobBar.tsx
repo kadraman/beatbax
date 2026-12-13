@@ -48,7 +48,7 @@ import { instrumentSessionSelected } from '@beatbax/app-core/stores/instrument-s
 import { settingTrackerLengthShrink } from '@beatbax/app-core/stores/settings.store';
 
 import { useStoreValue } from '../../hooks/useStoreValue';
-import { RotaryKnob } from '../workspace/rotary-knob';
+import { RotaryKnob } from '../../features/transport/rotary-knob';
 
 export interface DesktopKnobBarProps {
   chip: string;

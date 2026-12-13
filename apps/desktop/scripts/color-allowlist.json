@@ -12,12 +12,6 @@
     "expiry": "2027-03-31"
   },
   {
-    "glob": "components/workspace/rotary-knob.ts",
-    "reason": "Knob dial gradients \u00e2\u20ac\u201d tokenised when the knob primitive lands in P3.",
-    "owner": "feat/122",
-    "expiry": "2027-03-31"
-  },
-  {
     "glob": "utils/error-boundary.ts",
     "reason": "Fatal error screen inline styles \u00e2\u20ac\u201d moved to a token-styled component in P2.",
     "owner": "feat/122",

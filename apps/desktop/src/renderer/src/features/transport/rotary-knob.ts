@@ -15,6 +15,17 @@
  *   - Arrow keys      — ±2 % (±5 % with Shift)
  *   - Page Up/Down    — ±10 %
  */
+/** Resolved design-token value — canvas cannot resolve var() itself, so read
+ * the computed custom property (feature 122: zero hardcoded colours). */
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Alpha variant of a colour via color-mix (supported by Chromium canvas). */
+function mix(color: string, pct: number): string {
+  return `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+}
+
 export class RotaryKnob {
   public readonly el: HTMLCanvasElement;
 
@@ -191,8 +202,8 @@ export class RotaryKnob {
     ctx.beginPath();
     ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
     const shadowRing = ctx.createRadialGradient(cx, cy, outerR - 2, cx, cy, outerR + 1);
-    shadowRing.addColorStop(0, 'rgba(0,0,0,0)');
-    shadowRing.addColorStop(1, isLight ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.65)');
+    shadowRing.addColorStop(0, mix('black', 0));
+    shadowRing.addColorStop(1, mix('black', isLight ? 22 : 65));
     ctx.strokeStyle = shadowRing;
     ctx.lineWidth   = 4;
     ctx.stroke();
@@ -200,7 +211,7 @@ export class RotaryKnob {
     // ── Track groove (dark recess) ────────────────────────────────────────
     ctx.beginPath();
     ctx.arc(cx, cy, ringR, MIN_ANG, MIN_ANG + SWEEP);
-    ctx.strokeStyle = isLight ? '#b0aea8' : '#0d0d0d';
+    ctx.strokeStyle = isLight ? token('--bb-color-border-strong') : token('--bb-color-surface-sunken');
     ctx.lineWidth   = trackW + 2;
     ctx.lineCap     = 'butt';
     ctx.stroke();
@@ -208,7 +219,7 @@ export class RotaryKnob {
     // Track inner hi-light (gives groove depth)
     ctx.beginPath();
     ctx.arc(cx, cy, ringR, MIN_ANG, MIN_ANG + SWEEP);
-    ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.05)';
+    ctx.strokeStyle = mix('white', isLight ? 55 : 5);
     ctx.lineWidth   = 1;
     ctx.stroke();
 
@@ -216,7 +227,7 @@ export class RotaryKnob {
     if (this._value > 0) {
       ctx.beginPath();
       ctx.arc(cx, cy, ringR, MIN_ANG, valAng);
-      ctx.strokeStyle = isLight ? '#c07820' : '#e8b84b';
+      ctx.strokeStyle = token('--bb-color-accent-hover');
       ctx.lineWidth   = trackW;
       ctx.lineCap     = 'round';
       ctx.stroke();
@@ -224,7 +235,7 @@ export class RotaryKnob {
       // Glow pass — wider + translucent
       ctx.beginPath();
       ctx.arc(cx, cy, ringR, MIN_ANG, valAng);
-      ctx.strokeStyle = isLight ? 'rgba(160,100,20,0.22)' : 'rgba(200,162,39,0.30)';
+      ctx.strokeStyle = token('--bb-color-accent-glow');
       ctx.lineWidth   = trackW + 4;
       ctx.lineCap     = 'round';
       ctx.stroke();
@@ -233,7 +244,7 @@ export class RotaryKnob {
     // ── Knob body — base shadow ───────────────────────────────────────────
     ctx.beginPath();
     ctx.arc(cx, cy, bodyR + 1.5, 0, Math.PI * 2);
-    ctx.fillStyle = isLight ? 'rgba(0,0,0,0.12)' : '#0a0a0a';
+    ctx.fillStyle = isLight ? mix('black', 12) : token('--bb-color-surface-sunken');
     ctx.fill();
 
     // Main body sphere — off-centre radial gradient for 3D pop
@@ -244,15 +255,15 @@ export class RotaryKnob {
       cx + bodyR * 0.10, cy + bodyR * 0.10, bodyR * 1.05
     );
     if (isLight) {
-      body.addColorStop(0.00, '#f0eeea');  // bright specular centre
-      body.addColorStop(0.18, '#d8d6d2');  // mid-tone
-      body.addColorStop(0.60, '#b8b6b2');  // shaded face
-      body.addColorStop(1.00, '#909090');  // edge shadow
+      body.addColorStop(0.00, mix('white', 94));  // bright specular centre
+      body.addColorStop(0.18, mix('white', 80));  // mid-tone
+      body.addColorStop(0.60, mix('white', 64));  // shaded face
+      body.addColorStop(1.00, mix('black', 38));  // edge shadow
     } else {
-      body.addColorStop(0.00, '#6e6e6e');
-      body.addColorStop(0.18, '#4a4a4a');
-      body.addColorStop(0.60, '#252525');
-      body.addColorStop(1.00, '#111111');
+      body.addColorStop(0.00, mix('white', 43));
+      body.addColorStop(0.18, mix('white', 29));
+      body.addColorStop(0.60, mix('white', 15));
+      body.addColorStop(1.00, mix('black', 93));
     }
     ctx.fillStyle = body;
     ctx.fill();
@@ -264,20 +275,20 @@ export class RotaryKnob {
       cx - bodyR * 0.36, cy - bodyR * 0.38, 0,
       cx - bodyR * 0.30, cy - bodyR * 0.32, bodyR * 0.22
     );
-    hilight.addColorStop(0, isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.38)');
-    hilight.addColorStop(1, 'rgba(255,255,255,0.00)');
+    hilight.addColorStop(0, mix('white', isLight ? 85 : 38));
+    hilight.addColorStop(1, mix('white', 0));
     ctx.fillStyle = hilight;
     ctx.fill();
 
     // Rim bevel — thin top-left bright arc, bottom-right dark arc
     ctx.beginPath();
     ctx.arc(cx, cy, bodyR, Math.PI * 1.25, Math.PI * 0.25);  // top-left arc
-    ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.90)' : 'rgba(255,255,255,0.18)';
+    ctx.strokeStyle = mix('white', isLight ? 90 : 18);
     ctx.lineWidth   = 1;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(cx, cy, bodyR, Math.PI * 0.25, Math.PI * 1.25);  // bottom-right arc
-    ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.55)';
+    ctx.strokeStyle = mix('black', isLight ? 18 : 55);
     ctx.lineWidth   = 1;
     ctx.stroke();
 
@@ -288,7 +299,7 @@ export class RotaryKnob {
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(valAng) * (lineStart + 0.8), cy + Math.sin(valAng) * (lineStart + 0.8));
     ctx.lineTo(cx + Math.cos(valAng) * (lineEnd   + 0.8), cy + Math.sin(valAng) * (lineEnd   + 0.8));
-    ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.55)';
+    ctx.strokeStyle = mix('black', isLight ? 18 : 55);
     ctx.lineWidth   = 2.5;
     ctx.lineCap     = 'round';
     ctx.stroke();
@@ -296,7 +307,7 @@ export class RotaryKnob {
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(valAng) * lineStart, cy + Math.sin(valAng) * lineStart);
     ctx.lineTo(cx + Math.cos(valAng) * lineEnd,   cy + Math.sin(valAng) * lineEnd);
-    ctx.strokeStyle = isLight ? 'rgba(60,40,10,0.75)' : 'rgba(255,255,255,0.82)';
+    ctx.strokeStyle = isLight ? mix(token('--bb-color-accent-strong'), 75) : mix('white', 82);
     ctx.lineWidth   = 1.5;
     ctx.lineCap     = 'round';
     ctx.stroke();

@@ -8,7 +8,7 @@ import { KeyCode, type IKeyboardEvent, type editor as MonacoEditor, type IDispos
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
 import type { DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
-import type { DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
+import type { DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import type { SectionFocusController } from './section-focus-controller';
 import { createPatternGridShortcutHandlers } from './pattern-grid-shortcuts';
