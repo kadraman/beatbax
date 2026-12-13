@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>117 mockup 04 — Context menu and drag states</title>
@@ -17,6 +17,12 @@
 <div id="root"></div>
 <script src="vocab.js"></script>
 <script>
+// theme override for captures: ?theme=light (default dark)
+const __q = new URLSearchParams(location.search);
+if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
+</script>
+<script>
+
 const P = BB.PAT, co = BB.co, px = 12;
 const lane = (ch, n, name, blocks, cls = '', extra = '') => `
   <div class="lane ${ch} ${cls}">${BB.laneHead(ch, n, name)}

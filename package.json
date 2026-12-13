@@ -46,7 +46,7 @@
     "dev": "npm run engine:build && npm -w @beatbax/engine run dev",
     "cli": "node scripts/cli-wrapper.js",
     "cli:ensure": "npm run cli:build --if-present",
-    "test": "npm run engine:test && node scripts/run-workspaces.cjs test --exclude @beatbax/engine --exclude @beatbax/web-ui",
+    "test": "npm run engine:test && node scripts/run-workspaces.cjs test --exclude @beatbax/engine --exclude @beatbax/web-ui && npm run mockups:check",
     "bin": "node bin/beatbax",
     "lint": "eslint . --ext .ts",
     "format": "prettier --write .",
@@ -58,7 +58,10 @@
     "desktop:dev": "npm -w @beatbax/desktop run dev",
     "desktop:build": "npm -w @beatbax/desktop run build",
     "desktop:test": "npm -w @beatbax/desktop run test",
-    "desktop:dist": "npm -w @beatbax/desktop run dist"
+    "desktop:dist": "npm -w @beatbax/desktop run dist",
+    "mockups:check": "node specs/global/mockups/check.mjs",
+    "mockups:generate": "node specs/global/mockups/generate.mjs",
+    "mockups:capture": "node specs/global/mockups/capture.mjs"
   },
   "bin": {
     "beatbax": "bin/beatbax"

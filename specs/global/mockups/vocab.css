@@ -1,26 +1,472 @@
-/* Shared UI vocabulary for spec 117 mockups (desktop Visual Mode and FM-1). */
+/* Mockup theme adapter — SOURCE (generated into vocab.css by ../generate.mjs).
+ *
+ * Maps the mockup vocabulary variables onto the canonical semantic tokens
+ * (packages/ui-tokens/src/tokens.css, inlined below at generation time so the
+ * output is self-contained and `check.mjs` catches token drift). Channel
+ * colours are injected from @beatbax/ui-tokens/channel-meta.ts at the
+ * __CHANNEL_COLORS__ marker (fixes drift D13: mockup palette used to be a
+ * stale copy instead of the canonical #569cd6… set).
+ *
+ * Themes: tokens.css defines dark on :root/[data-theme="dark"] and light on
+ * [data-theme="light"]; because the mappings below are var() references they
+ * flip automatically with data-theme (capture.mjs shoots both).
+ */
+
+/*
+ * BeatBax shared design tokens.
+ *
+ * Canonical layer: semantic `--bb-color-*`, `--bb-space-*`, `--bb-radius-*`,
+ * `--bb-elevation-*`, `--bb-font-*`, `--bb-duration-*`, `--bb-ease-*`,
+ * `--bb-z-*` — defined for BOTH themes (dark on `:root`/`[data-theme="dark"]`,
+ * light on `[data-theme="light"]`). Component-level bb-* styles remain owned by
+ * each client. Legacy names below are migration aliases and keep their current
+ * values so phase P0 causes zero visual change.
+ *
+ * Normative spec: specs/global/ux/design-system.md (feature 122).
+ * Token parity + zero-hardcoded-colour audits: apps/desktop/scripts/audit-tokens.mjs.
+ */
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* ── Semantic tokens — dark (default) ─────────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* surfaces */
+  --bb-color-surface-app: #1e1e1e;
+  --bb-color-surface-raised: #252526;
+  --bb-color-surface-panel: #1e1e1e;
+  --bb-color-surface-sunken: #181818;
+  --bb-color-surface-overlay: #2d2d30;
+  --bb-color-surface-hover: #2a2d2e;
+  --bb-color-surface-active: #37373d;
+  --bb-color-surface-input: #3c3c3c;
+  --bb-color-surface-disabled: #2a2a2a;
+  --bb-color-surface-accent-subtle: #3d2d08;
+
+  /* text */
+  --bb-color-text-primary: #d4d4d4;
+  --bb-color-text-secondary: #858585;
+  --bb-color-text-disabled: #5a5a5a;
+  --bb-color-text-inverse: #1e1e1e;
+  --bb-color-text-on-accent: #1e1e1e;
+  --bb-color-text-link: #75beff;
+
+  /* accent (brand gold) */
+  --bb-color-accent: #c8a227;
+  --bb-color-accent-hover: #e8b84b;
+  --bb-color-accent-strong: #8a6500;
+  --bb-color-accent-strong-hover: #a87c00;
+  --bb-color-accent-subtle: #3d2d08;
+  --bb-color-accent-glow: rgba(200, 162, 39, 0.28);
+
+  /* status */
+  --bb-color-status-danger: #f48771;
+  --bb-color-status-warning: #cca700;
+  --bb-color-status-success: #89d185;
+  --bb-color-status-info: #75beff;
+  --bb-color-status-danger-subtle: rgba(244, 135, 113, 0.15);
+  --bb-color-status-warning-subtle: rgba(204, 167, 0, 0.15);
+  --bb-color-status-success-subtle: rgba(137, 209, 133, 0.15);
+  --bb-color-status-info-subtle: rgba(117, 190, 255, 0.15);
+
+  /* syntax (Monaco beatbax-dark rules are generated from these) */
+  --bb-syntax-instrument: #e8b84b;
+  --bb-syntax-pattern: #9cdcfe;
+  --bb-syntax-sequence: #6a9955;
+  --bb-syntax-function: #c586c0;
+  --bb-syntax-variable: #dcdcaa;
+  --bb-syntax-attribute: #9cdcfe;
+  --bb-syntax-string: #ce9178;
+  --bb-syntax-number: #ce9178;
+  --bb-syntax-number-note: #4ec9b0;
+  --bb-syntax-number-rest: #5a5a5a;
+  --bb-syntax-constant: #4ec9b0;
+  --bb-syntax-type: #ce9178;
+  --bb-syntax-identifier: #dcdcaa;
+  --bb-syntax-operator: #d4d4d4;
+  --bb-syntax-delimiter: #858585;
+  --bb-syntax-keyword: #c8a227;
+  --bb-syntax-keyword-deprecated: #cca700;
+  --bb-syntax-control: #c586c0;
+  --bb-syntax-comment: #6a9955;
+
+  /* borders / focus / selection / shadow */
+  --bb-color-border-subtle: #333333;
+  --bb-color-border: #444444;
+  --bb-color-border-strong: #555555;
+  --bb-color-focus-ring: #75beff;
+  --bb-color-selection-bg: #264f78;
+  --bb-color-selection-outline: #ffffff;
+  --bb-color-elevation: rgba(0, 0, 0, 0.5);
+  --bb-color-scrim: rgba(0, 0, 0, 0.55);
+  --bb-color-splitter: #333333;
+
+  /* legacy aliases (keep current values — zero visual change in P0) */
+  --bb-accent:       #c8a227;
+  --bb-accent-hover: #e8b84b;
+  --bb-accent-bg:    #3d2d08;
+  --bb-accent-btn:   #8a6500;
+  --bb-accent-btn-h: #a87c00;
+  --bb-accent-glow:  rgba(200, 162, 39, 0.28);
+
+  --bb-app-bg:    #1e1e1e;
+  --bb-fg:        #d4d4d4;
+  --bg-color:     #1e1e1e;
+  --text-color:   #d4d4d4;
+  --text-muted:   #858585;
+  --header-bg:    #2d2d2d;
+  --panel-bg:     #1e1e1e;
+  --input-bg:     #3c3c3c;
+  --button-bg:    #444;
+  --button-hover-bg: #3a3a3a;
+  --border-color: #444;
+  --error-color:  #f48771;
+  --warning-color: #cca700;
+  --success-color: #89d185;
+  --info-color:    #75beff;
+
+  --bb-toolbar-bg:          #252526;
+  --bb-toolbar-border:      #3c3c3c;
+  --bb-toolbar-fg:          #cccccc;
+  --bb-toolbar-label-fg:    #888;
+  --bb-toolbar-separator:   #3c3c3c;
+  --bb-toolbar-btn-hover-bg:     #2a2d2e;
+  --bb-toolbar-btn-hover-border: #3c3c3c;
+  --bb-toolbar-btn-active-bg:    #37373d;
+  --bb-toolbar-dropdown-bg:      #2d2d30;
+  --bb-toolbar-dropdown-border:  #555;
+  --bb-toolbar-dropdown-fg:      #cccccc;
+  --bb-toolbar-dropdown-hover-bg: #3e3e42;
+  --bb-toolbar-dropdown-hover-fg: #ffffff;
+  --bb-toolbar-status-fg:   #888;
+
+  --bb-splitter-color:  #333;
+  --bb-output-bg:       #1e1e1e;
+  --bb-output-fg:       #d4d4d4;
+  --bb-right-pane-bg:   #252525;
+
+  --bb-transport-bg:     #2d2d2d;
+  --bb-transport-border: #3c3c3c;
+
+  --bb-ch1: #569cd6;
+  --bb-ch2: #9cdcfe;
+  --bb-ch3: #4ec9b0;
+  --bb-ch4: #ce9178;
+  --bb-ch5: #dcdcaa;
+  --bb-ch6: #c586c0;
+  --bb-ch7: #6a9955;
+  --bb-ch8: #f44747;
+}
+
+/* ── Semantic tokens — light ──────────────────────────────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* surfaces */
+  --bb-color-surface-app: #f0f0f0;
+  --bb-color-surface-raised: #f3f3f3;
+  --bb-color-surface-panel: #f8f8f8;
+  --bb-color-surface-sunken: #ffffff;
+  --bb-color-surface-overlay: #ffffff;
+  --bb-color-surface-hover: #e4e4e4;
+  --bb-color-surface-active: #d8d8d8;
+  --bb-color-surface-input: #ffffff;
+  --bb-color-surface-disabled: #e0e0e0;
+  --bb-color-surface-accent-subtle: #f3e9cf;
+
+  /* text */
+  --bb-color-text-primary: #333333;
+  --bb-color-text-secondary: #666666;
+  --bb-color-text-disabled: #9a9a9a;
+  --bb-color-text-inverse: #ffffff;
+  --bb-color-text-on-accent: #ffffff;
+  --bb-color-text-link: #0366d6;
+
+  /* accent */
+  --bb-color-accent: #9a7110;
+  --bb-color-accent-hover: #c8a227;
+  --bb-color-accent-strong: #8a6500;
+  --bb-color-accent-strong-hover: #a87c00;
+  --bb-color-accent-subtle: #f3e9cf;
+  --bb-color-accent-glow: rgba(154, 113, 16, 0.28);
+
+  /* status */
+  --bb-color-status-danger: #d73a49;
+  --bb-color-status-warning: #9a6700;
+  --bb-color-status-success: #22863a;
+  --bb-color-status-info: #0366d6;
+  --bb-color-status-danger-subtle: rgba(215, 58, 73, 0.10);
+  --bb-color-status-warning-subtle: rgba(154, 103, 0, 0.12);
+  --bb-color-status-success-subtle: rgba(34, 134, 58, 0.10);
+  --bb-color-status-info-subtle: rgba(3, 102, 214, 0.10);
+
+  /* syntax (Monaco beatbax-light rules are generated from these) */
+  --bb-syntax-instrument: #d97706;
+  --bb-syntax-pattern: #0284c7;
+  --bb-syntax-sequence: #16a34a;
+  --bb-syntax-function: #9333ea;
+  --bb-syntax-variable: #795e26;
+  --bb-syntax-attribute: #001080;
+  --bb-syntax-string: #a31515;
+  --bb-syntax-number: #098658;
+  --bb-syntax-number-note: #007acc;
+  --bb-syntax-number-rest: #808080;
+  --bb-syntax-constant: #007acc;
+  --bb-syntax-type: #267f99;
+  --bb-syntax-identifier: #001080;
+  --bb-syntax-operator: #000000;
+  --bb-syntax-delimiter: #000000;
+  --bb-syntax-keyword: #9a7110;
+  --bb-syntax-keyword-deprecated: #9a6700;
+  --bb-syntax-control: #af00db;
+  --bb-syntax-comment: #008000;
+
+  /* borders / focus / selection / shadow */
+  --bb-color-border-subtle: #dddddd;
+  --bb-color-border: #cccccc;
+  --bb-color-border-strong: #aaaaaa;
+  --bb-color-focus-ring: #0366d6;
+  --bb-color-selection-bg: #add6ff;
+  --bb-color-selection-outline: #1e1e1e;
+  --bb-color-elevation: rgba(0, 0, 0, 0.12);
+  --bb-color-scrim: rgba(0, 0, 0, 0.35);
+  --bb-color-splitter: #c8c8c8;
+
+  /* legacy aliases (current light values) */
+  --bb-accent:       #9a7110;
+  --bb-accent-hover: #c8a227;
+  --bb-accent-bg:    #9a7110;
+  --bb-accent-btn:   #8a6500;
+  --bb-accent-btn-h: #a87c00;
+  --bb-accent-glow:  rgba(154, 113, 16, 0.28);
+
+  --bb-app-bg:    #f0f0f0;
+  --bb-fg:        #333333;
+  --bg-color:     #ffffff;
+  --text-color:   #333333;
+  --text-muted:   #666666;
+  --header-bg:    #f3f3f3;
+  --panel-bg:     #f8f8f8;
+  --input-bg:     #ffffff;
+  --button-bg:    #e0e0e0;
+  --button-hover-bg: #d0d0d0;
+  --border-color: #ddd;
+  --error-color:  #d73a49;
+  --warning-color: #9a6700;
+  --success-color: #22863a;
+  --info-color:    #0366d6;
+
+  --bb-toolbar-bg:          #f3f3f3;
+  --bb-toolbar-border:      #ddd;
+  --bb-toolbar-fg:          #333333;
+  --bb-toolbar-label-fg:    #666666;
+  --bb-toolbar-separator:   #ddd;
+  --bb-toolbar-btn-hover-bg:     #e4e4e4;
+  --bb-toolbar-btn-hover-border: #ccc;
+  --bb-toolbar-btn-active-bg:    #d8d8d8;
+  --bb-toolbar-dropdown-bg:      #ffffff;
+  --bb-toolbar-dropdown-border:  #ccc;
+  --bb-toolbar-dropdown-fg:      #333333;
+  --bb-toolbar-dropdown-hover-bg: #e9e9e9;
+  --bb-toolbar-dropdown-hover-fg: #111111;
+  --bb-toolbar-status-fg:   #666666;
+
+  --bb-splitter-color:  #c8c8c8;
+  --bb-output-bg:       #f5f5f5;
+  --bb-output-fg:       #333333;
+  --bb-right-pane-bg:   #f0f0f0;
+  --bb-transport-bg:     #e8e8e8;
+  --bb-transport-border: #d0d0d0;
+}
+
+/* ── Theme-independent tokens (spacing / radius / elevation / type / motion / z) */
 :root {
-  --bg: #111218;
-  --panel: #1b1d26;
-  --panel-2: #242733;
-  --panel-3: #2e3240;
-  --edge: #3a3f52;
-  --text: #e8e9f0;
-  --muted: #8b90a5;
-  --dim: #5b6075;
-  --accent: #f5d76e;
-  --danger: #ff4d6a;
-  --sel: #ffffff;
+  /* spacing, 4 px base */
+  --bb-space-0: 0;
+  --bb-space-1: 2px;
+  --bb-space-2: 4px;
+  --bb-space-3: 6px;
+  --bb-space-4: 8px;
+  --bb-space-5: 12px;
+  --bb-space-6: 16px;
+  --bb-space-7: 20px;
+  --bb-space-8: 24px;
+  --bb-space-9: 32px;
+  --bb-space-10: 40px;
+  --bb-space-11: 48px;
+  --bb-space-12: 64px;
 
-  /* Fixed Game Boy channel colours and numbers (FR-014). */
-  --ch1: #ff5e62;
-  --ch2: #ffad42;
-  --ch3: #42c6ff;
-  --ch4: #8ee35f;
+  /* radius */
+  --bb-radius-sm: 3px;
+  --bb-radius-md: 6px;
+  --bb-radius-lg: 8px;
+  --bb-radius-pill: 999px;
 
+  /* elevation (shadow colour from --bb-color-elevation) */
+  --bb-elevation-1: 0 1px 2px var(--bb-color-elevation);
+  --bb-elevation-2: 0 4px 12px var(--bb-color-elevation);
+  --bb-elevation-3: 0 8px 32px var(--bb-color-elevation);
+
+  /* typography */
+  --bb-font-family-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --bb-font-family-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --bb-font-display: 700 24px/1.2 var(--bb-font-family-sans);
+  --bb-font-heading: 600 18px/1.3 var(--bb-font-family-sans);
+  --bb-font-subheading: 600 15px/1.35 var(--bb-font-family-sans);
+  --bb-font-body: 400 13px/1.45 var(--bb-font-family-sans);
+  --bb-font-body-strong: 600 13px/1.45 var(--bb-font-family-sans);
+  --bb-font-body-sm: 400 12px/1.4 var(--bb-font-family-sans);
+  --bb-font-caption: 400 11px/1.35 var(--bb-font-family-sans);
+  --bb-font-mono: 400 12px/1.4 var(--bb-font-family-mono);
+  --bb-font-mono-lg: 400 14px/1.4 var(--bb-font-family-mono);
+  --bb-letter-spacing-label: 0.04em;
+
+  /* motion */
+  --bb-duration-fast: 100ms;
+  --bb-duration-normal: 200ms;
+  --bb-duration-slow: 350ms;
+  --bb-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --bb-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  /* z-index scale (legacy ad-hoc 9100/9999/10000 in styles.css migrate here in P2) */
+  --bb-z-raised: 10;
+  --bb-z-sticky: 100;
+  --bb-z-dropdown: 1000;
+  --bb-z-modal: 2000;
+  --bb-z-overlay: 9000;
+  --bb-z-toast: 10000;
+  --bb-z-drag-overlay: 11000;
+
+  /* channel identity (theme-independent; canonical values live in channel-meta.ts) */
+  --bb-ch1: #569cd6;
+  --bb-ch2: #9cdcfe;
+  --bb-ch3: #4ec9b0;
+  --bb-ch4: #ce9178;
+  --bb-ch5: #dcdcaa;
+  --bb-ch6: #c586c0;
+  --bb-ch7: #6a9955;
+  --bb-ch8: #f44747;
+}
+
+/* Reduced motion: in-app setting wins, OS preference as fallback. */
+[data-reduce-motion="true"] {
+  --bb-duration-fast: 1ms;
+  --bb-duration-normal: 1ms;
+  --bb-duration-slow: 1ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bb-duration-fast: 1ms;
+    --bb-duration-normal: 1ms;
+    --bb-duration-slow: 1ms;
+  }
+}
+
+/* Tailwind v4 bridge: semantic tokens as utilities (bg-bb-*, text-bb-*, …). */
+@theme {
+  --color-bb-bg:       var(--bb-color-surface-app);
+  --color-bb-fg:       var(--bb-color-text-primary);
+  --color-bb-border:   var(--bb-color-border);
+  --color-bb-accent:   var(--bb-color-accent);
+  --color-bb-ch1:      var(--bb-ch1);
+  --color-bb-ch2:      var(--bb-ch2);
+  --color-bb-ch3:      var(--bb-ch3);
+  --color-bb-ch4:      var(--bb-ch4);
+
+  --color-bb-surface-app:        var(--bb-color-surface-app);
+  --color-bb-surface-raised:     var(--bb-color-surface-raised);
+  --color-bb-surface-panel:      var(--bb-color-surface-panel);
+  --color-bb-surface-sunken:     var(--bb-color-surface-sunken);
+  --color-bb-surface-overlay:    var(--bb-color-surface-overlay);
+  --color-bb-surface-hover:      var(--bb-color-surface-hover);
+  --color-bb-surface-active:     var(--bb-color-surface-active);
+  --color-bb-surface-input:      var(--bb-color-surface-input);
+  --color-bb-surface-disabled:   var(--bb-color-surface-disabled);
+  --color-bb-surface-accent-subtle: var(--bb-color-surface-accent-subtle);
+
+  --color-bb-text-primary:      var(--bb-color-text-primary);
+  --color-bb-text-secondary:    var(--bb-color-text-secondary);
+  --color-bb-text-disabled:     var(--bb-color-text-disabled);
+  --color-bb-text-inverse:       var(--bb-color-text-inverse);
+  --color-bb-text-on-accent:     var(--bb-color-text-on-accent);
+  --color-bb-text-link:         var(--bb-color-text-link);
+
+  --color-bb-accent:             var(--bb-color-accent);
+  --color-bb-accent-hover:       var(--bb-color-accent-hover);
+  --color-bb-accent-strong:      var(--bb-color-accent-strong);
+  --color-bb-accent-strong-hover: var(--bb-color-accent-strong-hover);
+  --color-bb-accent-subtle:      var(--bb-color-accent-subtle);
+
+  --color-bb-status-danger:      var(--bb-color-status-danger);
+  --color-bb-status-warning:     var(--bb-color-status-warning);
+  --color-bb-status-success:     var(--bb-color-status-success);
+  --color-bb-status-info:        var(--bb-color-status-info);
+  --color-bb-status-danger-subtle:  var(--bb-color-status-danger-subtle);
+  --color-bb-status-warning-subtle: var(--bb-color-status-warning-subtle);
+  --color-bb-status-success-subtle: var(--bb-color-status-success-subtle);
+  --color-bb-status-info-subtle:    var(--bb-color-status-info-subtle);
+
+  --color-bb-border-subtle:      var(--bb-color-border-subtle);
+  --color-bb-border-strong:    var(--bb-color-border-strong);
+  --color-bb-focus-ring:         var(--bb-color-focus-ring);
+  --color-bb-selection-bg:       var(--bb-color-selection-bg);
+  --color-bb-selection-outline:  var(--bb-color-selection-outline);
+  --color-bb-scrim:              var(--bb-color-scrim);
+  --color-bb-splitter:          var(--bb-color-splitter);
+
+  --font-bb-sans: var(--bb-font-family-sans);
+  --font-bb-mono: var(--bb-font-family-mono);
+
+  --radius-bb-sm: var(--bb-radius-sm);
+  --radius-bb-md: var(--bb-radius-md);
+  --radius-bb-lg: var(--bb-radius-lg);
+  --radius-bb-pill: var(--bb-radius-pill);
+
+  --animate-bb-fast: var(--bb-duration-fast);
+}
+
+
+:root {
+  /* surfaces */
+  --bg: var(--bb-color-surface-app);
+  --panel: var(--bb-color-surface-panel);
+  --panel-2: var(--bb-color-surface-raised);
+  --panel-3: var(--bb-color-surface-overlay);
+  --edge: var(--bb-color-border);
+
+  /* text */
+  --text: var(--bb-color-text-primary);
+  --muted: var(--bb-color-text-secondary);
+  --dim: var(--bb-color-text-disabled);
+  --sel: var(--bb-color-text-primary);
+
+  /* accent + status */
+  --accent: var(--bb-color-accent);
+  --danger: var(--bb-color-status-danger);
+
+  /* Channel colours — single source: @beatbax/ui-tokens/channel-meta.ts (FR-014). */
+  --ch1: #569cd6;
+  --ch2: #9cdcfe;
+  --ch3: #4ec9b0;
+  --ch4: #ce9178;
+  --ch5: #dcdcaa;
+  --ch6: #c586c0;
+  --ch7: #6a9955;
+  --ch8: #f44747;
+
+  /* mockup-local */
   --font: "Cascadia Mono", "Consolas", "Menlo", monospace;
   --cell: 34px;
 }
+
+.ch1 { --ch: var(--ch1); } .ch2 { --ch: var(--ch2); } .ch3 { --ch: var(--ch3); }
+.ch4 { --ch: var(--ch4); } .ch5 { --ch: var(--ch5); } .ch6 { --ch: var(--ch6); }
+.ch7 { --ch: var(--ch7); } .ch8 { --ch: var(--ch8); }
+
+/* Layout rules for the mockup vocabulary (mockup-local). Generated into
+ * vocab.css by ../generate.mjs — edit here, not the output. */
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.35 var(--font); }

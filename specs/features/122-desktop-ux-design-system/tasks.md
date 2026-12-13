@@ -64,10 +64,10 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P4b: Mockup regeneration (FR-015)
 
-- [ ] T046 Scaffold `specs/global/mockups/src/`: move page definitions out of the six HTML files into `src/pages/*.mjs`, shared template/helpers from `vocab.js` into `src/template.mjs`, and write `src/mockup-theme.css` importing `packages/ui-tokens/src/tokens.css` with channel colours from `@beatbax/ui-tokens/channel-meta.ts` (fixes drift D13)
-- [ ] T047 Add `specs/global/mockups/generate.mjs` — deterministically emits `NN-*.html`, `index.html`, `vocab.css` (stable ordering, no timestamps)
-- [ ] T048 [P] Add `specs/global/mockups/capture.mjs` — Playwright PNG captures into `png/` at 1024 and 1920 px, `[data-theme="dark"]` and `[data-theme="light"]`
-- [ ] T049 [P] Add `specs/global/mockups/check.mjs` (regenerate to temp + byte-diff) and wire `mockups:check` into the test path; regenerate all mockup outputs; update `specs/global/mockups/README.md` workflow notes
+- [x] T046 Scaffold `specs/global/mockups/src/`: move page definitions out of the six HTML files into `src/pages/*.mjs`, shared template/helpers from `vocab.js` into `src/template.mjs`, and write `src/mockup-theme.css` importing `packages/ui-tokens/src/tokens.css` with channel colours from `@beatbax/ui-tokens/channel-meta.ts` (fixes drift D13)
+- [x] T047 Add `specs/global/mockups/generate.mjs` — deterministically emits `NN-*.html`, `index.html`, `vocab.css` (stable ordering, no timestamps)
+- [x] T048 [P] Add `specs/global/mockups/capture.mjs` — Playwright PNG captures into `png/` at 1024 and 1920 px, `[data-theme="dark"]` and `[data-theme="light"]`
+- [x] T049 [P] Add `specs/global/mockups/check.mjs` (regenerate to temp + byte-diff) and wire `mockups:check` into the test path; regenerate all mockup outputs; update `specs/global/mockups/README.md` workflow notes
 
 **Checkpoint**: SC-007 green — `mockups:check` byte-identical, both themes, canonical channel colours.
 

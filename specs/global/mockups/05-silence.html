@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>117 mockup 05 — Silence</title>
@@ -20,6 +20,12 @@
 <div id="root"></div>
 <script src="vocab.js"></script>
 <script>
+// theme override for captures: ?theme=light (default dark)
+const __q = new URLSearchParams(location.search);
+if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
+</script>
+<script>
+
 const P = BB.PAT, co = BB.co, px = 8;
 const lane = (ch, n, name, blocks) => `<div class="lane ${ch}">${BB.laneHead(ch, n, name)}<div class="lane-body">${blocks.map((b) => BB.block(b, px)).join('')}</div></div>`;
 

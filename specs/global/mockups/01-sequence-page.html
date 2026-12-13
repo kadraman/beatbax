@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>117 mockup 01 — Sequence page</title>
@@ -23,6 +23,12 @@
 <div id="root"></div>
 <script src="vocab.js"></script>
 <script>
+// theme override for captures: ?theme=light (default dark)
+const __q = new URLSearchParams(location.search);
+if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
+</script>
+<script>
+
 const narrow = new URLSearchParams(location.search).get('w') === '1024';
 const W = narrow ? 1024 : 1920, H = narrow ? 768 : 1080;
 const P = BB.PAT;
