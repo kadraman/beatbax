@@ -15,6 +15,8 @@ import { settingReduceMotion } from '@beatbax/app-core/stores/settings.store';
 
 beforeEach(() => {
   localStorage.clear();
+  // Force a known stamp (nanostores does not notify on same-value set).
+  activeTheme.set('dark');
   document.documentElement.removeAttribute('data-theme');
   document.documentElement.removeAttribute('data-reduce-motion');
   document.documentElement.style.colorScheme = '';

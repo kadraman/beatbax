@@ -1,0 +1,12 @@
+/* Feature 122: Popover adapter styles — tokens only. */
+.bb-popover {
+  z-index: var(--bb-z-dropdown);
+  background: var(--bb-color-surface-overlay);
+  color: var(--bb-color-text-primary);
+  border: 1px solid var(--bb-color-border);
+  border-radius: var(--bb-radius-md);
+  box-shadow: var(--bb-elevation-2);
+  padding: var(--bb-space-3);
+  max-height: 320px;
+  overflow: auto;
+}

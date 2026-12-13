@@ -1,0 +1,11 @@
+/* Feature 122: Tooltip adapter styles — tokens only. */
+.bb-tooltip {
+  z-index: var(--bb-z-dropdown);
+  background: var(--bb-color-surface-overlay);
+  color: var(--bb-color-text-primary);
+  border: 1px solid var(--bb-color-border);
+  border-radius: var(--bb-radius-sm);
+  box-shadow: var(--bb-elevation-1);
+  padding: var(--bb-space-1) var(--bb-space-3);
+  font: var(--bb-font-caption);
+}

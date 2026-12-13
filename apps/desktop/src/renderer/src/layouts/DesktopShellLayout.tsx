@@ -13,7 +13,7 @@
 import type { RefObject } from 'react';
 
 import { DesktopTitleBar } from '../components/DesktopTitleBar';
-import { ToastRegion } from '../design-system/components/Toast';
+import { ToastProvider } from '../design-system/components/Toast';
 
 export interface DesktopShellLayoutProps {
   menuBarHostRef: RefObject<HTMLDivElement | null>;
@@ -36,7 +36,7 @@ export function DesktopShellLayout({
       <div ref={toolbarHostRef} id="bb-toolbar-host" />
       <div ref={workspaceHostRef} className="desktop-workspace-host">
         {children}
-        <ToastRegion />
+        <ToastProvider />
       </div>
       <div ref={statusBarHostRef} id="bb-status-bar-host" className="desktop-status-bar-host" />
     </div>

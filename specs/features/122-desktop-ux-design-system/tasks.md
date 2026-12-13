@@ -41,13 +41,13 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P3: Primitives + component library
 
-- [ ] T029 [US1,US4] [P] Add decided deps per research.md §6: `@base-ui-components/react` (Base UI) + `@floating-ui/react-dom` (Radix only via spec amendment for a missing primitive) to `apps/desktop/package.json`, pinned; add `apps/desktop/scripts/check-licenses.mjs` CI allowlist (MIT/Apache-2.0/BSD) wired into the test path
-- [ ] T030 [US1,US3,US4] [P] Scaffold `design-system/`: `utils/cx.ts`, `icons.tsx` (typed registry from `utils/icons.ts` paths), `a11y/` helpers (focus trap, roving tabindex)
-- [ ] T031 [US1,US3] [P] Primitives Button, IconButton, Tooltip, Progress — `design-system/components/`
-- [ ] T032 [US1,US3] [P] Primitives Dialog, Menu, Tabs, Toast — `design-system/components/`
-- [ ] T033 [US1,US3] [P] Primitives Form fields (input/number/select/checkbox/radio/slider), List, Tree, Card, Panel — `design-system/components/`
-- [ ] T034 [US3,US4] Co-located Jest test per primitive (roles, states, keyboard) — `design-system/components/*.test.tsx`; for library-backed primitives (Dialog/Menu/Tabs/Tooltip/Toast/forms/Slider/Popover) the adapter test asserts ARIA wiring + token-only styling, with library DOM snapshot-pinned
-- [ ] T035 [US3] axe-core e2e on shell + one dialog + one toast — `apps/desktop/tests/e2e/accessibility.spec.ts`
+- [x] T029 [US1,US4] [P] Add decided deps per research.md §6: `@base-ui-components/react` (Base UI) + `@floating-ui/react-dom` (Radix only via spec amendment for a missing primitive) to `apps/desktop/package.json`, pinned; add `apps/desktop/scripts/check-licenses.mjs` CI allowlist (MIT/Apache-2.0/BSD) wired into the test path
+- [x] T030 [US1,US3,US4] [P] Scaffold `design-system/`: `utils/cx.ts`, `icons.tsx` (typed registry from `utils/icons.ts` paths), `a11y/` helpers (focus trap, roving tabindex)
+- [x] T031 [US1,US3] [P] Primitives Button, IconButton, Tooltip, Progress — `design-system/components/`
+- [x] T032 [US1,US3] [P] Primitives Dialog, Menu, Tabs, Toast — `design-system/components/`
+- [x] T033 [US1,US3] [P] Primitives Form fields (input/number/select/checkbox/radio/slider), List, Tree, Card, Panel — `design-system/components/`
+- [x] T034 [US3,US4] Co-located Jest test per primitive (roles, states, keyboard) — `design-system/components/*.test.tsx`; for library-backed primitives (Dialog/Menu/Tabs/Tooltip/Toast/forms/Slider/Popover) the adapter test asserts ARIA wiring + token-only styling, with library DOM snapshot-pinned
+- [x] T035 [US3] axe-core e2e on shell + one dialog + one toast — `apps/desktop/tests/e2e/accessibility.spec.ts`
 
 **Checkpoint**: every component-guidelines.md §1 component has a primitive, docs, tests.
 

@@ -61,6 +61,7 @@
     "tar": "^7.5.23"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",
     "@electron-toolkit/eslint-config-ts": "^3.1.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
