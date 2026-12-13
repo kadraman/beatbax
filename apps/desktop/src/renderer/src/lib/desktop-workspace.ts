@@ -173,6 +173,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   const bankDrawerHost = document.createElement('div');
   bankDrawerHost.id = 'bb-bank-drawer-host';
+  // Banks is Visual-only: the whole drawer host (rail tab included) is hidden in Code mode.
+  bankDrawerHost.style.display = settingEditingMode.get() === 'visual' ? '' : 'none';
   workspaceRow.appendChild(bankDrawerHost);
 
   const layoutHost = document.createElement('div');
@@ -540,11 +542,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     trackerPanel?.show();
   }));
   cleanups.push(eventBus.on('visual-bank-toggle', () => {
-    // Banks is Visual-only (FR-016 shell): never open the drawer over the Code editor.
-    if (currentEditingMode !== 'visual') {
-      statusBar?.setStatus('Banks is available in Visual mode');
-      return;
-    }
+    // Banks is Visual-only (FR-016 shell): the shortcut is a silent no-op in Code mode.
+    if (currentEditingMode !== 'visual') return;
     bankDrawer?.toggle();
   }));
 
@@ -1086,6 +1085,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       // Editor, Problems/Output and the right dock are Code-only; CSS hides them without
       // touching their state so Code mode comes back exactly as it was left.
       layoutHost.classList.add('bb-mode-visual');
+      bankDrawerHost.style.display = '';
       trackerPanelContainer.style.maxHeight = '';
       trackerPanel?.show();
       trackerPanel?.setAllChannels(true);
@@ -1097,8 +1097,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       clearVisualPageClasses();
       // Any Visual-mode overlay moves its panel back into the right pane before it shows.
       hidePanelOverlay();
-      // Banks is a Visual-only drawer; it must not stay open over the Code editor.
+      // Banks is Visual-only: close the drawer and hide the whole host (rail
+      // tab included) so no Banks UI remains in Code mode.
       bankDrawer?.close();
+      bankDrawerHost.style.display = 'none';
       songPageHost.style.display = 'none';
       instrumentPageHost.style.display = 'none';
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.

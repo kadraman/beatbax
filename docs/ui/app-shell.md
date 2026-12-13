@@ -39,6 +39,6 @@ its fixed chrome (mode switch, transport strip) at any width:
   Pause. **Play, Stop, the BPM readout and the BPM nudge buttons always stay**.
 - The **Visual | Code** switch always stays visible.
 
-**Banks is Visual-only**: the drawer closes when switching to Code mode, its
-toolbar button is hidden in Code mode, and Ctrl/Cmd+B in Code mode does not
-open it (the status bar says it is available in Visual mode).
+**Banks is Visual-only**: in Code mode the whole bank drawer host — rail tab
+included — is hidden, the toolbar button is hidden, the drawer closes on
+switching to Code, and Ctrl/Cmd+B is a silent no-op.
