@@ -61,6 +61,9 @@ export interface DesktopChannelMixerHandle {
   isVisible: () => boolean;
   getDockMode: () => MixerDockMode;
   setDockMode: (mode: MixerDockMode) => void;
+  /** FR-016: auto-collapse the mix rail (e.g. while the step editor is tall).
+   * Does not persist — the user's manual choice stays in storage. */
+  setCollapsed: (collapsed: boolean) => void;
   destroy: () => void;
 }
 
@@ -92,8 +95,9 @@ function readInitialHeight(): number {
 }
 
 function readInitialDockMode(): MixerDockMode {
-  // Default inline keeps the right pane full height; docked is opt-in full window width.
-  return storage.get(StorageKey.CHANNEL_MIXER_DOCK_MODE) === 'docked' ? 'docked' : 'inline';
+  // FR-016: the mix rail docks full-width at the workspace bottom by default;
+  // inline (editor column) is opt-in via the mixer toolbar.
+  return storage.get(StorageKey.CHANNEL_MIXER_DOCK_MODE) === 'inline' ? 'inline' : 'docked';
 }
 
 function readInitialMasterVolume(): number {
@@ -405,6 +409,7 @@ function DesktopChannelMixer({
     isVisible: () => visibleRef.current,
     getDockMode: () => dockModeRef.current,
     setDockMode: (mode: MixerDockMode) => applyDockMode(mode),
+    setCollapsed: (next: boolean) => setCollapsed(next),
     destroy: () => {
       stopRaf();
       setVisible(false);
@@ -799,6 +804,7 @@ export function createDesktopChannelMixer(options: DesktopChannelMixerOptions): 
       mount(mode);
       handleRef.current?.setDockMode(mode);
     },
+    setCollapsed: (collapsed) => handleRef.current?.setCollapsed(collapsed),
     destroy: () => {
       handleRef.current?.destroy();
       if (host) unmountReactRoot(host, root);

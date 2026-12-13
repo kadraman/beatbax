@@ -1,0 +1,59 @@
+/* Feature 122 — seamless app bar (FR-016): one 46 px row = toolbar + cut-down
+ * transport strip, present in Visual AND Code mode. Tokens only. */
+
+.bb-app-bar-host {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.bb-app-bar {
+  display: flex;
+  align-items: stretch;
+  height: 46px;
+  background: var(--bb-color-surface-panel);
+  border-bottom: 1px solid var(--bb-color-border);
+}
+
+.bb-app-bar__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.bb-app-bar__main .bb-toolbar {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Transport slot: strip styling on the right of the app bar. */
+.bb-app-bar__transport {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  border-left: 1px solid var(--bb-color-border);
+  background: var(--bb-color-surface-raised);
+}
+
+.bb-app-bar__transport .bb-transport,
+.bb-app-bar__transport .bb-transport__main {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+/* Cut-down strip: hide the full-bar-only controls and readouts. */
+.bb-app-bar__transport .bb-transport__nudge-wrap,
+.bb-app-bar__transport .bb-transport__vol-group,
+.bb-app-bar__transport .bb-transport__separator--pri-3,
+.bb-app-bar__transport .bb-transport__separator--post-record,
+.bb-app-bar__transport .bb-transport__separator--vol-lcd,
+.bb-app-bar__transport [data-button='record'],
+.bb-app-bar__transport [data-button='rewind'],
+.bb-app-bar__transport .bb-transport__lcd--pri-1,
+.bb-app-bar__transport .bb-transport__lcd--pri-2,
+.bb-app-bar__transport .bb-transport__lcd--pri-4,
+.bb-app-bar__transport .bb-transport__lcd--vol {
+  display: none;
+}

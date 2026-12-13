@@ -73,10 +73,10 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P4c: Seamless shell — app bar, mix rail, mode routing (FR-016)
 
-- [ ] T055 Build `features/app-bar/` AppBar + transport-strip primitives per component-guidelines.md §1.16 (transport strip present in Visual AND Code mode); migrate toolbar+transport actions into it; delete `components/workspace/DesktopToolbar.tsx` + `DesktopTransportBar.tsx`
-- [ ] T056 Migrate `DesktopChannelMixer.tsx` → `features/mix-rail/` bottom strip per §1.17 (channel colours from `channel-meta.ts`, `role="meter"`, M/S, collapse/expand, auto-collapse when step editor tall); update Panels menu entry
-- [ ] T057 Mode routing: Help/Copilot/Visualizer dock as right-pane tabs in Code mode, overlay in Visual mode (rehost via `bb-panel-overlay-host`, no duplication) — ux-standard.md §3.1a
-- [ ] T058 [P] Playwright e2e: transport strip visible + functional in both modes; mix rail collapse/expand; dock-vs-overlay routing — `apps/desktop/tests/e2e/seamless-shell.spec.ts`
+- [x] T055 Build `features/app-bar/` AppBar + transport-strip primitives per component-guidelines.md §1.16 (transport strip present in Visual AND Code mode); migrate toolbar+transport actions into it; delete `components/workspace/DesktopToolbar.tsx` + `DesktopTransportBar.tsx`
+- [x] T056 Migrate `DesktopChannelMixer.tsx` → `features/mix-rail/` bottom strip per §1.17 (channel colours from `channel-meta.ts`, `role="meter"`, M/S, collapse/expand, auto-collapse when step editor tall); update Panels menu entry
+- [x] T057 Mode routing: Help/Copilot/Visualizer dock as right-pane tabs in Code mode, overlay in Visual mode (rehost via `bb-panel-overlay-host`, no duplication) — ux-standard.md §3.1a
+- [x] T058 [P] Playwright e2e: transport strip visible + functional in both modes; mix rail collapse/expand; dock-vs-overlay routing — `apps/desktop/tests/e2e/seamless-shell.spec.ts`
 
 **Checkpoint**: SC-008 green; D14 closed; mockups still conformance-true after regen.
 

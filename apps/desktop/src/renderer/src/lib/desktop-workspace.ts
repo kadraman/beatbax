@@ -85,6 +85,7 @@ import { setupPatternNavFlash } from './pattern-nav-flash';
 import { setupInstrumentEditorNav } from './instrument-editor-nav';
 import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../features/visualizer/DesktopSongVisualizer';
 import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../features/mixer/DesktopChannelMixer';
+import { mountAppBarChrome } from '../features/app-bar/AppBar';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../features/page-switcher/DesktopPageSwitcher';
@@ -251,7 +252,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     mixerHostContainer.style.display = 'none';
   }
 
-  const transportBar = createDesktopTransportBar(layoutHost);
+  // FR-016: one 46 px app bar — toolbar left, cut-down transport strip right,
+  // in both Visual and Code mode. The strip is the same transport component.
+  const appBar = mountAppBarChrome(toolbarHost);
+  const transportBar = createDesktopTransportBar(appBar.transportSlot);
   if (!settingShowTransportBar.get()) transportBar.hide();
   suppressChromeTabFocus(transportBar.el);
 
@@ -1102,6 +1106,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }
     if (options?.persist !== false) settingEditingMode.set(mode);
     swapMixerVisibilityForMode(previousMode, mode);
+    // FR-016: the step editor (tracker) is tall in Visual mode — collapse the
+    // bottom mix rail there; expand it again in Code mode.
+    channelMixer?.setCollapsed(mode === 'visual');
     window.dispatchEvent(new Event('resize'));
     syncEditingModeChrome(mode);
   };
@@ -1168,7 +1175,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     applyVisualPage(page);
   };
 
-  const toolbar = createDesktopToolbar(toolbarHost, {
+  const toolbar = createDesktopToolbar(appBar.mainSlot, {
     initialVisible: settingShowToolbar.get(),
     eventBus,
     onBeforeOpenFile: () => playbackManager.stop(),
