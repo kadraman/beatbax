@@ -43,8 +43,8 @@ import { settingTrackerKnobLayout, settingTrackerStepRows } from '@beatbax/app-c
 import { stepRows } from '@beatbax/app-core/editor/step-editor-options';
 import { useStoreValue } from '../../hooks/useStoreValue';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
-import { DesktopSliceMatrix } from './DesktopSliceMatrix';
-import { DesktopKnobBar } from './DesktopKnobBar';
+import { DesktopSliceMatrix } from '../slice-matrix/DesktopSliceMatrix';
+import { DesktopKnobBar } from '../knob-bar/DesktopKnobBar';
 import type { EventBus, PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
 import { parse } from '@beatbax/engine/parser';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';

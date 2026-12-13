@@ -16,7 +16,7 @@ import { LoadingOverlay } from '../components/shell/loading-overlay';
 import { MenuBar } from '../components/shell/menu-bar';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import { blurChromeFocus, suppressChromeTabFocus } from './desktop-focus';
-import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
+import type { DesktopSettingsModalHandle } from '../features/settings/DesktopSettingsModal';
 import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import type { DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 

@@ -63,14 +63,14 @@ import { setupFullIdeFeatures, type TransportDisplayState } from './full-ide-set
 import { createEditorViewPrefsHandlers, syncEditorViewPrefsToToolbar, scheduleCommentsFoldPreference, zoomEditorFont } from './editor-view-prefs';
 import { settingAutoSave, settingFoldComments, settingShowToolbar, settingShowTransportBar, settingWordWrap } from '@beatbax/app-core/stores/settings.store';
 import { blurChromeFocus, focusWorkspaceEditor, suppressChromeTabFocus } from './desktop-focus';
-import { createDesktopOutputPanel, type DesktopOutputPanelHandle } from '../components/panels/OutputPanels';
-import { createDesktopHelpPanel, type DesktopHelpPanelHandle } from '../components/panels/HelpPanel';
-import { createDesktopInstrumentEditor, type DesktopInstrumentEditorHandle } from '../components/panels/DesktopInstrumentEditor';
-import { createDesktopSettingsModal, noopDesktopSettingsModal, type DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
-import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest } from '../components/panels/DesktopPatternGrid';
+import { createDesktopOutputPanel, type DesktopOutputPanelHandle } from '../features/output/OutputPanels';
+import { createDesktopHelpPanel, type DesktopHelpPanelHandle } from '../features/help/HelpPanel';
+import { createDesktopInstrumentEditor, type DesktopInstrumentEditorHandle } from '../features/instrument-editor/DesktopInstrumentEditor';
+import { createDesktopSettingsModal, noopDesktopSettingsModal, type DesktopSettingsModalHandle } from '../features/settings/DesktopSettingsModal';
+import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest } from '../features/pattern-grid/DesktopPatternGrid';
 import { pickTrackerParseAst } from './tracker-parse-ast';
 import { findPatNameAtPosition } from './tracker-caret';
-import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../components/panels/DesktopTrackerPanel';
+import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../features/tracker/DesktopTrackerPanel';
 import { createSectionFocusController, type SectionFocusController } from './section-focus-controller';
 import {
   followActiveLoop,
@@ -83,12 +83,12 @@ import { setupSectionFocusEditor } from './section-focus-editor';
 import { setupSectionFocusOverlay } from './section-focus-overlay';
 import { setupPatternNavFlash } from './pattern-nav-flash';
 import { setupInstrumentEditorNav } from './instrument-editor-nav';
-import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../components/panels/DesktopSongVisualizer';
-import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
+import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../features/visualizer/DesktopSongVisualizer';
+import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../features/mixer/DesktopChannelMixer';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../features/page-switcher/DesktopPageSwitcher';
-import { createDesktopSongPage, type DesktopSongPageHandle } from '../components/panels/DesktopSongPage';
+import { createDesktopSongPage, type DesktopSongPageHandle } from '../features/song-page/DesktopSongPage';
 import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../features/bank-drawer/DesktopBankDrawer';
 import {
   readVisualPage,
