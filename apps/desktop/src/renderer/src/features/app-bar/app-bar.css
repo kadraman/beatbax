@@ -1,5 +1,11 @@
-/* Feature 122 — seamless app bar (FR-016): one 46 px row = toolbar + cut-down
- * transport strip, present in Visual AND Code mode. Tokens only. */
+/* Feature 122 — seamless app bar (FR-016): one 46 px row = toolbar + Visual|Code
+ * mode switch + cut-down transport strip, present in Visual AND Code mode.
+ * Tokens only. */
+
+:root {
+  --bb-titlebar-h: 32px;
+  --bb-appbar-h: 46px;
+}
 
 .bb-app-bar-host {
   flex: 0 0 auto;
@@ -9,7 +15,7 @@
 .bb-app-bar {
   display: flex;
   align-items: stretch;
-  height: 46px;
+  height: var(--bb-appbar-h);
   background: var(--bb-color-surface-panel);
   border-bottom: 1px solid var(--bb-color-border);
 }
@@ -23,6 +29,16 @@
 .bb-app-bar__main .bb-toolbar {
   flex: 1 1 auto;
   min-width: 0;
+  border-bottom: 0;
+}
+
+/* Mode switch sits immediately left of the transport strip (mockup 01 topbar). */
+.bb-app-bar__mode {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--bb-space-2);
+  border-left: 1px solid var(--bb-color-border);
 }
 
 /* Transport slot: strip styling on the right of the app bar. */
@@ -56,4 +72,19 @@
 .bb-app-bar__transport .bb-transport__lcd--pri-4,
 .bb-app-bar__transport .bb-transport__lcd--vol {
   display: none;
+}
+
+/* Legacy state classes must beat the ghost primitive base: compound selectors
+ * outrank .bb-btn--ghost regardless of stylesheet order. Tokens only. */
+.bb-app-bar .bb-toolbar__btn--active.bb-btn--ghost {
+  background: var(--bb-color-accent-subtle);
+  border-color: var(--bb-color-accent);
+  color: var(--bb-color-accent);
+}
+
+.bb-app-bar__transport .bb-live-btn--active.bb-btn--ghost,
+.bb-app-bar__transport .bb-loop-btn--active.bb-btn--ghost {
+  background: var(--bb-color-status-success-subtle);
+  border-color: var(--bb-color-status-success);
+  color: var(--bb-color-status-success);
 }

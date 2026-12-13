@@ -1,0 +1,7 @@
+/* Page switcher tabs: the active tab must beat the ghost Button base
+ * (compound selector outranks .bb-btn--ghost regardless of order). Tokens only. */
+.bb-visual-pages__tab--active.bb-btn--ghost {
+  background: var(--bb-color-status-info-subtle);
+  border-color: var(--bb-color-status-info);
+  color: var(--bb-color-text-primary);
+}

@@ -64,6 +64,12 @@ Current mockups:
 - `04-context-menu-drag` — context menu, bank drag, refused drop, keyboard path
 - `05-silence` — silence styling on grid, banks, step editor
 - `06-knob-bar` — contextual four-knob bar
+- `07-code-editor-copilot` — Code mode: editor, Copilot dock (right pane), Problems/Output (bottom pane)
+- `08-settings` — Settings window (nav + token-driven form controls)
+- `09-import-wizard` — Import MIDI wizard, track→channel arrangement step
+- `10-new-song-wizard` — New Song wizard (chip picker + template)
+- `11-instrument-page` — Visual Instrument page (list + waveform/envelope + knob bar)
+- `12-mixer-page` — Visual Mix page (per-channel cards, fader/pan/M-S)
 - PNG captures in `png/` (both themes)
 
 FM-1 (hardware device) screen layout is specified in the FM-1 repository, not

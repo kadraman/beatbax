@@ -139,7 +139,7 @@ function DesktopToolbar({
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const rootRef = useRef<HTMLDivElement>(null);
-  const [modeHost] = useState(() => document.getElementById('bb-title-bar-center'));
+  const [modeHost] = useState(() => document.getElementById('bb-app-bar-mode') ?? document.getElementById('bb-title-bar-center'));
 
   // Narrow windows: drop labels, then fold Export into a menu, only as far as needed to fit.
   const fitToWidth = useCallback(() => {

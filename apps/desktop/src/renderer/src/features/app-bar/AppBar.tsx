@@ -17,6 +17,7 @@ import './app-bar.css';
 export interface AppBarSlots {
   root: HTMLDivElement;
   mainSlot: HTMLDivElement;
+  modeSlot: HTMLDivElement;
   transportSlot: HTMLDivElement;
 }
 
@@ -32,12 +33,18 @@ export function mountAppBarChrome(host: HTMLElement): AppBarSlots {
   mainSlot.className = 'bb-app-bar__main';
   mainSlot.id = 'bb-app-bar-main';
 
+  // The Visual|Code mode switch lives in the app bar next to the transport
+  // strip, matching the single-row topbar in the 01-sequence-page mockup.
+  const modeSlot = document.createElement('div');
+  modeSlot.className = 'bb-app-bar__mode';
+  modeSlot.id = 'bb-app-bar-mode';
+
   const transportSlot = document.createElement('div');
   transportSlot.className = 'bb-app-bar__transport';
   transportSlot.id = 'bb-app-bar-transport';
   transportSlot.setAttribute('aria-label', 'Transport');
 
-  root.append(mainSlot, transportSlot);
+  root.append(mainSlot, modeSlot, transportSlot);
   host.appendChild(root);
-  return { root, mainSlot, transportSlot };
+  return { root, mainSlot, modeSlot, transportSlot };
 }

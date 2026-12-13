@@ -1,6 +1,8 @@
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Button } from '../../design-system';
 
+import './DesktopPageSwitcher.css';
+
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 import {
   VISUAL_PAGES,

@@ -78,7 +78,7 @@ code {
   display: flex;
   align-items: stretch;
   flex-shrink: 0;
-  height: 32px;
+  height: var(--bb-titlebar-h, 32px);
   background: var(--bb-app-bg, #1e1e1e);
   border-bottom: 1px solid var(--border-color, #333);
   user-select: none;
@@ -320,7 +320,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
-  color: var(--bb-text, #d4d4d4);
+  color: var(--bb-fg, #d4d4d4);
   padding: 2px 8px;
   font-size: 12px;
   cursor: pointer;
@@ -330,7 +330,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   background: rgba(0, 122, 204, 0.25);
 }
 
-#bb-song-page-host { background: #16181d; }
+#bb-song-page-host { background: var(--bb-app-bg, #16181d); }
 .bb-song-page {
   box-sizing: border-box;
   min-height: 100%;
@@ -349,7 +349,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--bb-muted, #9d9d9d);
+  color: var(--text-muted, #9d9d9d);
 }
 .bb-song-page__label span { text-transform: none; letter-spacing: 0; font-size: 12px; }
 .bb-song-page__sections, .bb-song-page__form { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -576,9 +576,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex: 1 1 auto;
   min-height: 0;
   max-height: 100%;
-  background: #1b1d24;
+  background: var(--panel-bg, #1b1d24);
   border-right: 1px solid var(--bb-toolbar-separator, #3c3c3c);
-  color: var(--bb-text, #d4d4d4);
+  color: var(--bb-fg, #d4d4d4);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -586,9 +586,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-bank-drawer__rail {
   width: 26px;
   height: 100%;
-  background: #1b1d24;
+  background: var(--panel-bg, #1b1d24);
   border-right: 1px solid var(--bb-toolbar-separator, #3c3c3c);
-  color: var(--bb-muted, #9d9d9d);
+  color: var(--text-muted, #9d9d9d);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -599,7 +599,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   letter-spacing: 1px;
   user-select: none;
 }
-.bb-bank-drawer__rail:hover { color: var(--bb-text, #d4d4d4); background: #22242c; }
+.bb-bank-drawer__rail:hover { color: var(--bb-fg, #d4d4d4); background: var(--bb-toolbar-btn-hover-bg, #22242c); }
 .bb-bank-drawer__scrim { display: none; }
 .bb-bank-drawer button { cursor: pointer; }
 .bb-bank-drawer__head, .bb-bank-drawer__controls { padding: 8px 10px; flex-shrink: 0; }
@@ -626,7 +626,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: var(--bb-muted, #9d9d9d);
   cursor: pointer;
 }
-.bb-bank-drawer__close:hover { color: var(--bb-text, #d4d4d4); background: rgba(255, 255, 255, 0.08); }
+.bb-bank-drawer__close:hover { color: var(--bb-fg, #d4d4d4); background: var(--bb-toolbar-btn-hover-bg, rgba(255, 255, 255, 0.08)); }
 .bb-bank-drawer__controls { display: flex; flex-direction: column; gap: 6px; }
 .bb-bank-drawer__context { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.72; }
 .bb-bank-drawer__empty { margin: 0; font-size: 12px; line-height: 1.4; opacity: 0.72; }
@@ -646,16 +646,16 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   gap: 6px;
   margin: 4px 0;
   padding: 6px 4px 6px 8px;
-  border: 1px solid #2e313a;
+  border: 1px solid var(--bb-toolbar-separator, #2e313a);
   border-radius: 6px;
-  background: #22242c;
+  background: var(--bb-toolbar-btn-hover-bg, #22242c);
   cursor: grab;
 }
 .bb-bank-drawer__item:active { cursor: grabbing; }
 .bb-bank-drawer__item.is-generated { cursor: default; }
 .bb-bank-drawer__item.is-silence {
   opacity: 0.72;
-  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 4px, transparent 4px 8px);
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bb-fg, #d4d4d4) 5%, transparent) 0 4px, transparent 4px 8px);
 }
 .bb-bank-drawer__item-main { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1 1 auto; }
 .bb-bank-drawer__item-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -672,19 +672,19 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: var(--bb-muted, #9d9d9d);
   cursor: pointer;
 }
-.bb-bank-drawer__icon-btn:hover { color: var(--bb-text, #d4d4d4); background: rgba(255, 255, 255, 0.08); }
+.bb-bank-drawer__icon-btn:hover { color: var(--bb-fg, #d4d4d4); background: var(--bb-toolbar-btn-hover-bg, rgba(255, 255, 255, 0.08)); }
 .bb-bank-drawer__glyph { width: 14px; height: 14px; display: block; }
 .bb-bank-drawer__rename { display: flex; align-items: center; gap: 4px; width: 100%; }
 .bb-bank-drawer__rename input { flex: 1 1 auto; min-width: 0; }
-.bb-bank-drawer__usage { margin-left: auto; color: var(--bb-muted, #9d9d9d); font-size: 11px; }
+.bb-bank-drawer__usage { margin-left: auto; color: var(--text-muted, #9d9d9d); font-size: 11px; }
 .bb-bank-drawer__silence, .bb-bank-drawer__generated, .bb-bank-drawer__kind {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.bb-bank-drawer__silence, .bb-bank-drawer__kind { color: #8a8a8a; }
-.bb-bank-drawer__generated { color: #b58a2e; }
-.bb-bank-drawer__notice { color: #f5a623; padding: 0 10px; }
+.bb-bank-drawer__silence, .bb-bank-drawer__kind { color: var(--text-muted, #8a8a8a); }
+.bb-bank-drawer__generated { color: var(--bb-color-status-warning, #b58a2e); }
+.bb-bank-drawer__notice { color: var(--bb-color-status-warning, #f5a623); padding: 0 10px; }
 .bb-bank-drawer__confirm {
   display: flex;
   align-items: center;
@@ -700,7 +700,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 @media (max-width: 1279px) {
   .bb-bank-drawer {
     position: fixed;
-    top: 0;
+    /* below the title bar + app bar so the menu bar stays visible/clickable */
+    top: calc(var(--bb-titlebar-h, 32px) + var(--bb-appbar-h, 46px));
     bottom: 0;
     left: 0;
     z-index: 41;
@@ -6289,8 +6290,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  background: #1f1f1f;
-  border-bottom: 1px solid #3c3c3c;
+  background: var(--bb-toolbar-bg, #1f1f1f);
+  border-bottom: 1px solid var(--bb-toolbar-border, #3c3c3c);
   flex-shrink: 0;
   flex-wrap: nowrap;   /* never wrap — items are hidden progressively instead */
   /* Allow dropdowns to overflow the toolbar so popovers (Examples) are visible */
@@ -6300,10 +6301,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   user-select: none;
 }
 .bb-toolbar__group { display: flex; align-items: center; gap: 2px; }
-.bb-toolbar__label { font-size: 11px; color: #888; margin-right: 2px; white-space: nowrap; }
-.bb-toolbar__separator { width: 1px; height: 20px; background: #3c3c3c; margin: 0 4px; flex-shrink: 0; }
+.bb-toolbar__label { font-size: 11px; color: var(--bb-toolbar-label-fg, #888); margin-right: 2px; white-space: nowrap; }
+.bb-toolbar__separator { width: 1px; height: 20px; background: var(--bb-toolbar-separator, #3c3c3c); margin: 0 4px; flex-shrink: 0; }
 .bb-toolbar__btn {
-  padding: 3px 8px; font-size: 12px; background: transparent; color: #cccccc;
+  padding: 3px 8px; font-size: 12px; background: transparent; color: var(--bb-toolbar-fg, #cccccc);
   border: 1px solid transparent; border-radius: 3px; cursor: pointer;
   white-space: nowrap; display: flex; align-items: center; gap: 4px;
   transition: background 0.15s, border-color 0.15s;
@@ -6321,8 +6322,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   width: 0.75rem;
   height: 0.75rem;
 }
-.bb-toolbar__btn:hover:not(:disabled) { background: #2a2d2e; border-color: #3c3c3c; color: #ffffff; }
-.bb-toolbar__btn:active:not(:disabled) { background: #37373d; }
+.bb-toolbar__btn:hover:not(:disabled) { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); border-color: var(--bb-toolbar-btn-hover-border, #3c3c3c); color: var(--bb-toolbar-dropdown-hover-fg, #ffffff); }
+.bb-toolbar__btn:active:not(:disabled) { background: var(--bb-toolbar-btn-active-bg, #37373d); }
 .bb-toolbar__btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .bb-toolbar__btn--export { color: #9cdcfe; }
 .bb-toolbar__btn--export:hover:not(:disabled) { color: #ffffff; border-color: var(--bb-accent); }
