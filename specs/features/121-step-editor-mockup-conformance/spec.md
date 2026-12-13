@@ -1,0 +1,202 @@
+---
+title: "Step editor mockup conformance (Desktop)"
+id: 121
+slug: "step-editor-mockup-conformance"
+status: draft
+authors:
+  - "kadraman"
+created: 2026-12-12
+updated: 2026-12-12
+issue: "TBD — open a feature issue before implementation PRs"
+area: desktop
+related:
+  - "specs/complete/117-visual-composition-workspace/spec.md"
+  - "specs/complete/118-visual-groovebox-controls/spec.md"
+  - "specs/features/120-pattern-view-relevance/spec.md"
+  - "specs/global/ui-vocabulary.md"
+  - "specs/global/mockups/"
+---
+
+# Feature Specification: Step editor mockup conformance (Desktop)
+
+> **Status: draft.** Opened after manual QA of 118 (2026-12-12): the Pattern
+> page step editor works but does not look like the shared Desktop mockups
+> that 117's SC-005 made the conformance reference. Desktop app only; FM-1
+> device layout is spec'd in the FM-1 repository. The knob bar head (tabs +
+> "Writes to …" caption above the knobs, value under each dial) shipped with
+> 118 as T074; this spec covers the step editor canvas and chrome.
+
+## Summary
+
+Restyle and restructure the Pattern page step editor to match the shared
+Desktop mockups — [03-step-editor-scopes](../../global/mockups/03-step-editor-scopes.html),
+[01-sequence-page](../../global/mockups/01-sequence-page.html) and
+[vocab.css](../../global/mockups/vocab.css) — so a side-by-side review (117
+SC-005) passes: the mockup step-cell vocabulary (channel colour, beat emphasis,
+sustain ties, rests, FX chips), the step-number ruler, the FX lane, row labels,
+the header with its scope segmented control, and the Together markers.
+
+## Problem
+
+The step editor is functionally complete (117/118: scopes, pages of 16, knob
+bar, silence, looping) but renders as a generic grid of dark boxes with the
+step number and token stacked inside each cell. Compared with the mockups:
+
+| Element | Mockup (03 / 01 / vocab.css) | Current Pattern page |
+|---|---|---|
+| Note cell | channel-colour fill with glow; token only | plain dark surface; number + token stacked in text |
+| Sustain | 40 % channel colour + horizontal tie bar | `_` token text |
+| Rest | centred `·` glyph, no number | `.` token text |
+| Beat emphasis | every 4th cell from the row start slightly lighter | none |
+| Step numbers | ruler above the first row (1…16, 17…32), aligned with cells | inside every cell |
+| FX display | accent chip on the cell (short name) + **FX lane** under the editable row with full bodies (`vib 3,6`) | `FX` / `INS` corner buttons that open dialogs; no lane |
+| Row label | left column: channel chip + pattern name + sub-caption (`editable`, `32 steps, cut by window`) | none in Alone |
+| Header | channel chip + `lead_a · 16 steps · bar 4 on Pulse 1 · linked ×4`, scope segmented control | dropdown + chips + two buttons |
+| Together | other channels desaturated, `↻` loop-restart markers, `continues 16 more` marker | slice matrix with run-start border marks and `End` text — different vocabulary |
+| Resize handle | pill on the top border, centred | full-width 5px strip |
+
+The gaps are visual and structural; every write path (105 setEffect, 118 knob
+bar, undo, gating) stays as shipped.
+
+## User scenarios
+
+### User Story 1 — Cells read like the mockups (Priority: P1)
+
+**Why this priority**: the cell is the vocabulary every surface shares
+(ui-vocabulary); it is the single biggest reason the editor "looks nothing
+like the mockups".
+
+**Independent test**: open a 16-step pattern with notes, sustains, rests and
+an effect, and compare the editor side by side with mockup 03: same fill,
+tie, rest, emphasis, selection and FX treatment, with step numbers on a ruler
+instead of inside cells.
+
+**Acceptance scenarios**:
+
+1. **Given** a note cell, **When** rendered, **Then** it is filled with the
+   channel's fixed colour (FR-014 source) and shows only the note token; the
+   step number is not inside the cell.
+2. **Given** a sustain cell, **When** rendered, **Then** it is dimmed channel
+   colour with a horizontal tie bar; a rest shows a centred `·` only.
+3. **Given** a row, **When** rendered, **Then** every 4th cell from the row
+   start has the beat-emphasis background; the ruler above the first row shows
+   1-based step numbers aligned with the cells.
+4. **Given** an all-rest pattern, **When** rendered, **Then** the cells keep
+   the silence hatch treatment (118 T050) in the new vocabulary.
+5. **Given** the selected or playing cell, **When** rendered, **Then** the
+   white selection outline / playhead ring read at least as clearly as today.
+
+### User Story 2 — Editor chrome matches the mockups (Priority: P1)
+
+**Independent test**: the header shows channel chip, pattern name and summary
+(`pattern · N steps · placement · linked ×N`), a scope segmented control, and
+the rows carry channel labels; the FX lane under the editable row shows this
+pattern's note effects as read-only chips.
+
+**Acceptance scenarios**:
+
+1. **Given** the header, **When** rendered, **Then** it reads as a title line
+   (channel chip + pattern name + muted summary) with the pattern picker, and
+   the scope control is a segmented *Alone | Together* control (ghosts stay
+   removed, 120 decision 1).
+2. **Given** the editable row, **When** rendered, **Then** a label column
+   shows the channel chip, the pattern name and its state (`editable`).
+3. **Given** a step with effects, **When** rendered, **Then** the cell shows
+   the effect chip and the FX lane repeats the full bodies (`vib 3,6`)
+   read-only; clicking either still opens the Effects dialog.
+4. **Given** cell size zoom or the wrap/scroll setting (118 T072), **When**
+   changed, **Then** the ruler, lane and labels stay aligned with the cells.
+
+### User Story 3 — Together matches the same vocabulary (Priority: P2)
+
+**Independent test**: switch to Together over a window with 16-, 32- and
+4-step patterns: other channels render desaturated with the same cell
+treatment, each repeat pass after the first is hatched with a `↻` restart
+marker where the row starts again, and a longer cut pattern shows the
+`continues` marker.
+
+**Acceptance scenarios**:
+
+1. **Given** Together, **When** rendered, **Then** rows use the same cell
+   classes as Alone, desaturated for read-only channels.
+2. **Given** a shorter pattern repeating inside the window, **When** rendered,
+   **Then** repeat passes are hatched and a `↻` marker sits where each pass
+   starts (the 113 window and repeat-pass rule from 117 FR-011 stays).
+3. **Given** a pattern longer than the window, **When** rendered, **Then** a
+   `continues` marker notes the cut; the `End` treatment stays for channels
+   that stop.
+
+## Requirements
+
+### Functional requirements
+
+- **FR-001**: Step cells MUST use one CSS class vocabulary modelled on
+  `vocab.css` (`.cell.on`, `.sus`, `.rest`, beat emphasis, `.selected`,
+  silence, playhead, FX/INS chips), coloured by the single per-chip channel
+  colour source (FR-014), in dark and light themes.
+- **FR-002**: Step numbers MUST move to a ruler above the first row, aligned
+  with the cell columns; cells MUST NOT repeat the number inside them.
+- **FR-003**: The editable pattern's steps MUST carry a row label (channel
+  chip, pattern name, state) and an FX lane that lists the note effects of
+  the pattern read-only (117 decision 9), aligned with the cells.
+- **FR-004**: The header MUST read as the mockup title line — channel chip,
+  pattern name, muted summary (steps, placement, linked ×N) — and the scope
+  control MUST be a segmented Alone | Together control.
+- **FR-005**: Together MUST reuse the same cell vocabulary for other channels,
+  desaturated, with `↻` restart markers on repeat passes and `continues`
+  markers for cut patterns; editing rules MUST stay exactly as 117 FR-011
+  (first pass of the selected pattern only).
+- **FR-006**: The resize handle MUST render as the mockup's centred pill on
+  the top border, keeping the FR-010 height rules and keyboard resize.
+- **FR-007**: All behaviour (writes, undo, gating, prompts, looping,
+  auto-follow, silence) MUST be unchanged; this feature MUST NOT touch the
+  `.bax` write paths.
+
+### Non-goals
+
+- No new edit scopes: Ghosts stay removed (120 decision 1).
+- No SOUND/SWEEP knob pages (118 audit decision; the *Edit instrument →*
+  action stays).
+- No FM-1 work; shared vocabulary means shared semantics, not identical
+  pixels (117 decision 18).
+- No change to the Pattern Grid (sequence page) or mixer.
+
+## Success criteria
+
+- **SC-001**: A side-by-side review of the Pattern page against mockup 03 and
+  the sequence-page step editor against mockup 01 passes the way 117 SC-005
+  intended; the QA checklist records it.
+- **SC-002**: The channel-colour conformance tests (118 T044) extend to the
+  step-editor cells; jsdom tests assert the cell classes, ruler, FX lane,
+  labels and markers instead of inline styles.
+- **SC-003**: All existing desktop and app-core tests pass; e2e
+  `editing-mode.spec.ts` selectors keep working.
+
+## Assumptions
+
+- The note-entry palette row (Oct, notes, Rest/Sustain, Effects, Instrument)
+  is not in the mockups; it stays functional and is restyled only as needed to
+  sit under the new rows (see open questions).
+- `data-step-page`, `data-testid` hooks and the knob bar structure shipped in
+  118 remain the test surface.
+
+## Open questions
+
+1. Palette row: keep always visible under the rows, or collapse behind a
+   toggle when the on-screen keyboard/piano (013) lands?
+2. Should the Together header expose the capped **Cycle** window (117 FR-011)
+   as the mockup's `Window: block | Cycle` segmented control, or keep the
+   current block-only window?
+3. Should the knob bar add the mockup's *selected cell* line
+   (`selected: step 7 of lead_a`), given the target caption already says
+   `Writes to this note (step 7, G5)`?
+
+## References
+
+- Mockups: [03-step-editor-scopes](../../global/mockups/03-step-editor-scopes.html),
+  [01-sequence-page](../../global/mockups/01-sequence-page.html),
+  [06-knob-bar](../../global/mockups/06-knob-bar.html),
+  [vocab.css](../../global/mockups/vocab.css)
+- Shipped behaviour: [117](../../complete/117-visual-composition-workspace/spec.md)
+  (FR-010/011/013, SC-005), [118](../../complete/118-visual-groovebox-controls/)
+- [ui-vocabulary.md](../../global/ui-vocabulary.md) — step cell, channel colours, knob bar

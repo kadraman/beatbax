@@ -11,3 +11,5 @@ export * from './ui.store.js';
 export * from './chat.store.js';
 export * from './ai-models.js';
 export * from './settings.store.js';
+
+export * from './instrument-session.store.js';

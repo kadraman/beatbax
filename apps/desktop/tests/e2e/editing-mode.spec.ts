@@ -114,7 +114,7 @@ test('CodeLens Edit in Code mode selects the pattern\'s first block in Visual mo
   }
 });
 
-test('Visual mode hides the Code-only panels; opening one switches to Code', async () => {
+test('Visual mode hides the Code-only panels; Output/Problems still switch to Code', async () => {
   const { electronApp, page } = await launchDesktopApp([], {}, { editingMode: 'default' });
   try {
     await expect(page.locator('.bb-mode-visual')).toBeVisible({ timeout: 10_000 });
@@ -122,10 +122,59 @@ test('Visual mode hides the Code-only panels; opening one switches to Code', asy
     await expect(page.locator('#output-pane')).toBeHidden();
     await expect(page.locator('#editor-pane')).toBeHidden();
 
+    // T045: overlay panels open on top in Visual; Output is not an overlay panel.
     await page.keyboard.press('Shift+F1');
+    await expect(page.locator('.bb-mode-visual')).toBeVisible();
+    await expect(page.locator('#bb-panel-overlay-host')).toBeVisible();
+    await expect(page.locator('#bb-panel-overlay-host .bb-help__search')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Close overlay' }).click();
+    await expect(page.locator('#bb-panel-overlay-host')).toBeHidden();
+    await expect(page.locator('.bb-mode-visual')).toBeVisible();
+
+    await page.keyboard.press('Control+`');
     await expect(page.locator('.bb-mode-visual')).toHaveCount(0);
     await expect(page.locator('#tb-mode-code')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.bb-help__search')).toBeVisible();
+    await expect(page.locator('#output-pane')).toBeVisible();
+  } finally {
+    await electronApp.close();
+  }
+});
+
+test('T045: Visualizer, Help and Copilot open as overlays in Visual mode and rehost on mode switch', async () => {
+  const { electronApp, page } = await launchDesktopApp([], {}, { editingMode: 'default' });
+  try {
+    await expect(page.locator('.bb-mode-visual')).toBeVisible({ timeout: 10_000 });
+    const overlay = page.locator('#bb-panel-overlay-host');
+
+    // Song Visualizer via Ctrl+Shift+V.
+    await page.keyboard.press('Control+Shift+V');
+    await expect(overlay).toBeVisible();
+    await expect(overlay.locator('#bb-channel-controls-host')).toBeVisible();
+    await expect(page.locator('.bb-mode-visual')).toBeVisible();
+
+    // Help via Shift+F1 switches the overlay content.
+    await page.keyboard.press('Shift+F1');
+    await expect(overlay).toBeVisible();
+    await expect(overlay.locator('.bb-help__search')).toBeVisible();
+    await expect(page.locator('.bb-mode-visual')).toBeVisible();
+
+    // Copilot via Alt+Shift+I.
+    await page.keyboard.press('Alt+Shift+I');
+    await expect(overlay).toBeVisible();
+    await expect(page.locator('.bb-mode-visual')).toBeVisible();
+
+    // Closing the overlay returns the panel to the (hidden) right pane.
+    await page.getByRole('button', { name: 'Close overlay' }).click();
+    await expect(overlay).toBeHidden();
+
+    // Reopen Help, then switch to Code: the panel must be back in the right pane.
+    await page.keyboard.press('Shift+F1');
+    await expect(overlay).toBeVisible();
+    await page.locator('#tb-mode-code').click();
+    await expect(page.locator('.bb-mode-visual')).toHaveCount(0);
+    await expect(overlay).toBeHidden();
+    await expect(page.locator('#right-pane .bb-help__search')).toBeVisible();
   } finally {
     await electronApp.close();
   }

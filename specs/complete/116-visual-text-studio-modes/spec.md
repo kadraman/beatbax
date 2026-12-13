@@ -26,7 +26,7 @@ Desktop gains two exclusive editing modes, **Visual** and **Code**, that operate
 
 The folder slug keeps its original `visual-text-studio-modes` name. The non-visual mode was renamed from "Text" to "Code" during implementation; a stored legacy `text` value is read as `code`.
 
-This is the **first slice** of [#287](https://github.com/kadraman/beatbax/issues/287). Groovebox reskin, FM-1 shared UI vocabulary, fixed 16-step grids, and note-vs-step effect attachment stay out of scope; they continue in [117](../../features/117-visual-composition-workspace/spec.md).
+This is the **first slice** of [#287](https://github.com/kadraman/beatbax/issues/287). Groovebox reskin, FM-1 shared UI vocabulary, fixed 16-step grids, and note-vs-step effect attachment stay out of scope; they continue in [117](../117-visual-composition-workspace/spec.md).
 
 ## Problem
 
@@ -157,3 +157,8 @@ Visual is a single composition column: the mixer is its only mixing surface (the
 
 - Issue: https://github.com/kadraman/beatbax/issues/287
 - [105](../../complete/105-tracker-pattern-editor/spec.md), [113](../../complete/113-hybrid-arranger-step-workspace/spec.md), [103](../../complete/103-instrument-editor-workspace/spec.md), [014](../../complete/014-pattern-grid-seek-and-loop/spec.md)
+
+## Amendment (117/118)
+
+- The availability table changes: in Visual Mode the **Song Visualizer, Help and Copilot open as right-side overlays** (118 T045) instead of switching to Code Mode; **Output and Problems still switch to Code**. The fullscreen Visualizer is unchanged (both modes).
+- Visual Mode gains the composition pages (Song / Sequence / Pattern / Instrument / Mix), the bank drawer, and the step-editor knob bar (117/118). See [117](../117-visual-composition-workspace/spec.md) and [118](../118-visual-groovebox-controls/spec.md).

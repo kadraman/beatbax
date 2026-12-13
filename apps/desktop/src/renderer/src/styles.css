@@ -4810,8 +4810,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex: 0 1 auto;
   min-height: 0;
   max-height: 40vh;
-  overflow-x: hidden;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: #161b22;
 }
 
@@ -4820,6 +4821,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-tracker-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: bb-tracker;
   --bb-tracker-bg: #161b22;
   --bb-tracker-surface: #0d1117;
   --bb-tracker-surface-2: #21262d;
@@ -4857,27 +4863,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-tracker-panel__resize:focus-visible {
   outline: 2px solid var(--bb-tracker-accent);
   outline-offset: 1px;
-}
-
-.bb-tracker-panel__ghosts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  min-height: 12px;
-  max-width: 100%;
-  justify-content: center;
-}
-
-.bb-tracker-panel__ghost {
-  padding: 0 3px;
-  font-size: 8px;
-  font-family: monospace;
-  line-height: 12px;
-  opacity: 0.45;
-  color: var(--bb-tracker-muted);
-  border-radius: 2px;
-  background: var(--bb-tracker-surface-2);
-  white-space: nowrap;
 }
 
 .bb-tracker-panel__header {
@@ -5028,6 +5013,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-color: rgba(158, 106, 3, 0.45);
   background: rgba(59, 46, 26, 0.7);
   color: #f0b849;
+}
+
+/* FR-009: all-rest pattern shown as silence in the step editor (non-colour cue + length). */
+.bb-tracker-panel__chip--silence {
+  border-color: rgba(138, 138, 138, 0.55);
+  background: repeating-linear-gradient(45deg, rgba(138, 138, 138, 0.22) 0 4px, rgba(59, 59, 59, 0.7) 4px 8px);
+  color: #b8b8b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+.bb-tracker-panel__steps--silence {
+  opacity: 0.55;
+  border-radius: 4px;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 6px, transparent 6px 12px);
 }
 
 .bb-tracker-panel__spacer {
@@ -5789,6 +5790,31 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   pointer-events: none;
 }
 .bb-pgrid__block:not(.bb-pgrid__block--filler):hover { filter: brightness(1.8); }
+
+/* FR-009: all-rest pattern on the grid — dimmed plus a non-colour hatch cue;
+   the block stays selectable and its length is shown in the badge. */
+.bb-pgrid__block--silence {
+  opacity: 0.55;
+}
+.bb-pgrid__block--silence::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 3px, transparent 3px 7px);
+  pointer-events: none;
+}
+.bb-pgrid__block--silence.bb-pgrid__block--selected { opacity: 0.8; }
+.bb-pgrid__block-silence {
+  position: relative;
+  z-index: 1;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+.bb-pgrid__block--silence .bb-pgrid__block-label { position: relative; z-index: 1; }
 
 .bb-pgrid__block--slice {
   outline: 2px solid rgba(255, 190, 70, 0.9);
@@ -6693,6 +6719,58 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-viz__toolbar-btn[aria-disabled="true"] svg {
   stroke-width: 1.75;
 }
+/* T045: Visual-mode panel overlay (song visualizer, help, copilot) — docked on
+   the right, above the workspace but below the fullscreen visualizer (9999). */
+#bb-panel-overlay-host {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 92vw);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  background: var(--bb-bg-panel, #1f1f1f);
+  border-left: 1px solid var(--bb-border, #333);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+}
+#bb-panel-overlay-host[hidden] { display: none; }
+.bb-panel-overlay__header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--bb-border, #333);
+}
+.bb-panel-overlay__title {
+  flex: 1 1 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bb-text, #d4d4d4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-panel-overlay__close {
+  flex: 0 0 auto;
+  border: 1px solid var(--bb-border, #333);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bb-muted, #9d9d9d);
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.bb-panel-overlay__close:hover { color: var(--bb-text, #d4d4d4); background: rgba(255, 255, 255, 0.08); }
+#bb-panel-overlay-host > :not(.bb-panel-overlay__header) {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
 .bb-viz__toolbar-btn--performance { margin-left: auto; }
 .bb-viz__performance-transport {
   display: inline-flex;
@@ -12920,3 +12998,104 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-menu__sep[hidden] { display: none; }
 
 
+
+/* T041 knob bar (117 US6, mockup 06/01 layout): tabs and the "Writes to ..."
+   caption stacked above the knobs so switching pages never shifts the row. */
+.bb-knobbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--bb-tracker-border);
+  background: var(--bb-tracker-surface);
+}
+.bb-knobbar__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bb-knobbar__target-caption { font-size: 11px; color: var(--bb-tracker-muted); }
+.bb-knobbar__target-caption strong { font-weight: 600; color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__value { font-size: 11px; font-weight: 700; color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__tabs { display: flex; gap: 2px; }
+.bb-knobbar__tab {
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bb-tracker-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 7px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+.bb-knobbar__tab:hover { color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__tab--active {
+  border-color: var(--bb-tracker-border);
+  background: var(--bb-tracker-surface-2);
+  color: var(--bb-tracker-fg, #d4d4d4);
+}
+.bb-knobbar__knobs { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.bb-knobbar__knob { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bb-knobbar__host { display: flex; }
+.bb-knobbar__label { font-size: 10px; font-weight: 600; color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__target { font-size: 9px; color: var(--bb-tracker-muted); text-transform: lowercase; }
+.bb-knobbar__prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 6px 10px;
+  background: #1c2333;
+  border: 1px solid #388bfd;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.bb-knobbar__tab--action { margin-left: 6px; border-color: var(--bb-tracker-border); color: var(--bb-tracker-fg, #d4d4d4); text-transform: none; letter-spacing: 0; }
+
+/* Step editor layout (spec 118 T071): the panel never scrolls as a whole —
+   only the step cells scroll, inside their own canvas, so the header and the
+   knob bar always stay put. The knob bar docks beside the steps on wide panels
+   (01-sequence-page-1920 mockup) and stacks below on narrow ones (1024 mockup);
+   `auto` lets a container query decide from the real panel width. */
+.bb-tracker-panel__editor { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; min-height: 0; }
+.bb-tracker-panel__editor--right { flex-direction: row; align-items: stretch; }
+.bb-tracker-panel__canvas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.bb-tracker-panel__steps { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+@container bb-tracker (min-width: 1100px) {
+  .bb-tracker-panel__editor--auto { flex-direction: row; align-items: stretch; }
+  .bb-tracker-panel__editor--auto .bb-knobbar {
+    flex: 0 0 264px;
+    align-items: stretch;
+    border-top: none;
+    border-left: 1px solid var(--bb-tracker-border);
+  }
+  .bb-tracker-panel__editor--auto .bb-knobbar__knobs { flex-wrap: wrap; }
+}
+.bb-tracker-panel__editor--right .bb-knobbar {
+  flex: 0 0 264px;
+  align-items: stretch;
+  border-top: none;
+  border-left: 1px solid var(--bb-tracker-border);
+}
+.bb-tracker-panel__editor--right .bb-knobbar__knobs { flex-wrap: wrap; }
+
+/* Length knob: what a shorter note does with the cells it releases. */
+.bb-knobbar__shrink { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }
+.bb-knobbar__opts { display: flex; gap: 2px; }
+.bb-knobbar__opt {
+  border: 1px solid var(--bb-tracker-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bb-tracker-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  cursor: pointer;
+  text-transform: lowercase;
+}
+.bb-knobbar__opt:hover { color: var(--bb-tracker-fg, #d4d4d4); }
+.bb-knobbar__opt--active {
+  background: var(--bb-tracker-surface-2);
+  border-color: var(--bb-tracker-accent);
+  color: var(--bb-tracker-fg, #d4d4d4);
+}

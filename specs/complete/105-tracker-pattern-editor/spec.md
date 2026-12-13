@@ -201,3 +201,7 @@ Desktop gains a **tracker** that edits one `pat` definition as steps (note, rest
 - [specs/complete/014-pattern-grid-seek-and-loop/spec.md](../../complete/014-pattern-grid-seek-and-loop/spec.md)
 - [specs/complete/100-pattern-grid-zoom/spec.md](../../complete/100-pattern-grid-zoom/spec.md)
 - [specs/complete/008-song-composition-abstractions/spec.md](../../complete/008-song-composition-abstractions/spec.md)
+
+## Amendment (117/118)
+
+- **FR-013**: on Desktop the tracker's effect editing is also reachable from the step-editor **knob bar** (117 US6 / 118 T041-T043): knob pages NOTE / VIB / ARP / BEND write through the same `setEffect` / `setEffectsOnNotes` path, with a "this note only / all ×N" prompt for shared named effects. The modal popup remains as the full editor. See [117](../117-visual-composition-workspace/spec.md) and [118](../118-visual-groovebox-controls/spec.md).

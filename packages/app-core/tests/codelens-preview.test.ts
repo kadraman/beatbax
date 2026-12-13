@@ -31,6 +31,10 @@ import {
   getCodeLensCategoryFlags,
   listSectionRoleSeqNames,
   sectionRoleSeqName,
+  previewNamedPattern,
+  stopNamedPatternPreview,
+  getActivePatternPreview,
+  subscribePreviewState,
 } from '../src/editor/codelens-preview';
 import {
   settingCodeLensPatterns,
@@ -607,6 +611,55 @@ describe('CodeLens Preview provider', () => {
       const previewAst = playAST.mock.calls[0]?.[0] as { insts?: Record<string, unknown> };
       expect(previewAst?.insts?.__bb_new__).toMatchObject({ type: 'pulse1', duty: '50' });
       playAST.mockRestore();
+    });
+  });
+
+  describe('pattern preview state API (spec 118 stop-button state)', () => {
+    const flush = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    it('reports the active pattern preview and notifies subscribers for once and loop', async () => {
+      mockParse.mockReturnValue({
+        pats: { 'bass-line': ['C3', 'C4'] },
+        patsOrder: ['bass-line'],
+        insts: { lead: { type: 'pulse1', duty: 50, env: '12,down' } },
+        seqs: { main: ['bass-line'] },
+        channels: [{ id: 1, inst: 'lead', seq: 'main' }],
+        bpm: 120,
+      } as any);
+      const MockAudioContext = jest.fn().mockImplementation(() => ({}));
+      (globalThis as any).AudioContext = MockAudioContext;
+      (window as any).AudioContext = MockAudioContext;
+
+      const bus = new EventBus();
+      const dispose = setupCodeLensPreview({} as any, bus as any, () => 'chip gameboy');
+
+      const seen: unknown[] = [];
+      const unsub = subscribePreviewState(() => seen.push(getActivePatternPreview()));
+      expect(seen[0]).toBeNull(); // immediate push of the current (empty) state
+
+      previewNamedPattern('bass-line', 'once');
+      await flush();
+      expect(getActivePatternPreview()).toEqual({ patternName: 'bass-line', mode: 'once' });
+
+      stopNamedPatternPreview();
+      await flush();
+      expect(getActivePatternPreview()).toBeNull();
+
+      previewNamedPattern('bass-line', 'loop');
+      await flush();
+      expect(getActivePatternPreview()).toEqual({ patternName: 'bass-line', mode: 'loop' });
+
+      stopNamedPatternPreview();
+      await flush();
+      expect(getActivePatternPreview()).toBeNull();
+      expect(seen.length).toBeGreaterThanOrEqual(4);
+
+      unsub();
+      dispose();
+      bus.clear();
     });
   });
 });

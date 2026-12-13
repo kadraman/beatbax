@@ -26,6 +26,7 @@ import {
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
 import { patternStepCount } from '@beatbax/app-core/editor/pattern-editor-model';
+import { collectPatternSilence } from '@beatbax/app-core/editor/bank-model';
 import { VisualCommandRegistry, type VisualCommand } from '@beatbax/app-core/editor/visual-command-registry';
 import {
   arrangementBlocks, editArrangement, formBinding, inspectArrangementTarget, type ArrangementOperation,
@@ -34,6 +35,8 @@ import type { AST } from '@beatbax/engine';
 import { buildChannelTimelines, listArrangementSections, segmentMatchesSectionFocus } from '@beatbax/app-core/editor/arrangement-slice';
 import { collectStepBoundaries, type LoopRange } from '@beatbax/app-core/playback/playback-range';
 import { playbackBpm, playbackStatus } from '@beatbax/app-core/stores/playback.store';
+import { settingPatternGridAutoFollow } from '@beatbax/app-core/stores/settings.store';
+import { useStoreValue } from '../../hooks/useStoreValue';
 import {
   clearPlaybackLoopRange,
   getActivePlaybackLoopRange,
@@ -599,18 +602,48 @@ function DesktopPatternGrid({
     ? (scrollLeft / maxScrollLeft) * Math.max(0, scrollTrackWidth - hScrollThumbWidth)
     : 0;
 
+  const lastManualScrollRef = useRef(0);
+  const lastProgrammaticScrollRef = useRef(0);
+  const autoFollow = useStoreValue(settingPatternGridAutoFollow);
+
   const setScrollerScrollLeft = useCallback((next: number): void => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     const clamped = Math.min(maxScrollLeft, Math.max(0, next));
+    lastProgrammaticScrollRef.current = Date.now();
     scroller.scrollLeft = clamped;
     setScrollLeft(scroller.scrollLeft);
   }, [maxScrollLeft]);
+
+  // FR-008 auto-follow (spec 117/118): keep the selected — including newly
+  // added, duplicated or moved — block in view. Scroll only, never changes
+  // zoom, and never overrides a recent manual scroll.
+  useEffect(() => {
+    if (!autoFollow || !selectedSeg) return;
+    if (Date.now() - lastManualScrollRef.current < 750) return;
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const px = pxPerStepRef.current;
+    const left = selectedSeg.startStep * px;
+    const right = selectedSeg.endStep * px;
+    const view = scroller.clientWidth;
+    const cur = scroller.scrollLeft;
+    const margin = 4 * px;
+    if (right > cur + view - margin) setScrollerScrollLeft(right - view + margin);
+    else if (left < cur + margin) setScrollerScrollLeft(left - margin);
+  }, [autoFollow, selectedSeg, pxPerStep, setScrollerScrollLeft]);
 
   const onScrollerScroll = useCallback((): void => {
     if (hScrollDraggingRef.current) return;
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    // Scrolls we initiate ourselves (auto-follow, zoom-about-anchor) are not
+    // "manual" — only user wheel/touch/scrollbar drags count (FR-008).
+    if (Date.now() - lastProgrammaticScrollRef.current < 150) {
+      setScrollLeft(scroller.scrollLeft);
+      return;
+    }
+    lastManualScrollRef.current = Date.now();
     setScrollLeft(scroller.scrollLeft);
   }, []);
 
@@ -945,6 +978,9 @@ function DesktopPatternGrid({
   }, [rows, globalEventTotal, sectionBlocks]);
 
   const { source, ast } = snapshot;
+  // FR-009: all-rest patterns render as silence (dim + hatch + length) on the
+  // grid blocks; sustain-only patterns are not silence.
+  const patternSilence = useMemo(() => collectPatternSilence(source, ast), [source, ast]);
   const bank = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of rows) {
@@ -1682,6 +1718,8 @@ function DesktopPatternGrid({
                           }
                           const blockLabel = seg.seqName ? `${seg.seqName} › ${seg.patName}` : seg.patName;
                           const chipLabel = abbreviatePatternName(seg.patName);
+                          const silenceInfo = patternSilence.get(seg.patName);
+                          const isSilent = silenceInfo?.silence === true;
                           const inSlice = sectionFocus
                             ? segmentMatchesSectionFocus(
                               { channelItemIndex: seg.channelItemIndex, repeatIndex: seg.repeatIndex, startStep, endStep },
@@ -1740,7 +1778,7 @@ function DesktopPatternGrid({
                               : '';
                           return (
                             <div
-                              aria-label={`Pattern block: ${blockLabel}${isMasterInstance ? ' (Master)' : isLinkedGhost ? ' (Linked)' : ''}. Click to highlight all uses and go to pattern; double-click to edit in Pattern Tracker.`}
+                              aria-label={`Pattern block: ${blockLabel}${isMasterInstance ? ' (Master)' : isLinkedGhost ? ' (Linked)' : ''}${isSilent ? ` (silence, ${silenceInfo!.lengthSteps} steps)` : ''}. Click to highlight all uses and go to pattern; double-click to edit in Pattern Tracker.`}
                               aria-pressed={selected}
                               className={[
                                 'bb-pgrid__block',
@@ -1750,10 +1788,12 @@ function DesktopPatternGrid({
                                 trackerOpenHere ? 'bb-pgrid__block--tracker-open' : '',
                                 isMasterInstance ? 'bb-pgrid__block--master' : '',
                                 isLinkedGhost ? 'bb-pgrid__block--linked-ghost' : '',
+                                isSilent ? 'bb-pgrid__block--silence' : '',
                               ].filter(Boolean).join(' ')}
                               data-label={seg.patName}
                               data-start-step={startStep}
                               data-end-step={endStep}
+                              data-silence={isSilent ? 'true' : undefined}
                               data-active-instance={isSameSeg ? 'true' : undefined}
                               data-tracker-open={trackerOpenHere ? 'true' : undefined}
                               data-linked-ghost={isLinkedGhost ? 'true' : undefined}
@@ -1793,7 +1833,7 @@ function DesktopPatternGrid({
                                   endStep,
                                 });
                               }}
-                              title={`${blockLabel}${linkHint}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
+                              title={`${blockLabel}${linkHint}${isSilent ? `\nSilence — all ${silenceInfo!.lengthSteps} steps are rests` : ''}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
                             >
                               {(isMasterInstance || isLinkedGhost) && (
                                 <span
@@ -1804,6 +1844,11 @@ function DesktopPatternGrid({
                                 </span>
                               )}
                               <span aria-hidden="true" className="bb-pgrid__block-label">{chipLabel}</span>
+                              {isSilent && !compact ? (
+                                <span aria-hidden="true" className="bb-pgrid__block-silence">
+                                  silence · {silenceInfo!.lengthSteps}
+                                </span>
+                              ) : null}
                             </div>
                           );
                         })}

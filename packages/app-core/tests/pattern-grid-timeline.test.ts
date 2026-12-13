@@ -156,7 +156,7 @@ describe('transport Play routing', () => {
     setPlaybackStartStep(8);
     setPlaybackLoopRange({ startStep: 4, endStep: 12 });
     expect(tryPlayRequestedRange(manager, () => 'src')).toBe(true);
-    expect(manager.playRange).toHaveBeenCalledWith('src', { startStep: 4, endStep: 12, loop: true });
+    expect(manager.playRange).toHaveBeenCalledWith('src', { startStep: 4, endStep: 12, loop: true }, { passSourceProvider: expect.any(Function) });
     expect(manager.playFrom).not.toHaveBeenCalled();
   });
 
@@ -265,7 +265,7 @@ describe('ruler loop drag moves playback into the range', () => {
     const manager = makePickManager(state);
     playbackStatus.set('playing');
     pickLoop(manager, true, jest.fn(() => { state.playing = false; }));
-    expect(manager.playRange).toHaveBeenCalledWith('src', { ...loop, loop: true });
+    expect(manager.playRange).toHaveBeenCalledWith('src', { ...loop, loop: true }, { passSourceProvider: expect.any(Function) });
   });
 
   it('a new range while paused stops so Play starts at the loop start', () => {
@@ -308,7 +308,7 @@ describe('running playback follows the active loop range', () => {
     expect(manager.playRange).not.toHaveBeenCalled();
     playbackLoopEnabled.set(true);
     follow(manager);
-    expect(manager.playRange).toHaveBeenCalledWith('src', { startStep: 8, endStep: 16, loop: true });
+    expect(manager.playRange).toHaveBeenCalledWith('src', { startStep: 8, endStep: 16, loop: true }, { passSourceProvider: expect.any(Function) });
   });
 
   it('an edited range restarts on it; an unchanged range does not restart', () => {
@@ -319,7 +319,7 @@ describe('running playback follows the active loop range', () => {
     expect(manager.playRange).not.toHaveBeenCalled();
     setPlaybackLoopRange({ startStep: 4, endStep: 16 });
     follow(manager);
-    expect(manager.playRange).toHaveBeenCalledWith('src', { startStep: 4, endStep: 16, loop: true });
+    expect(manager.playRange).toHaveBeenCalledWith('src', { startStep: 4, endStep: 16, loop: true }, { passSourceProvider: expect.any(Function) });
   });
 
   it('losing the active range continues from the pending start, else the old loop start', () => {

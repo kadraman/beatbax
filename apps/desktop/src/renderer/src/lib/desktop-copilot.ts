@@ -62,6 +62,8 @@ export interface DesktopCopilotHandle {
   hide: () => void;
   toggle: () => boolean;
   isVisible: () => boolean;
+  /** T045: panel container, so Visual mode can rehost it into the overlay host. */
+  getContainer: () => HTMLElement;
   askAboutError: (options: CopilotAskAboutErrorOptions) => void;
   addSelectionToChat: (options: CopilotAddSelectionOptions) => void;
   dispose: () => void;
@@ -646,6 +648,7 @@ export function setupDesktopCopilot(options: DesktopCopilotOptions): DesktopCopi
     hide: hideCopilot,
     toggle,
     isVisible: isCopilotOpen,
+    getContainer: () => aiContainer,
     askAboutError,
     addSelectionToChat,
     dispose: () => {

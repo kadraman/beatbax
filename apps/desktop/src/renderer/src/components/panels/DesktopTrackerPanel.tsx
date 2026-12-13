@@ -29,6 +29,7 @@ import {
   type TrackerCellAudition,
 } from '@beatbax/app-core/editor/pattern-editor-model';
 import { insertNamedEffect } from '@beatbax/app-core/editor/tracker-effect-catalog';
+import { collectPatternSilence } from '@beatbax/app-core/editor/bank-model';
 import {
   createPatternOnChannel,
   listNewPatternChannels,
@@ -38,10 +39,13 @@ import {
 } from '@beatbax/app-core/editor/slice-step-matrix';
 import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
 import { channelStates } from '@beatbax/app-core/stores/channel.store';
-import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
+import { settingTrackerKnobLayout, settingTrackerStepRows } from '@beatbax/app-core/stores/settings.store';
+import { stepRows } from '@beatbax/app-core/editor/step-editor-options';
+import { useStoreValue } from '../../hooks/useStoreValue';
 import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
 import { DesktopSliceMatrix } from './DesktopSliceMatrix';
-import type { PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
+import { DesktopKnobBar } from './DesktopKnobBar';
+import type { EventBus, PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
 import { parse } from '@beatbax/engine/parser';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 import { icon } from '../../utils/icons';
@@ -62,14 +66,16 @@ export interface DesktopTrackerPanelHandle {
   setBlockAnchor: (anchor: TrackerBlockAnchor | null) => void;
   setSectionWindow: (window: SliceWindow | null) => void;
   setSongStep: (step: number | null) => void;
-  /** Reflect whether multi-channel arrangement slice playback is active. */
-  setSlicePlaying: (playing: boolean) => void;
+  /** Reflect whether multi-channel arrangement slice playback is active, and its mode. */
+  setSlicePlaying: (playing: boolean, mode?: 'once' | 'loop') => void;
+  /** Active pattern audition on the preview player (drives the This-pattern buttons), or null. */
+  setPatternPreview: (preview: { patternName: string; mode: 'once' | 'loop' } | null) => void;
   show: () => void;
   hide: () => void;
   isVisible: () => boolean;
   /** Prefer All Channels when the slice matrix is available (spec 116 Visual Mode). */
   setAllChannels: (on: boolean) => void;
-  /** Set the edit scope (Alone / Alone with ghosts / Together). */
+  /** Set the edit scope (Alone / Together). */
   setScope: (scope: EditScope) => void;
   dispose: () => void;
 }
@@ -82,13 +88,15 @@ export interface DesktopTrackerPanelOptions {
   /** Audition only the pattern open in the tracker. */
   onPlayPattern?: (patternName: string, mode: 'once' | 'loop') => void;
   onStopPattern?: () => void;
-  /** Play all channels in the tethered Pattern Grid slice (or first channel occurrence). */
-  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null) => void;
+  /** Play all channels in the tethered Pattern Grid slice (or first channel occurrence). `mode: 'loop'` loops the window and picks up edits each pass (FR-012). */
+  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null, mode: 'once' | 'loop') => void;
   onStopSlice?: () => void;
   /** Audition one clicked cell. Omitted clicks still select the cell. */
   onAuditionCell?: (audition: TrackerCellAudition) => void;
   /** After Clone Unique / Make unique, retarget Pattern Grid selection to the forked block. */
   onPatternCloned?: (info: { newPatternName: string; anchor: TrackerBlockAnchor }) => void;
+  /** T041 knob bar: routes instrument knob writes to the shared instrument session. */
+  eventBus?: EventBus;
 }
 
 const CELL_AUDITION_STORAGE_KEY = 'beatbax.tracker.auditionOnClick';
@@ -139,6 +147,9 @@ const CELL_MIN_HEIGHT: Record<CellZoom, number> = {
   lg: 46, // >= 44 CSS px for touch targets (spec 105 US5)
 };
 
+/** FR-011: the Together/cycle window is capped at 64 steps for display. */
+const MAX_WINDOW_STEPS = 64;
+
 /** Theme tokens from `.bb-tracker-panel` CSS variables (dark + light). */
 const T = {
   surface: 'var(--bb-tracker-surface)',
@@ -162,7 +173,7 @@ const PANEL_HEIGHT_STORAGE_PREFIX = 'beatbax.tracker.height';
 const PANEL_RESIZE_STEP = 20;
 
 /** Step-editor edit scope (spec 117 FR-011 / T032). Height is remembered per scope. */
-export type EditScope = 'alone' | 'ghosts' | 'together';
+export type EditScope = 'alone' | 'together';
 
 function panelHeightStorageKey(scope: EditScope): string {
   return `${PANEL_HEIGHT_STORAGE_PREFIX}.${scope}`;
@@ -218,6 +229,7 @@ function DesktopTrackerPanelView({
   onStopSlice,
   onAuditionCell,
   onPatternCloned,
+  eventBus,
 }: DesktopTrackerPanelOptions & { panelRef: RefCallback<DesktopTrackerPanelHandle> }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const confirmedEditAllKeysRef = useRef<Set<string>>(new Set());
@@ -244,10 +256,14 @@ function DesktopTrackerPanelView({
   const [confirmClone, setConfirmClone] = useState<(() => void) | null>(null);
   const confirmedCloneKeys = useRef(new Set<string>());
   const [slicePlaying, setSlicePlaying] = useState(false);
+  const [sliceMode, setSliceMode] = useState<'once' | 'loop'>('once');
+  const [patternPreview, setPatternPreview] = useState<{ patternName: string; mode: 'once' | 'loop' } | null>(null);
   const [auditionOnClick, setAuditionOnClick] = useState(readAuditionOnClick);
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
   const [newPatternOpen, setNewPatternOpen] = useState(false);
+  const knobLayoutSetting = useStoreValue(settingTrackerKnobLayout);
+  const stepRowLayout = useStoreValue(settingTrackerStepRows);
   const [panelHeight, setPanelHeight] = useState<number | null>(() => {
     const stored = readPanelHeight('alone');
     return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
@@ -306,11 +322,24 @@ function DesktopTrackerPanelView({
     () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
     [ast, activePattern, blockAnchor],
   );
-  const window = sectionWindow ?? blockWindow;
+
+  // FR-009: all-rest pattern in the step editor shows a silence chip (dim +
+  // hatch + length); sustain-only patterns are not silence.
+  const patternSilence = useMemo(() => collectPatternSilence(source, ast), [source, ast]);
+  const activeSilence = activePattern ? patternSilence.get(activePattern) : undefined;
+  // FR-011: cap the Together/cycle display window at 64 steps so selecting a long
+  // sequence stays usable; the Window playback buttons still use the full span.
+  const rawWindow = sectionWindow ?? blockWindow;
+  const window = useMemo(() => {
+    if (!rawWindow) return null;
+    if (rawWindow.endStep - rawWindow.startStep <= MAX_WINDOW_STEPS) return rawWindow;
+    return { startStep: rawWindow.startStep, endStep: rawWindow.startStep + MAX_WINDOW_STEPS };
+  }, [rawWindow]);
+  const windowCapped = !!rawWindow && !!window && rawWindow.endStep - rawWindow.startStep > MAX_WINDOW_STEPS;
   const canShowMatrix = !!(song && ast && window && window.endStep > window.startStep
     && activePattern && patternContext.usageCount > 0);
   const matrix = useMemo(
-    () => (scope === 'ghosts' || scope === 'together') && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
+    () => scope === 'together' && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
     [scope, canShowMatrix, source, song, ast, window],
   );
   const sliceModels = useMemo(() => {
@@ -331,31 +360,14 @@ function DesktopTrackerPanelView({
       && !cell.readOnlyReason));
   const editingEnabled = scope !== 'together' || (!!slicePick && !!validSlicePick);
 
-  // "Alone with ghosts": map the selected pattern's local steps to song steps, and
-  // collect the other channels' notes at those steps for a faint overlay.
-  const ghostLane = useMemo(() => {
-    if (scope !== 'ghosts' || !matrix || !activePattern) return null;
-    const selectedRow = matrix.rows.find((row) => row.cells.some((cell) => cell.patName === activePattern && !cell.isGhostRepeat));
-    if (!selectedRow) return null;
-    const localToSong = new Map<number, number>();
-    for (const cell of selectedRow.cells) {
-      if (cell.patName === activePattern && !cell.isGhostRepeat && !localToSong.has(cell.localStep)) {
-        localToSong.set(cell.localStep, cell.songStep);
-      }
-    }
-    const ghosts = new Map<number, Array<{ channelId: number; token: string }>>();
-    for (const row of matrix.rows) {
-      if (row.channelId === selectedRow.channelId) continue;
-      for (const cell of row.cells) {
-        if (cell.isGhostRepeat) continue;
-        const token = sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? cell.patName;
-        const arr = ghosts.get(cell.songStep) ?? [];
-        arr.push({ channelId: row.channelId, token });
-        ghosts.set(cell.songStep, arr);
-      }
-    }
-    return { localToSong, ghosts };
-  }, [scope, matrix, activePattern, sliceModels]);
+  // Desktop either wraps each group of 16 step cells into its own row (T033,
+  // default) or keeps one row that scrolls sideways — the user's choice; the
+  // pattern length itself stays variable.
+  const stepPages = useMemo<PatternEditorModel['steps'][]>(
+    () => stepRows(model?.steps ?? [], stepRowLayout),
+    [model, stepRowLayout],
+  );
+
   useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
   useEffect(() => {
     if (scope !== 'alone' && !canShowMatrix) setScope('alone');
@@ -432,8 +444,12 @@ function DesktopTrackerPanelView({
       setSectionWindow((prev) => next && prev?.startStep === next.startStep && prev.endStep === next.endStep ? prev : next);
     },
     setSongStep,
-    setSlicePlaying(playing) {
+    setSlicePlaying(playing, mode) {
       setSlicePlaying(playing);
+      if (playing) setSliceMode(mode ?? 'once');
+    },
+    setPatternPreview(preview) {
+      setPatternPreview(preview);
     },
     show() {
       updateVisibility(true);
@@ -725,10 +741,17 @@ function DesktopTrackerPanelView({
     && audition.stepIndex < model.steps.length
     ? audition.stepIndex
     : null;
-  const playingOnce = audition?.mode === 'once';
-  const playingLoop = audition?.mode === 'loop';
+  // Button state comes from the preview player itself, not from playhead
+  // events, so Stop is always one click regardless of transport Loop.
+  const activePreview = patternPreview?.patternName === activePattern ? patternPreview : null;
+  const playingOnce = activePreview?.mode === 'once';
+  const playingLoop = activePreview?.mode === 'loop';
   const canAudition = Boolean(activePattern && model && model.steps.length > 0);
   const canPlaySlice = Boolean(onPlaySlice && activePattern && patternContext.usageCount > 0);
+  // Only the button matching the active slice mode shows the stop state, so
+  // Play slice and Loop slice never render as two identical stop buttons.
+  const slicePlayingOnce = slicePlaying && sliceMode === 'once';
+  const slicePlayingLoop = slicePlaying && sliceMode === 'loop';
   const songHasChannels = (ast?.channels?.length ?? 0) > 0;
   const contextParts: string[] = [];
   if (patternContext.channelId !== null) contextParts.push(`Ch ${patternContext.channelId}`);
@@ -798,8 +821,9 @@ function DesktopTrackerPanelView({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       data-testid="desktop-tracker-panel"
-      className="bb-tracker-panel"
-      style={panelHeight != null ? { height: `${panelHeight}px`, overflowY: 'auto' } : undefined}
+      data-silence={activeSilence?.silence ? 'true' : undefined}
+      className={`bb-tracker-panel${activeSilence?.silence ? ' bb-tracker-panel--silence' : ''}`}
+      style={panelHeight != null ? { height: `${panelHeight}px`, maxHeight: '100%' } : undefined}
     >
       <div
         className="bb-tracker-panel__resize"
@@ -842,9 +866,6 @@ function DesktopTrackerPanelView({
             setGhostPick(null);
             setConfirmClone(null);
           }}>Alone</button>
-          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'ghosts'} disabled={!canShowMatrix}
-            title={canShowMatrix ? 'Show other channels faintly behind this pattern' : 'Open a placed block or focus a section to see ghosts'}
-            onClick={() => { setScope('ghosts'); setGhostPick(null); }}>Ghosts</button>
           <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'together'} disabled={!canShowMatrix}
             title={canShowMatrix ? 'Show the aligned song channels' : 'Open a placed block or focus a section to see All Channels'}
             onClick={() => setScope('together')}>Together</button>
@@ -852,6 +873,23 @@ function DesktopTrackerPanelView({
         {song && activePattern && patternContext.usageCount === 0 ? (
           <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
         ) : null}
+        {activePattern && activeSilence?.silence ? (
+          <span
+            className="bb-tracker-panel__chip bb-tracker-panel__chip--silence"
+            data-testid="tracker-silence-chip"
+            title={`All ${activeSilence.lengthSteps} steps are rests — this pattern plays silence`}
+          >
+            Silence · {activeSilence.lengthSteps} steps
+          </span>
+        ) : null}
+        {windowCapped && (
+          <span
+            className="bb-tracker-panel__chip bb-tracker-panel__chip--warn"
+            title={`Showing the first ${MAX_WINDOW_STEPS} steps of the window; the Window buttons still play the whole block`}
+          >
+            Window capped at {MAX_WINDOW_STEPS} steps (FR-011)
+          </span>
+        )}
 
         <div className="bb-tracker-panel__actions">
           <button
@@ -864,54 +902,87 @@ function DesktopTrackerPanelView({
           />
           <button
             type="button"
-            className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${playingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+            className={`bb-tracker-panel__btn${playingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
             aria-label={playingOnce ? 'Stop pattern' : 'Play pattern'}
-            title={playingOnce ? 'Stop pattern playback' : 'Play only this pattern'}
+            title={playingOnce ? 'Stop this pattern' : 'Play only this pattern once (other channels stay silent)'}
             disabled={!canAudition}
             onClick={() => {
               if (!activePattern || !canAudition) return;
               if (playingOnce) onStopPattern?.();
               else onPlayPattern?.(activePattern, 'once');
             }}
-            dangerouslySetInnerHTML={{ __html: icon(playingOnce ? 'stop' : 'play') }}
-          />
+          >
+            <span dangerouslySetInnerHTML={{ __html: icon(playingOnce ? 'stop' : 'play') }} />
+            This pattern
+          </button>
           <button
             type="button"
-            className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${playingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+            className={`bb-tracker-panel__btn${playingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
             aria-label={playingLoop ? 'Stop pattern loop' : 'Loop pattern'}
-            title={playingLoop ? 'Stop pattern playback' : 'Loop only this pattern'}
+            title={playingLoop ? 'Stop this pattern loop' : 'Loop only this pattern — edits are heard on the next pass'}
             disabled={!canAudition}
             onClick={() => {
               if (!activePattern || !canAudition) return;
               if (playingLoop) onStopPattern?.();
               else onPlayPattern?.(activePattern, 'loop');
             }}
-            dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }}
-          />
+          >
+            <span dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }} />
+            This pattern ⟳
+          </button>
           {onPlaySlice && (
-            <button
-              type="button"
-              className={`bb-tracker-panel__btn bb-tracker-panel__btn--icon${slicePlaying ? ' bb-tracker-panel__btn--active' : ''}`}
-              aria-label={slicePlaying ? 'Stop slice' : 'Play slice'}
-              title={
-                slicePlaying
-                  ? 'Stop arrangement slice playback'
-                  : canPlaySlice
-                    ? 'Play all channels at this pattern’s song slice'
-                    : 'Place this pattern on a channel to hear it in song context'
-              }
-              disabled={!slicePlaying && !canPlaySlice}
-              onClick={() => {
-                if (slicePlaying) {
-                  onStopSlice?.();
-                  return;
+            <>
+              <button
+                type="button"
+                className={`bb-tracker-panel__btn${slicePlayingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+                aria-label={slicePlayingOnce ? 'Stop slice' : 'Play slice'}
+                title={
+                  slicePlayingOnce
+                    ? 'Stop window playback'
+                    : canPlaySlice
+                      ? 'Play everything in the tethered window once (all channels in it)'
+                      : 'Place this pattern on a channel to hear it in song context'
                 }
-                if (!activePattern || !canPlaySlice) return;
-                if (playingOnce || playingLoop) onStopPattern?.();
-                onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null);
-              }}
-              dangerouslySetInnerHTML={{ __html: icon(slicePlaying ? 'stop' : 'waveform') }}
-            />
+                disabled={!slicePlayingOnce && !canPlaySlice}
+                onClick={() => {
+                  if (slicePlayingOnce) {
+                    onStopSlice?.();
+                    return;
+                  }
+                  if (!activePattern || !canPlaySlice) return;
+                  if (playingOnce || playingLoop) onStopPattern?.();
+                  onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'once');
+                }}
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingOnce ? 'stop' : 'waveform') }} />
+                Window
+              </button>
+              <button
+                type="button"
+                className={`bb-tracker-panel__btn${slicePlayingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+                aria-label={slicePlayingLoop ? 'Stop slice loop' : 'Loop slice'}
+                title={
+                  slicePlayingLoop
+                    ? 'Stop looping the arrangement window'
+                    : canPlaySlice
+                      ? 'Loop the tethered window only (all channels in it) — edits are heard on the next pass'
+                      : 'Place this pattern on a channel to hear it in song context'
+                }
+                disabled={!slicePlayingLoop && !canPlaySlice}
+                onClick={() => {
+                  if (slicePlayingLoop) {
+                    onStopSlice?.();
+                    return;
+                  }
+                  if (!activePattern || !canPlaySlice) return;
+                  if (playingOnce || playingLoop) onStopPattern?.();
+                  onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'loop');
+                }}
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingLoop ? 'stop' : 'arrow-path') }} />
+                Window ⟳
+              </button>
+            </>
           )}
         </div>
 
@@ -1191,19 +1262,33 @@ function DesktopTrackerPanelView({
         </div>
       )}
 
+      <div
+        className={`bb-tracker-panel__editor bb-tracker-panel__editor--${knobLayoutSetting}`}
+        data-knob-layout={knobLayoutSetting}
+        data-step-rows={stepRowLayout}
+      >
+      <div className="bb-tracker-panel__canvas">
       {model && editingEnabled && !ghostPick && !confirmClone ? (
         <>
           <div
+            className={`bb-tracker-panel__steps${activeSilence?.silence ? ' bb-tracker-panel__steps--silence' : ''}`}
             style={{
               display: 'flex',
-              alignItems: 'flex-end',
+              flexDirection: 'column',
               gap: '4px',
               overflowX: 'auto',
               paddingBottom: '4px',
               touchAction: 'none',
             }}
+            data-testid="tracker-step-pages"
           >
-            {model.steps.map((step) => {
+            {stepPages.map((page, pageIndex) => (
+            <div
+              key={pageIndex}
+              data-step-page={pageIndex}
+              style={{ display: 'flex', alignItems: 'flex-end', gap: '4px' }}
+            >
+            {page.map((step) => {
               const isSelected = step.stepIndex === selectedStep;
               const isPlaying = step.stepIndex === playingStep;
               const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
@@ -1229,25 +1314,6 @@ function DesktopTrackerPanelView({
                   key={step.stepIndex}
                   style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
                 >
-                  {ghostLane && (() => {
-                    const songStep = ghostLane.localToSong.get(step.stepIndex);
-                    const ghosts = songStep != null ? ghostLane.ghosts.get(songStep) : undefined;
-                    if (!ghosts || ghosts.length === 0) return null;
-                    return (
-                      <span className="bb-tracker-panel__ghosts" aria-label={`${ghosts.length} other channel${ghosts.length === 1 ? '' : 's'} play at this step`}>
-                        {ghosts.map((ghost) => (
-                          <span
-                            key={ghost.channelId}
-                            className="bb-tracker-panel__ghost"
-                            title={`Ch ${ghost.channelId}`}
-                            style={{ borderInlineStart: `2px solid ${getChannelColor((song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy', ghost.channelId)}` }}
-                          >
-                            {ghost.token}
-                          </span>
-                        ))}
-                      </span>
-                    );
-                  })()}
                   <button
                     type="button"
                     data-playhead={isPlaying ? 'true' : undefined}
@@ -1314,8 +1380,7 @@ function DesktopTrackerPanelView({
                 </div>
               );
             })}
-
-            {!model.readOnly && (
+            {pageIndex === stepPages.length - 1 && !model.readOnly && (
               <button
                 type="button"
                 onClick={() => handleSetStep(model.steps.length, { kind: 'rest', value: '.' })}
@@ -1333,6 +1398,8 @@ function DesktopTrackerPanelView({
                 +
               </button>
             )}
+            </div>
+            ))}
           </div>
 
           {!model.readOnly && (
@@ -1456,6 +1523,21 @@ function DesktopTrackerPanelView({
       ) : (
         <div style={{ color: T.muted }}>{matrix ? 'Select an editable cell to edit its pattern.' : 'Select or parse a pattern to edit steps.'}</div>
       )}
+      </div>
+
+      {model && activePattern && eventBus && scope === 'alone' && (
+        <DesktopKnobBar
+          chip={(song as { chip?: string } | null)?.chip ?? ast?.chip ?? 'gameboy'}
+          ast={ast}
+          source={source}
+          model={model}
+          selectedStep={selectedStep}
+          eventBus={eventBus}
+          commitEdit={commitEdit}
+          gateSharedEdit={gateSharedEdit}
+        />
+      )}
+      </div>
 
       {model && effectDialogStep != null && (
         <TrackerEffectDialog
@@ -1551,7 +1633,8 @@ export function createDesktopTrackerPanel(
   let queuedVisible: boolean | null = null;
   let queuedPlayhead: PatternPreviewPlayhead | null | undefined;
   let queuedBlockAnchor: TrackerBlockAnchor | null | undefined;
-  let queuedSlicePlaying: boolean | undefined;
+  let queuedSlicePlaying: { playing: boolean; mode?: 'once' | 'loop' } | undefined;
+  let queuedPatternPreview: { patternName: string; mode: 'once' | 'loop' } | null | undefined;
   let queuedSectionWindow: SliceWindow | null | undefined;
   let queuedSongStep: number | null | undefined;
   let queuedAllChannels: boolean | undefined;
@@ -1590,8 +1673,12 @@ export function createDesktopTrackerPanel(
       queuedBlockAnchor = undefined;
     }
     if (queuedSlicePlaying !== undefined) {
-      handle.setSlicePlaying(queuedSlicePlaying);
+      handle.setSlicePlaying(queuedSlicePlaying.playing, queuedSlicePlaying.mode);
       queuedSlicePlaying = undefined;
+    }
+    if (queuedPatternPreview !== undefined) {
+      handle.setPatternPreview(queuedPatternPreview);
+      queuedPatternPreview = undefined;
     }
     if (queuedSectionWindow !== undefined) {
       handle.setSectionWindow(queuedSectionWindow);
@@ -1616,6 +1703,7 @@ export function createDesktopTrackerPanel(
       onStopSlice={options.onStopSlice}
       onAuditionCell={options.onAuditionCell}
       onPatternCloned={options.onPatternCloned}
+      eventBus={options.eventBus}
     />,
   );
 
@@ -1647,9 +1735,13 @@ export function createDesktopTrackerPanel(
       if (currentHandle) currentHandle.setSongStep(step);
       else queuedSongStep = step;
     },
-    setSlicePlaying(playing) {
-      if (currentHandle) currentHandle.setSlicePlaying(playing);
-      else queuedSlicePlaying = playing;
+    setSlicePlaying(playing, mode) {
+      if (currentHandle) currentHandle.setSlicePlaying(playing, mode);
+      else queuedSlicePlaying = { playing, mode };
+    },
+    setPatternPreview(preview) {
+      if (currentHandle) currentHandle.setPatternPreview(preview);
+      else queuedPatternPreview = preview;
     },
     show() {
       if (currentHandle) currentHandle.show();

@@ -92,6 +92,8 @@ export interface BeatBaxEvents {
   'visual-bank-toggle': undefined;
   /** Toolbar (or other) selection. Reveals the inst line and does not open the modal. */
   'instrument-editor:select': { name: string };
+  /** T043a: patch the shared instrument session draft (knob bar). Applied via the normal draft/Live/Apply flow. */
+  'instrument-editor:patch': { patch: Record<string, unknown> };
   /** Names and labels currently shown in the instrument picker. */
   'instrument-editor:catalog': {
     options: Array<{ name: string; label: string }>;

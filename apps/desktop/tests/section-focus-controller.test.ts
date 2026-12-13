@@ -360,29 +360,14 @@ describe('createSectionFocusController', () => {
     expect(onStatus).toHaveBeenCalledWith(expect.stringContaining('intro'));
   });
 
-  it('playFocused() returns false and exits when slice cannot be built', () => {
-    const heroes = heroesSongAst();
-    const timelines = buildChannelTimelines(HEROES_SHAPED, heroes.song, heroes.ast);
-    const themeSeg = timelines[0].segments.find((s) => s.seqName === 'theme_mel')!;
-
+  it('playFocused() returns false when nothing is focused', () => {
     const { controller, clearFocus } = createMockController();
-
-    controller.enter({
-      channelId: 1,
-      startStep: themeSeg.startStep,
-      endStep: themeSeg.endStep,
-      seqName: 'theme_mel',
-      patName: themeSeg.patName,
-    }, { play: false });
-
-    jest.spyOn(require('@beatbax/app-core/editor/arrangement-slice'), 'buildArrangementSliceSource')
-      .mockReturnValueOnce(null);
 
     const played = controller.playFocused();
 
     expect(played).toBe(false);
     expect(controller.isActive()).toBe(false);
-    expect(clearFocus).toHaveBeenCalled();
+    expect(clearFocus).not.toHaveBeenCalled();
   });
 
   it('clears slice playback remap when play() rejects', async () => {
@@ -402,7 +387,8 @@ describe('createSectionFocusController', () => {
     }, { play: false });
 
     controller.playFocused();
-    expect(setSlicePlaybackRemap).toHaveBeenCalledWith(true);
+    // Slice playback reports absolute song positions, so no remap is armed.
+    expect(setSlicePlaybackRemap).not.toHaveBeenCalledWith(true);
     expect(controller.isSlicePlaybackActive()).toBe(true);
 
     await Promise.resolve();
@@ -428,7 +414,7 @@ describe('createSectionFocusController', () => {
     }, { play: false });
 
     controller.playFocused();
-    expect(setSlicePlaybackRemap).toHaveBeenCalledWith(true);
+    expect(setSlicePlaybackRemap).not.toHaveBeenCalledWith(true);
 
     setSlicePlaybackRemap.mockClear();
     emitPlaybackStopped();
@@ -514,5 +500,119 @@ describe('createSectionFocusController', () => {
     }, { play: false });
 
     expect(play).not.toHaveBeenCalled();
+  });
+
+  it('looped slice playback attaches a passSourceProvider that rebuilds from the current document (FR-012)', () => {
+    const dancefloor = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, dancefloor.song, dancefloor.ast);
+    const mainSeg = timelines[0].segments.find((s) => s.seqName === 'lead_main')!;
+
+    let source = DANCEFLOOR_SHAPED;
+    const { controller, play } = createMockController({
+      getSource: () => source,
+      getSongContext: () => dancefloor,
+    });
+
+    controller.enter({
+      channelId: 1,
+      startStep: mainSeg.startStep,
+      endStep: mainSeg.endStep,
+      seqName: 'lead_main',
+      patName: mainSeg.patName,
+      channelItemIndex: mainSeg.channelItemIndex,
+    }, { play: true, loop: true });
+
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(controller.getSlicePlaybackMode()).toBe('loop');
+    const [playedSource, playOptions] = play.mock.calls[0] as [
+      string,
+      {
+        ephemeral?: boolean;
+        range?: { startStep: number; endStep: number; loop: boolean; snap?: string };
+        passSourceProvider?: () => string | null;
+      },
+    ];
+    // Slice playback is the focus window of the full document, trimmed exactly
+    // (FR-012): no synthetic slice source, no channels outside the window.
+    expect(playedSource).toBe(DANCEFLOOR_SHAPED);
+    expect(playOptions.ephemeral).toBe(true);
+    const focusWindow = controller.getFocusInfo()!.window;
+    expect(playOptions.range).toEqual({
+      startStep: focusWindow.startStep,
+      endStep: focusWindow.endStep,
+      loop: true,
+      snap: 'step',
+    });
+    expect(typeof playOptions.passSourceProvider).toBe('function');
+
+    // The provider returns the current document, so an edit made while looping
+    // is re-sliced and heard on the next pass even with transport Live off.
+    source = DANCEFLOOR_SHAPED.replace('pat a = C4 E4 G4 C5', 'pat a = C4 E4 G4 D5');
+    expect(playOptions.passSourceProvider!()).toBe(source);
+  });
+
+  it('non-looped slice playback does not attach a passSourceProvider', () => {
+    const dancefloor = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, dancefloor.song, dancefloor.ast);
+    const mainSeg = timelines[0].segments.find((s) => s.seqName === 'lead_main')!;
+
+    const { controller, play } = createMockController({
+      getSource: () => DANCEFLOOR_SHAPED,
+      getSongContext: () => dancefloor,
+    });
+
+    controller.enter({
+      channelId: 1,
+      startStep: mainSeg.startStep,
+      endStep: mainSeg.endStep,
+      seqName: 'lead_main',
+      patName: mainSeg.patName,
+      channelItemIndex: mainSeg.channelItemIndex,
+    }, { play: true });
+
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(controller.getSlicePlaybackMode()).toBe('once');
+    const [playedSource, playOptions] = play.mock.calls[0] as [
+      string,
+      {
+        ephemeral?: boolean;
+        range?: { startStep: number; endStep: number; loop: boolean; snap?: string };
+        passSourceProvider?: () => string | null;
+      },
+    ];
+    expect(playedSource).toBe(DANCEFLOOR_SHAPED);
+    const focusWindow = controller.getFocusInfo()!.window;
+    expect(playOptions.range).toEqual({
+      startStep: focusWindow.startStep,
+      endStep: focusWindow.endStep,
+      loop: false,
+      snap: 'step',
+    });
+    expect(playOptions.passSourceProvider).toBeUndefined();
+  });
+
+  it('getSlicePlaybackMode clears when slice playback stops', () => {
+    const dancefloor = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, dancefloor.song, dancefloor.ast);
+    const mainSeg = timelines[0].segments.find((s) => s.seqName === 'lead_main')!;
+
+    const { controller, emitPlaybackStopped } = createMockController({
+      getSource: () => DANCEFLOOR_SHAPED,
+      getSongContext: () => dancefloor,
+    });
+
+    expect(controller.getSlicePlaybackMode()).toBeNull();
+    controller.enter({
+      channelId: 1,
+      startStep: mainSeg.startStep,
+      endStep: mainSeg.endStep,
+      seqName: 'lead_main',
+      patName: mainSeg.patName,
+      channelItemIndex: mainSeg.channelItemIndex,
+    }, { play: true, loop: true });
+    expect(controller.getSlicePlaybackMode()).toBe('loop');
+
+    emitPlaybackStopped();
+    expect(controller.getSlicePlaybackMode()).toBeNull();
   });
 });

@@ -39,6 +39,31 @@ export interface BankModel {
   sequences: SequenceBankEntry[];
 }
 
+export interface PatternSilenceInfo {
+  /** True when every step is a rest and there is at least one step (sustain-only is NOT silence). */
+  silence: boolean;
+  /** Expanded sixteenth-note step count (0 for an empty pattern). */
+  lengthSteps: number;
+}
+
+/**
+ * Per-authored-pattern silence/length lookup shared by the bank drawer, the
+ * Pattern Grid blocks and the step editor (FR-009). Keyed by pattern name.
+ */
+export function collectPatternSilence(source: string, ast: AST | null | undefined): Map<string, PatternSilenceInfo> {
+  const out = new Map<string, PatternSilenceInfo>();
+  if (!ast) return out;
+  for (const span of listStatementSpans(source)) {
+    if (span.kind !== 'pat' || !span.name) continue;
+    const events = ast.patternEvents?.[span.name];
+    out.set(span.name, {
+      silence: events ? isAllRest(events) : isAllRestFromTokens(ast.pats?.[span.name]),
+      lengthSteps: events ? patternStepCount(events) : (ast.pats?.[span.name]?.length ?? 0),
+    });
+  }
+  return out;
+}
+
 interface UsageEdge {
   name: string;
   repeat: number;
@@ -206,17 +231,18 @@ export function buildBankModel(source: string, ast: AST | null | undefined): Ban
       };
     });
 
+  const silenceByName = collectPatternSilence(source, ast);
   const patterns: PatternBankEntry[] = [...authoredPatterns]
     .filter((name) => name)
     .sort((a, b) => a.localeCompare(b))
     .map((name) => {
-      const events = ast.patternEvents?.[name];
+      const info = silenceByName.get(name) ?? { silence: false, lengthSteps: 0 };
       return {
         kind: 'pattern' as const,
         name,
         usageCount: patternUsage.get(name) ?? 0,
-        silence: events ? isAllRest(events) : isAllRestFromTokens(ast.pats?.[name]),
-        lengthSteps: events ? patternStepCount(events) : (ast.pats?.[name]?.length ?? 0),
+        silence: info.silence,
+        lengthSteps: info.lengthSteps,
       };
     });
 

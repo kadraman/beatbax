@@ -7,11 +7,21 @@
  */
 
 import { EFFECT_CATALOG } from './tracker-effect-catalog.js';
-import { resolveInstrumentEditorSchema } from './instrument-editor-schema.js';
 
 export type KnobPageId = 'NOTE' | 'VIB' | 'ARP' | 'BEND' | 'SOUND' | 'SWEEP' | 'PATTERN';
 
 export type KnobTarget = 'note' | 'effect' | 'instrument';
+
+/**
+ * Length knobs (note length, pattern length) detent at whole steps and sweep
+ * 1..64 across the full 270° turn — 64 is the step-window display cap (FR-011).
+ * Longer values clamp to the top of the dial instead of hiding at 0%.
+ */
+export const KNOB_LENGTH_MAX = 64;
+export const KNOB_LENGTH_DETENTS: string[] = Array.from(
+  { length: KNOB_LENGTH_MAX },
+  (_, i) => String(i + 1),
+);
 
 export interface KnobParam {
   /** Stable id used by the write command. */
@@ -53,91 +63,34 @@ function effectPage(id: KnobPageId, label: string, effectId: string, indexes: nu
   return { id, label, knobs };
 }
 
-function detentsFor(values: string[] | undefined): string[] | undefined {
-  return values && values.length > 0 ? [...values] : undefined;
-}
-
 /** Instrument SOUND / SWEEP pages derived from the chip editor schema. */
-function instrumentPages(chip: string): KnobPage[] {
-  const schema = resolveInstrumentEditorSchema(chip);
-  const fields = schema.fields ?? [];
-  const pages: KnobPage[] = [];
-
-  if (chip === 'gameboy') {
-    const byName = (name: string) => fields.find((field) => field.name === name);
-    const soundKnobs: KnobParam[] = [];
-    for (const name of ['duty', 'vol', 'env', 'env_period']) {
-      const field = byName(name);
-      if (!field) continue;
-      soundKnobs.push({
-        id: `inst.${name}`,
-        label: field.label ?? name,
-        target: 'instrument',
-        property: name,
-        detents: detentsFor(field.values),
-      });
-    }
-    if (soundKnobs.length > 0) pages.push({ id: 'SOUND', label: 'Sound', knobs: soundKnobs });
-
-    const sweep = byName('sweep');
-    if (sweep) {
-      pages.push({
-        id: 'SWEEP',
-        label: 'Sweep',
-        knobs: [
-          { id: 'inst.sweep.time', label: 'Time', target: 'instrument', property: 'sweep' },
-          { id: 'inst.sweep.direction', label: 'Direction', target: 'instrument', property: 'sweep', detents: ['up', 'down'] },
-          { id: 'inst.sweep.shift', label: 'Shift', target: 'instrument', property: 'sweep' },
-        ],
-      });
-    }
-    return pages;
-  }
-
-  // Generic fallback: first four non-envelope/non-sweep fields on SOUND.
-  const soundFields = fields.filter((field) => !field.nav && field.widget !== 'envelope' && field.widget !== 'sweep').slice(0, 4);
-  if (soundFields.length > 0) {
-    pages.push({
-      id: 'SOUND',
-      label: 'Sound',
-      knobs: soundFields.map((field) => ({
-        id: `inst.${field.name}`,
-        label: field.label ?? field.name,
-        target: 'instrument',
-        property: field.name,
-        detents: detentsFor(field.values),
-      })),
-    });
-  }
-  return pages;
-}
-
 /**
- * Knob pages for a selection on `chip`. `kind` selects the note/instrument
- * family; note effect pages (VIB / ARP / BEND) are shared across chips.
+ * Knob pages for a selection on `chip`. Only note-level and pattern-level
+ * parameters are knobbed — instrument sound is owned by the Instrument Editor
+ * (118 audit: SOUND/SWEEP knobs duplicated it and corrupted composite fields).
+ * Pan is chip-aware: Game Boy pans its hardware outputs (`gb:pan:L/C/R`),
+ * other chips use the stereo `pan=-1..1` effect.
  */
 export function knobPagesForSelection(
-  kind: 'pulse-note' | 'wave-note' | 'noise-note' | 'pattern' | 'pulse-instrument' | 'wave-instrument' | 'noise-instrument',
+  kind: 'pulse-note' | 'wave-note' | 'noise-note' | 'pattern',
   chip: string,
 ): KnobPage[] {
   const pages: KnobPage[] = [];
-  const instrument = (id: string, label: string, property: string, detents?: string[]): KnobParam =>
-    ({ id, label, target: 'instrument', property, detents });
+  const isGameboy = chip === 'gameboy' || chip === 'gb' || chip === 'dmg';
+  const panKnob: KnobParam = isGameboy
+    ? { id: 'note.pan', label: 'Pan', target: 'effect', effectId: 'gb:pan', effectIndex: 0, detents: ['L', 'C', 'R'] }
+    : { id: 'note.pan', label: 'Pan', target: 'effect', effectId: 'pan', effectIndex: 0 };
 
   if (kind === 'pattern') {
     pages.push({
       id: 'PATTERN',
       label: 'Pattern',
       knobs: [
-        { id: 'pat.length', label: 'Length', target: 'note' },
-        instrument('pat.inst', 'Instrument', 'inst'),
+        { id: 'pat.length', label: 'Length', target: 'note', detents: KNOB_LENGTH_DETENTS },
+        { id: 'pat.inst', label: 'Instrument', target: 'instrument', property: 'inst' },
       ],
     });
     return pages;
-  }
-
-  if (kind.endsWith('-instrument')) {
-    return instrumentPages(chip);
   }
 
   if (kind === 'noise-note') {
@@ -145,9 +98,8 @@ export function knobPagesForSelection(
       id: 'NOTE',
       label: 'Note',
       knobs: [
-        { id: 'note.length', label: 'Length', target: 'note' },
-        { id: 'note.pan', label: 'Pan', target: 'effect', effectId: 'pan', effectIndex: 0 },
-        instrument('note.inst', 'Instrument', 'inst'),
+        { id: 'note.length', label: 'Length', target: 'note', detents: KNOB_LENGTH_DETENTS },
+        panKnob,
       ],
     });
   } else {
@@ -156,15 +108,24 @@ export function knobPagesForSelection(
       label: 'Note',
       knobs: [
         { id: 'note.pitch', label: 'Pitch', target: 'note' },
-        { id: 'note.length', label: 'Length', target: 'note' },
-        instrument('note.inst', 'Instrument', 'inst'),
-        { id: 'note.pan', label: 'Pan', target: 'effect', effectId: 'pan', effectIndex: 0 },
+        { id: 'note.length', label: 'Length', target: 'note', detents: KNOB_LENGTH_DETENTS },
+        panKnob,
       ],
     });
   }
 
-  pages.push(effectPage('VIB', 'Vibrato', 'vib', [0, 1, 2, 4]));
-  pages.push(effectPage('ARP', 'Arpeggio', 'arp', [0, 1, 2]));
-  pages.push(effectPage('BEND', 'Bend', 'bend', [0, 1]));
+  // Effect pages expose only the parameters a rotary knob can express sanely;
+  // the full effect editor stays in the Effects dialog.
+  pages.push(effectPage('VIB', 'Vibrato', 'vib', [0, 1]));
+  pages.push({
+    id: 'ARP',
+    label: 'Arpeggio',
+    knobs: [{ id: 'arp.offsets', label: 'Semitone offsets', target: 'effect', effectId: 'arp', effectIndex: 0 }],
+  });
+  pages.push({
+    id: 'BEND',
+    label: 'Bend',
+    knobs: [{ id: 'bend.semitones', label: 'Semitones', target: 'effect', effectId: 'bend', effectIndex: 0 }],
+  });
   return pages;
 }

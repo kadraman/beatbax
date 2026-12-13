@@ -6,6 +6,7 @@
 import type { AST, PatternEvent } from '@beatbax/engine';
 import { listStatementSpans, type StatementSpan } from '@beatbax/engine/parser';
 import { findChannelForNamedItem } from './preview-channel-resolve.js';
+import type { NoteLengthShrink } from './step-editor-options.js';
 
 export type TrackerStepKind = 'note' | 'rest' | 'sustain' | 'hit';
 
@@ -518,6 +519,143 @@ function rewritePatSource(
     requiresFlattenConfirm: model.isCompact,
     statementKey: model.statementKey,
   };
+}
+
+/**
+ * Resize a pattern: growing appends rests, shrinking drops trailing steps (and
+ * any instrument markers beyond the new end). One call = one edit result, so a
+ * knob drag is a single undo (US6). Destructive shrinks are the caller's call —
+ * the knob bar asks for confirmation first.
+ */
+export function setPatternLength(
+  source: string,
+  model: PatternEditorModel,
+  nextLength: number,
+): PatternEditResult {
+  if (model.readOnly) return rejectEdit(model, source, model.readOnlyReason ?? 'Pattern is read-only.');
+  const current = model.steps.length;
+  const next = Math.max(0, Math.floor(nextLength));
+  if (next === current) {
+    return { ok: true, model, nextSource: source, requiresFlattenConfirm: false, statementKey: model.statementKey };
+  }
+  let steps: TrackerStep[];
+  if (next > current) {
+    steps = [...model.steps];
+    for (let i = current; i < next; i++) {
+      steps.push({
+        stepIndex: i,
+        kind: 'rest',
+        token: '.',
+        effects: [],
+        spanId: -1 - i,
+        spanOffset: 0,
+        spanLength: 1,
+        isSustain: false,
+        mutated: true,
+      });
+    }
+  } else {
+    steps = model.steps.slice(0, next);
+  }
+  const markers = model.instMarkers.filter((m) => m.stepIndex <= next);
+  return rewritePatSource(source, model, steps, markers);
+}
+
+/**
+ * Set the length (in steps) of the note/hit span at `stepIndex`. Growing
+ * inserts sustain steps after the span (later steps shift right). Shrinking
+ * releases the dropped span steps to rests by default, keeping the pattern
+ * length and its alignment with the other channels; with
+ * `opts.shrink === 'delete'` those cells are removed instead and later cells
+ * shift left. One call = one edit result (US6 length knob = one undo per drag).
+ */
+export function setStepSpanLength(
+  source: string,
+  model: PatternEditorModel,
+  stepIndex: number,
+  nextLength: number,
+  opts: { shrink?: NoteLengthShrink } = {},
+): PatternEditResult {
+  const shrink = opts.shrink ?? 'rests';
+  if (model.readOnly) return rejectEdit(model, source, model.readOnlyReason ?? 'Pattern is read-only.');
+  const headIdx = noteHeadIndex(model, stepIndex);
+  if (headIdx === null) return rejectEdit(model, source, 'No note at this step.');
+  const head = model.steps[headIdx];
+  const next = Math.max(1, Math.floor(nextLength));
+  const spanId = head.spanId;
+  const cur = head.spanLength;
+  if (next === cur) {
+    return { ok: true, model, nextSource: source, requiresFlattenConfirm: false, statementKey: model.statementKey };
+  }
+  let nextId = -1000;
+  const nextSteps: TrackerStep[] = [];
+  for (const s of model.steps) {
+    if (s.spanId !== spanId) {
+      nextSteps.push({ ...s, stepIndex: nextSteps.length });
+      continue;
+    }
+    if (s.spanOffset < next) {
+      nextSteps.push({ ...s, stepIndex: nextSteps.length, spanLength: next });
+    } else {
+      nextSteps.push({
+        stepIndex: nextSteps.length,
+        kind: 'rest',
+        token: '.',
+        effects: [],
+        spanId: nextId--,
+        spanOffset: 0,
+        spanLength: 1,
+        isSustain: false,
+        mutated: true,
+      });
+    }
+  }
+  if (next > cur) {
+    const insertAt = headIdx + cur; // index in the new array just past the span
+    for (let k = cur; k < next; k++) {
+      nextSteps.splice(insertAt + (k - cur), 0, {
+        stepIndex: 0,
+        kind: 'sustain',
+        token: '_',
+        effects: [],
+        spanId,
+        spanOffset: k,
+        spanLength: next,
+        isSustain: true,
+        mutated: true,
+      });
+    }
+    nextSteps.forEach((s, i) => { s.stepIndex = i; });
+  } else if (shrink === 'delete') {
+    // Delete the released cells instead of leaving rests: later cells shift left
+    // and the pattern gets shorter.
+    nextSteps.splice(headIdx + next, cur - next);
+    nextSteps.forEach((s, i) => { s.stepIndex = i; });
+  }
+  const delta = next - cur;
+  const insertAtOld = headIdx + cur;
+  let markers: TrackerInstMarker[];
+  if (delta > 0) {
+    markers = model.instMarkers
+      .filter((m) => m.stepIndex <= nextSteps.length)
+      .map((m) => ({ ...m, stepIndex: m.stepIndex >= insertAtOld ? m.stepIndex + delta : m.stepIndex }));
+  } else if (shrink === 'delete') {
+    // Markers after the deleted cells shift left; a marker on a deleted cell moves
+    // to the cell that follows, so the instrument change is kept.
+    const seen = new Set<number>();
+    markers = [];
+    for (const m of model.instMarkers) {
+      const stepIndex = m.stepIndex >= insertAtOld
+        ? m.stepIndex + delta
+        : m.stepIndex >= headIdx + next ? headIdx + next : m.stepIndex;
+      if (stepIndex > nextSteps.length || seen.has(stepIndex)) continue;
+      seen.add(stepIndex);
+      markers.push({ ...m, stepIndex });
+    }
+  } else {
+    markers = model.instMarkers.filter((m) => m.stepIndex <= nextSteps.length);
+  }
+  return rewritePatSource(source, model, nextSteps, markers);
 }
 
 export function setStep(

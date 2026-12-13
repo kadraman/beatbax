@@ -10,7 +10,7 @@ updated: "2026-12-10"
 issue: "https://github.com/kadraman/beatbax/issues/287"
 area: "desktop"
 related:
-  - "specs/features/117-visual-composition-workspace/spec.md"
+  - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/global/ui-vocabulary.md"
   - "specs/complete/116-visual-text-studio-modes/spec.md"
   - "specs/complete/113-hybrid-arranger-step-workspace/spec.md"
@@ -23,7 +23,7 @@ related:
 
 # Feature Specification: Visual groovebox controls
 
-> **Status: specified.** This is the **third slice of [#287](https://github.com/kadraman/beatbax/issues/287)**, continuing [117](../117-visual-composition-workspace/spec.md) (second slice: pages, bank drawer, drag-and-drop, Song page, step-editor height and scope switcher). All of 117's invariants still apply: `.bax` text is the only durable song model, every gesture is one undoable edit followed by an immediate parse (FR-001), no new language syntax / AST / ISM / scheduler semantics (FR-002), Visual-Mode-scoped shortcuts avoiding the FR-006 key list, Code Mode / web-lite / exports unchanged (FR-016), and `specs/global/ui-vocabulary.md` is the shared reference (FR-015).
+> **Status: specified.** This is the **third slice of [#287](https://github.com/kadraman/beatbax/issues/287)**, continuing [117](../../complete/117-visual-composition-workspace/spec.md) (second slice: pages, bank drawer, drag-and-drop, Song page, step-editor height and scope switcher). All of 117's invariants still apply: `.bax` text is the only durable song model, every gesture is one undoable edit followed by an immediate parse (FR-001), no new language syntax / AST / ISM / scheduler semantics (FR-002), Visual-Mode-scoped shortcuts avoiding the FR-006 key list, Code Mode / web-lite / exports unchanged (FR-016), and `specs/global/ui-vocabulary.md` is the shared reference (FR-015).
 
 ## Summary
 
@@ -90,6 +90,6 @@ The applicable functional requirements are quoted from 117 (unchanged) and MUST 
 
 ## References
 
-- [117 spec](../117-visual-composition-workspace/spec.md) — parent slice; its spec/plan/research/tasks hold the shared contracts, US tables, mockups and resolved decisions.
+- [117 spec](../../complete/117-visual-composition-workspace/spec.md) — parent slice; its spec/plan/research/tasks hold the shared contracts, US tables, mockups and resolved decisions.
 - [ui-vocabulary.md](../../global/ui-vocabulary.md) — shared element vocabulary.
 - [116 spec](../../complete/116-visual-text-studio-modes/spec.md) — studio modes this builds on.
