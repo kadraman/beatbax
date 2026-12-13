@@ -1,15 +1,17 @@
 /**
- * AppBar — the seamless 46 px application bar (feature 122, FR-016 /
+ * AppBar — the seamless chrome below the title bar (feature 122, FR-016 /
  * ux-standard.md §3.1a, component-guidelines.md §1.16).
  *
- * One row hosts the toolbar (features/toolbar) on the left and a cut-down
- * transport strip (features/transport) on the right, in BOTH Visual and Code
- * mode. The strip is the same transport component — no duplicated controls —
- * visually cut down by app-bar.css (play/pause/stop/apply/live/loop + BPM LCD +
- * beat LED; nudge/rec/vol/LCD readouts hidden).
+ * TWO rows, in BOTH Visual and Code mode:
+ *   row 1 — the app toolbar (features/toolbar), full width;
+ *   row 2 — the Visual|Code mode switch on the left, then the FULL transport
+ *           bar (features/transport) filling the rest of the row. The
+ *           transport is the same component with all its controls (BPM LCD +
+ *           nudge, readouts, play/pause/stop/apply/live/loop/record/rewind,
+ *           volume); no cut-down strip.
  *
- * The shell provides #bb-toolbar-host; this module builds the two slots inside
- * it and hands them to the existing factories, so every handle API
+ * The shell provides #bb-toolbar-host; this module builds the slots inside it
+ * and hands them to the existing factories, so every handle API
  * (DesktopToolbarHandle / DesktopTransportBarHandle) keeps working unchanged.
  */
 import './app-bar.css';
@@ -26,15 +28,22 @@ export function mountAppBarChrome(host: HTMLElement): AppBarSlots {
 
   const root = document.createElement('div');
   root.className = 'bb-app-bar';
-  root.setAttribute('role', 'toolbar');
-  root.setAttribute('aria-label', 'Application');
+
+  const toolbarRow = document.createElement('div');
+  toolbarRow.className = 'bb-app-bar__row bb-app-bar__row--toolbar';
+  toolbarRow.setAttribute('role', 'toolbar');
+  toolbarRow.setAttribute('aria-label', 'Application');
 
   const mainSlot = document.createElement('div');
   mainSlot.className = 'bb-app-bar__main';
   mainSlot.id = 'bb-app-bar-main';
+  toolbarRow.appendChild(mainSlot);
 
-  // The Visual|Code mode switch lives in the app bar next to the transport
-  // strip, matching the single-row topbar in the 01-sequence-page mockup.
+  const transportRow = document.createElement('div');
+  transportRow.className = 'bb-app-bar__row bb-app-bar__row--transport';
+
+  // The Visual|Code mode switch sits at the left of the transport row,
+  // immediately next to the transport controls.
   const modeSlot = document.createElement('div');
   modeSlot.className = 'bb-app-bar__mode';
   modeSlot.id = 'bb-app-bar-mode';
@@ -44,7 +53,8 @@ export function mountAppBarChrome(host: HTMLElement): AppBarSlots {
   transportSlot.id = 'bb-app-bar-transport';
   transportSlot.setAttribute('aria-label', 'Transport');
 
-  root.append(mainSlot, modeSlot, transportSlot);
+  transportRow.append(modeSlot, transportSlot);
+  root.append(toolbarRow, transportRow);
   host.appendChild(root);
   return { root, mainSlot, modeSlot, transportSlot };
 }

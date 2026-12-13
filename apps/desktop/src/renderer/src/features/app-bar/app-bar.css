@@ -1,10 +1,14 @@
-/* Feature 122 — seamless app bar (FR-016): one 46 px row = toolbar + Visual|Code
- * mode switch + cut-down transport strip, present in Visual AND Code mode.
+/* Feature 122 — seamless chrome below the title bar (FR-016): TWO rows.
+ *   row 1 (--bb-toolbar-row-h): the app toolbar, full width;
+ *   row 2 (--bb-transport-row-h): the Visual|Code mode switch on the left and
+ *   the FULL transport bar filling the rest, in Visual AND Code mode.
  * Tokens only. */
 
 :root {
   --bb-titlebar-h: 32px;
-  --bb-appbar-h: 46px;
+  --bb-toolbar-row-h: 42px;
+  --bb-transport-row-h: 40px;
+  --bb-appbar-h: calc(var(--bb-toolbar-row-h) + var(--bb-transport-row-h));
 }
 
 .bb-app-bar-host {
@@ -14,14 +18,26 @@
 
 .bb-app-bar {
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
   height: var(--bb-appbar-h);
   background: var(--bb-color-surface-panel);
   border-bottom: 1px solid var(--bb-color-border);
-  /* Container for the strip collapse queries below: the bar is full window
-     width, so container width == window content width. inline-size containment
-     does not clip paint, so toolbar popovers still overflow the row. */
-  container-type: inline-size;
+}
+
+.bb-app-bar__row {
+  display: flex;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.bb-app-bar__row--toolbar {
+  flex: 0 0 var(--bb-toolbar-row-h);
+  border-bottom: 1px solid var(--bb-color-border);
+}
+
+.bb-app-bar__row--transport {
+  flex: 0 0 var(--bb-transport-row-h);
+  background: var(--bb-color-surface-raised);
 }
 
 .bb-app-bar__main {
@@ -36,30 +52,32 @@
   border-bottom: 0;
 }
 
-/* Fixed chrome (mode switch, transport strip) must never be painted over by the
-   toolbar. The toolbar absorbs width changes first via its density cascade
-   (full → compact → tight → minimal); at the terminal density the main slot
-   clips as a last resort instead of spilling onto the mode/transport slots. */
+/* The toolbar row has the whole window width, so its density cascade
+   (full → compact → tight → minimal) almost always fits; at the terminal
+   density the main slot clips as a last resort instead of spilling. */
 .bb-app-bar__main:has(> .bb-toolbar[data-density='minimal']) {
   overflow: hidden;
 }
 
-/* Mode switch sits immediately left of the transport strip (mockup 01 topbar). */
+/* Mode switch at the left of the transport row, immediately next to the
+   transport controls (mockup 01 topbar grouping). */
 .bb-app-bar__mode {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   padding: 0 var(--bb-space-2);
-  border-left: 1px solid var(--bb-color-border);
+  border-right: 1px solid var(--bb-color-border);
 }
 
-/* Transport slot: strip styling on the right of the app bar. */
+/* The transport fills the rest of row 2; its own attachTransportBarFit
+   (data-fit-level) plus the media queries in styles.css collapse it when the
+   window is narrow, so the slot can safely clip. */
 .bb-app-bar__transport {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  border-left: 1px solid var(--bb-color-border);
-  background: var(--bb-color-surface-raised);
 }
 
 .bb-app-bar__transport .bb-transport,
@@ -67,45 +85,9 @@
   display: flex;
   align-items: center;
   height: 100%;
+  min-width: 0;
   background: transparent;
   border: 0;
-}
-
-/* Strip collapse, keyed on the app bar's own width (== window content width) so
-   the slot's intrinsic size shrinks in lockstep and flexbox never has to force
-   it (which would feedback into attachTransportBarFit and collapse it to 0).
-   Priority: Apply/Live first, then Loop, then Pause — Play/Stop + BPM LCD +
-   BPM nudge always survive (window minimum is 1024 px). */
-@container (max-width: 1360px) {
-  .bb-app-bar__transport .bb-transport__btn--apply,
-  .bb-app-bar__transport .bb-transport__btn--live {
-    display: none;
-  }
-}
-@container (max-width: 1240px) {
-  .bb-app-bar__transport .bb-transport__btn--loop {
-    display: none;
-  }
-}
-@container (max-width: 1140px) {
-  .bb-app-bar__transport .bb-transport__btn--pause {
-    display: none;
-  }
-}
-
-/* Cut-down strip: hide the full-bar-only controls and readouts. The BPM nudge
- * buttons (--pri-3) stay: the strip keeps BPM readout + change capability. */
-.bb-app-bar__transport .bb-transport__vol-group,
-.bb-app-bar__transport .bb-transport__separator--pri-3,
-.bb-app-bar__transport .bb-transport__separator--post-record,
-.bb-app-bar__transport .bb-transport__separator--vol-lcd,
-.bb-app-bar__transport [data-button='record'],
-.bb-app-bar__transport [data-button='rewind'],
-.bb-app-bar__transport .bb-transport__lcd--pri-1,
-.bb-app-bar__transport .bb-transport__lcd--pri-2,
-.bb-app-bar__transport .bb-transport__lcd--pri-4,
-.bb-app-bar__transport .bb-transport__lcd--vol {
-  display: none;
 }
 
 /* Legacy state classes must beat the ghost primitive base: compound selectors

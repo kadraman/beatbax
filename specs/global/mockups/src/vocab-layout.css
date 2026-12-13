@@ -14,8 +14,11 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.
 .legend span::before { content: attr(data-n); display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 50%; background: var(--accent); color: var(--ink-on-accent); font-weight: 700; font-size: 10px; }
 
 /* ---------- App chrome ---------- */
-.app { display: grid; grid-template-rows: 46px 1fr; height: 100%; }
-.topbar { display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--edge); }
+.app { display: grid; grid-template-rows: 84px 1fr; height: 100%; }
+.topbar { display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--edge); }
+.topbar .row { display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+.topbar .toolbar-row { height: 42px; border-bottom: 1px solid var(--edge); }
+.topbar .transport-row { height: 40px; background: var(--panel-2); }
 .logo { font-weight: 800; letter-spacing: 1px; color: var(--accent); }
 .file { color: var(--muted); }
 .seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }

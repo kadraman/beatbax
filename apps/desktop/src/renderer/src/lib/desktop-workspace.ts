@@ -254,8 +254,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     mixerHostContainer.style.display = 'none';
   }
 
-  // FR-016: one 46 px app bar — toolbar left, cut-down transport strip right,
-  // in both Visual and Code mode. The strip is the same transport component.
+  // FR-016: two chrome rows — toolbar on row 1; Visual|Code switch + the full
+  // transport bar on row 2 — in both Visual and Code mode. The transport is
+  // the same component with all its controls.
   const appBar = mountAppBarChrome(toolbarHost);
   const transportBar = createDesktopTransportBar(appBar.transportSlot);
   if (!settingShowTransportBar.get()) transportBar.hide();

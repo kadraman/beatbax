@@ -11,7 +11,7 @@
   .narrow .knob .dial { width: 44px; height: 44px; }
   .narrow .knob .dial::before { -webkit-mask: radial-gradient(circle, transparent 24px, var(--text) 25px); mask: radial-gradient(circle, transparent 24px, var(--text) 25px); }
   .narrow .knob .dial::after { height: 16px; }
-  .narrow .topbar { gap: 8px; }
+  .narrow .topbar .row { gap: 8px; }
   .narrow .hide-narrow { display: none; }
   .narrow { --cell: 32px; }
   .wide { --cell: 46px; }
@@ -150,15 +150,20 @@ document.getElementById('root').innerHTML = `
 <div class="frame ${narrow ? 'narrow' : 'wide'}" style="width:${W}px;height:${H}px">
   <div class="app">
     <header class="topbar">
-      <span class="logo">BEATBAX</span><span class="file hide-narrow">crypt_of_fallen_kings.bax</span>
-      <span class="seg"><span class="on">Visual</span><span>Code</span></span>
-      <span class="seg pages" style="position:relative">${co(1, 'left:-10px;top:-10px')}
-        <span><span class="num">1</span>Song</span><span class="on"><span class="num">2</span>Sequence</span><span><span class="num">3</span>Pattern</span><span><span class="num">4</span>Instrument</span><span><span class="num">5</span>Mix</span></span>
-      <span class="spacer"></span>
-      <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
-      <span class="hide-narrow" style="color:var(--muted)">140 BPM · Game Boy</span>
-      <span class="btn small hide-narrow">&#9889; Live off</span>
-      <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small hide-narrow">Copilot</span>
+      <div class="row toolbar-row">
+        <span class="logo">BEATBAX</span><span class="file hide-narrow">crypt_of_fallen_kings.bax</span>
+        <span class="spacer"></span>
+        <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small hide-narrow">Copilot</span>
+      </div>
+      <div class="row transport-row">
+        <span class="seg"><span class="on">Visual</span><span>Code</span></span>
+        <span class="seg pages" style="position:relative">${co(1, 'left:-10px;top:-10px')}
+          <span><span class="num">1</span>Song</span><span class="on"><span class="num">2</span>Sequence</span><span><span class="num">3</span>Pattern</span><span><span class="num">4</span>Instrument</span><span><span class="num">5</span>Mix</span></span>
+        <span class="spacer"></span>
+        <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
+        <span class="hide-narrow" style="color:var(--muted)">140 BPM · Game Boy</span>
+        <span class="btn small hide-narrow">&#9889; Live off</span>
+      </div>
     </header>
     <div class="body">
       ${narrow ? '<div style="width:0"></div>' : drawer}

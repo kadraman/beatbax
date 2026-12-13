@@ -3,11 +3,15 @@
 The BeatBax Desktop window is a single seamless shell:
 
 - **Title bar** — menu bar (left) and window controls (right).
-- **App bar (46 px)** — the toolbar on the left; on the right the **Visual |
-  Code** mode switch and a cut-down **transport strip** (play / pause / stop /
-  apply / live / loop, BPM readout and beat LED), as in the shared mockups.
-  The strip is present in **both Visual and Code mode**; hide it with
-  **View → Transport Bar**.
+- **Toolbar row (42 px)** — the app toolbar, full window width: brand, file,
+  file/edit/export/verify actions, and the panel toggles (Visualizer / Help /
+  Copilot) on the right.
+- **Transport row (40 px)** — the **Visual | Code** mode switch and page
+  switcher on the left, then the **full transport bar** (record / rewind /
+  play / pause / stop / apply / live / loop, BPM readout **with « » nudge**,
+  BAR:BT / STEP / LOOP / TIME readouts, volume), as in the shared mockups.
+  Present in **both Visual and Code mode**; hide the transport with
+  **View → Transport Bar** (the row keeps the mode switch).
 - **Workspace** — the current page (Visual pages or the code editor).
 - **Mix rail** — the channel mixer docks as a full-width strip at the
   **bottom** of the workspace. It **collapses automatically while the step
@@ -27,16 +31,17 @@ and switches at runtime without a reload.
 
 ## Narrow windows
 
-The window minimum is 1024 × 700 px. The app bar never overflows or paints over
-its fixed chrome (mode switch, transport strip) at any width:
+The window minimum is 1024 × 700 px. Each chrome row collapses independently on
+its own width, and neither row ever overflows the window:
 
-- The **toolbar** collapses first via its density cascade — `full` → `compact`
+- The **toolbar row** collapses via its density cascade — `full` → `compact`
   (labels hidden) → `tight` (labels hidden, export folded into one menu) →
-  `minimal` (also status line and separators hidden). At `minimal` the toolbar
-  slot clips instead of spilling onto the mode switch.
-- The **transport strip** then sheds buttons by container query on the app-bar
-  width: ≤ 1360 px hides Apply/Live, ≤ 1240 px hides Loop, ≤ 1140 px hides
-  Pause. **Play, Stop, the BPM readout and the BPM nudge buttons always stay**.
+  `minimal` (also status line and separators hidden; the row clips as a last
+  resort).
+- The **transport row** collapses via the transport's `data-fit-level` system
+  (pri-1 BAR:BT/STEP readouts → pri-2 LOOP → pri-3 BPM nudge → pri-4 TIME/
+  Rewind → pri-5 Pause/Apply/Live/volume). **Play, Stop and the BPM readout
+  always stay**.
 - The **Visual | Code** switch always stays visible.
 
 **Banks is Visual-only**: in Code mode the whole bank drawer host — rail tab
