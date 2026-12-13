@@ -125,8 +125,10 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
       eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: !vis });
     },
 
-    'help.showHelp': () => { ensureCodeMode?.(); rightTabs.show('help'); },
-    'help.showHelpAlt': () => { ensureCodeMode?.(); rightTabs.show('help'); },
+    // T045: emit the toggle so Visual mode opens Help as an overlay; the
+    // panel:toggled handler switches to Code only when not in Visual.
+    'help.showHelp': () => { eventBus.emit('panel:toggled', { panel: 'help', visible: true }); },
+    'help.showHelpAlt': () => { eventBus.emit('panel:toggled', { panel: 'help', visible: true }); },
     'help.showShortcuts': () => shortcutsModal.open(),
 
     'tools.openSettings': () => settingsModal.open(),

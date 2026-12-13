@@ -15,6 +15,7 @@ import {
   insertPatternDefinition,
   describeTrackerPatternContext,
   setStep,
+  setStepSpanLength,
 } from '../src/editor/pattern-editor-model.js';
 import { insertNamedEffect } from '../src/editor/tracker-effect-catalog.js';
 
@@ -159,6 +160,37 @@ describe('pattern-editor-model', () => {
     const onRest = setEffect('pat lead = C4 .', projectPatternModel('pat lead = C4 .', parse('pat lead = C4 .'), 'lead'), 1, ['vib:4,6']);
     expect(onRest.ok).toBe(false);
     expect(onRest.nextSource).toBe('pat lead = C4 .');
+  });
+
+  test('setStepSpanLength grows with sustains, and shrinks to rests or deletes the cells', () => {
+    const src = 'pat lead = C4:2 D4 E4';
+    const model = projectPatternModel(src, parse(src), 'lead');
+    expect(model.steps.map((s) => s.token)).toEqual(['C4', '_', 'D4', 'E4']);
+
+    // Growing pushes later cells right.
+    expect(setStepSpanLength(src, model, 0, 4).nextSource).toBe('pat lead = C4:4 D4 E4');
+    // Default shrink: the freed cell becomes a rest, the pattern keeps its length.
+    expect(setStepSpanLength(src, model, 0, 1).nextSource).toBe('pat lead = C4 . D4 E4');
+    // Delete shrink: the freed cell is removed, later cells shift left.
+    const deleted = setStepSpanLength(src, model, 0, 1, { shrink: 'delete' });
+    expect(deleted.nextSource).toBe('pat lead = C4 D4 E4');
+    expect(deleted.model.steps).toHaveLength(3);
+  });
+
+  test('setStepSpanLength keeps instrument markers pointing at their cells when cells are deleted', () => {
+    const src = 'pat lead = C4:2 inst(bass,2) D4 E4';
+    const model = projectPatternModel(src, parse(src), 'lead');
+    expect(model.instMarkers).toEqual([{ stepIndex: 2, kind: 'temp-inst', name: 'bass', duration: 2 }]);
+
+    // The marker after the note shifts left with the cell it starts on.
+    const deleted = setStepSpanLength(src, model, 0, 1, { shrink: 'delete' });
+    expect(deleted.nextSource).toBe('pat lead = C4 inst(bass,2) D4 E4');
+    expect(instrumentMarkerCoveringStep(deleted.model, 1)?.name).toBe('bass');
+
+    // Releasing to rests leaves the marker where it was.
+    const released = setStepSpanLength(src, model, 0, 1);
+    expect(released.nextSource).toBe('pat lead = C4 . inst(bass,2) D4 E4');
+    expect(released.model.instMarkers[0].stepIndex).toBe(2);
   });
 
   test('sets several effects, copies them across notes, and places an instrument span', () => {

@@ -66,6 +66,14 @@ export interface PlaybackOptions {
    * request falls back to whole-song playback.
    */
   range?: PlaybackRange;
+  /**
+   * When set, looped playback (transport loop, loop range, or song `play repeat`)
+   * is re-driven by the manager at every pass boundary: the callback returns the
+   * latest playable source, which is re-parsed and re-sliced for the next pass,
+   * independent of transport Live (FR-012, spec 118). If re-resolving fails, the
+   * last good pass replays so the loop never drops.
+   */
+  passSourceProvider?: () => string | null;
 }
 
 interface ActivePlaybackRange extends NormalizedPlaybackRange {
@@ -133,6 +141,18 @@ export class PlaybackManager {
   private _perChannelAnalyserEnabled: boolean = false;
   /** Active play() requested audio-only document chrome (#268 wizard Preview). */
   private _isolateDocumentUi = false;
+  /** Per-pass source provider for looped playback (FR-012, spec 118). */
+  private _passSourceProvider: (() => string | null) | null = null;
+  /** Range request of the current play() so per-pass rebuilds re-slice identically. */
+  private _rangeRequest: PlaybackRange | null = null;
+  /** Last successfully started pass, replayed when a per-pass re-resolve fails. */
+  private _lastPlayable: any = null;
+  private _lastPassOptions: { lengthSteps?: number } | undefined;
+  private _lastPassSource: string | null = null;
+  /** Guards against overlapping per-pass rebuilds. */
+  private _passGeneration = 0;
+  /** Set by stop(), cleared by play(); lets a pass rebuild undo itself when Stop lands mid-schedule. */
+  private _stopRequested = false;
 
   constructor(
     private eventBus: EventBus,
@@ -181,6 +201,10 @@ export class PlaybackManager {
       const isolateDocumentUi = options.isolateDocumentUi === true;
       const isEphemeral = options.ephemeral === true || isolateDocumentUi;
       this._isolateDocumentUi = isolateDocumentUi;
+      this._passSourceProvider = options.passSourceProvider ?? null;
+      this._rangeRequest = options.range ?? null;
+      this._passGeneration += 1;
+      this._stopRequested = false;
 
       // Reset error state
       this.state.error = null;
@@ -439,6 +463,12 @@ export class PlaybackManager {
       // when the transport loop or the song's `play repeat` would have looped.
       // Loop ranges repeat inside the engine and never complete.
       this.player.onComplete = () => {
+        if (this._passSourceProvider && (this._loop || this._range?.loop === true || songRepeats)) {
+          // FR-012 (spec 118): re-resolve the window/slice on every pass so edits
+          // are heard on the next pass at the latest, with or without transport Live.
+          void this._replayPassWithFreshSource();
+          return;
+        }
         if (this._loop || (this._range && songRepeats)) {
           this._range = null;
           // Start the next iteration first so the Player can apply the effective
@@ -543,7 +573,17 @@ export class PlaybackManager {
       const passOptions = sliced?.range.loop
         ? { lengthSteps: sliced.range.endStep - sliced.range.startStep }
         : undefined;
-      await this.player.playAST(playable as any, passOptions);
+      // With a per-pass source provider, looped playback is driven pass by pass
+      // (see onComplete), so hand the engine a one-shot AST.
+      const wantsManagedLoop = this._passSourceProvider != null
+        && (this._loop || sliced?.range.loop === true || songRepeats);
+      const enginePlayable = wantsManagedLoop
+        ? { ...(playable as any), play: { ...((playable as any)?.play ?? {}), repeat: false } }
+        : playable;
+      this._lastPlayable = playable;
+      this._lastPassOptions = passOptions;
+      this._lastPassSource = source;
+      await this.player.playAST(enginePlayable as any, passOptions);
       log.debug('player.playAST() completed');
       if (!isolateDocumentUi) {
         this._startPositionTimer(this.player);
@@ -610,9 +650,115 @@ export class PlaybackManager {
   }
 
   /**
+   * FR-012 (spec 118): start the next pass of a looped playback from the latest
+   * source. The provider returns a fresh playable source (document or rebuilt
+   * slice); it is re-parsed, re-resolved and re-sliced with the original range.
+   * On any failure — or when the provider declines — the last good pass replays,
+   * so the loop never stops or glitches. The engine always gets a one-shot AST;
+   * the manager drives the passes.
+   */
+  private async _replayPassWithFreshSource(): Promise<void> {
+    const player = this.player;
+    const provider = this._passSourceProvider;
+    if (!player || !provider) {
+      this.stop();
+      return;
+    }
+    const generation = ++this._passGeneration;
+
+    let nextPlayable: any = null;
+    let nextResolved: any = null;
+    let nextPassOptions: { lengthSteps?: number } | undefined;
+    let nextRange: any = null;
+    let freshSource: string | null = null;
+    try {
+      const fresh = provider();
+      if (fresh != null && fresh !== this._lastPassSource) {
+        freshSource = fresh;
+        const ast = parse(fresh);
+        let resolvedAST = ast;
+        if ((ast as any).imports && (ast as any).imports.length > 0) {
+          // Async point: nothing shared is written until the generation check
+          // below, so a rebuild suspended here cannot corrupt a newer session.
+          resolvedAST = await resolveImports(ast as any, buildImportResolverOptions({ onWarn: () => {} }));
+        }
+        const resolved = resolveSong(resolvedAST as any, { onWarn: () => {} });
+        if (this._bpmOverride !== null) (resolved as any).bpm = this._bpmOverride;
+        const sliced = this._rangeRequest ? sliceSongForRange(resolved, this._rangeRequest) : null;
+        if (sliced) {
+          nextPlayable = sliced.song;
+          nextPassOptions = sliced.range.loop
+            ? { lengthSteps: sliced.range.endStep - sliced.range.startStep }
+            : undefined;
+          nextRange = {
+            ...sliced.range,
+            fullSteps: sliced.fullSteps,
+            stepSeconds: 60 / (((resolved as any).bpm as number) || 120) / 4,
+            noteOffsets: sliced.noteOffsets,
+            noteTotals: sliced.noteTotals,
+          };
+        } else if (this._rangeRequest) {
+          // The range no longer fits the edited song — replay the last good pass.
+          nextPlayable = null;
+        } else {
+          nextPlayable = resolved;
+          nextPassOptions = undefined;
+        }
+        if (nextPlayable != null) {
+          nextResolved = resolved;
+        }
+      }
+    } catch (err) {
+      log.error('Window loop re-resolve failed; replaying the last good pass:', err);
+    }
+    if (generation !== this._passGeneration) return; // superseded by a newer pass or Stop
+
+    // Publish the rebuilt pass only if this rebuild is still the current one.
+    if (nextPlayable != null) {
+      if (nextRange) this._range = nextRange;
+      this._lastPlayable = nextPlayable;
+      this._lastPassOptions = nextPassOptions;
+      this._lastPassSource = freshSource;
+      this.state.ast = nextResolved;
+    }
+
+    const playable = nextPlayable ?? this._lastPlayable;
+    const resolvedForTracking = nextResolved ?? this.state.ast;
+    const passOptions = nextPlayable != null ? nextPassOptions : this._lastPassOptions;
+    if (playable == null) {
+      this.stop();
+      return;
+    }
+    const enginePlayable = { ...(playable as any), play: { ...((playable as any)?.play ?? {}), repeat: false } };
+    this.playbackPosition.clear();
+    this.channelEvents.clear();
+    this.channelMetaIndex.clear();
+    this.channelNoteEvents.clear();
+    this.setupPositionTracking(player, resolvedForTracking, new Map(), new Map());
+    try {
+      await player.playAST(enginePlayable, passOptions);
+      if (generation !== this._passGeneration) {
+        // Stop() landed while this pass was being scheduled — undo it so the
+        // loop does not sound one more pass after Stop.
+        if (this._stopRequested) {
+          try { player.stop(); } catch { /* ignore */ }
+        }
+        return;
+      }
+      this._startPositionTimer(player);
+      this._emitElapsedPosition(player);
+      if (this._range) this._emitRangeStartPositions();
+    } catch (err) {
+      log.error('Window loop pass restart failed:', err);
+      this.stop();
+    }
+  }
+
+  /**
    * Stop playback
    */
   stop(): void {
+    this._stopRequested = true;
     if (!this.player) return;
 
     try {
@@ -626,6 +772,12 @@ export class PlaybackManager {
       this.state.currentTime = 0;
       this._range = null;
       this._isolateDocumentUi = false;
+      this._passSourceProvider = null;
+      this._rangeRequest = null;
+      this._lastPlayable = null;
+      this._lastPassOptions = undefined;
+      this._lastPassSource = null;
+      this._passGeneration += 1;
       this._resetElapsedClock();
 
       // Clear position tracking

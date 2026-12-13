@@ -1,7 +1,6 @@
 import type { PlaybackManager } from '@beatbax/app-core/playback';
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
 import {
-  buildArrangementSliceSource,
   deriveSectionFocusIdentity,
   findArrangementSliceAnchorByName,
   findArrangementSliceAnchorAtCursor,
@@ -33,12 +32,14 @@ export interface SectionFocusController {
   /** Play the focused section slice. Returns false when focus was cleared (caller may play full song). */
   playFocused: (loop?: boolean) => boolean;
   revealInEditor: () => void;
-  focusAtName: (name: string, options?: { play?: boolean }) => void;
-  focusAtCursor: (lineNumber: number, column: number, options?: { play?: boolean }) => void;
+  focusAtName: (name: string, options?: { play?: boolean; loop?: boolean }) => void;
+  focusAtCursor: (lineNumber: number, column: number, options?: { play?: boolean; loop?: boolean }) => void;
   focusAdjacentSection: (direction: 'prev' | 'next', options?: { play?: boolean }) => void;
   refresh: () => void;
   isActive: () => boolean;
   isSlicePlaybackActive: () => boolean;
+  /** Mode of the active slice playback ('loop' when the window loops), or null when inactive. */
+  getSlicePlaybackMode: () => 'once' | 'loop' | null;
   getFocusInfo: () => SectionFocusInfo | null;
   dispose: () => void;
 }
@@ -49,10 +50,12 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
   let lastInfo: SectionFocusInfo | null = null;
   let lastIdentity: SectionFocusIdentity | null = null;
   let slicePlaybackActive = false;
+  let slicePlaybackLoop = false;
   let slicePlayGeneration = 0;
 
   const clearSlicePlaybackRemap = (): void => {
     slicePlaybackActive = false;
+    slicePlaybackLoop = false;
     opts.getPatternGrid()?.setSlicePlaybackRemap(false);
   };
 
@@ -100,31 +103,34 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
 
   const playFocused = (loop?: boolean): boolean => {
     const ctx = opts.getSongContext();
-    if (!lastRequest || !ctx?.song) {
+    if (!lastRequest || !ctx?.song || !lastInfo) {
       opts.onStatus?.('Nothing focused to play');
       return false;
     }
     const useLoop = loop ?? opts.playbackManager.getLoop();
-    const result = buildArrangementSliceSource(
-      opts.getSource(),
-      ctx.song,
-      ctx.ast,
-      toAnchor(lastRequest),
-      { loop: useLoop },
-    );
-    if (!result) {
-      opts.onStatus?.('Could not build arrangement slice');
+    const window = lastInfo.window;
+    if (window.endStep <= window.startStep) {
+      opts.onStatus?.('Could not resolve the focus window');
       exit();
       return false;
     }
-    if (result.warning) opts.onStatus?.(result.warning);
     if (opts.playbackManager.isPlaying()) {
       opts.playbackManager.stop();
     }
     slicePlaybackActive = true;
-    opts.getPatternGrid()?.setSlicePlaybackRemap(true);
+    slicePlaybackLoop = useLoop;
     const generation = ++slicePlayGeneration;
-    void opts.playbackManager.play(result.source, { ephemeral: true }).catch(() => {
+    // FR-012 (spec 118): play exactly the focus window of the full document —
+    // every channel trimmed to [startStep, endStep) — and, while looping,
+    // re-resolve the document on every pass so edits are heard on the next pass
+    // at the latest, independent of transport Live. Positions stay in absolute
+    // song coordinates, so no grid playhead remap is needed.
+    const passSourceProvider = useLoop ? () => opts.getSource() : undefined;
+    void opts.playbackManager.play(opts.getSource(), {
+      ephemeral: true,
+      range: { startStep: window.startStep, endStep: window.endStep, loop: useLoop, snap: 'step' },
+      passSourceProvider,
+    }).catch(() => {
       if (generation === slicePlayGeneration) {
         clearSlicePlaybackRemap();
       }
@@ -137,7 +143,7 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
     opts.sectionFocusEditor.revealFocus(lastInfo);
   };
 
-  const focusAtCursor = (lineNumber: number, column: number, options?: { play?: boolean }): void => {
+  const focusAtCursor = (lineNumber: number, column: number, options?: { play?: boolean; loop?: boolean }): void => {
     const ctx = opts.getSongContext();
     if (!ctx?.song) {
       opts.onStatus?.('Parse the song first to focus a section');
@@ -154,10 +160,10 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
       opts.onStatus?.('No section found at cursor');
       return;
     }
-    enter(toRequest(anchor), { play: options?.play ?? false });
+    enter(toRequest(anchor), { play: options?.play ?? false, loop: options?.loop });
   };
 
-  const focusAtName = (name: string, options?: { play?: boolean }): void => {
+  const focusAtName = (name: string, options?: { play?: boolean; loop?: boolean }): void => {
     const ctx = opts.getSongContext();
     if (!ctx?.song) {
       opts.onStatus?.('Parse the song first to focus a section');
@@ -168,7 +174,7 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
       opts.onStatus?.(`'${name}' is not on a channel timeline`);
       return;
     }
-    enter(toRequest(anchor), { play: options?.play ?? false });
+    enter(toRequest(anchor), { play: options?.play ?? false, loop: options?.loop });
   };
 
   const focusAdjacentSection = (direction: 'prev' | 'next', options?: { play?: boolean }): void => {
@@ -273,6 +279,7 @@ export function createSectionFocusController(opts: SectionFocusControllerOptions
     refresh,
     isActive: () => active,
     isSlicePlaybackActive: () => slicePlaybackActive,
+    getSlicePlaybackMode: () => (slicePlaybackActive ? (slicePlaybackLoop ? 'loop' : 'once') : null),
     getFocusInfo: () => lastInfo,
     dispose: () => {
       unsubStopped();

@@ -799,6 +799,13 @@ test('saves edits back to an opened .bax file', async () => {
   await page.keyboard.press('Enter');
   await page.keyboard.type(marker);
 
+  // Let the debounced reparse (180 ms) settle before saving: sample.bax carries a
+  // standing arrangement warning, and every parse with warnings activates the
+  // Problems tab (validation:warnings -> bottomTabs.show('problems')). If that lands
+  // after the save, it re-hides the Output tab and the visibility assertion below
+  // races. Waiting here makes the save the last bottom-tab switch.
+  await page.waitForTimeout(600);
+
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+S' : 'Control+S');
   await expect(page.locator('#tb-status')).toContainText('Saved save-test.bax', { timeout: 15_000 });
   await expect(page.locator('#output-pane').getByText('Saved save-test.bax')).toBeVisible({ timeout: 15_000 });

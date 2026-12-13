@@ -2,6 +2,10 @@ import { act } from 'react';
 import { parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
 import {
+  settingTrackerKnobLayout,
+  settingTrackerStepRows,
+} from '@beatbax/app-core/stores/settings.store';
+import {
   createDesktopTrackerPanel,
   type DesktopTrackerPanelHandle,
 } from '../src/renderer/src/components/panels/DesktopTrackerPanel';
@@ -40,6 +44,10 @@ describe('DesktopTrackerPanel', () => {
   afterEach(async () => {
     await act(async () => panel.dispose());
     container.remove();
+    settingTrackerKnobLayout.set('auto');
+    settingTrackerStepRows.set('wrap');
+    localStorage.removeItem('ui.tracker.knobLayout');
+    localStorage.removeItem('ui.tracker.stepRows');
   });
 
   async function open(source: string): Promise<void> {
@@ -249,6 +257,28 @@ describe('DesktopTrackerPanel', () => {
     expect(cell('01')?.textContent).toContain('E4');
   });
 
+  it('FR-009: all-rest pattern shows a silence chip with its length; sustain-only does not', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat resty = . . . .',
+      'pat holdy = C4 _ _ _',
+      'seq main = resty holdy',
+      'channel 1 => inst lead seq main',
+      '',
+    ].join('\n'));
+
+    await act(async () => panel.selectPattern('resty'));
+    const chip = container.querySelector('[data-testid="tracker-silence-chip"]');
+    expect(chip).not.toBeNull();
+    expect(chip!.textContent).toContain('Silence · 4 steps');
+    expect(container.querySelector('.bb-tracker-panel')?.getAttribute('data-silence')).toBe('true');
+
+    await act(async () => panel.selectPattern('holdy'));
+    expect(container.querySelector('[data-testid="tracker-silence-chip"]')).toBeNull();
+    expect(container.querySelector('.bb-tracker-panel')?.getAttribute('data-silence')).toBeNull();
+  });
+
   it('plays and loops only the open pattern', async () => {
     await open('pat melody = C4 D4 E4 .\n');
 
@@ -264,6 +294,7 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => {
       panel.setPlayhead({ patternName: 'melody', stepIndex: 3, active: true, mode: 'once' });
+      panel.setPatternPreview({ patternName: 'melody', mode: 'once' });
     });
     expect(container.querySelector('[data-playhead="true"]')?.textContent).toContain('.');
     expect(byLabel('Stop pattern')).not.toBeNull();
@@ -273,9 +304,19 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => {
       panel.setPlayhead({ patternName: 'other', stepIndex: 0, active: true, mode: 'loop' });
+      panel.setPatternPreview({ patternName: 'other', mode: 'loop' });
     });
     expect(container.querySelector('[data-playhead="true"]')).toBeNull();
+    // Preview state is what drives the buttons: another pattern's loop does
+    // not arm this pattern's Stop.
     expect(byLabel('Play pattern')).not.toBeNull();
+    expect(byLabel('Stop pattern loop')).toBeNull();
+
+    await act(async () => {
+      panel.setPatternPreview({ patternName: 'melody', mode: 'loop' });
+    });
+    expect(byLabel('Stop pattern loop')).not.toBeNull();
+    expect(byLabel('Stop pattern')).toBeNull();
   });
 
   it('highlights the sounding step during song playback without arming Play', async () => {
@@ -790,6 +831,7 @@ describe('DesktopTrackerPanel', () => {
     expect(onPlaySlice).toHaveBeenCalledWith(
       'bassline',
       expect.objectContaining({ channelId: 2, patName: 'bassline', seqName: 'bass_seq' }),
+      'once',
     );
 
     await act(async () => panel.setSlicePlaying(true));
@@ -803,5 +845,114 @@ describe('DesktopTrackerPanel', () => {
     expect(onActivePatternChange).toHaveBeenLastCalledWith('unused_pat');
     expect(container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent).toContain('Unused');
     expect((byLabel('Play slice') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('wraps step cells into rows of 16 (spec 118 T033)', async () => {
+    const steps = Array.from({ length: 32 }, (_, i) => (i % 4 === 3 ? '.' : 'C4')).join(' ');
+    await open(`pat long = ${steps}\n`);
+
+    const pages = container.querySelectorAll('[data-step-page]');
+    expect(pages).toHaveLength(2);
+    // 16 step cells per page; the append-rest button sits in the last page.
+    expect(pages[0].querySelectorAll('button')).toHaveLength(16);
+    expect(pages[1].querySelectorAll('button')).toHaveLength(17);
+    expect(pages[0].querySelector('button')?.textContent).toContain('01');
+    expect(pages[1].querySelector('button')?.textContent).toContain('17');
+  });
+
+  it('docks the knob bar per the setting, with `auto` decided by a container query (mockups 01)', async () => {
+    await open('pat melody = C4 D4 E4 F4\n');
+
+    const editor = container.querySelector('.bb-tracker-panel__editor');
+    expect(editor).not.toBeNull();
+    // `auto` is resolved in CSS (@container bb-tracker, styles.css), so the DOM
+    // carries the setting, not a measured guess.
+    expect(editor!.getAttribute('data-knob-layout')).toBe('auto');
+    expect(editor!.className).toContain('bb-tracker-panel__editor--auto');
+    // Only the step cells scroll: the steps sit in their own scroller inside
+    // the canvas, so a longer pattern cannot push the knob bar out of view.
+    const canvas = editor!.querySelector('.bb-tracker-panel__canvas');
+    expect(canvas).not.toBeNull();
+    expect(canvas!.querySelector('.bb-tracker-panel__steps')).not.toBeNull();
+
+    await act(async () => settingTrackerKnobLayout.set('right'));
+    expect(editor!.getAttribute('data-knob-layout')).toBe('right');
+    expect(editor!.className).toContain('bb-tracker-panel__editor--right');
+
+    await act(async () => settingTrackerKnobLayout.set('below'));
+    expect(editor!.getAttribute('data-knob-layout')).toBe('below');
+  });
+
+  it('keeps every step in one row when the step cells are set to scroll', async () => {
+    const steps = Array.from({ length: 32 }, (_, i) => (i % 4 === 3 ? '.' : 'C4')).join(' ');
+    await open(`pat long = ${steps}
+`);
+
+    const editor = () => container.querySelector('.bb-tracker-panel__editor')!;
+    expect(editor().getAttribute('data-step-rows')).toBe('wrap');
+    expect(container.querySelectorAll('[data-step-page]')).toHaveLength(2);
+
+    await act(async () => settingTrackerStepRows.set('scroll'));
+    expect(editor().getAttribute('data-step-rows')).toBe('scroll');
+    const pages = container.querySelectorAll('[data-step-page]');
+    expect(pages).toHaveLength(1); // one row, scrolled sideways instead of wrapped
+    expect(pages[0].querySelectorAll('button')).toHaveLength(33); // 32 cells + append rest
+
+    await act(async () => settingTrackerStepRows.set('wrap'));
+    expect(container.querySelectorAll('[data-step-page]')).toHaveLength(2);
+  });
+
+  it('keeps short patterns on a single step page', async () => {
+    await open('pat melody = C4 D4 E4 .\n');
+
+    const pages = container.querySelectorAll('[data-step-page]');
+    expect(pages).toHaveLength(1);
+    expect(pages[0].querySelectorAll('button')).toHaveLength(5); // 4 cells + append rest
+  });
+
+  it('loops everything in the window from the step editor (spec 118 T034)', async () => {
+    const onPlaySlice = jest.fn();
+    const onStopSlice = jest.fn();
+    await act(async () => panel.dispose());
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, {
+        applySource,
+        onVisibilityChange,
+        onPlayPattern,
+        onStopPattern,
+        onPlaySlice,
+        onStopSlice,
+        onAuditionCell,
+      });
+    });
+
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1 duty=50 env=12,down',
+      'pat melody = C4 D4 E4 .',
+      'seq main = melody melody',
+      'channel 1 => inst lead seq main',
+      'play',
+    ].join('\n'));
+
+    await act(async () => byLabel('Loop slice')?.click());
+    expect(onPlaySlice).toHaveBeenCalledWith('melody', null, 'loop');
+
+    await act(async () => byLabel('Play slice')?.click());
+    expect(onPlaySlice).toHaveBeenCalledWith('melody', null, 'once');
+
+    await act(async () => panel.setSlicePlaying(true, 'loop'));
+    // Only the loop button turns into a stop button; Play slice stays idle.
+    expect(byLabel('Stop slice loop')).not.toBeNull();
+    expect(byLabel('Stop slice')).toBeNull();
+    expect(byLabel('Play slice')).not.toBeNull();
+    await act(async () => byLabel('Stop slice loop')?.click());
+    expect(onStopSlice).toHaveBeenCalledTimes(1);
+
+    // In once mode the Play slice button is the one showing stop.
+    await act(async () => panel.setSlicePlaying(true, 'once'));
+    expect(byLabel('Stop slice')).not.toBeNull();
+    expect(byLabel('Stop slice loop')).toBeNull();
+    expect(byLabel('Loop slice')).not.toBeNull();
   });
 });

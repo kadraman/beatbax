@@ -188,7 +188,9 @@ export function pickTimelineLoop(
   if (transport.paused) {
     deps.playbackManager.stop();
   } else if (transport.playing && !deps.playbackManager.isPlaying()) {
-    void deps.playbackManager.playRange(deps.getSource(), { ...active, loop: true }).catch(() => {});
+    // FR-012 (spec 118): re-resolve the document each pass so edits are heard
+    // while the window loops, with or without transport Live.
+    void deps.playbackManager.playRange(deps.getSource(), { ...active, loop: true }, { passSourceProvider: () => deps.getSource() }).catch(() => {});
   }
 }
 
@@ -210,7 +212,7 @@ export function followActiveLoop(deps: {
   const next = getActivePlaybackLoopRange();
   if (next) {
     if (current?.loop && current.startStep === next.startStep && current.endStep === next.endStep) return;
-    void playbackManager.playRange(deps.getSource(), { ...next, loop: true }).catch(() => {});
+    void playbackManager.playRange(deps.getSource(), { ...next, loop: true }, { passSourceProvider: () => deps.getSource() }).catch(() => {});
   } else if (current?.loop) {
     const startStep = playbackStartStep.get() ?? current.startStep;
     void playbackManager.playFrom(deps.getSource(), { startStep }).catch(() => {});
@@ -249,7 +251,7 @@ export function tryPlayRequestedRange(
   const range = getRequestedPlaybackRange();
   if (!range) return false;
   const started = range.loop && typeof range.endStep === 'number'
-    ? playbackManager.playRange(getSource(), { startStep: range.startStep, endStep: range.endStep, loop: true })
+    ? playbackManager.playRange(getSource(), { startStep: range.startStep, endStep: range.endStep, loop: true }, { passSourceProvider: () => getSource() })
     : playbackManager.playFrom(getSource(), { startStep: range.startStep });
   // PlaybackManager already reports failures on the event bus.
   void started.catch(() => {});

@@ -2,7 +2,7 @@ import { countValidationWarningBadge } from '@beatbax/app-core/types/validation'
 import type { AppContext, ParsePipelineHooks } from '@beatbax/app-core';
 import { isParseSuccessValid } from '@beatbax/app-core/parse/parse-validity';
 import { insertHelpSnippetBlock, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
-import { triggerInstNotePreview, stopInstPreview, previewNamedPattern, stopNamedPatternPreview } from '@beatbax/app-core/editor/codelens-preview';
+import { triggerInstNotePreview, stopInstPreview, previewNamedPattern, stopNamedPatternPreview, getActivePatternPreview, subscribePreviewState } from '@beatbax/app-core/editor/codelens-preview';
 import { buildChannelTimelines, trackerStepAtSongStep } from '@beatbax/app-core/editor/arrangement-slice';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
 import { loadExampleSong } from './load-example-song';
@@ -21,7 +21,7 @@ import {
   setPlaybackStartStep,
 } from '@beatbax/app-core/stores/playback-range.store';
 import { settingDefaultBpm, settingSongArtist, settingShowSongVisualizer, settingShowChannelMixer, settingShowPatternGrid, settingShowPatternTracker, settingEditingMode, settingFeaturePatternGrid, settingFeatureSongVisualizer } from '@beatbax/app-core/stores/settings.store';
-import { isCodeOnlyPanel, normalizeEditingMode, type EditingMode } from '@beatbax/app-core/utils/editing-mode';
+import { isCodeOnlyPanel, isVisualOverlayPanel, normalizeEditingMode, type EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { shouldShowLegacySongVisualizerTab } from '@beatbax/app-core/utils/song-visualizer-panel';
@@ -188,12 +188,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   const trackerPanelContainer = document.createElement('div');
   trackerPanelContainer.id = 'bb-tracker-panel-host';
   trackerPanelContainer.style.display = 'none';
-  // Sit under the Pattern Grid and scroll inside this box. The grid keeps its
-  // tracks; this drawer shrinks instead of painting over them.
+  // Sit under the Pattern Grid. The drawer is a bounded flex box: the grid keeps
+  // its tracks, and the step editor scrolls inside its own canvas so the header
+  // and knob bar stay put.
   trackerPanelContainer.style.flex = '0 1 auto';
   trackerPanelContainer.style.minHeight = '0';
   trackerPanelContainer.style.maxHeight = '40vh';
-  trackerPanelContainer.style.overflowY = 'auto';
+  trackerPanelContainer.style.overflowY = 'hidden';
   layoutHost.appendChild(trackerPanelContainer);
 
   const pageSwitcherHost = document.createElement('div');
@@ -379,6 +380,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   trackerPanel = createDesktopTrackerPanel(trackerPanelContainer, {
     applySource: (next, previous) => applyVisualEdit('pattern-editor', next, previous),
+    eventBus,
     onVisibilityChange: (visible) => {
       trackerVisible = visible;
       const pageShowsTracker = currentEditingMode === 'visual'
@@ -394,17 +396,21 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       syncGridTrackerState();
     },
     onPlayPattern: (patternName, mode) => {
+      // Pattern audition runs on its own preview player; stop any slice/window
+      // playback first so the two never sound at once (FR-012 pairing).
+      if (sectionFocusController?.isSlicePlaybackActive()) sectionFocusController.exit();
       previewNamedPattern(patternName, mode);
     },
     onStopPattern: () => {
       stopNamedPatternPreview();
     },
-    onPlaySlice: (patternName, anchor) => {
+    onPlaySlice: (patternName, anchor, mode) => {
       stopNamedPatternPreview();
       if (!sectionFocusController) {
         statusBar?.setStatus('Parse the song first to focus a section');
         return;
       }
+      const loop = mode === 'loop';
       if (anchor && anchor.patName === patternName) {
         enterSectionSlice({
           channelId: anchor.channelId,
@@ -415,10 +421,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
           channelItemIndex: anchor.channelItemIndex,
           repeatIndex: anchor.repeatIndex,
           autoPlay: true,
+          loop,
         });
       } else {
         bottomTabs.show('output');
-        sectionFocusController.focusAtName(patternName, { play: true });
+        sectionFocusController.focusAtName(patternName, { play: true, loop });
       }
     },
     onStopSlice: () => {
@@ -445,6 +452,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       );
     },
   });
+  trackerPanel.setPatternPreview(getActivePatternPreview());
   if (currentEditingMode === 'visual' && shouldShowPatternTracker(capabilities)) {
     trackerPanel.show();
   }
@@ -459,8 +467,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
     onOpenPattern: (name) => {
       applyVisualPage('pattern');
-      trackerPanel?.setBlockAnchor(null);
       trackerPanel?.setSectionWindow(null);
+      // Tether to the pattern's first grid block so Ghosts/Together (which need
+      // a window) are available immediately; clear only when it is unused.
+      if (!patternGrid?.selectFirstBlockOf(name)) trackerPanel?.setBlockAnchor(null);
       trackerPanel?.selectPattern(name);
       patternNavFlash.setPat(name);
       trackerPanel?.show();
@@ -483,10 +493,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       clearSongPlayhead();
       return;
     }
-    let songStep = localStep;
-    if (sectionFocusController?.isSlicePlaybackActive()) {
-      songStep += sectionFocusController.getFocusInfo()?.window.startStep ?? 0;
-    }
+    // Slice playback runs as a window range, so position steps are already
+    // absolute song steps — no focus-window offset.
+    const songStep = localStep;
     trackerPanel.setSongStep(songStep);
     if (!patternName) return;
     if (songTimelineSong !== ctx.song || !songTimelines) {
@@ -691,13 +700,62 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   vizOverlayHost.id = 'bb-viz-overlay-host';
   document.body.appendChild(vizOverlayHost);
   cleanups.push(() => vizOverlayHost.remove());
+
+  // T045: generic Visual-mode overlay host. Code-pane panels (song visualizer,
+  // help, copilot) rehost here while open in Visual mode, so they overlay the
+  // Visual layout instead of forcing a switch to Code.
+  const panelOverlayHost = document.createElement('div');
+  panelOverlayHost.id = 'bb-panel-overlay-host';
+  panelOverlayHost.hidden = true;
+  const panelOverlayHeader = document.createElement('div');
+  panelOverlayHeader.className = 'bb-panel-overlay__header';
+  const panelOverlayTitle = document.createElement('span');
+  panelOverlayTitle.className = 'bb-panel-overlay__title';
+  const panelOverlayClose = document.createElement('button');
+  panelOverlayClose.type = 'button';
+  panelOverlayClose.className = 'bb-panel-overlay__close';
+  panelOverlayClose.setAttribute('aria-label', 'Close overlay');
+  panelOverlayClose.textContent = 'Close';
+  panelOverlayHeader.append(panelOverlayTitle, panelOverlayClose);
+  panelOverlayHost.appendChild(panelOverlayHeader);
+  document.body.appendChild(panelOverlayHost);
+  cleanups.push(() => panelOverlayHost.remove());
+
+  const PANEL_OVERLAY_TITLES: Record<string, string> = {
+    'channels': 'Song Visualizer',
+    'song-visualizer': 'Song Visualizer',
+    'help': 'Help',
+    'ai-assistant': 'Copilot',
+  };
+  let panelOverlay: { panel: string; container: HTMLElement; home: HTMLElement } | null = null;
+  const hidePanelOverlay = (): void => {
+    if (!panelOverlay) return;
+    const { container, home } = panelOverlay;
+    panelOverlay = null;
+    panelOverlayHost.hidden = true;
+    if (container.parentElement === panelOverlayHost) home.appendChild(container);
+  };
+  const showPanelOverlay = (panel: string, container: HTMLElement, home: HTMLElement): void => {
+    if (panelOverlay?.panel === panel && container.parentElement === panelOverlayHost) return;
+    hidePanelOverlay();
+    panelOverlay = { panel, container, home };
+    panelOverlayTitle.textContent = PANEL_OVERLAY_TITLES[panel] ?? panel;
+    panelOverlayHost.appendChild(container);
+    panelOverlayHost.hidden = false;
+  };
+  panelOverlayClose.addEventListener('click', () => {
+    if (panelOverlay) eventBus.emit('panel:toggled', { panel: panelOverlay.panel, visible: false });
+  });
+
   const songVisualizer: DesktopSongVisualizerHandle = createDesktopSongVisualizer(ccContainer, {
     eventBus,
     playbackManager,
     onPlay: () => transportBar.playButton.click(),
     onStop: () => transportBar.stopButton.click(),
     onPerformanceModeChange: (active) => {
-      const target = active ? vizOverlayHost : rightTabs.tabContents.channels!;
+      const target = active
+        ? vizOverlayHost
+        : (panelOverlay?.panel === 'channels' ? panelOverlayHost : rightTabs.tabContents.channels!);
       if (ccContainer.parentElement !== target) target.appendChild(ccContainer);
       toolbarRef.current?.setFullscreenVisualizerActive?.(active);
     },
@@ -1026,6 +1084,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     } else {
       layoutHost.classList.remove('bb-mode-visual');
       clearVisualPageClasses();
+      // Any Visual-mode overlay moves its panel back into the right pane before it shows.
+      hidePanelOverlay();
       songPageHost.style.display = 'none';
       instrumentPageHost.style.display = 'none';
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.
@@ -1250,9 +1310,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   panelMenuBridge.toggle = (id: PanelMenuId): void => {
     const s = panelMenuBridge.getState();
-    // Code-only panels are hidden in Visual, so a toggle there always means "show it in Code".
+    // Code-only panels are hidden in Visual: overlay panels toggle their Visual
+    // overlay, the rest mean "show it in Code".
     if (currentEditingMode === 'visual' && isCodeOnlyPanel(id)) {
-      eventBus.emit('panel:toggled', { panel: id, visible: true });
+      if (isVisualOverlayPanel(id)) {
+        const open = panelOverlay?.panel === id && !panelOverlayHost.hidden;
+        eventBus.emit('panel:toggled', { panel: id, visible: !open });
+      } else {
+        eventBus.emit('panel:toggled', { panel: id, visible: true });
+      }
       return;
     }
     switch (id) {
@@ -1298,6 +1364,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     if (sectionFocusController?.isActive()) return sectionFocusController.playFocused();
     return tryPlayRequestedRange(playbackManager, getSource);
   };
+
+  // Pattern audition runs on its own preview player: keep the tracker's
+  // This-pattern buttons in sync with the real preview state, and stop the
+  // preview when transport playback takes over so the two never overlap.
+  cleanups.push(subscribePreviewState(() => {
+    trackerPanel?.setPatternPreview(getActivePatternPreview());
+  }));
 
   // Stop returns the pending start to the beginning unless a loop range is active.
   const onStopRangeReset = (): void => {
@@ -1522,11 +1595,19 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     eventBus.on('playback:paused', () => patternGrid?.pausePositions()),
     eventBus.on('playback:started', () => {
       patternGrid?.resumePositions();
-      trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
+      trackerPanel?.setSlicePlaying(
+        Boolean(sectionFocusController?.isSlicePlaybackActive()),
+        sectionFocusController?.getSlicePlaybackMode() ?? 'once',
+      );
+      // Transport/slice playback owns the audio now — end any pattern audition.
+      if (!sectionFocusController?.isSlicePlaybackActive()) stopNamedPatternPreview();
     }),
     eventBus.on('playback:resumed', () => {
       patternGrid?.resumePositions();
-      trackerPanel?.setSlicePlaying(Boolean(sectionFocusController?.isSlicePlaybackActive()));
+      trackerPanel?.setSlicePlaying(
+        Boolean(sectionFocusController?.isSlicePlaybackActive()),
+        sectionFocusController?.getSlicePlaybackMode() ?? 'once',
+      );
     }),
     eventBus.on('editing-mode:set', ({ mode }) => {
       applyEditingMode(normalizeEditingMode(mode));
@@ -1535,15 +1616,36 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       if (mode !== currentEditingMode) applyEditingMode(mode);
     }),
     eventBus.on('panel:toggled', ({ panel, visible }) => {
-      if (visible && isCodeOnlyPanel(panel)) ensureCodeMode();
+      // T045: in Visual mode the overlay panels open on top instead of switching to Code.
+      const overlayInVisual = currentEditingMode === 'visual' && isVisualOverlayPanel(panel);
+      if (visible && isCodeOnlyPanel(panel) && !overlayInVisual) ensureCodeMode();
       if (panel === 'output') visible ? bottomTabs.show('output') : bottomTabs.close('output');
       if (panel === 'problems') visible ? bottomTabs.show('problems') : bottomTabs.close('problems');
       if (panel === 'song-visualizer' || panel === 'channels') {
         if (visible && capabilities.export && !isFeatureEnabled(FeatureFlag.SONG_VISUALIZER)) return;
         visible ? rightTabs.show('channels') : rightTabs.close('channels');
         settingShowSongVisualizer.set(visible);
+        if (overlayInVisual && !songVisualizer.isPerformanceMode()) {
+          visible
+            ? showPanelOverlay('channels', ccContainer, rightTabs.tabContents.channels!)
+            : hidePanelOverlay();
+        }
       }
-      if (panel === 'help') visible ? rightTabs.show('help') : rightTabs.close('help');
+      if (panel === 'help') {
+        visible ? rightTabs.show('help') : rightTabs.close('help');
+        if (overlayInVisual) {
+          visible
+            ? showPanelOverlay('help', helpContainer, rightTabs.tabContents.help!)
+            : hidePanelOverlay();
+        }
+      }
+      if (panel === 'ai-assistant' && overlayInVisual && copilot) {
+        const aiHome = rightTabs.tabContents.ai!;
+        const aiContainer = copilot.getContainer();
+        if (aiContainer) {
+          visible ? showPanelOverlay('ai-assistant', aiContainer, aiHome) : hidePanelOverlay();
+        }
+      }
       if (panel === 'channel-mixer') {
         if (!isFeatureEnabled(FeatureFlag.CHANNEL_MIXER)) return;
         channelMixer?.[visible ? 'show' : 'hide']?.();

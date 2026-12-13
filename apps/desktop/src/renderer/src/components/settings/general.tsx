@@ -9,10 +9,19 @@ import {
   settingEditingMode,
   settingShowChannelMixer,
   settingShowSongVisualizer,
+  settingPatternGridAutoFollow,
   settingVizBgEffect,
   settingVizBgImage,
   settingFeatureChannelMixer,
+  settingTrackerLengthShrink,
+  settingTrackerKnobLayout,
+  settingTrackerStepRows,
 } from '@beatbax/app-core/stores/settings.store';
+import {
+  normalizeKnobBarPlacement,
+  normalizeNoteLengthShrink,
+  normalizeStepRowLayout,
+} from '@beatbax/app-core/editor/step-editor-options';
 import { normalizeEditingMode } from '@beatbax/app-core/utils/editing-mode';
 import { useStoreValue } from '../../hooks/useStoreValue';
 import { NoteText, RadioGroup, SectionHeading, SelectField, ToggleRow } from './form';
@@ -26,9 +35,13 @@ export function GeneralSettingsSection(): React.JSX.Element {
   const editingMode = useStoreValue(settingEditingMode);
   const showChannelMixer = useStoreValue(settingShowChannelMixer);
   const showSongVisualizer = useStoreValue(settingShowSongVisualizer);
+  const autoFollow = useStoreValue(settingPatternGridAutoFollow);
   const vizBgEffect = useStoreValue(settingVizBgEffect);
   const vizBgImage = useStoreValue(settingVizBgImage);
   const featureChannelMixer = useStoreValue(settingFeatureChannelMixer);
+  const trackerLengthShrink = useStoreValue(settingTrackerLengthShrink);
+  const trackerKnobLayout = useStoreValue(settingTrackerKnobLayout);
+  const trackerStepRows = useStoreValue(settingTrackerStepRows);
   const clearVisualizerImage = (): void => {
     settingVizBgImage.set('');
     eventBus.emit('song-visualizer:settings-changed', { key: 'bgImage', value: '' });
@@ -124,6 +137,54 @@ export function GeneralSettingsSection(): React.JSX.Element {
           eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: value });
         }}
       />
+      <ToggleRow
+        checked={autoFollow}
+        label="Auto-follow Pattern Grid"
+        onChange={(value) => settingPatternGridAutoFollow.set(value)}
+        title="Scroll newly added, duplicated or moved blocks into view. Scroll only — never changes zoom, and never overrides a manual scroll (FR-008)."
+      />
+
+      <SectionHeading>Step editor</SectionHeading>
+
+      <RadioGroup
+        label="Knob bar"
+        name="bb-settings-knob-layout"
+        onChange={(value) => settingTrackerKnobLayout.set(normalizeKnobBarPlacement(value))}
+        options={[
+          { value: 'auto', label: 'Auto' },
+          { value: 'right', label: 'Beside the steps' },
+          { value: 'below', label: 'Below the steps' },
+        ]}
+        value={trackerKnobLayout}
+      />
+
+      <NoteText>Auto docks the knobs beside the steps when the step editor is at least 1100px wide (the 1920 mockup) and keeps them below on narrower ones (the 1024 mockup). Either way only the step cells scroll, so a longer pattern never pushes the knobs out of view.</NoteText>
+
+      <RadioGroup
+        label="Step cells"
+        name="bb-settings-step-rows"
+        onChange={(value) => settingTrackerStepRows.set(normalizeStepRowLayout(value))}
+        options={[
+          { value: 'wrap', label: 'Rows of 16' },
+          { value: 'scroll', label: 'One row' },
+        ]}
+        value={trackerStepRows}
+      />
+
+      <NoteText>Rows of 16 break the pattern into rows at every bar; One row keeps every step in a single row that scrolls sideways.</NoteText>
+
+      <RadioGroup
+        label="Shorter note leaves"
+        name="bb-settings-length-shrink"
+        onChange={(value) => settingTrackerLengthShrink.set(normalizeNoteLengthShrink(value))}
+        options={[
+          { value: 'rests', label: 'Rests' },
+          { value: 'delete', label: 'Deleted cells' },
+        ]}
+        value={trackerLengthShrink}
+      />
+
+      <NoteText>Turning the Length knob down releases the cells the note gives up. Rests keeps the pattern's length and its alignment with the other channels; Deleted cells removes them so later cells shift left. Growing a note always pushes later cells right.</NoteText>
 
       <div>
         <SelectField

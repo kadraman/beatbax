@@ -22,6 +22,17 @@ import {
   type EditorWhitespace,
 } from '../editor/editor-view-options.js';
 import { EDITING_MODE_DEFAULT, normalizeEditingMode, type EditingMode } from '../utils/editing-mode.js';
+import {
+  KNOB_BAR_PLACEMENT_DEFAULT,
+  NOTE_LENGTH_SHRINK_DEFAULT,
+  STEP_ROW_LAYOUT_DEFAULT,
+  normalizeKnobBarPlacement,
+  normalizeNoteLengthShrink,
+  normalizeStepRowLayout,
+  type KnobBarPlacement,
+  type NoteLengthShrink,
+  type StepRowLayout,
+} from '../editor/step-editor-options.js';
 import { storage, StorageKey } from '../utils/local-storage.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -124,7 +135,27 @@ export const settingEditingMode = choiceAtom<EditingMode>(
 export const settingShowToolbar        = boolAtom(StorageKey.PANEL_VIS_TOOLBAR,        true);
 export const settingShowTransportBar   = boolAtom(StorageKey.PANEL_VIS_TRANSPORT_BAR,  true);
 export const settingShowPatternGrid    = boolAtom(StorageKey.PANEL_VIS_PATTERN_GRID,   false);
+/** FR-008 (spec 117/118): keep newly added/duplicated/moved blocks in view — scroll only, default on. */
+export const settingPatternGridAutoFollow = boolAtom(StorageKey.PANEL_VIS_PATTERN_GRID_AUTO_FOLLOW, true);
 export const settingShowPatternTracker = boolAtom(StorageKey.PANEL_VIS_PATTERN_TRACKER, false);
+/** Step editor: cells a shorter note releases become rests (default) or are deleted. */
+export const settingTrackerLengthShrink = choiceAtom<NoteLengthShrink>(
+  StorageKey.TRACKER_LENGTH_SHRINK,
+  NOTE_LENGTH_SHRINK_DEFAULT,
+  normalizeNoteLengthShrink,
+);
+/** Step editor knob bar placement: below the steps, beside them, or auto by width. */
+export const settingTrackerKnobLayout = choiceAtom<KnobBarPlacement>(
+  StorageKey.TRACKER_KNOB_LAYOUT,
+  KNOB_BAR_PLACEMENT_DEFAULT,
+  normalizeKnobBarPlacement,
+);
+/** Step editor step cells: rows of 16 (default) or one row that scrolls sideways. */
+export const settingTrackerStepRows = choiceAtom<StepRowLayout>(
+  StorageKey.TRACKER_STEP_ROWS,
+  STEP_ROW_LAYOUT_DEFAULT,
+  normalizeStepRowLayout,
+);
 export const settingShowInstrumentEditor = boolAtom(StorageKey.PANEL_VIS_INSTRUMENT_EDITOR, false);
 export const settingShowChannelMixer   = boolAtom(StorageKey.PANEL_VIS_CHANNEL_MIXER,  true);
 export const settingShowSongVisualizer = boolAtom(StorageKey.PANEL_VIS_SONG_VISUALIZER, false);

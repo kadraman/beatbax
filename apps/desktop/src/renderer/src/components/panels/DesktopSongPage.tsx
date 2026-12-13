@@ -16,6 +16,7 @@ import {
   deleteSection,
 } from '@beatbax/app-core/editor/section-form-writeback';
 import { readSongPageModel, type SongPageModel, type SongPageRole } from '@beatbax/app-core/editor/song-page-model';
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { VisualSelection } from '@beatbax/app-core/editor/visual-selection';
 import { groupSelectedBlocksIntoSequence, type LaneBlockSelection } from '@beatbax/app-core/editor/group-selection';
 import { readArrangeDrag, type ArrangeDragEvent } from '../../lib/arrangement-drag';
@@ -43,7 +44,6 @@ type LocalDrag = { kind: 'form'; index: number } | { kind: 'role'; role: string;
 
 const STEP_PX = 11;
 const STEPS_PER_BAR = 16;
-const CHANNEL_COLORS = ['#569cd6', '#9cdcfe', '#4ec9b0', '#ce9178', '#dcdcaa', '#c586c0', '#6a9955', '#f44747'];
 
 function roleSteps(role: SongPageRole): number {
   return role.items.reduce((sum, item) => sum + Math.max(1, item.steps || 1), 0);
@@ -60,6 +60,7 @@ function gapIndex(track: HTMLElement, clientX: number): number {
 
 function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): React.JSX.Element {
   const [source, setSource] = useState('');
+  const [chip, setChip] = useState('gameboy');
   const [model, setModel] = useState<SongPageModel>({ sections: {}, forms: {}, roleChannels: {} });
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -87,6 +88,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
       // instead of keeping stale sections, clips and selection.
       selectionsRef.current.clear();
       setSource(nextSource);
+      setChip('gameboy');
       setModel({ sections: {}, forms: {}, roleChannels: {} });
       setSelectedSection(null);
       return;
@@ -101,6 +103,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     const next = readSongPageModel(nextSource, parsed ?? nextAst);
     selectionsRef.current.clear();
     setSource(nextSource);
+    setChip(parsed?.chip ?? (nextAst as { chip?: string } | null)?.chip ?? 'gameboy');
     setModel(next);
     setSelectedSection((current) => {
       if (current && next.sections[current]) return current;
@@ -666,7 +669,8 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
             </div>
             {active.roles.map((role, roleIndex) => {
               const channel = model.roleChannels[role.role] ?? roleIndex + 1;
-              const color = CHANNEL_COLORS[(channel - 1) % CHANNEL_COLORS.length] ?? CHANNEL_COLORS[0];
+              // FR-014: single per-chip channel colour source.
+              const color = getChannelColor(chip, channel);
               let cursor = 0;
               const marker = dropAt?.role === role.role
                 ? role.items.slice(0, dropAt.index).reduce((sum, item) => sum + Math.max(1, item.steps || 1), 0) * STEP_PX

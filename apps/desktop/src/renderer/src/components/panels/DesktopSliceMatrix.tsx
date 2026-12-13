@@ -4,6 +4,9 @@ import {
 } from '@beatbax/app-core/stores/channel.store';
 import type { SliceStepCell, SliceStepMatrix } from '@beatbax/app-core/editor/slice-step-matrix';
 
+/** Matrix columns wrap in pages of 16, like the step editor (117 mockup 03). */
+const STEP_PAGE = 16;
+
 export function DesktopSliceMatrix({
   matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, onPick, tokenAt,
 }: {
@@ -30,11 +33,23 @@ export function DesktopSliceMatrix({
     }
   }
 
+  // Wrap columns in pages of 16 like the step editor (117 mockup 03: "wrapped in
+  // rows of 16"); each page header shows its song-step range so it is clear where
+  // a 32-step block starts and ends.
+  const stepPages: { step: number; index: number }[][] = [];
+  for (let i = 0; i < matrix.steps.length; i += STEP_PAGE) {
+    stepPages.push(matrix.steps.slice(i, i + STEP_PAGE).map((step, k) => ({ step, index: i + k })));
+  }
+
   return (
     <div className="bb-tracker-slice" role="region" aria-label="All Channels step matrix">
-      <div className="bb-tracker-slice__grid" style={{ gridTemplateColumns: `max-content repeat(${matrix.steps.length}, ${cellWidth}px)` }}>
-        <div className="bb-tracker-slice__label">Channel</div>
-        {matrix.steps.map((step, index) => (
+      {stepPages.map((page, pageIndex) => (
+      <div className="bb-tracker-slice__grid" key={pageIndex} data-step-page={pageIndex}
+        style={{ gridTemplateColumns: `max-content repeat(${page.length}, ${cellWidth}px)` }}>
+        <div className="bb-tracker-slice__label">
+          {pageIndex === 0 ? 'Channel' : `Steps ${page[0].step + 1}–${page[page.length - 1].step + 1}`}
+        </div>
+        {page.map(({ step, index }) => (
           <div className="bb-tracker-slice__step" title={`Song step ${step + 1}`} key={step}>
             {String(index + 1).padStart(2, '0')}
           </div>
@@ -59,7 +74,7 @@ export function DesktopSliceMatrix({
                 </span>
               )}
             </div>,
-            ...matrix.steps.map((step) => {
+            ...page.map(({ step }) => {
               const cell = byStep.get(step);
               const key = `${row.channelId}:${step}`;
               if (!cell) {
@@ -67,6 +82,12 @@ export function DesktopSliceMatrix({
                 const firstTail = tail && step === Math.max(matrix.window.startStep, row.channelEndStep);
                 return <span key={key} className="bb-tracker-slice__tail" aria-label={firstTail ? `Channel ${row.channelId} ends here` : undefined}>{firstTail ? 'End' : '—'}</span>;
               }
+              // Mark where a pattern run starts, so short patterns repeating
+              // inside a longer window are legible.
+              const prevCell = byStep.get(step - 1);
+              const runStart = !prevCell || prevCell.patName !== cell.patName
+                || prevCell.passIndex !== cell.passIndex
+                || (!prevCell.isGhostRepeat && cell.isGhostRepeat);
               const isSelected = selected?.channelId === row.channelId && selected.songStep === step;
               const playingSong = playhead === step;
               // Echo the sounding local step onto later linked / ghost passes of the same pat.
@@ -83,15 +104,18 @@ export function DesktopSliceMatrix({
                   aria-pressed={isSelected} aria-current={playing ? 'step' : undefined}
                   data-playhead={playing ? 'true' : undefined}
                   data-ghost={cell.isGhostRepeat ? 'true' : undefined}
+                  data-run-start={runStart ? 'true' : undefined}
                   data-muted={audible ? undefined : 'true'}
                   disabled={!!cell.readOnlyReason}
-                  title={cell.readOnlyReason ?? `${cell.patName} · step ${cell.localStep + 1}${cell.isGhostRepeat ? ` · repeat pass ${cell.passIndex + 1}` : ''}${cell.transforms.length ? ` · :${cell.transforms.join(':')} (raw tokens shown)` : ''}`}
+                  style={{ borderInlineStart: runStart ? '2px solid rgba(255, 255, 255, 0.4)' : undefined }}
+                  title={cell.readOnlyReason ?? `${runStart ? 'Pattern starts here · ' : ''}${cell.patName} · step ${cell.localStep + 1}${cell.isGhostRepeat ? ` · repeat pass ${cell.passIndex + 1}` : ''}${cell.transforms.length ? ` · :${cell.transforms.join(':')} (raw tokens shown)` : ''}`}
                   onClick={() => onPick(cell)}>{tokenAt(cell)}</button>
               );
             }),
           ];
         })}
       </div>
+      ))}
     </div>
   );
 }

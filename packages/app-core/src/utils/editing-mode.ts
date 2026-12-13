@@ -25,6 +25,21 @@ export function isCodeOnlyPanel(panel: string): boolean {
   return CODE_ONLY_PANELS.has(panel);
 }
 
+/**
+ * Code-only panels that open as overlays on top of the Visual layout instead of
+ * switching to Code (spec 118 T045). `output` and `problems` stay Code-only.
+ */
+const VISUAL_OVERLAY_PANELS = new Set<string>([
+  'song-visualizer',
+  'channels',
+  'help',
+  'ai-assistant',
+]);
+
+export function isVisualOverlayPanel(panel: string): boolean {
+  return VISUAL_OVERLAY_PANELS.has(panel);
+}
+
 /** Panels that live in the Visual layout only; opening one from Code switches to Visual. */
 const VISUAL_ONLY_PANELS = new Set<string>(['pattern-grid', 'pattern-tracker']);
 

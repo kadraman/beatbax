@@ -6,12 +6,12 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 
 > **Slice 2 of #287.** This branch ships Phases 0–2 (pages, bank drawer, drag-and-drop, Song page) plus the finished
 > step-editor items T030/T031/T032 and knob-model T040. The remaining phases continue in
-> [specs/features/118-visual-groovebox-controls/tasks.md](../118-visual-groovebox-controls/tasks.md) (slice 3 of #287),
+> [specs/features/118-visual-groovebox-controls/tasks.md](../../features/118-visual-groovebox-controls/tasks.md) (slice 3 of #287),
 > which keeps the original task IDs T033+.
 
 ## Phase 0: Mockups, vocabulary and language docs
 
-- [x] T001 Produce the mockups listed in [research.md](research.md#mockups-to-produce), following its mockup constraints (selected note with FX visible, 1024 px and 1920 px layouts) — first set in [mockups/](mockups/index.html)
+- [x] T001 Produce the mockups listed in [research.md](research.md#mockups-to-produce), following its mockup constraints (selected note with FX visible, 1024 px and 1920 px layouts) — first set in [mockups/](../../global/mockups/index.html)
 - [x] T001a Build/capture the current FM-1 composer in the pinned emulator and compare its native 240 × 240 primitives (grid, glyphs, step cells, selection and K1–K4 rows) with the revised static mockups; full amended-screen validation belongs to FM-1 feature 012 — Song screen of `beatbax-fm1-composer` in the Felucca panel emulator, 2026-12-08; recorded in [research.md](research.md#emulator-check-t001a-2026-12-08) and [ui-vocabulary.md](../../global/ui-vocabulary.md#verification). The current composer draws character rows, a yellow full-row cursor, and K1–K4 text rows; it does not draw step cells or the amended pages
 - [x] T002 Write `specs/global/ui-vocabulary.md` (US7, FR-015): logical step cell/states, channel colours and numbering per chip, platform-specific selection and knob rendering, page names and order, FM-1 button map, 24 × 20 grid / 10 × 12 cells / 3 × 5 at 2× type and icon rules; link it from `specs/global/README.md`
 - [x] T003 Document nested `seq` references and cycle handling in `specs/global/language.md` and `docs/grammar/sequences.md`, with deterministic parsed nesting and cycle-warning fixtures (FR-017)
@@ -45,13 +45,13 @@ Research (former R001, R003, R005) is complete. Each phase adds its tests and en
 - [x] T030 Height-resizable step editor with min / max, remembered per editing mode (FR-010)
 - [x] T031 App-core Together window model: 113 window, repeat passes, continues and loop-restart markers, 64-step capped Cycle window with fallback warning, editable mask; unit tests
 - [x] T032 Scope switcher Alone / Alone with ghosts / Together; `:rev` / `:rot` read-only, `:oct` with pitch-offset notice
-- T033–T035 (16-cell pages, next-pass window looping, loop integration test) continue in [118](../118-visual-groovebox-controls/tasks.md)
+- T033–T035 (16-cell pages, next-pass window looping, loop integration test) continue in [118](../../features/118-visual-groovebox-controls/tasks.md)
 
 ## Phase 4: Knob bar and channel colours (US6) — model only
 
 - [x] T040 App-core knob bar model: selection to pages (NOTE, VIB, ARP, BEND, SOUND, SWEEP, PATTERN) per the US6 table, labels and ranges from the chip editor schema, no note volume; unit tests per chip
-- T041–T045 (knob bar UI, effect/instrument knobs, shared draft session, channel-colour conformance, overlays) continue in [118](../118-visual-groovebox-controls/tasks.md)
+- T041–T045 (knob bar UI, effect/instrument knobs, shared draft session, channel-colour conformance, overlays) continue in [118](../../features/118-visual-groovebox-controls/tasks.md)
 
 ## Phases 5–6 (silence, auto-follow, docs, QA, ship)
 
-Continue in [specs/features/118-visual-groovebox-controls/tasks.md](../118-visual-groovebox-controls/tasks.md). When this branch's PR merges, move this folder to `specs/complete/117-visual-composition-workspace/` and update [specs/STATUS.md](../../STATUS.md) (T063 there covers 118's ship).
+Continue in [specs/features/118-visual-groovebox-controls/tasks.md](../../features/118-visual-groovebox-controls/tasks.md). Shipped in #290: this folder now lives at `specs/complete/117-visual-composition-workspace/` and [specs/STATUS.md](../../STATUS.md) is updated (T063 in 118 covers 118's ship).
