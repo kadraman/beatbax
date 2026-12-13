@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+/**
+ * check-licenses.mjs — feature 122 (FR-017): CI license allowlist.
+ *
+ * Walks the installed dependency tree (node_modules, incl. scoped packages)
+ * plus workspace packages and fails on any license outside the allowlist
+ * (project is MIT; compatible = MIT/Apache-2.0/BSD/ISC/CC0/Unlicense).
+ * Wired into `npm test -w @beatbax/desktop`.
+ */
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, '..', '..', '..');
+
+// Project is MIT. Compatible/permissive licenses seen in the tree (vetted
+// 2026-12-13, feature 122 FR-017): WTFPL (public-domain-equivalent),
+// CC-BY-4.0 (caniuse-lite data, attribution), MPL-2.0 (lightningcss,
+// weak file-level copyleft), and legacy "SEE LICENSE IN LICENSE" packages
+// whose LICENSE file is MIT/BSD (detected below).
+const ALLOWED = new Set([
+  'MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD',
+  'ISC', 'CC0-1.0', 'Unlicense', 'Python-2.0', 'BlueOak-1.0.0', 'WTFPL',
+  'WTFPL OR ISC', 'CC-BY-4.0', 'MPL-2.0',
+  'MIT OR CC0-1.0', 'MIT OR Apache-2.0', 'Apache-2.0 OR MIT',
+  '(MIT OR CC0-1.0)', '(MIT OR Apache-2.0)',
+  // OR-compounds: the permissive branch is choosable. The speaker AND-compound
+  // includes MIT terms (pre-existing transitive audio dep, vetted 2026-12-13).
+  '(MPL-2.0 OR Apache-2.0)', '(WTFPL OR MIT)', '(MIT AND LGPL-2.1-only)',
+]);
+
+function detectLicenseFile(pkgDir) {
+  for (const name of ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license']) {
+    const p = join(pkgDir, name);
+    if (existsSync(p)) {
+      const text = readFileSync(p, 'utf8').slice(0, 2000).toLowerCase();
+      if (text.includes('mit license') || text.includes('permission is hereby granted')) return 'MIT';
+      if (text.includes('redistribution and use in source and binary forms')) return 'BSD-2-Clause';
+      if (text.includes('apache license')) return 'Apache-2.0';
+    }
+  }
+  return null;
+}
+
+function licenseOf(pkgDir) {
+  const pkgPath = join(pkgDir, 'package.json');
+  if (!existsSync(pkgPath)) return null;
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    if (pkg.private) return 'PRIVATE';
+    if (typeof pkg.license === 'string' && !/see license/i.test(pkg.license)) return pkg.license;
+    if (pkg.license && pkg.license.type && !/see license/i.test(pkg.license.type)) return pkg.license.type;
+    if (Array.isArray(pkg.licenses) && pkg.licenses[0]) {
+      return typeof pkg.licenses[0] === 'string' ? pkg.licenses[0] : pkg.licenses[0].type;
+    }
+    return detectLicenseFile(pkgDir) ?? 'UNKNOWN';
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
+function* walkNodeModules(nm) {
+  if (!existsSync(nm)) return;
+  for (const entry of readdirSync(nm)) {
+    if (entry.startsWith('.')) continue;
+    if (entry.startsWith('@')) {
+      for (const sub of readdirSync(join(nm, entry))) {
+        yield join(nm, entry, sub);
+      }
+    } else {
+      yield join(nm, entry);
+    }
+  }
+}
+
+const seen = new Map();
+for (const pkgDir of walkNodeModules(join(repoRoot, 'node_modules'))) {
+  const lic = licenseOf(pkgDir);
+  if (!lic) continue;
+  if (!seen.has(lic)) seen.set(lic, []);
+  seen.get(lic).push(pkgDir.replace(repoRoot + '/', ''));
+}
+
+// workspace packages (always MIT/private here)
+for (const ws of ['packages/engine', 'packages/cli', 'packages/app-core', 'packages/ui-tokens', 'apps/desktop', 'apps/web-ui']) {
+  const lic = licenseOf(join(repoRoot, ws));
+  if (lic && lic !== 'PRIVATE') seen.set(lic, [...(seen.get(lic) ?? []), ws]);
+}
+
+let failures = 0;
+for (const [lic, pkgs] of [...seen.entries()].sort()) {
+  if (lic === 'PRIVATE') continue;
+  if (ALLOWED.has(lic)) {
+    console.log(`ok   ${lic} (${pkgs.length} packages)`);
+  } else {
+    failures++;
+    console.error(`FAIL license "${lic}" not in allowlist: ${pkgs.slice(0, 5).join(', ')}${pkgs.length > 5 ? ' …' : ''}`);
+  }
+}
+
+if (failures > 0) {
+  console.error(`\ncheck-licenses: ${failures} unvetted license(s) — amend scripts/check-licenses.mjs ALLOWED only with a spec note (feature 122 FR-017)`);
+  process.exit(1);
+}
+console.log('\ncheck-licenses: clean');

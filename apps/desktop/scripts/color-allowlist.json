@@ -1,0 +1,110 @@
+[
+  {
+    "path": "src/renderer/src/styles.css",
+    "reason": "Legacy monolith stylesheet (13k lines, ~2.4k literals) \u00e2\u20ac\u201d shrunk phase by phase in P4; each removal deletes the need for this entry.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "path": "src/renderer/src/assets/base.css",
+    "reason": "Base reset with legacy palette literals \u00e2\u20ac\u201d migrated in P2 shell standardisation.",
+    "owner": "feat/122",
+    "expiry": "2027-03-31"
+  },
+  {
+    "glob": "components/workspace/rotary-knob.ts",
+    "reason": "Knob dial gradients \u00e2\u20ac\u201d tokenised when the knob primitive lands in P3.",
+    "owner": "feat/122",
+    "expiry": "2027-03-31"
+  },
+  {
+    "glob": "utils/error-boundary.ts",
+    "reason": "Fatal error screen inline styles \u00e2\u20ac\u201d moved to a token-styled component in P2.",
+    "owner": "feat/122",
+    "expiry": "2027-03-31"
+  },
+  {
+    "glob": "components/panels/DesktopTrackerDialogs.tsx",
+    "reason": "Tracker dialog accents \u00e2\u20ac\u201d tokenised with the tracker panel migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "components/shell/layout.ts",
+    "reason": "Splitter colours \u00e2\u20ac\u201d replaced by --bb-color-splitter in P2.",
+    "owner": "feat/122",
+    "expiry": "2027-03-31"
+  },
+  {
+    "glob": "lib/copilot-change-review.ts",
+    "reason": "Copilot diff highlight colours \u00e2\u20ac\u201d tokenised with the Copilot panel migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "components/panels/DesktopSongVisualizer.tsx",
+    "reason": "Visualizer colours \u00e2\u20ac\u201d tokenised with the visualizer migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "components/panels/DesktopInstrumentEditor.tsx",
+    "reason": "Instrument editor accents \u00e2\u20ac\u201d tokenised in P4 panel migration.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "lib/full-ide-setup.ts",
+    "reason": "Legacy setup colours \u00e2\u20ac\u201d removed when the shell migrates in P2/P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "lib/copilot-change-highlights.ts",
+    "reason": "Copilot highlight colours \u00e2\u20ac\u201d tokenised with Copilot migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "lib/copilot-edit-changes.ts",
+    "reason": "Copilot edit colours \u00e2\u20ac\u201d tokenised with Copilot migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "components/panels/DesktopTrackerPanel.tsx",
+    "reason": "Tracker colours \u00e2\u20ac\u201d tokenised with the tracker migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "path": "src/renderer/src/assets/main.css",
+    "reason": "Monaco editor syntax theme \u2014 replaced by the generated beatbax-dark/beatbax-light themes from tokens in P1 (THEME_STANDARD.md).",
+    "owner": "feat/122",
+    "expiry": "2027-03-31"
+  },
+  {
+    "glob": "components/panels/DesktopPatternGrid.tsx",
+    "reason": "Playhead/ghost rgba overlays \u2014 tokenised with the pattern-grid migration in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "components/panels/DesktopSliceMatrix.tsx",
+    "reason": "Slice matrix rgba accents \u2014 tokenised in P4 panel migration.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "lib/instrument-editor-nav.ts",
+    "reason": "Nav highlight rgba \u2014 tokenised in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  },
+  {
+    "glob": "lib/section-focus-editor.ts",
+    "reason": "Section-focus highlight rgba \u2014 tokenised in P4.",
+    "owner": "feat/122",
+    "expiry": "2027-06-30"
+  }
+]
