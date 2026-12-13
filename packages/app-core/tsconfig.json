@@ -8,10 +8,12 @@
     "baseUrl": "../..",
     "paths": {
       "@beatbax/engine": ["packages/engine/dist/index.d.ts"],
-      "@beatbax/engine/*": ["packages/engine/dist/*"]
+      "@beatbax/engine/*": ["packages/engine/dist/*"],
+      "@beatbax/ui-tokens": ["packages/ui-tokens/dist/index.d.ts"],
+      "@beatbax/ui-tokens/*": ["packages/ui-tokens/dist/*"]
     }
   },
-  "references": [{ "path": "../engine" }],
+  "references": [{ "path": "../engine" }, { "path": "../ui-tokens" }],
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]
 }

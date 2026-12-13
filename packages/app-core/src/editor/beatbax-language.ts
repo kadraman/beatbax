@@ -4,6 +4,7 @@
  */
 
 import * as monaco from 'monaco-editor';
+import { MONACO_THEMES } from '@beatbax/ui-tokens/monaco-themes';
 import { parse } from '@beatbax/engine/parser';
 import { chipRegistry } from '@beatbax/engine/chips';
 import { eventBus } from '../utils/event-bus.js';
@@ -1681,79 +1682,11 @@ export function registerBeatBaxLanguage(): void {
     releaseDocumentSemanticTokens: function (resultId) {},
   });
 
-  // Define custom theme that styles our sequence modifiers
-  monaco.editor.defineTheme('beatbax-dark', {
-    base: 'vs-dark',
-    inherit: true,
-    // @ts-expect-error - Some monaco versions are missing this in types
-    semanticHighlighting: true,
-    rules: [
-      { token: 'instrument', foreground: 'FFB86C' }, // Distinct Orange for semantic instruments
-      { token: 'pattern', foreground: '8BE9FD' }, // Cyan for semantic patterns
-      { token: 'sequence', foreground: '50FA7B' }, // Green for semantic sequences
-      { token: 'function', foreground: 'C678DD' }, // Bright magenta/purple - inline effects
-      { token: 'entity.name.function', foreground: 'C678DD' }, // Bright magenta/purple - sequence modifiers and effect presets
-      { token: 'variable.name', foreground: 'DCDCAA' }, // Yellow - definition names (lead, melody, main, ambient)
-      { token: 'attribute', foreground: '9CDCFE' }, // Light blue - property names (type, duty, env) and JSON keys
-      { token: 'string', foreground: 'CE9178' }, // Orange - string values
-      { token: 'number', foreground: 'CE9178' }, // Orange - numbers and values
-      { token: 'number.note', foreground: '4EC9B0' }, // Cyan/teal - notes (stands out)
-      { token: 'number.rest', foreground: '6A6A6A' }, // Dark gray - rests
-      { token: 'constant.language', foreground: '4EC9B0' }, // Cyan/teal - URI schemes (local, https)
-      { token: 'type', foreground: 'CE9178' }, // Orange - instrument types, export formats
-      { token: 'identifier', foreground: 'DCDCAA' }, // Yellow - identifiers (instrument/pattern/seq references)
-      { token: 'operator', foreground: 'D4D4D4' }, // White/gray - operators
-      { token: 'delimiter', foreground: '808080' }, // Gray - delimiters
-      { token: 'keyword', foreground: 'C8A227' }, // Amber - keywords like pat, seq, inst
-      { token: 'keyword.deprecated', foreground: 'CCA700', fontStyle: 'italic' }, // Deprecated directives (time, ticksPerStep)
-      { token: 'keyword.channel.1', foreground: '569CD6' }, // Pulse 1 — blue
-      { token: 'keyword.channel.2', foreground: '9CDCFE' }, // Pulse 2 — light blue
-      { token: 'keyword.channel.3', foreground: '4EC9B0' }, // Wave    — teal
-      { token: 'keyword.channel.4', foreground: 'CE9178' }, // Noise   — salmon
-      { token: 'keyword.control', foreground: 'C586C0' }, // Purple - play, export
-      { token: 'comment', foreground: '6A9955' }, // Typical green - comments
-    ],
-    colors: {
-      'editorCursor.foreground': 'AEAFAD', // Explicit cursor color for dark mode (light gray)
-    },
-  });
-
-  // Define light theme
-  monaco.editor.defineTheme('beatbax-light', {
-    base: 'vs',
-    inherit: true,
-    // @ts-expect-error - Some monaco versions are missing this in types
-    semanticHighlighting: true,
-    rules: [
-      { token: 'instrument', foreground: 'D97706' }, // Darker orange
-      { token: 'pattern', foreground: '0284C7' }, // Blue/Cyan
-      { token: 'sequence', foreground: '16A34A' }, // Green
-      { token: 'function', foreground: '9333EA' }, // Purple
-      { token: 'entity.name.function', foreground: '9333EA' }, // Bright magenta/purple
-      { token: 'variable.name', foreground: '795E26' }, // Yellow - definition names
-      { token: 'attribute', foreground: '001080' }, // Light blue - property names
-      { token: 'string', foreground: 'A31515' }, // Orange - string values
-      { token: 'number', foreground: '098658' }, // Orange - numbers
-      { token: 'number.note', foreground: '007ACC' }, // Cyan - notes
-      { token: 'number.rest', foreground: '808080' }, // Gray - rests
-      { token: 'constant.language', foreground: '007ACC' }, // Cyan - URIs
-      { token: 'type', foreground: '267F99' }, // Orange - types
-      { token: 'identifier', foreground: '001080' }, // Yellow - identifiers
-      { token: 'operator', foreground: '000000' }, // White/gray - operators
-      { token: 'delimiter', foreground: '000000' }, // Gray - delimiters
-      { token: 'keyword', foreground: '9A7110' }, // Amber - keywords
-      { token: 'keyword.deprecated', foreground: '9A7110', fontStyle: 'italic' }, // Deprecated directives (time, ticksPerStep)
-      { token: 'keyword.channel.1', foreground: '1565C0' }, // Pulse 1 — darker blue
-      { token: 'keyword.channel.2', foreground: '0277BD' }, // Pulse 2 — mid blue
-      { token: 'keyword.channel.3', foreground: '00796B' }, // Wave    — darker teal
-      { token: 'keyword.channel.4', foreground: 'BF360C' }, // Noise   — darker salmon
-      { token: 'keyword.control', foreground: 'AF00DB' }, // Purple - keywords
-      { token: 'comment', foreground: '008000' }, // Green - comments
-    ],
-    colors: {
-      'editorCursor.foreground': '000000', // Explicit cursor color for light mode (black)
-    },
-  });
+  // Themes are generated from the design tokens (feature 122,
+  // packages/ui-tokens/scripts/generate-monaco-themes.mjs) so the editor can
+  // never drift from the app theme.
+  monaco.editor.defineTheme('beatbax-dark', MONACO_THEMES['beatbax-dark'] as monaco.editor.IStandaloneThemeData);
+  monaco.editor.defineTheme('beatbax-light', MONACO_THEMES['beatbax-light'] as monaco.editor.IStandaloneThemeData);
 
   // ── Document formatter ────────────────────────────────────────────────────
   monaco.languages.registerDocumentFormattingEditProvider('beatbax', {

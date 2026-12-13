@@ -4,7 +4,6 @@ import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-f
 import { registerMonacoShortcuts } from '@beatbax/app-core/shortcuts/monaco';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { ShortcutsModalController } from '../components/shell/modals';
-import type { ThemeManager } from './theme-manager';
 import { KeyCode, type IKeyboardEvent, type editor as MonacoEditor, type IDisposable } from 'monaco-editor';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
@@ -23,7 +22,7 @@ export interface SetupDesktopMonacoShortcutsOptions {
   bottomTabs: BottomTabsController;
   shortcutsModal: ShortcutsModalController;
   settingsModal: DesktopSettingsModalHandle;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   channelMixer: DesktopChannelMixerHandle | null;
   copilot: DesktopCopilotHandle | null;
   eventBus: EventBus;
@@ -64,7 +63,7 @@ export function setupDesktopMonacoShortcuts(options: SetupDesktopMonacoShortcuts
     rightTabs,
     shortcutsModal,
     settingsModal,
-    themeManager,
+    onToggleTheme,
     channelMixer,
     copilot,
     eventBus,
@@ -92,7 +91,7 @@ export function setupDesktopMonacoShortcuts(options: SetupDesktopMonacoShortcuts
     { commandId: 'help.showShortcuts', handler: () => { shortcutsModal.open(); } },
     { commandId: 'tools.openSettings', handler: () => { settingsModal.open(); }, requiresCapability: 'settingsPanel' },
     { commandId: 'tools.verifySyntax', handler: () => { onVerify(); } },
-    { commandId: 'view.toggleTheme', handler: () => { themeManager.toggle(); } },
+    { commandId: 'view.toggleTheme', handler: () => { onToggleTheme(); } },
     { commandId: 'view.showSongVisualizer', handler: () => {
       eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: true });
     }, requiresCapability: 'songVisualizer' },

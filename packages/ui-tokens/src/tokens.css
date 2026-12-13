@@ -57,6 +57,27 @@
   --bb-color-status-success-subtle: rgba(137, 209, 133, 0.15);
   --bb-color-status-info-subtle: rgba(117, 190, 255, 0.15);
 
+  /* syntax (Monaco beatbax-dark rules are generated from these) */
+  --bb-syntax-instrument: #e8b84b;
+  --bb-syntax-pattern: #9cdcfe;
+  --bb-syntax-sequence: #6a9955;
+  --bb-syntax-function: #c586c0;
+  --bb-syntax-variable: #dcdcaa;
+  --bb-syntax-attribute: #9cdcfe;
+  --bb-syntax-string: #ce9178;
+  --bb-syntax-number: #ce9178;
+  --bb-syntax-number-note: #4ec9b0;
+  --bb-syntax-number-rest: #5a5a5a;
+  --bb-syntax-constant: #4ec9b0;
+  --bb-syntax-type: #ce9178;
+  --bb-syntax-identifier: #dcdcaa;
+  --bb-syntax-operator: #d4d4d4;
+  --bb-syntax-delimiter: #858585;
+  --bb-syntax-keyword: #c8a227;
+  --bb-syntax-keyword-deprecated: #cca700;
+  --bb-syntax-control: #c586c0;
+  --bb-syntax-comment: #6a9955;
+
   /* borders / focus / selection / shadow */
   --bb-color-border-subtle: #333333;
   --bb-color-border: #444444;
@@ -166,6 +187,27 @@
   --bb-color-status-warning-subtle: rgba(154, 103, 0, 0.12);
   --bb-color-status-success-subtle: rgba(34, 134, 58, 0.10);
   --bb-color-status-info-subtle: rgba(3, 102, 214, 0.10);
+
+  /* syntax (Monaco beatbax-light rules are generated from these) */
+  --bb-syntax-instrument: #d97706;
+  --bb-syntax-pattern: #0284c7;
+  --bb-syntax-sequence: #16a34a;
+  --bb-syntax-function: #9333ea;
+  --bb-syntax-variable: #795e26;
+  --bb-syntax-attribute: #001080;
+  --bb-syntax-string: #a31515;
+  --bb-syntax-number: #098658;
+  --bb-syntax-number-note: #007acc;
+  --bb-syntax-number-rest: #808080;
+  --bb-syntax-constant: #007acc;
+  --bb-syntax-type: #267f99;
+  --bb-syntax-identifier: #001080;
+  --bb-syntax-operator: #000000;
+  --bb-syntax-delimiter: #000000;
+  --bb-syntax-keyword: #9a7110;
+  --bb-syntax-keyword-deprecated: #9a6700;
+  --bb-syntax-control: #af00db;
+  --bb-syntax-comment: #008000;
 
   /* borders / focus / selection / shadow */
   --bb-color-border-subtle: #dddddd;

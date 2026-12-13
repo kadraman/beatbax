@@ -44,7 +44,7 @@ import {
 import { createThreePaneLayout } from '../components/shell/layout';
 import type { PanelMenuId, PanelMenuState } from '../components/shell/panels-menu';
 import { StatusBar } from '../components/shell/status-bar';
-import { ThemeManager } from './theme-manager';
+import { activeTheme, toggleTheme } from '@beatbax/app-core/stores/theme.store';
 import { installGlobalErrorHandlers } from '../utils/error-boundary';
 import { installDiagnosticsForwarder, logDiagnostics } from './diagnostics-log';
 import { KeyboardShortcuts } from '../utils/keyboard-shortcuts';
@@ -131,7 +131,7 @@ export interface DesktopWorkspaceHandle {
   shortcutsModal: ShortcutsModalController;
   aboutModal: AboutModalController;
   keyboardShortcuts: KeyboardShortcuts;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   statusBar: StatusBar | null;
   newSongWizard: NewSongWizardController | null;
   copilot: DesktopCopilotHandle | null;
@@ -939,9 +939,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     });
   }
 
-  const themeManager = new ThemeManager({ eventBus });
-  themeManager.init();
-  (window as unknown as Record<string, unknown>).__beatbax_themeManager = themeManager;
+  // Theme is initialised once in main.tsx via initTheme() (feature 122).
 
   const runVerify = () => {
     const source = getSource();
@@ -1180,7 +1178,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onSave: () => { void options.onSave(false); },
     onUndo: () => getEditor()?.editor.trigger('toolbar', 'undo', null),
     onRedo: () => getEditor()?.editor.trigger('toolbar', 'redo', null),
-    onToggleTheme: () => themeManager.toggle(),
+    onToggleTheme: () => toggleTheme(),
     onOpenSettings: () => settingsModal.open(),
     onToggleWrap: (wrap) => viewPrefsHandlers?.onToggleWrap(wrap),
     onToggleFoldComments: () => viewPrefsHandlers?.onToggleFoldComments(),
@@ -1250,7 +1248,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       settingsModal,
       shortcutsModal,
       aboutModal,
-      themeManager,
+      onToggleTheme: toggleTheme,
       copilot,
       runParse,
       handleExport,
@@ -1550,7 +1548,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       }
       toolbar.setStatus(auto ? 'Auto-saved' : `Saved ${filename}`, 'success');
     }),
-    eventBus.on('theme:changed', ({ theme }: { theme: 'dark' | 'light' }) => {
+    activeTheme.subscribe((theme) => {
       toolbar.setThemeIcon(theme);
       transportBar.volKnob.redraw();
     }),
@@ -1732,7 +1730,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onNew: openNewSongWizard,
     onOpen: options.onOpen,
     onSave: options.onSave,
-    themeManager,
+    onToggleTheme: toggleTheme,
     channelMixer,
     copilot,
     getSectionFocusController: () => sectionFocusController,
@@ -1836,7 +1834,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       bottomTabs,
       shortcutsModal,
       settingsModal,
-      themeManager,
+      onToggleTheme: toggleTheme,
       channelMixer,
       copilot,
       eventBus,
@@ -2004,7 +2002,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         zoomEditorFont('reset', monacoInst());
         break;
       case 'view:toggle-theme':
-        themeManager.toggle();
+        toggleTheme();
         break;
       case 'view:settings':
         settingsModal.open();
@@ -2035,7 +2033,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     shortcutsModal,
     aboutModal,
     keyboardShortcuts: ks,
-    themeManager,
+    onToggleTheme: toggleTheme,
     statusBar,
     newSongWizard,
     copilot,

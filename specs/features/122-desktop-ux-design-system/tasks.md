@@ -20,11 +20,11 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P1: Theme consolidation
 
-- [ ] T010 [US2] Create `apps/desktop/src/renderer/src/design-system/theme/ThemeProvider.tsx` + `useTheme.ts` per theme-standard.md §3; wrap root in `main.tsx`
-- [ ] T011 [US2] Add `settingReduceMotion` atom to `packages/app-core/src/stores/settings.store.ts`; stamp `data-reduce-motion` in provider; CSS reduced-motion blocks in tokens.css
-- [ ] T012 [US2] Add `apps/desktop/scripts/generate-monaco-themes.mjs` generating `beatbax-dark`/`beatbax-light` from tokens; call from build
-- [ ] T013 [US2] Delete `lib/theme-manager.ts`; grep-audit and migrate all `theme:changed` consumers to `useStoreValue(settingTheme)`; update `App.tsx`/`desktop-workspace.ts` wiring
-- [ ] T014 [US2] Unit tests for ThemeProvider (resolve/persist/system-follow/data-theme/Monaco mock) — `apps/desktop/tests/theme-provider.test.ts(x)`; Playwright theme-toggle e2e — `apps/desktop/tests/e2e/theme-switch.spec.ts`
+- [x] T010 [US2] Create `apps/desktop/src/renderer/src/design-system/theme/ThemeProvider.tsx` + `useTheme.ts` per theme-standard.md §3; wrap root in `main.tsx`
+- [x] T011 [US2] Add `settingReduceMotion` atom to `packages/app-core/src/stores/settings.store.ts`; stamp `data-reduce-motion` in provider; CSS reduced-motion blocks in tokens.css
+- [x] T012 [US2] Add `apps/desktop/scripts/generate-monaco-themes.mjs` generating `beatbax-dark`/`beatbax-light` from tokens; call from build
+- [x] T013 [US2] Delete `lib/theme-manager.ts`; grep-audit and migrate all `theme:changed` consumers to `useStoreValue(settingTheme)`; update `App.tsx`/`desktop-workspace.ts` wiring
+- [x] T014 [US2] Unit tests for ThemeProvider (resolve/persist/system-follow/data-theme/Monaco mock) — `apps/desktop/tests/theme-provider.test.ts(x)`; Playwright theme-toggle e2e — `apps/desktop/tests/e2e/theme-switch.spec.ts`
 
 **Checkpoint**: SC-003 green; D5 closed.
 

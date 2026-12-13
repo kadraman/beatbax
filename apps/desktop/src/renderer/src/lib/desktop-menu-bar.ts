@@ -14,7 +14,6 @@ import type { BottomTabsController, RightTabsController } from '../components/sh
 import type { AboutModalController, ShortcutsModalController } from '../components/shell/modals';
 import { LoadingOverlay } from '../components/shell/loading-overlay';
 import { MenuBar } from '../components/shell/menu-bar';
-import type { ThemeManager } from './theme-manager';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import { blurChromeFocus, suppressChromeTabFocus } from './desktop-focus';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
@@ -40,7 +39,7 @@ export interface SetupDesktopMenuBarOptions {
   settingsModal: DesktopSettingsModalHandle;
   shortcutsModal: ShortcutsModalController;
   aboutModal: AboutModalController;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   copilot: DesktopCopilotHandle | null;
   runParse: (content: string) => void;
   handleExport: (format: ExportFormat) => Promise<void>;
@@ -73,7 +72,7 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     settingsModal,
     shortcutsModal,
     aboutModal,
-    themeManager,
+    onToggleTheme,
     copilot,
     runParse,
     handleExport,
@@ -138,7 +137,7 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     onZoomIn: () => zoomEditorFont('in', monacoInst()),
     onZoomOut: () => zoomEditorFont('out', monacoInst()),
     onZoomReset: () => zoomEditorFont('reset', monacoInst()),
-    onToggleTheme: () => themeManager.toggle(),
+    onToggleTheme: () => options.onToggleTheme(),
     onToggleWrapText: () => viewPrefsHandlers.onToggleWrapText(),
     onToggleFoldAll: () => viewPrefsHandlers.onToggleFoldAll(),
     onToggleAutoSave: () => settingAutoSave.set(!settingAutoSave.get()),

@@ -120,6 +120,13 @@ export const settingTheme = (() => {
   return atom<'dark' | 'light' | 'system'>(initial);
 })();
 
+// Reduce-motion preference (feature 122, theme-standard.md): 'system' (default) = follow
+// prefers-reduced-motion; 'on'/'off' = explicit override.
+export const settingReduceMotion = stringAtom<'system' | 'on' | 'off'>(
+  StorageKey.REDUCE_MOTION,
+  'system',
+);
+
 export const settingToolbarStyle = stringAtom<'icons+labels' | 'icons'>(
   StorageKey.TOOLBAR_STYLE,
   'icons+labels',

@@ -7,7 +7,6 @@ import type { EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import type { VisualPage } from '@beatbax/app-core/utils/visual-page';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { ShortcutsModalController } from '../components/shell/modals';
-import type { ThemeManager } from './theme-manager';
 import { KeyboardShortcuts } from '../utils/keyboard-shortcuts';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
@@ -33,7 +32,7 @@ export interface RegisterDesktopShortcutsOptions {
   onNew: () => void;
   onOpen: () => void | Promise<void>;
   onSave: (saveAs?: boolean) => void | Promise<void>;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   channelMixer: DesktopChannelMixerHandle | null;
   copilot: DesktopCopilotHandle | null;
   getSectionFocusController?: () => SectionFocusController | null;
@@ -58,7 +57,7 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
   const {
     ks, eventBus, getEditor, transportBar, toolbar, bottomTabs, rightTabs,
     settingsModal, shortcutsModal,
-    onVerify, onNew, onOpen, onSave, themeManager, channelMixer,
+    onVerify, onNew, onOpen, onSave, onToggleTheme, channelMixer,
     getSectionFocusController, onStatus, onSetEditingMode, getEditingMode, onSetVisualPage, ensureCodeMode, onToggleFullscreenVisualizer,
   } = opts;
 
@@ -77,7 +76,7 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
     'edit.undo': () => monacoInst()?.trigger('menu', 'undo', null),
     'edit.redo': () => monacoInst()?.trigger('menu', 'redo', null),
 
-    'view.toggleTheme': () => themeManager.toggle(),
+    'view.toggleTheme': () => onToggleTheme(),
     'view.showOutput': () => { ensureCodeMode?.(); bottomTabs.show('output'); },
     'view.showProblems': () => { ensureCodeMode?.(); bottomTabs.show('problems'); },
     'view.showSongVisualizer': () => {

@@ -15,7 +15,7 @@ const tokensCss = readFileSync(
 
 function extractBlock(css: string, selectorRe: RegExp): string {
   const m = css.match(selectorRe);
-  if (!m) return '';
+  if (!m || m.index === undefined) return '';
   const start = m.index + m[0].length;
   let depth = 0;
   for (let i = start; i < css.length; i++) {

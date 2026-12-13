@@ -212,7 +212,7 @@ describe('desktop keyboard shortcuts', () => {
       onNew: jest.fn(),
       onOpen: jest.fn(),
       onSave: jest.fn(),
-      themeManager: { toggle: jest.fn() } as any,
+      onToggleTheme: jest.fn(),
       channelMixer: null,
       copilot: null,
     });

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { eventBus } from '@beatbax/app-core/utils/event-bus';
+import { setThemePreference, themePreference, type ThemePreference } from '@beatbax/app-core/stores/theme.store';
 import {
-  settingTheme,
   settingToolbarStyle,
   settingShowToolbar,
   settingShowTransportBar,
@@ -28,7 +28,7 @@ import { NoteText, RadioGroup, SectionHeading, SelectField, ToggleRow } from './
 
 export function GeneralSettingsSection(): React.JSX.Element {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const theme = useStoreValue(settingTheme);
+  const theme = useStoreValue(themePreference);
   const toolbarStyle = useStoreValue(settingToolbarStyle);
   const showToolbar = useStoreValue(settingShowToolbar);
   const showTransportBar = useStoreValue(settingShowTransportBar);
@@ -69,14 +69,7 @@ export function GeneralSettingsSection(): React.JSX.Element {
       <RadioGroup
         label="Theme"
         name="bb-settings-theme"
-        onChange={(value) => {
-          settingTheme.set(value as 'dark' | 'light' | 'system');
-          if (value === 'system') {
-            (window as any).__beatbax_themeManager?.followSystem();
-          } else {
-            (window as any).__beatbax_themeManager?.setTheme(value as 'dark' | 'light');
-          }
-        }}
+        onChange={(value) => { setThemePreference(value as ThemePreference); }}
         options={[
           { value: 'dark', label: 'Dark' },
           { value: 'light', label: 'Light' },
@@ -266,8 +259,7 @@ export function GeneralSettingsSection(): React.JSX.Element {
 }
 
 export function resetGeneralDefaults(): void {
-  settingTheme.set('system');
-  (window as any).__beatbax_themeManager?.followSystem();
+  setThemePreference('system');
   settingToolbarStyle.set('icons+labels');
   settingShowToolbar.set(true);
   settingShowTransportBar.set(true);
