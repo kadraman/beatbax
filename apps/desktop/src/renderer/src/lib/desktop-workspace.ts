@@ -87,9 +87,9 @@ import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '.
 import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
-import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../components/workspace/DesktopPageSwitcher';
+import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../features/page-switcher/DesktopPageSwitcher';
 import { createDesktopSongPage, type DesktopSongPageHandle } from '../components/panels/DesktopSongPage';
-import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../components/panels/DesktopBankDrawer';
+import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../features/bank-drawer/DesktopBankDrawer';
 import {
   readVisualPage,
   visualInstrumentPresentation,

@@ -1,4 +1,6 @@
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Button } from '../../design-system';
+
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 import {
   VISUAL_PAGES,
@@ -43,17 +45,19 @@ function DesktopPageSwitcher({
   return (
     <div className="bb-visual-pages" role="tablist" aria-label="Visual pages">
       {VISUAL_PAGES.map((id) => (
-        <button
+        <Button
           key={id}
           type="button"
           role="tab"
           aria-selected={page === id}
           aria-label={VISUAL_PAGE_LABELS[id]}
+          variant="ghost"
+          size="sm"
           className={`bb-visual-pages__tab${page === id ? ' bb-visual-pages__tab--active' : ''}`}
           onClick={() => select(id)}
         >
           {VISUAL_PAGE_LABELS[id]}
-        </button>
+        </Button>
       ))}
     </div>
   );
