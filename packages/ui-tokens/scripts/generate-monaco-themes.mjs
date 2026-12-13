@@ -60,7 +60,7 @@ function extractBlock(css, selectorRe) {
   const m = css.match(selectorRe);
   if (!m) throw new Error(`block not found: ${selectorRe}`);
   const start = m.index + m[0].length;
-  let depth = 0;
+  let depth = 1; // we are already inside the block's opening brace
   for (let i = start; i < css.length; i++) {
     if (css[i] === '{') depth++;
     else if (css[i] === '}') {
@@ -86,7 +86,10 @@ function toMonacoHex(value) {
 
 const themes = {
   dark: propsOf(extractBlock(tokensCss, /:root,\s*\[data-theme="dark"\]\s*\{/)),
-  light: propsOf(extractBlock(tokensCss, /\[data-theme="light"\]\s*\{/)),
+  light: new Map([
+    ...propsOf(extractBlock(tokensCss, /:root,\s*\[data-theme="dark"\]\s*\{/)),
+    ...propsOf(extractBlock(tokensCss, /\[data-theme="light"\]\s*\{/)),
+  ]),
 };
 
 function buildTheme(name, base, props) {
@@ -109,7 +112,10 @@ function buildTheme(name, base, props) {
 
 export function generateMonacoThemes(css = tokensCss) {
   const darkProps = propsOf(extractBlock(css, /:root,\s*\[data-theme="dark"\]\s*\{/));
-  const lightProps = propsOf(extractBlock(css, /\[data-theme="light"\]\s*\{/));
+  // CSS cascade: [data-theme="light"] overrides the :root dark block, so the
+  // effective light props are dark props with light layered on top (theme-independent
+  // tokens such as --bb-chN live only in the :root block).
+  const lightProps = new Map([...darkProps, ...propsOf(extractBlock(css, /\[data-theme="light"\]\s*\{/))]);
   const out = {
     'beatbax-dark': buildTheme('dark', 'vs-dark', darkProps),
     'beatbax-light': buildTheme('light', 'vs', lightProps),

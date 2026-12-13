@@ -8,75 +8,75 @@ export const MONACO_THEMES = {
     "rules": [
       {
         "token": "instrument",
-        "foreground": "D97706"
+        "foreground": "E8B84B"
       },
       {
         "token": "pattern",
-        "foreground": "0284C7"
+        "foreground": "9CDCFE"
       },
       {
         "token": "sequence",
-        "foreground": "16A34A"
+        "foreground": "6A9955"
       },
       {
         "token": "function",
-        "foreground": "9333EA"
+        "foreground": "C586C0"
       },
       {
         "token": "entity.name.function",
-        "foreground": "9333EA"
+        "foreground": "C586C0"
       },
       {
         "token": "variable.name",
-        "foreground": "795E26"
+        "foreground": "DCDCAA"
       },
       {
         "token": "attribute",
-        "foreground": "001080"
+        "foreground": "9CDCFE"
       },
       {
         "token": "string",
-        "foreground": "A31515"
+        "foreground": "CE9178"
       },
       {
         "token": "number",
-        "foreground": "098658"
+        "foreground": "CE9178"
       },
       {
         "token": "number.note",
-        "foreground": "007ACC"
+        "foreground": "4EC9B0"
       },
       {
         "token": "number.rest",
-        "foreground": "808080"
+        "foreground": "5A5A5A"
       },
       {
         "token": "constant.language",
-        "foreground": "007ACC"
+        "foreground": "4EC9B0"
       },
       {
         "token": "type",
-        "foreground": "267F99"
+        "foreground": "CE9178"
       },
       {
         "token": "identifier",
-        "foreground": "001080"
+        "foreground": "DCDCAA"
       },
       {
         "token": "operator",
-        "foreground": "000000"
+        "foreground": "D4D4D4"
       },
       {
         "token": "delimiter",
-        "foreground": "000000"
+        "foreground": "858585"
       },
       {
         "token": "keyword",
-        "foreground": "9A7110"
+        "foreground": "C8A227"
       },
       {
         "token": "keyword.deprecated",
-        "foreground": "9A6700",
+        "foreground": "CCA700",
         "fontStyle": "italic"
       },
       {
@@ -97,21 +97,21 @@ export const MONACO_THEMES = {
       },
       {
         "token": "keyword.control",
-        "foreground": "AF00DB"
+        "foreground": "C586C0"
       },
       {
         "token": "comment",
-        "foreground": "008000"
+        "foreground": "6A9955"
       }
     ],
     "colors": {
-      "editor.background": "#FFFFFF",
-      "editor.foreground": "#333333",
-      "editorCursor.foreground": "#333333",
-      "editor.selectionBackground": "#ADD6FF",
-      "editor.lineHighlightBackground": "#E4E4E4",
-      "editorLineNumber.foreground": "#666666",
-      "editorLineNumber.activeForeground": "#333333"
+      "editor.background": "#181818",
+      "editor.foreground": "#D4D4D4",
+      "editorCursor.foreground": "#D4D4D4",
+      "editor.selectionBackground": "#264F78",
+      "editor.lineHighlightBackground": "#2A2D2E",
+      "editorLineNumber.foreground": "#858585",
+      "editorLineNumber.activeForeground": "#D4D4D4"
     }
   },
   "beatbax-light": {

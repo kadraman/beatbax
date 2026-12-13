@@ -1090,6 +1090,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       clearVisualPageClasses();
       // Any Visual-mode overlay moves its panel back into the right pane before it shows.
       hidePanelOverlay();
+      // Banks is a Visual-only drawer; it must not stay open over the Code editor.
+      bankDrawer?.close();
       songPageHost.style.display = 'none';
       instrumentPageHost.style.display = 'none';
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.

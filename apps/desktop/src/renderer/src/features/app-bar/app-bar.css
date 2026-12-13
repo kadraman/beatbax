@@ -59,8 +59,8 @@
   border: 0;
 }
 
-/* Cut-down strip: hide the full-bar-only controls and readouts. */
-.bb-app-bar__transport .bb-transport__nudge-wrap,
+/* Cut-down strip: hide the full-bar-only controls and readouts. The BPM nudge
+ * buttons (--pri-3) stay: the strip keeps BPM readout + change capability. */
 .bb-app-bar__transport .bb-transport__vol-group,
 .bb-app-bar__transport .bb-transport__separator--pri-3,
 .bb-app-bar__transport .bb-transport__separator--post-record,
