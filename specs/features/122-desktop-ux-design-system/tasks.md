@@ -58,7 +58,7 @@ docs at [`specs/global/ux/`](../../global/ux/).
 - [x] T042 [US1] Page switcher + bank drawer → `features/`
 - [x] T043 [US1] Panels one by one (Pattern grid, Song page, Mixer, Visualizer, Instrument editor, Tracker, Copilot, Settings) → `features/<name>/`; channel colours via `channel-meta.ts` only (FR-007)
 - [x] T044 [US1] Retire emptied legacy files; shrink `styles.css` to zero; remove allowlist entries as fixed
-- [ ] T045 [US2] Verify both themes + runtime switch on every migrated surface (snapshot per surface)
+- [x] T045 [US2] Verify both themes + runtime switch on every migrated surface (snapshot per surface)
 
 **Checkpoint**: no new files under legacy `components/`/`lib/`; SC-005 full test suite green.
 
