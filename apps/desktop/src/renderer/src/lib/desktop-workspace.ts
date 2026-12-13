@@ -539,7 +539,14 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternNavFlash.setPat(name);
     trackerPanel?.show();
   }));
-  cleanups.push(eventBus.on('visual-bank-toggle', () => bankDrawer?.toggle()));
+  cleanups.push(eventBus.on('visual-bank-toggle', () => {
+    // Banks is Visual-only (FR-016 shell): never open the drawer over the Code editor.
+    if (currentEditingMode !== 'visual') {
+      statusBar?.setStatus('Banks is available in Visual mode');
+      return;
+    }
+    bankDrawer?.toggle();
+  }));
 
   const bottomTabs = buildBottomTabs(outputPane, layout, {
     onActiveTabChange: (tab) => {

@@ -82,7 +82,7 @@ const EXPORTER_DEFAULT_ICONS: Record<string, string> = {
 
 const ICON_CLASS = 'w-4 h-4 inline-block align-text-bottom';
 
-const TOOLBAR_DENSITIES = ['full', 'compact', 'tight'] as const;
+const TOOLBAR_DENSITIES = ['full', 'compact', 'tight', 'minimal'] as const;
 
 function ToolbarIcon({ name }: { name: string }): React.JSX.Element {
   return <Icon name={name} className={ICON_CLASS} />;

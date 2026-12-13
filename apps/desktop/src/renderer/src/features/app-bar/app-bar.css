@@ -18,6 +18,10 @@
   height: var(--bb-appbar-h);
   background: var(--bb-color-surface-panel);
   border-bottom: 1px solid var(--bb-color-border);
+  /* Container for the strip collapse queries below: the bar is full window
+     width, so container width == window content width. inline-size containment
+     does not clip paint, so toolbar popovers still overflow the row. */
+  container-type: inline-size;
 }
 
 .bb-app-bar__main {
@@ -30,6 +34,14 @@
   flex: 1 1 auto;
   min-width: 0;
   border-bottom: 0;
+}
+
+/* Fixed chrome (mode switch, transport strip) must never be painted over by the
+   toolbar. The toolbar absorbs width changes first via its density cascade
+   (full → compact → tight → minimal); at the terminal density the main slot
+   clips as a last resort instead of spilling onto the mode/transport slots. */
+.bb-app-bar__main:has(> .bb-toolbar[data-density='minimal']) {
+  overflow: hidden;
 }
 
 /* Mode switch sits immediately left of the transport strip (mockup 01 topbar). */
@@ -57,6 +69,28 @@
   height: 100%;
   background: transparent;
   border: 0;
+}
+
+/* Strip collapse, keyed on the app bar's own width (== window content width) so
+   the slot's intrinsic size shrinks in lockstep and flexbox never has to force
+   it (which would feedback into attachTransportBarFit and collapse it to 0).
+   Priority: Apply/Live first, then Loop, then Pause — Play/Stop + BPM LCD +
+   BPM nudge always survive (window minimum is 1024 px). */
+@container (max-width: 1360px) {
+  .bb-app-bar__transport .bb-transport__btn--apply,
+  .bb-app-bar__transport .bb-transport__btn--live {
+    display: none;
+  }
+}
+@container (max-width: 1240px) {
+  .bb-app-bar__transport .bb-transport__btn--loop {
+    display: none;
+  }
+}
+@container (max-width: 1140px) {
+  .bb-app-bar__transport .bb-transport__btn--pause {
+    display: none;
+  }
 }
 
 /* Cut-down strip: hide the full-bar-only controls and readouts. The BPM nudge
