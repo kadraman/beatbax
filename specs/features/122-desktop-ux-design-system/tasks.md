@@ -82,7 +82,7 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P5: Polish
 
-- [ ] T050 [US4] Dogfood: build one new demo component strictly per agent-rules.md; verify SC-006
-- [ ] T051 Open separate web-lite alignment spec (FR-014; D12) — do not implement here
-- [ ] T052 Update `specs/STATUS.md`; user-facing docs under `docs/ui/` if behavior changed
+- [x] T050 [US4] Dogfood: build one new demo component strictly per agent-rules.md; verify SC-006
+- [x] T051 Open separate web-lite alignment spec (FR-014; D12) — do not implement here
+- [x] T052 Update `specs/STATUS.md`; user-facing docs under `docs/ui/` if behavior changed
 - [ ] T053 Move this folder to `specs/complete/122-desktop-ux-design-system/` and update STATUS.md when shipped

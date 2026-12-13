@@ -12,12 +12,6 @@
     "expiry": "2027-03-31"
   },
   {
-    "glob": "utils/error-boundary.ts",
-    "reason": "Fatal error screen inline styles \u00e2\u20ac\u201d moved to a token-styled component in P2.",
-    "owner": "feat/122",
-    "expiry": "2027-03-31"
-  },
-  {
     "glob": "features/tracker/DesktopTrackerDialogs.tsx",
     "reason": "Tracker dialog accents \u00e2\u20ac\u201d tokenised with the tracker panel migration in P4.",
     "owner": "feat/122",

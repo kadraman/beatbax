@@ -24,9 +24,9 @@ function renderErrorCard(container: HTMLElement, label: string, error: unknown):
     'padding:12px 16px',
     'margin:8px',
     'border-radius:6px',
-    'border:1px solid #f48771',
-    'background:#2a1a1a',
-    'color:#f48771',
+    'border:1px solid var(--bb-color-status-danger)',
+    'background:var(--bb-color-status-danger-subtle)',
+    'color:var(--bb-color-status-danger)',
     'font-family:Consolas,monospace',
     'font-size:12px',
   ].join(';');
@@ -39,7 +39,7 @@ function renderErrorCard(container: HTMLElement, label: string, error: unknown):
   body.textContent = msg;
 
   const hint = document.createElement('span');
-  hint.style.cssText = 'color:#858585;';
+  hint.style.cssText = 'color:var(--bb-color-text-secondary);';
   hint.textContent = 'This component failed to initialise. Other parts of the app may still work.';
 
   card.append(title, body, hint);
@@ -81,8 +81,8 @@ export function showFatalError(error: unknown): void {
     'flex-direction:column',
     'align-items:center',
     'justify-content:center',
-    'background:#1a0a0a',
-    'color:#f48771',
+    'background:var(--bb-color-status-danger-subtle)',
+    'color:var(--bb-color-status-danger)',
     'font-family:Consolas,monospace',
     'padding:40px',
     'gap:16px',
@@ -94,7 +94,7 @@ export function showFatalError(error: unknown): void {
 
   const heading = document.createElement('h2');
   heading.textContent = 'BeatBax failed to start';
-  heading.style.cssText = 'margin:0; font-size:22px; color:#ff8a80;';
+  heading.style.cssText = 'margin:0; font-size:22px; color:var(--bb-color-status-danger);';
 
   const msgEl = document.createElement('p');
   msgEl.textContent = msg;
@@ -110,9 +110,9 @@ export function showFatalError(error: unknown): void {
     'font-size:14px',
     'cursor:pointer',
     'border-radius:4px',
-    'border:1px solid #f48771',
+    'border:1px solid var(--bb-color-status-danger)',
     'background:transparent',
-    'color:#f48771',
+    'color:var(--bb-color-status-danger)',
   ].join(';');
   reloadBtn.addEventListener('click', () => window.location.reload());
 
@@ -121,7 +121,7 @@ export function showFatalError(error: unknown): void {
 
   if (stack) {
     const details = document.createElement('details');
-    details.style.cssText = 'max-width:700px; width:100%; font-size:11px; color:#858585;';
+    details.style.cssText = 'max-width:700px; width:100%; font-size:11px; color:var(--bb-color-text-secondary);';
     const summary = document.createElement('summary');
     summary.textContent = 'Stack trace';
     summary.style.cssText = 'cursor:pointer; margin-bottom:8px;';
@@ -131,7 +131,7 @@ export function showFatalError(error: unknown): void {
       'overflow:auto',
       'max-height:220px',
       'padding:10px',
-      'background:#111',
+      'background:var(--bb-color-text-on-accent)',
       'border-radius:4px',
       'white-space:pre-wrap',
       'word-break:break-all',

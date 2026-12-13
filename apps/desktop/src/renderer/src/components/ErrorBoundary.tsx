@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { logDiagnostics } from '../lib/diagnostics-log';
-import { FatalErrorScreen } from './FatalErrorScreen';
+import { FatalErrorScreen } from '../features/fatal-error/FatalErrorScreen';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
