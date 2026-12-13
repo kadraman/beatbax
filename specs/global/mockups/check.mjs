@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * check.mjs — drift guard (constitution VI: determinism). Regenerates the
- * mockup artifacts into a temp dir and byte-diffs them against the committed
+ * mockup artifacts into a temp dir and diffs them against the committed
  * outputs. Exits 1 listing drifted files; run `node generate.mjs` to fix.
  *
  * Wired into the root `npm test` as `mockups:check`.
@@ -13,6 +13,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const CRLF = String.fromCharCode(13, 10);
+const LF = String.fromCharCode(10);
+const norm = (buf) => buf.toString('utf8').split(CRLF).join(LF);
+
 const files = ['index.html', 'vocab.css', 'vocab.js'];
 for (const f of readdirSync(join(here, 'src', 'pages'))) {
   if (f.endsWith('.mjs')) files.push(f.replace(/\.mjs$/, '.html'));
@@ -27,7 +31,9 @@ try {
     const b = join(tmp, f);
     if (!existsSync(a)) { drifted.push(`${f} (missing — run node generate.mjs)`); continue; }
     if (!existsSync(b)) { drifted.push(`${f} (no longer generated)`); continue; }
-    if (readFileSync(a).equals(readFileSync(b))) continue;
+    // Normalize CRLF→LF: git autocrlf may rewrite the working tree on checkout,
+    // which must not count as drift (content is what matters).
+    if (norm(readFileSync(a)) === norm(readFileSync(b))) continue;
     drifted.push(f);
   }
   if (drifted.length > 0) {
