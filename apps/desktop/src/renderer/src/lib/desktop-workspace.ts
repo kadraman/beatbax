@@ -45,6 +45,8 @@ import { createThreePaneLayout } from '../components/shell/layout';
 import type { PanelMenuId, PanelMenuState } from '../components/shell/panels-menu';
 import { StatusBar } from '../components/shell/status-bar';
 import { activeTheme, toggleTheme } from '@beatbax/app-core/stores/theme.store';
+import { exportFormat, exportStatus } from '@beatbax/app-core/stores/ui.store';
+import { toast } from '../design-system/components/Toast';
 import { installGlobalErrorHandlers } from '../utils/error-boundary';
 import { installDiagnosticsForwarder, logDiagnostics } from './diagnostics-log';
 import { KeyboardShortcuts } from '../utils/keyboard-shortcuts';
@@ -1551,6 +1553,17 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     activeTheme.subscribe((theme) => {
       toolbar.setThemeIcon(theme);
       transportBar.volKnob.redraw();
+    }),
+    // Feature 122 (P2, T023): export outcomes surface as toasts (bottom-right).
+    exportStatus.listen((status) => {
+      if (status === 'success') {
+        toast(`Exported ${exportFormat.get() ?? 'file'}`, 'success');
+      } else if (status === 'error') {
+        toast('Export failed — see Problems', 'danger', {
+          label: 'Open',
+          onAction: () => bottomTabs.show('problems'),
+        });
+      }
     }),
     eventBus.on('playback:position', ({ current, total, step }) => {
       const mins = Math.floor(current / 60);

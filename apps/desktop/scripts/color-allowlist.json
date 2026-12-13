@@ -30,12 +30,6 @@
     "expiry": "2027-06-30"
   },
   {
-    "glob": "components/shell/layout.ts",
-    "reason": "Splitter colours \u00e2\u20ac\u201d replaced by --bb-color-splitter in P2.",
-    "owner": "feat/122",
-    "expiry": "2027-03-31"
-  },
-  {
     "glob": "lib/copilot-change-review.ts",
     "reason": "Copilot diff highlight colours \u00e2\u20ac\u201d tokenised with the Copilot panel migration in P4.",
     "owner": "feat/122",

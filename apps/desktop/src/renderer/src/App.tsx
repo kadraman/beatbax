@@ -10,7 +10,7 @@ import { decideFileReload, editorTextEqualsDisk } from '../../shared/file-reload
 import { filePathsMatch } from '../../shared/file-watcher-logic';
 import { stripIpcErrorPrefix } from '../../shared/ipc-error';
 import { DesktopWorkspaceShell, mapMenuActionToExport } from './components/DesktopWorkspaceShell';
-import { DesktopTitleBar } from './components/DesktopTitleBar';
+import { DesktopShellLayout } from './layouts/DesktopShellLayout';
 import { MidiImportDialog } from './components/shell/MidiImportDialog';
 import { useStoreValue } from './hooks/useStoreValue';
 import { getInitialContent, getStarterSong } from './lib/bootstrap';
@@ -619,11 +619,12 @@ export default function App(): React.JSX.Element {
   }
 
   return (
-    <div className="desktop-shell">
-      <DesktopTitleBar menuHostRef={menuBarHostRef} />
-      <div ref={toolbarHostRef} id="bb-toolbar-host" />
-      <div ref={workspaceHostRef} className="desktop-workspace-host" />
-      <div ref={statusBarHostRef} id="bb-status-bar-host" className="desktop-status-bar-host" />
+    <DesktopShellLayout
+      menuBarHostRef={menuBarHostRef}
+      toolbarHostRef={toolbarHostRef}
+      workspaceHostRef={workspaceHostRef}
+      statusBarHostRef={statusBarHostRef}
+    >
       <DesktopWorkspaceShell
         appContext={appContext}
         parseHooks={parseHooksRef.current}
@@ -651,6 +652,6 @@ export default function App(): React.JSX.Element {
           onImport={handleMidiImported}
         />
       )}
-    </div>
+    </DesktopShellLayout>
   );
 }

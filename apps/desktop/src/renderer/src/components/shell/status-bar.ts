@@ -172,6 +172,10 @@ export class StatusBar {
   private buildDom(): void {
     this.root = document.createElement('div');
     this.root.className = 'status-bar';
+    // Feature 122 (P2, T023): the status bar announces state changes to
+    // screen readers (ux-standard.md §3.1, component-guidelines.md §2).
+    this.root.setAttribute('role', 'status');
+    this.root.setAttribute('aria-live', 'polite');
 
     const diagnosticsGroup = document.createElement('div');
     diagnosticsGroup.className = 'status-section status-diagnostics';

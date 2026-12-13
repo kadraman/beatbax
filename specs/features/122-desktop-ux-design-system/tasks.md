@@ -30,12 +30,12 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P2: Shell standard
 
-- [ ] T020 [US5] Create `layouts/DesktopShellLayout.tsx` implementing the 4-row grid (title 32 px / toolbar / workspace / status) per ux-standard.md §3; wire hosts in `App.tsx`/`DesktopWorkspaceShell.tsx`
-- [ ] T021 [US5] Standardise breakpoints: keep only 1100/1440 in `styles.css`; delete sub-1024 media queries; document `--bb-bp-compact/--bb-bp-wide`
-- [ ] T022 [US3,US5] Splitters: `role="separator"`, `aria-orientation`, `aria-valuenow`, arrow-key resize — `components/shell/layout.ts`
-- [ ] T023 [US3] Status bar `role="status" aria-live="polite"`; toast region bottom-right (above status bar) + `Toast` primitive + toasts for export/save/plugin events — `components/shell/status-bar.ts`, `design-system/components/Toast.tsx`
-- [ ] T024 [US5] Main-process per-display window restore + clamp to workArea — `apps/desktop/src/main/index.ts` (`attachWindowStateEvents`)
-- [ ] T025 [US3] `forced-colors` block in base styles; fix all 23 `outline: none` in `styles.css` (replace with focus ring)
+- [x] T020 [US5] Create `layouts/DesktopShellLayout.tsx` implementing the 4-row grid (title 32 px / toolbar / workspace / status) per ux-standard.md §3; wire hosts in `App.tsx`/`DesktopWorkspaceShell.tsx`
+- [x] T021 [US5] Standardise breakpoints: keep only 1100/1440 in `styles.css`; delete sub-1024 media queries; document `--bb-bp-compact/--bb-bp-wide`
+- [x] T022 [US3,US5] Splitters: `role="separator"`, `aria-orientation`, `aria-valuenow`, arrow-key resize — `components/shell/layout.ts`
+- [x] T023 [US3] Status bar `role="status" aria-live="polite"`; toast region bottom-right (above status bar) + `Toast` primitive + toasts for export/save/plugin events — `components/shell/status-bar.ts`, `design-system/components/Toast.tsx`
+- [x] T024 [US5] Main-process per-display window restore + clamp to workArea — `apps/desktop/src/main/index.ts` (`attachWindowStateEvents`)
+- [x] T025 [US3] `forced-colors` block in base styles; fix all 23 `outline: none` in `styles.css` (replace with focus ring)
 
 **Checkpoint**: SC-004 axe + keyboard walkthrough pass at 1024/1280/1920 both themes; D3/D4/D8/D10/D11 closed.
 

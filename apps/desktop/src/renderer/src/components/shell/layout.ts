@@ -73,6 +73,39 @@ export interface ThreePaneLayoutManager extends LayoutManager {
 const DEFAULT_STORAGE_KEY = 'beatbax-layout-sizes';
 
 /**
+ * Feature 122 (P2, T022): splitter accessibility — role="separator",
+ * aria-orientation, focusable, arrow-key resize (Shift = larger step).
+ * `onArrow` receives a signed percentage-point delta.
+ */
+function attachSplitterA11y(
+  el: HTMLElement,
+  orientation: 'vertical' | 'horizontal',
+  label: string,
+  onArrow: (deltaPercent: number) => void,
+): void {
+  el.setAttribute('role', 'separator');
+  el.setAttribute('aria-orientation', orientation);
+  el.setAttribute('aria-label', label);
+  el.tabIndex = 0;
+  el.addEventListener('keydown', (e: KeyboardEvent) => {
+    const step = e.shiftKey ? 10 : 2;
+    let delta = 0;
+    if (orientation === 'horizontal') {
+      if (e.key === 'ArrowLeft') delta = -step;
+      else if (e.key === 'ArrowRight') delta = step;
+    } else {
+      if (e.key === 'ArrowUp') delta = -step;
+      else if (e.key === 'ArrowDown') delta = step;
+    }
+    if (delta !== 0) {
+      e.preventDefault();
+      onArrow(delta);
+    }
+  });
+}
+
+
+/**
  * Create a layout manager with resizable split panes
  * Vanilla JS implementation with draggable splitter
  */
@@ -120,17 +153,28 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   const splitter = document.createElement('div');
   splitter.style.width = '4px';
   splitter.style.height = '100%';
-  splitter.style.backgroundColor = '#333';
+  splitter.style.backgroundColor = 'var(--bb-color-splitter)';
   splitter.style.cursor = 'col-resize';
   splitter.style.flexShrink = '0';
-  splitter.style.transition = 'background-color 0.2s';
+  splitter.style.transition = 'background-color var(--bb-duration-normal, 200ms)';
 
   splitter.addEventListener('mouseenter', () => {
-    splitter.style.backgroundColor = '#007acc';
+    splitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
   });
 
   splitter.addEventListener('mouseleave', () => {
-    splitter.style.backgroundColor = '#333';
+    splitter.style.backgroundColor = 'var(--bb-color-splitter)';
+  });
+
+  // Keyboard resize (T022): arrows move the editor/output split by percent.
+  attachSplitterA11y(splitter, 'horizontal', 'Resize editor and output panes', (delta) => {
+    const containerRect = splitContainer.getBoundingClientRect();
+    const containerWidth = containerRect.width || 1;
+    const next = Math.min(100 - (minSize / containerWidth) * 100, Math.max((minSize / containerWidth) * 100, currentEditorSize + delta));
+    currentEditorSize = next;
+    editorPane.style.width = `${next}%`;
+    window.dispatchEvent(new Event('resize'));
+    saveSizes();
   });
 
   // Create output pane
@@ -139,8 +183,8 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   outputPane.style.flex = '1';
   outputPane.style.height = '100%';
   outputPane.style.overflow = 'auto';
-  outputPane.style.backgroundColor = '#1e1e1e';
-  outputPane.style.color = '#d4d4d4';
+  outputPane.style.backgroundColor = 'var(--bb-color-surface-panel)';
+  outputPane.style.color = 'var(--bb-color-text-primary)';
   outputPane.style.padding = '10px';
   outputPane.style.fontFamily = 'monospace';
   outputPane.style.fontSize = '12px';
@@ -278,7 +322,7 @@ export function createOutputPanelContent(container: HTMLElement): {
   const errorsTitle = document.createElement('div');
   errorsTitle.textContent = '❌ Errors';
   errorsTitle.style.fontWeight = 'bold';
-  errorsTitle.style.color = '#f48771';
+  errorsTitle.style.color = 'var(--bb-color-status-danger)';
   errorsTitle.style.marginBottom = '8px';
   errorsPanel.appendChild(errorsTitle);
 
@@ -300,7 +344,7 @@ export function createOutputPanelContent(container: HTMLElement): {
   const warningsTitle = document.createElement('div');
   warningsTitle.textContent = '⚠️ Warnings';
   warningsTitle.style.fontWeight = 'bold';
-  warningsTitle.style.color = '#cca700';
+  warningsTitle.style.color = 'var(--bb-color-status-warning)';
   warningsTitle.style.marginBottom = '8px';
   warningsPanel.appendChild(warningsTitle);
 
@@ -468,10 +512,20 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
   verticalSplitter.style.width = '100%';
   verticalSplitter.style.cursor = 'row-resize';
   verticalSplitter.style.flexShrink = '0';
-  verticalSplitter.style.transition = 'background-color 0.2s';
+  verticalSplitter.style.transition = 'background-color var(--bb-duration-normal, 200ms)';
 
   verticalSplitter.addEventListener('mouseenter', () => {
-    verticalSplitter.style.backgroundColor = '#007acc';
+    verticalSplitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
+  });
+
+  attachSplitterA11y(verticalSplitter, 'vertical', 'Resize editor and output panes', (delta) => {
+    const containerRect = topWrapper.getBoundingClientRect();
+    const containerHeight = containerRect.height || 1;
+    const next = Math.min(100 - (minSize / containerHeight) * 100, Math.max((minSize / containerHeight) * 100, editorHeight + delta));
+    editorHeight = next;
+    editorPane.style.height = `${next}%`;
+    window.dispatchEvent(new Event('resize'));
+    saveSizes();
   });
 
   verticalSplitter.addEventListener('mouseleave', () => {
@@ -519,10 +573,20 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
   horizontalSplitter.style.height = '100%';
   horizontalSplitter.style.cursor = 'col-resize';
   horizontalSplitter.style.flexShrink = '0';
-  horizontalSplitter.style.transition = 'background-color 0.2s';
+  horizontalSplitter.style.transition = 'background-color var(--bb-duration-normal, 200ms)';
 
   horizontalSplitter.addEventListener('mouseenter', () => {
-    horizontalSplitter.style.backgroundColor = '#007acc';
+    horizontalSplitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
+  });
+
+  attachSplitterA11y(horizontalSplitter, 'horizontal', 'Resize left and right panes', (delta) => {
+    const containerRect = mainContainer.getBoundingClientRect();
+    const containerWidth = containerRect.width || 1;
+    const next = Math.min(100 - (minSize / containerWidth) * 100, Math.max((minSize / containerWidth) * 100, leftAreaWidth + delta));
+    leftAreaWidth = next;
+    leftContentArea.style.width = `${next}%`;
+    window.dispatchEvent(new Event('resize'));
+    saveSizes();
   });
 
   horizontalSplitter.addEventListener('mouseleave', () => {

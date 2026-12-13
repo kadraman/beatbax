@@ -216,6 +216,9 @@ rail**, in both editing modes:
   | default | 1100–1439 px | Full docked layout |
   | `--bb-bp-wide` | ≥ 1440 px | Full layout; wider default pane ratios; no centering cap (desktop app uses full width) |
 
+- Legacy note: `styles.css` still carries transport-LCD compaction queries at
+  1149/1199/1279 px; they retire in P4c when the transport strip moves into the
+  app bar (the strip never collapses). Shell layout switches only at 1100/1440.
 - **Resizing**: all panes are fluid (`minmax(0, 1fr)`); no horizontal page
   scroll at any width ≥ 1024; the tracker/pattern grid scroll internally.
 - **Zoom**: Monaco font zoom (8–32, per 108) plus `Ctrl/Cmd+wheel` zoom of the
