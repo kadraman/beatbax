@@ -10,11 +10,11 @@ docs at [`specs/global/ux/`](../../global/ux/).
 
 ## Phase P0: Token foundation (blocks all)
 
-- [ ] T001 [US1,US4] Extend `packages/ui-tokens/src/tokens.css` to the full semantic token set (surfaces/text/accent/status/borders/focus/selection + space/radius/elevation/font/duration/z) for `[data-theme="dark"]` and `[data-theme="light"]`, per design-system.md §1–§3; keep `--bb-ch1…8`; keep `@custom-variant` + `@theme` bridge — `packages/ui-tokens/src/tokens.css`
-- [ ] T002 [US1,US4] [P] Add `packages/ui-tokens/src/tokens.ts`: typed token-name constants, `cssVar(name)`, contrast-pair list; re-export from `packages/ui-tokens/src/index.ts`
-- [ ] T003 [US1] [P] Add `apps/desktop/scripts/audit-tokens.mjs`: dark/light parity check + hardcoded-colour scan of renderer sources with allowlist file `apps/desktop/scripts/color-allowlist.json` (owner+expiry per entry); wire into `apps/desktop/package.json` scripts
-- [ ] T004 [US1] [P] Add contrast unit test over design-system.md mandatory pairs (WCAG ≥4.5:1 text / ≥3:1 non-text) — `packages/ui-tokens/tests/contrast.test.ts` (or desktop tests dir per existing layout)
-- [ ] T005 [US4] Add ESLint `no-hardcoded-color` rule to `apps/desktop` config banning `#hex`/`rgb(`/`hsl(` in ts/tsx/css outside `tokens.css` + allowlist
+- [x] T001 [US1,US4] Extend `packages/ui-tokens/src/tokens.css` to the full semantic token set (surfaces/text/accent/status/borders/focus/selection + space/radius/elevation/font/duration/z) for `[data-theme="dark"]` and `[data-theme="light"]`, per design-system.md §1–§3; keep `--bb-ch1…8`; keep `@custom-variant` + `@theme` bridge — `packages/ui-tokens/src/tokens.css`
+- [x] T002 [US1,US4] [P] Add `packages/ui-tokens/src/tokens.ts`: typed token-name constants, `cssVar(name)`, contrast-pair list; re-export from `packages/ui-tokens/src/index.ts`
+- [x] T003 [US1] [P] Add `apps/desktop/scripts/audit-tokens.mjs`: dark/light parity check + hardcoded-colour scan of renderer sources with allowlist file `apps/desktop/scripts/color-allowlist.json` (owner+expiry per entry); wire into `apps/desktop/package.json` scripts
+- [x] T004 [US1] [P] Add contrast unit test over design-system.md mandatory pairs (WCAG ≥4.5:1 text / ≥3:1 non-text) — `apps/desktop/tests/token-contrast.test.ts`
+- [x] T005 [US4] Add ESLint `no-hardcoded-color` rule to `apps/desktop` config banning `#hex`/`rgb(`/`hsl(` in ts/tsx/css outside `tokens.css` + allowlist
 
 **Checkpoint**: SC-001/SC-002 green with allowlist seeded from current violations.
 
@@ -85,4 +85,4 @@ docs at [`specs/global/ux/`](../../global/ux/).
 - [x] T050 [US4] Dogfood: build one new demo component strictly per agent-rules.md; verify SC-006
 - [x] T051 Open separate web-lite alignment spec (FR-014; D12) — do not implement here
 - [x] T052 Update `specs/STATUS.md`; user-facing docs under `docs/ui/` if behavior changed
-- [ ] T053 Move this folder to `specs/complete/122-desktop-ux-design-system/` and update STATUS.md when shipped
+- [x] T053 Move this folder to `specs/complete/122-desktop-ux-design-system/` and update STATUS.md when shipped

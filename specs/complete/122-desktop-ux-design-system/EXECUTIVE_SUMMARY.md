@@ -1,6 +1,6 @@
 # EXECUTIVE_SUMMARY.md — Final deliverable (Phase 12)
 
-Feature spec **122** — `specs/features/122-desktop-ux-design-system/`. The
+Feature spec **122** — `specs/complete/122-desktop-ux-design-system/`. The
 normative standards this feature implements live at
 [`specs/global/ux/`](../../global/ux/) (living documents, not archived with this
 feature).

@@ -2,7 +2,7 @@
 
 Living global standard at `specs/global/ux/` — updated in place, never archived.
 Implementation is tracked by feature 122
-(`specs/features/122-desktop-ux-design-system/`); this document is the
+(`specs/complete/122-desktop-ux-design-system/`); this document is the
 authority the implementation follows. Authority for Desktop UX alongside
 `specs/constitution.md` and [`ui-vocabulary.md`](../ui-vocabulary.md). Scope:
 `apps/desktop` (Electron + React renderer). CLI and web-lite are out of scope

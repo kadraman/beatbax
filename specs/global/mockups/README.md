@@ -5,7 +5,7 @@ SC-005, 118, 120, 121). `index.html` lists them.
 
 ## These are generated artifacts — do not hand-edit the outputs
 
-Implemented by feature 122 (`specs/features/122-desktop-ux-design-system/`,
+Implemented by feature 122 (`specs/complete/122-desktop-ux-design-system/`,
 FR-015). Layout:
 
 ```

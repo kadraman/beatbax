@@ -2,7 +2,7 @@
 
 Living global standard at `specs/global/ux/` — updated in place, never
 archived. Implementation is tracked by feature 122
-(`specs/features/122-desktop-ux-design-system/`). Normative for all
+(`specs/complete/122-desktop-ux-design-system/`). Normative for all
 new/changed Desktop UI. Component primitives live in
 `apps/desktop/src/renderer/src/design-system/components/` (see
 [agent-rules.md](agent-rules.md)). Every component: typed props interface,

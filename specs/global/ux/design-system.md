@@ -2,7 +2,7 @@
 
 Living global standard at `specs/global/ux/` — updated in place, never
 archived. Implementation is tracked by feature 122
-(`specs/features/122-desktop-ux-design-system/`). Normative token and
+(`specs/complete/122-desktop-ux-design-system/`). Normative token and
 typography specification for `apps/desktop`. All values are defined once in
 `packages/ui-tokens/src/tokens.css`
 (dark under `:root` / `[data-theme="dark"]`, light under `[data-theme="light"]`)
