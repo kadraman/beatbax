@@ -142,10 +142,13 @@
   overflow-x: hidden;
 }
 
-/* The transport factory wraps .bb-transport in a plain host div. As a flex
-   item of the slot its min-width:auto would hold it at content width, clipping
-   the slot without any scrollWidth signal — let it shrink to the slot. */
+/* The transport factory wraps .bb-transport in a plain host div. It must fill
+   the slot (flex-grow) and shrink below content width (min-width:0) so
+   attachTransportBarFit's scrollWidth>clientWidth check sees the clip and
+   raises data-fit-level; at wide windows the host fills the slot and the
+   transport keeps its full control set (e.g. Loop at 1920 px). */
 .bb-app-bar__transport > * {
+  flex: 1 1 auto;
   min-width: 0;
 }
 

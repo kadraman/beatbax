@@ -20,6 +20,11 @@ export interface LaunchDesktopOptions {
    * helper defaults to Code; 'default' keeps the app's own startup mode.
    */
   editingMode?: 'visual' | 'code' | 'default';
+  /**
+   * Reuse a specific userData dir (e.g. to test persistence across launches).
+   * When set, the caller owns cleanup — close() does not remove it.
+   */
+  userDataDir?: string;
 }
 
 export async function launchDesktopApp(
@@ -28,7 +33,8 @@ export async function launchDesktopApp(
   options: LaunchDesktopOptions = {},
 ) {
   const consoleErrors: string[] = [];
-  const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'beatbax-e2e-userdata-'));
+  const ownsUserDataDir = !options.userDataDir;
+  const userDataDir = options.userDataDir ?? mkdtempSync(path.join(os.tmpdir(), 'beatbax-e2e-userdata-'));
   const electronApp = await electron.launch({
     args: [
       `--user-data-dir=${userDataDir}`,
@@ -75,7 +81,7 @@ export async function launchDesktopApp(
     try {
       await closeApp();
     } finally {
-      rmSync(userDataDir, { recursive: true, force: true });
+      if (ownsUserDataDir) rmSync(userDataDir, { recursive: true, force: true });
     }
   }) as typeof electronApp.close;
 

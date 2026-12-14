@@ -88,6 +88,11 @@ function attachSplitterA11y(
   // describes the separator itself, which is perpendicular to that axis.
   el.setAttribute('aria-orientation', orientation === 'horizontal' ? 'vertical' : 'horizontal');
   el.setAttribute('aria-label', label);
+  // Focusable separators must expose a value (ARIA required attributes).
+  el.setAttribute('aria-valuemin', '0');
+  el.setAttribute('aria-valuemax', '100');
+  let value = 50;
+  el.setAttribute('aria-valuenow', String(value));
   el.tabIndex = 0;
   el.addEventListener('keydown', (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 2;
@@ -101,6 +106,8 @@ function attachSplitterA11y(
     }
     if (delta !== 0) {
       e.preventDefault();
+      value = Math.min(100, Math.max(0, value + delta));
+      el.setAttribute('aria-valuenow', String(value));
       onArrow(delta);
     }
   });

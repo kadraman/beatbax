@@ -77,7 +77,7 @@ function DesktopTransportBar(): React.JSX.Element {
         <Button aria-label={`Apply & re-play (${applyShortcut})`} className="bb-transport__btn bb-transport__btn--apply bb-transport__btn--pri-5" data-button="apply" title={`Apply & re-play (${applyShortcut})`} type="button" variant="ghost" size="sm"><Icon name="arrow-path" className="w-4 h-4 inline-block align-text-bottom" /> Apply</Button>
         <Button aria-label="Toggle live-play mode" className="bb-transport__btn bb-transport__btn--live bb-live-btn bb-transport__btn--pri-5" data-button="live" title="Toggle live-play mode" type="button" variant="ghost" size="sm"><Icon name="bolt" className="w-4 h-4 inline-block align-text-bottom" /> Live</Button>
         <Button aria-label="Toggle loop playback" className="bb-transport__btn bb-transport__btn--loop bb-loop-btn bb-transport__btn--pri-2" data-button="loop" title="Toggle loop playback" type="button" variant="ghost" size="sm"><Icon name="arrow-uturn-left" className="w-4 h-4 inline-block align-text-bottom" /> Loop</Button>
-        <Button aria-label="Arm recording (coming soon)" className="bb-transport__btn bb-transport__btn--record" data-button="record" disabled title="Arm recording (coming soon)" type="button" variant="ghost" size="sm">● Rec</Button>
+        <Button aria-label="Rec — arm recording (coming soon)" className="bb-transport__btn bb-transport__btn--record" data-button="record" disabled title="Arm recording (coming soon)" type="button" variant="ghost" size="sm">● Rec</Button>
       </div>
 
       <div className="bb-transport__separator bb-transport__separator--post-record" />

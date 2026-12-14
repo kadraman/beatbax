@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+import { mkdtempSync, rmSync } from 'node:fs';
+
+import { tmpdir } from 'node:os';
+
+import { join } from 'node:path';
+
 import { launchDesktopApp } from './launch-desktop';
 
 // Feature 122 (P1, SC-003): runtime theme switching via the single mechanism
@@ -7,24 +13,30 @@ import { launchDesktopApp } from './launch-desktop';
 
 test('theme toggle switches data-theme without reload and persists', async () => {
   test.setTimeout(60_000);
-  const { electronApp, page } = await launchDesktopApp();
+  // One shared userData dir so the second launch reads the persisted theme.
+  const userDataDir = mkdtempSync(join(tmpdir(), 'beatbax-e2e-theme-'));
+  try {
+    const { electronApp, page } = await launchDesktopApp([], {}, { userDataDir });
 
-  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-  expect(['dark', 'light']).toContain(before);
+    const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    expect(['dark', 'light']).toContain(before);
 
-  // Toggle via the View menu command (view.toggleTheme) exposed on the toolbar button
-  await page.locator('#tb-theme').click();
+    // Toggle via the View menu command (view.toggleTheme) exposed on the toolbar button
+    await page.locator('#tb-theme').click();
 
-  const after = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-  expect(after).toBe(before === 'dark' ? 'light' : 'dark');
-  await expect(page.locator('body')).toBeVisible(); // no reload/crash
+    const after = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    expect(after).toBe(before === 'dark' ? 'light' : 'dark');
+    await expect(page.locator('body')).toBeVisible(); // no reload/crash
 
-  // Persisted: a fresh launch keeps the explicit choice
-  await electronApp.close();
-  const second = await launchDesktopApp();
-  const persisted = await second.page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-  expect(persisted).toBe(after);
-  await second.electronApp.close();
+    // Persisted: a fresh launch with the same userData dir keeps the explicit choice
+    await electronApp.close();
+    const second = await launchDesktopApp([], {}, { userDataDir });
+    const persisted = await second.page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    expect(persisted).toBe(after);
+    await second.electronApp.close();
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true });
+  }
 });
 
 // Feature 122 (P4, T045): surfaces migrated to features/ (toolbar, transport,

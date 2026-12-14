@@ -74,7 +74,7 @@ function DesktopPageSwitcher({
           type="button"
           role="tab"
           aria-selected={page === id}
-          aria-label={VISUAL_PAGE_LABELS[id]}
+          aria-label={`${index + 1} ${VISUAL_PAGE_LABELS[id]}`}
           variant="ghost"
           size="sm"
           disabled={!enabled}
@@ -82,6 +82,7 @@ function DesktopPageSwitcher({
           onClick={() => select(id)}
         >
           <span className="bb-visual-pages__num" aria-hidden="true">{index + 1}</span>
+          {' '}
           {VISUAL_PAGE_LABELS[id]}
         </Button>
       ))}

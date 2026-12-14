@@ -422,7 +422,8 @@ export class MenuBar {
     // App icon — mirroring the VS Code title-bar logo placement
     const logoImg = document.createElement('img');
     logoImg.src = appAssetUrl('favicon.svg');
-    logoImg.alt = 'BeatBax';
+    logoImg.alt = '';
+    logoImg.setAttribute('aria-hidden', 'true');
     logoImg.className = 'bb-menu-bar__logo';
     this.el.appendChild(logoImg);
 
@@ -450,6 +451,7 @@ export class MenuBar {
     btn.type = 'button';
     btn.className = 'bb-menu__trigger';
     btn.textContent = label;
+    btn.setAttribute('role', 'menuitem');
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', `bb-menu-${id}`);

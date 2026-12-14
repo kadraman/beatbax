@@ -177,7 +177,7 @@ test('Help docks as right-pane tab in Code and overlays in Visual (no duplicatio
     // Code mode: same panel moves back into the right-pane tab (single instance)
     await page.locator('#tb-mode-code').click();
     await expect(overlay).toBeHidden();
-    await expect(page.locator('.bb-right-pane .bb-help__search, [id$="-tab"] .bb-help__search').first()).toBeVisible();
+    await expect(page.locator('#right-pane .bb-help__search').first()).toBeVisible();
 
     // only one help instance in the DOM
     await expect(page.locator('.bb-help__search')).toHaveCount(1);

@@ -34,8 +34,8 @@ export function MenuRoot({ trigger, triggerClassName, triggerProps, popupClassNa
         {trigger}
       </BaseMenu.Trigger>
       <BaseMenu.Portal>
-        <BaseMenu.Positioner side={side} align={align} aria-label={label}>
-          <BaseMenu.Popup className={cx('bb-menu__popup', popupClassName)} data-testid="bb-menu-popup">
+        <BaseMenu.Positioner side={side} align={align}>
+          <BaseMenu.Popup aria-label={label} aria-labelledby={undefined} className={cx('bb-menu__popup', popupClassName)} data-testid="bb-menu-popup">
             {items}
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
