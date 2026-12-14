@@ -82,17 +82,23 @@ function attachSplitterA11y(
   orientation: 'vertical' | 'horizontal',
   label: string,
   onArrow: (deltaPercent: number) => void,
-): void {
+  getValue: () => number,
+): () => void {
   el.setAttribute('role', 'separator');
   // `orientation` is the resize axis (Left/Right = horizontal); aria-orientation
   // describes the separator itself, which is perpendicular to that axis.
   el.setAttribute('aria-orientation', orientation === 'horizontal' ? 'vertical' : 'horizontal');
   el.setAttribute('aria-label', label);
-  // Focusable separators must expose a value (ARIA required attributes).
+  // Focusable separators must expose a value (ARIA required attributes). The
+  // value is always derived from the actual pane ratio via getValue() — never
+  // accumulated locally — so restored layouts, drags, and constrained resizes
+  // all report correctly. Returns an update() for the shared resize paths.
   el.setAttribute('aria-valuemin', '0');
   el.setAttribute('aria-valuemax', '100');
-  let value = 50;
-  el.setAttribute('aria-valuenow', String(value));
+  const update = (): void => {
+    el.setAttribute('aria-valuenow', String(Math.round(getValue() * 10) / 10));
+  };
+  update();
   el.tabIndex = 0;
   el.addEventListener('keydown', (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 2;
@@ -106,11 +112,11 @@ function attachSplitterA11y(
     }
     if (delta !== 0) {
       e.preventDefault();
-      value = Math.min(100, Math.max(0, value + delta));
-      el.setAttribute('aria-valuenow', String(value));
       onArrow(delta);
+      update();
     }
   });
+  return update;
 }
 
 
@@ -176,7 +182,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   });
 
   // Keyboard resize (T022): arrows move the editor/output split by percent.
-  attachSplitterA11y(splitter, 'horizontal', 'Resize editor and output panes', (delta) => {
+  const updateSplitterValue = attachSplitterA11y(splitter, 'horizontal', 'Resize editor and output panes', (delta) => {
     const containerRect = splitContainer.getBoundingClientRect();
     const containerWidth = containerRect.width || 1;
     const next = Math.min(100 - (minSize / containerWidth) * 100, Math.max((minSize / containerWidth) * 100, currentEditorSize + delta));
@@ -184,7 +190,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
     editorPane.style.width = `${next}%`;
     window.dispatchEvent(new Event('resize'));
     saveSizes();
-  });
+  }, () => currentEditorSize);
 
   // Create output pane
   const outputPane = document.createElement('div');
@@ -229,6 +235,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
     const newEditorPercent = (newEditorWidth / containerWidth) * 100;
     currentEditorSize = newEditorPercent;
     editorPane.style.width = `${newEditorPercent}%`;
+    updateSplitterValue();
 
     // Trigger resize events for editor
     window.dispatchEvent(new Event('resize'));
@@ -275,6 +282,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
         if (sizes.editor !== undefined) {
           currentEditorSize = sizes.editor;
           editorPane.style.width = `${currentEditorSize}%`;
+          updateSplitterValue();
         }
       }
     } catch (e) {
@@ -286,6 +294,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   function reset() {
     currentEditorSize = editorSize;
     editorPane.style.width = `${editorSize}%`;
+    updateSplitterValue();
     if (persist) {
       try {
         localStorage.removeItem(storageKey);
@@ -527,7 +536,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     verticalSplitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
   });
 
-  attachSplitterA11y(verticalSplitter, 'vertical', 'Resize editor and output panes', (delta) => {
+  const updateVerticalSplitterValue = attachSplitterA11y(verticalSplitter, 'vertical', 'Resize editor and output panes', (delta) => {
     const containerRect = topWrapper.getBoundingClientRect();
     const containerHeight = containerRect.height || 1;
     const next = Math.min(100 - (minSize / containerHeight) * 100, Math.max((minSize / containerHeight) * 100, editorHeight + delta));
@@ -535,7 +544,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     editorPane.style.height = `${next}%`;
     window.dispatchEvent(new Event('resize'));
     saveSizes();
-  });
+  }, () => editorHeight);
 
   verticalSplitter.addEventListener('mouseleave', () => {
     verticalSplitter.style.removeProperty('background-color');
@@ -588,7 +597,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     horizontalSplitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
   });
 
-  attachSplitterA11y(horizontalSplitter, 'horizontal', 'Resize left and right panes', (delta) => {
+  const updateHorizontalSplitterValue = attachSplitterA11y(horizontalSplitter, 'horizontal', 'Resize left and right panes', (delta) => {
     const containerRect = mainContainer.getBoundingClientRect();
     const containerWidth = containerRect.width || 1;
     const next = Math.min(100 - (minSize / containerWidth) * 100, Math.max((minSize / containerWidth) * 100, leftAreaWidth + delta));
@@ -596,7 +605,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     leftContentArea.style.width = `${next}%`;
     window.dispatchEvent(new Event('resize'));
     saveSizes();
-  });
+  }, () => leftAreaWidth);
 
   horizontalSplitter.addEventListener('mouseleave', () => {
     horizontalSplitter.style.removeProperty('background-color');
@@ -649,6 +658,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     const newEditorPercent = (newEditorHeight / containerHeight) * 100;
     editorHeight = newEditorPercent;
     editorPane.style.height = `${newEditorPercent}%`;
+    updateVerticalSplitterValue();
 
     // Trigger resize events for editor
     window.dispatchEvent(new Event('resize'));
@@ -688,6 +698,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     const newLeftPercent = (newLeftWidth / containerWidth) * 100;
     leftAreaWidth = newLeftPercent;
     leftContentArea.style.width = `${newLeftPercent}%`;
+    updateHorizontalSplitterValue();
 
     // Trigger resize events for editor
     window.dispatchEvent(new Event('resize'));
@@ -737,10 +748,12 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
         if (sizes.leftArea !== undefined) {
           leftAreaWidth = sizes.leftArea;
           leftContentArea.style.width = `${leftAreaWidth}%`;
+          updateHorizontalSplitterValue();
         }
         if (sizes.editor !== undefined) {
           editorHeight = Math.min(80, Math.max(35, sizes.editor));
           editorPane.style.height = `${editorHeight}%`;
+          updateVerticalSplitterValue();
         }
       }
     } catch (e) {
@@ -754,6 +767,8 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     editorHeight = 70;
     leftContentArea.style.width = `${leftAreaWidth}%`;
     editorPane.style.height = `${editorHeight}%`;
+    updateHorizontalSplitterValue();
+    updateVerticalSplitterValue();
     if (persist) {
       try {
         localStorage.removeItem(storageKey);
@@ -778,6 +793,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
       horizontalSplitter.style.display = visible ? '' : 'none';
       rightPaneExpandStrip.style.display = visible ? 'none' : 'flex';
       leftContentArea.style.width = visible ? `${leftAreaWidth}%` : '100%';
+      updateHorizontalSplitterValue();
       window.dispatchEvent(new Event('resize'));
     },
     getRightPaneExpandStrip: () => rightPaneExpandStrip,
@@ -793,6 +809,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
       verticalSplitter.style.display = visible ? '' : 'none';
       outputPaneExpandStrip.style.display = visible ? 'none' : 'flex';
       editorPane.style.height = visible ? `${editorHeight}%` : '100%';
+      updateVerticalSplitterValue();
       window.dispatchEvent(new Event('resize'));
     },
     reset,
