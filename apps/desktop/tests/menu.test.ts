@@ -272,14 +272,17 @@ describe('desktop native menu', () => {
 
     const template = createMenuTemplate([], handlers());
     const viewMenu = findTopLevelMenu(template, 'View').submenu as MenuItemConstructorOptions[];
+    const labels = viewMenu.map((item) => item.label);
     const toolbar = viewMenu.find((item) => item.label === 'Toolbar')!;
     const transport = viewMenu.find((item) => item.label === 'Transport Bar')!;
-    const patternGrid = viewMenu.find((item) => item.label === 'Pattern Grid')!;
     const instruments = viewMenu.find((item) => item.label === 'Instrument Editor')!;
 
     expect(toolbar.accelerator).toBe('CmdOrCtrl+Shift+B');
     expect(transport.accelerator).toBe('CmdOrCtrl+Shift+R');
-    expect(patternGrid.accelerator).toBe('CmdOrCtrl+Shift+G');
     expect(instruments.accelerator).toBe('CmdOrCtrl+Alt+I');
+    // Pattern Grid / Pattern Tracker are Visual-mode-only and retired as
+    // configurable toggles on Desktop (always shown in Visual mode).
+    expect(labels).not.toContain('Pattern Grid');
+    expect(labels).not.toContain('Pattern Tracker');
   });
 });
