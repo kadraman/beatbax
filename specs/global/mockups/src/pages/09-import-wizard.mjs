@@ -2,7 +2,7 @@
 export default {
   slug: '09-import-wizard',
   title: '122 mockup 09 — Import MIDI wizard',
-  widths: ['1024', '1920'],
+  widths: ['1920'],
   style: `
   .scrim { position: fixed; inset: 0; top: 78px; background: color-mix(in srgb, black 45%, transparent); display: grid; place-items: center; }
   .wiz { width: 900px; max-width: 94vw; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 24px 60px var(--shadow); overflow: hidden; display: flex; flex-direction: column; }

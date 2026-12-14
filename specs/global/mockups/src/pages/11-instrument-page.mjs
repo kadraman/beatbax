@@ -2,7 +2,7 @@
 export default {
   slug: '11-instrument-page',
   title: '122 mockup 11 — Visual Instrument page',
-  widths: ['1920', '1024'],
+  widths: ['1920'],
   style: `
   .inst { display: grid; grid-template-columns: 300px 1fr; gap: 14px; padding: 14px; min-height: 0; }
   .inst-list { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }

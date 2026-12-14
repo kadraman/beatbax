@@ -3,7 +3,7 @@
 export default {
   slug: '07-code-editor-copilot',
   title: '122 mockup 07 — Code mode: editor + Copilot + Problems',
-  widths: ['1920', '1024'],
+  widths: ['1920'],
   style: `
   .code-body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
   .editor { background: var(--bb-color-surface-sunken); padding: 14px 0; font: 13px/1.55 var(--font); overflow: hidden; }

@@ -7,12 +7,15 @@
  * (project is MIT; compatible = MIT/Apache-2.0/BSD/ISC/CC0/Unlicense).
  * Wired into `npm test -w @beatbax/desktop`.
  */
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
+import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(here, '..', '..', '..');
+// CHECK_LICENSES_ROOT lets tests point the gate at a fixture tree.
+const repoRoot = process.env.CHECK_LICENSES_ROOT
+  ? resolve(process.env.CHECK_LICENSES_ROOT)
+  : join(here, '..', '..', '..');
 
 // Project is MIT. Compatible/permissive licenses seen in the tree (vetted
 // 2026-12-13, feature 122 FR-017): WTFPL (public-domain-equivalent),
@@ -62,30 +65,79 @@ function licenseOf(pkgDir) {
 
 function* walkNodeModules(nm) {
   if (!existsSync(nm)) return;
-  for (const entry of readdirSync(nm)) {
-    if (entry.startsWith('.')) continue;
-    if (entry.startsWith('@')) {
-      for (const sub of readdirSync(join(nm, entry))) {
-        yield join(nm, entry, sub);
+  for (const entry of readdirSync(nm, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith('@')) {
+      // @beatbax/* are workspace links/copies — scanned as first-party below.
+      if (entry.name === '@beatbax') continue;
+      for (const sub of readdirSync(join(nm, entry.name), { withFileTypes: true })) {
+        if (sub.isDirectory() || sub.isSymbolicLink()) yield join(nm, entry.name, sub.name);
       }
-    } else {
-      yield join(nm, entry);
+    } else if (entry.isDirectory() || entry.isSymbolicLink()) {
+      yield join(nm, entry.name);
     }
   }
 }
 
+/**
+ * Deep, symlink-safe walk: yields every installed package dir from the root
+ * node_modules, package-local nested node_modules (pkg/node_modules/…), and
+ * workspace-local node_modules (e.g. apps/desktop/node_modules).
+ * Realpaths are deduped so npm workspace symlinks and link cycles neither
+ * repeat nor loop.
+ */
+function* walkAllPackages(rootDir) {
+  const seenNm = new Set();
+  const seenPkg = new Set();
+  const rootReal = realpathSync(rootDir);
+  // First-party = resolves inside the repo but NOT inside a node_modules tree
+  // (npm workspace symlinks and link-local copies point back at packages/*).
+  const isFirstParty = (real) =>
+    (real === rootReal || real.startsWith(rootReal + sep))
+    && !real.split(sep).includes('node_modules');
+  // Handles dir's own node_modules and recurses into package-local ones only
+  // (never descends into package internals like test fixtures).
+  function* visitNm(dir) {
+    const nm = join(dir, 'node_modules');
+    if (!existsSync(nm)) return;
+    let realNm = nm;
+    try { realNm = realpathSync(nm); } catch { /* keep */ }
+    if (seenNm.has(realNm)) return;
+    seenNm.add(realNm);
+    for (const pkgDir of walkNodeModules(nm)) {
+      let realPkg = pkgDir;
+      try { realPkg = realpathSync(pkgDir); } catch { /* keep */ }
+      // Symlinked/copied first-party packages resolve inside the repo; those
+      // are reported via the workspace-package descent below, not as deps.
+      if (isFirstParty(realPkg)) continue;
+      if (seenPkg.has(realPkg)) continue;
+      seenPkg.add(realPkg);
+      yield pkgDir;
+      yield* visitNm(pkgDir); // package-local nested node_modules
+    }
+  }
+  // Descends the repo tree (skipping node_modules and dotdirs) so workspace
+  // packages themselves and their local node_modules are found.
+  function* visit(dir) {
+    yield* visitNm(dir);
+    if (existsSync(join(dir, 'package.json')) && dir !== rootDir) yield dir; // first-party workspace package
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      yield* visit(join(dir, entry.name));
+    }
+  }
+  yield* visit(rootDir);
+}
+
 const seen = new Map();
-for (const pkgDir of walkNodeModules(join(repoRoot, 'node_modules'))) {
+for (const pkgDir of walkAllPackages(repoRoot)) {
   const lic = licenseOf(pkgDir);
   if (!lic) continue;
   if (!seen.has(lic)) seen.set(lic, []);
   seen.get(lic).push(pkgDir.replace(repoRoot + '/', ''));
-}
-
-// workspace packages (always MIT/private here)
-for (const ws of ['packages/engine', 'packages/cli', 'packages/app-core', 'packages/ui-tokens', 'apps/desktop', 'apps/web-ui']) {
-  const lic = licenseOf(join(repoRoot, ws));
-  if (lic && lic !== 'PRIVATE') seen.set(lic, [...(seen.get(lic) ?? []), ws]);
 }
 
 let failures = 0;

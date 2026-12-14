@@ -2,7 +2,7 @@
 export default {
   slug: '12-mixer-page',
   title: '122 mockup 12 — Visual Mix page (channel mixer)',
-  widths: ['1920', '1024'],
+  widths: ['1920'],
   style: `
   .mix { display: grid; grid-template-rows: auto 1fr; min-height: 0; }
   .mix-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--edge); }

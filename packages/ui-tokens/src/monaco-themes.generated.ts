@@ -110,7 +110,7 @@ export const MONACO_THEMES = {
       "editorCursor.foreground": "#D4D4D4",
       "editor.selectionBackground": "#264F78",
       "editor.lineHighlightBackground": "#2A2D2E",
-      "editorLineNumber.foreground": "#858585",
+      "editorLineNumber.foreground": "#8F8F8F",
       "editorLineNumber.activeForeground": "#D4D4D4"
     }
   },

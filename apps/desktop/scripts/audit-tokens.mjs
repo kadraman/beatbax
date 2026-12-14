@@ -26,7 +26,9 @@ const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g;
 function extractBlock(css, selectorRe) {
   const m = css.match(selectorRe);
   if (!m) return '';
-  const start = m.index + m[0].length;
+  // The regex consumes the opening brace; start scanning AT it so the first
+  // '{' raises depth to 1 and the block's own closing '}' returns to 0.
+  const start = m.index + m[0].length - 1;
   let depth = 0;
   for (let i = start; i < css.length; i++) {
     if (css[i] === '{') depth++;
@@ -70,9 +72,16 @@ const ok = (msg) => console.log(`ok   ${msg}`);
 
 // ── 1. Theme parity ──────────────────────────────────────────────────────────
 const css = readFileSync(tokensCssPath, 'utf8');
-const dark = customProps(extractBlock(css, /:root,\s*\[data-theme="dark"\]\s*\{/));
-const light = customProps(extractBlock(css, /\[data-theme="light"\]\s*\{/));
+const darkBlock = extractBlock(css, /:root,\s*\[data-theme="dark"\]\s*\{/);
+const lightBlock = extractBlock(css, /\[data-theme="light"\]\s*\{/);
+// An empty block means the selector missed or extraction broke — never let an
+// empty token set pass parity vacuously.
+if (!darkBlock) fail('dark theme block (:root, [data-theme="dark"]) not found or empty in tokens.css');
+if (!lightBlock) fail('[data-theme="light"] block not found or empty in tokens.css');
+const dark = customProps(darkBlock);
+const light = customProps(lightBlock);
 const semantic = [...dark].filter((p) => p.startsWith('--bb-color-'));
+if (semantic.length === 0) fail('no semantic --bb-color-* tokens extracted from the dark block');
 const missingLight = semantic.filter((p) => !light.has(p));
 const extraLight = [...light].filter((p) => p.startsWith('--bb-color-') && !dark.has(p));
 if (missingLight.length === 0 && extraLight.length === 0) {

@@ -84,7 +84,9 @@ function attachSplitterA11y(
   onArrow: (deltaPercent: number) => void,
 ): void {
   el.setAttribute('role', 'separator');
-  el.setAttribute('aria-orientation', orientation);
+  // `orientation` is the resize axis (Left/Right = horizontal); aria-orientation
+  // describes the separator itself, which is perpendicular to that axis.
+  el.setAttribute('aria-orientation', orientation === 'horizontal' ? 'vertical' : 'horizontal');
   el.setAttribute('aria-label', label);
   el.tabIndex = 0;
   el.addEventListener('keydown', (e: KeyboardEvent) => {

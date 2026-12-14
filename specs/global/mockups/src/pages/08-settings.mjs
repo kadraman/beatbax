@@ -2,7 +2,7 @@
 export default {
   slug: '08-settings',
   title: '122 mockup 08 — Settings window',
-  widths: ['1024', '1920'],
+  widths: ['1920'],
   style: `
   .scrim { position: absolute; inset: 0; background: color-mix(in srgb, black 45%, transparent); display: grid; place-items: center; }
   .modal { width: 860px; max-width: 92vw; height: 620px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 24px 60px var(--shadow); display: grid; grid-template-columns: 200px 1fr; overflow: hidden; }

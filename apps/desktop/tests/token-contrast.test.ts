@@ -16,7 +16,9 @@ const tokensCss = readFileSync(
 function extractBlock(css: string, selectorRe: RegExp): string {
   const m = css.match(selectorRe);
   if (!m || m.index === undefined) return '';
-  const start = m.index + m[0].length;
+  // The regex consumes the opening brace; start scanning AT it so the first
+  // '{' raises depth to 1 and the block's own closing '}' returns to 0.
+  const start = m.index + m[0].length - 1;
   let depth = 0;
   for (let i = start; i < css.length; i++) {
     if (css[i] === '{') depth++;

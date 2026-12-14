@@ -33,7 +33,7 @@
 
   /* text */
   --bb-color-text-primary: #d4d4d4;
-  --bb-color-text-secondary: #858585;
+  --bb-color-text-secondary: #8f8f8f;
   --bb-color-text-disabled: #5a5a5a;
   --bb-color-text-inverse: #1e1e1e;
   --bb-color-text-on-accent: #1e1e1e;
@@ -42,8 +42,8 @@
   /* accent (brand gold) */
   --bb-color-accent: #c8a227;
   --bb-color-accent-hover: #e8b84b;
-  --bb-color-accent-strong: #8a6500;
-  --bb-color-accent-strong-hover: #a87c00;
+  --bb-color-accent-strong: #a8860b;
+  --bb-color-accent-strong-hover: #c89a2a;
   --bb-color-accent-subtle: #3d2d08;
   --bb-color-accent-glow: rgba(200, 162, 39, 0.28);
 
@@ -342,8 +342,10 @@
   --bb-duration-normal: 1ms;
   --bb-duration-slow: 1ms;
 }
+/* OS fallback only when no explicit preference is set: with
+   data-reduce-motion="false" (user chose Off) normal durations must win. */
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root:not([data-reduce-motion]) {
     --bb-duration-fast: 1ms;
     --bb-duration-normal: 1ms;
     --bb-duration-slow: 1ms;
