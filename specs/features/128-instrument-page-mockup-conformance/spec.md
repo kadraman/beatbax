@@ -27,8 +27,8 @@ related:
 
 Turn the Visual Instrument page from a re-hosted dialog (`presentation:
 'page'`) into a real page component per mockup 11: instrument list (channel
-colour, type, usage) on the left; instrument identity and audition above the
-schema-driven settings; named Sound/Sweep parameters, hardware
+colour, type, usage) on the left; instrument identity above the schema-driven
+settings and a docked audition strip below; named Sound/Sweep parameters, hardware
 previews and editable macro or sample values. Keep the draft state and
 Apply/Revert visible while settings scroll. Presets stay in the New flow (103).
 
@@ -87,8 +87,14 @@ in the modal.
   labels or unused slots. Use labelled sliders with exact values for ranges,
   number fields for small integers, and named choices for enums. Preserve the
   existing instrument draft model; Sound/Sweep stay on the Instrument page.
-- **FR-005**: Audition, Live edit toggle, Apply/Revert MUST reuse the
-  existing editor state and write paths (099); one undo per apply.
+- **FR-005**: The docked audition strip MUST preserve the existing
+  Instrument Editor preview modes and paths (098/103): a piano with displayed
+  computer-key bindings and octave controls for melodic voices; Trigger for
+  samples and other one-shots; and Trigger plus an audition-only UGE strip for
+  Game Boy Noise. MIDI enablement, device selection and feedback remain visible
+  for all modes. Computer keys must not intercept typing in editor fields.
+  Audition uses the current instrument or draft, with the existing Live edit
+  and Apply/Revert paths (099); one undo per apply.
 - **FR-006**: Code mode keeps the modal presentation unchanged.
 - **FR-007**: Instrument list items show channel colour (when bound to a
   channel), type tag, and "used ×N" computed from the AST.
@@ -104,8 +110,8 @@ in the modal.
 - **SC-001**: Side-by-side vs mockup 11 passes both themes at 1024×700, 1280
   and 1920 px. At minimum size the settings scroll independently of the draft strip.
 - **SC-002**: All existing instrument-editor tests pass; page-mode e2e covers
-  type switch, waveform drawing and exact entry, apply/revert, and read-only
-  instruments.
+  type switch, waveform drawing and exact entry, audition from the screen,
+  computer keys and MIDI, apply/revert, and read-only instruments.
 - **SC-003**: `mockups:check` green (mockup 11 already regenerated).
 
 ## Assumptions

@@ -73,7 +73,7 @@ Current mockups:
 - `08-settings` — Settings window (nav + token-driven form controls)
 - `09-import-wizard` — Import MIDI wizard, step 2 Song shape (five-step header, config banner, arrangement radio cards, section bars/title)
 - `10-new-song-wizard` — New Song wizard (chip carousel + metadata form + starter-kit toggles)
-- `11-instrument-page` — Visual Instrument editor with chip-specific fields, draft/apply and audition controls, software macro step previews, Game Boy waveform drawing, and an NES DMC example
+- `11-instrument-page` — Visual Instrument editor with chip-specific fields, draft/apply, a docked piano or Trigger with computer-key and MIDI controls, software macro step previews, Game Boy waveform drawing, and an NES DMC example
 - `12-mixer-page` — Visual Mix: chip-dependent vertical faders with editable percentages, Master Output, shared Mute/Solo, collapsible oscilloscopes, and WAV mixdown options
 - PNG captures in `png/` (both themes)
 

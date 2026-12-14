@@ -147,20 +147,22 @@ function instrumentAudition(type) {
       keys[next].focus();
     });
     document.addEventListener('keydown', (event) => {
-      if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target.closest('input, select, textarea, [contenteditable]')) return;
       const key = event.key.toLowerCase();
       if (pitched && (key === 'z' || key === 'x')) {
         event.preventDefault();
+        if (event.repeat) return;
         release();
         showOctave(key === 'z' ? -1 : 1);
         return;
       }
-      const play = pitched
-        ? keyboard.querySelector(`.mapped [data-binding="${CSS.escape(key)}"]`)
-        : key === 'a' || (key === ' ' && !event.target.closest('button, summary, a')) ? trigger : null;
+      let play;
+      if (pitched) play = keyboard.querySelector(`.mapped [data-binding="${CSS.escape(key)}"]`);
+      else if (key === 'a' || (key === ' ' && !event.target.closest('button, summary, a'))) play = trigger;
       if (!play) return;
       event.preventDefault();
+      if (event.repeat) return;
       preview(play, true);
       heldKey = key;
     });

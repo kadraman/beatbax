@@ -28,9 +28,6 @@
   .instrument-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--bb-space-4); padding: var(--bb-space-5) var(--bb-space-8); border-bottom: 1px solid var(--edge); background: var(--panel); }
   .instrument-head h1 { margin: 0; font: var(--bb-font-heading); }
   .instrument-head p, .editor-section p { color: var(--muted); margin: var(--bb-space-2) 0 0; }
-  .instrument-head label { display: inline-flex; align-items: center; gap: var(--bb-space-3); }
-  .instrument-head input[type="number"] { width: 60px; }
-  .instrument-head select { width: auto; }
   .instrument-fields { border: 0; margin: 0; min-width: 0; padding: 0 var(--bb-space-8) var(--bb-space-5); display: grid; gap: var(--bb-space-6); }
   .instrument-identity { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--bb-space-5); max-width: 720px; }
   .editor-field { display: grid; gap: var(--bb-space-2); font: var(--bb-font-body-strong); }
@@ -78,11 +75,57 @@
   .macro-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: var(--bb-space-3); }
   .macro-values label { display: grid; gap: var(--bb-space-2); font: var(--bb-font-caption); }
   .check-line { display: inline-flex; gap: var(--bb-space-2); align-items: center; min-block-size: 28px; }
+  .instrument-audition {
+    flex-shrink: 0; display: grid; gap: var(--bb-space-3);
+    padding: var(--bb-space-4) var(--bb-space-8);
+    border-top: 1px solid var(--edge); background: var(--panel);
+  }
+  .audition-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--bb-space-3) var(--bb-space-5); }
+  .audition-hint, .audition-feedback, .audition-midi [role="status"] { color: var(--muted); font: var(--bb-font-caption); }
+  .audition-feedback { display: flex; flex-wrap: wrap; gap: var(--bb-space-2) var(--bb-space-4); justify-content: space-between; }
+  .octave-stepper { display: flex; gap: var(--bb-space-2); align-items: center; }
+  .octave-stepper output { min-inline-size: 8ch; text-align: center; font: var(--bb-font-mono); }
+  .audition-midi { font: var(--bb-font-body-sm); }
+  .audition-midi select { inline-size: auto; max-inline-size: 100%; }
+  .audition-piano {
+    --piano-natural: var(--bb-color-text-primary);
+    --piano-sharp: var(--bb-color-surface-sunken);
+    position: relative; display: flex; overflow-x: auto;
+    border: 1px solid var(--edge); border-radius: var(--bb-radius-md);
+  }
+  [data-theme="light"] .audition-piano {
+    --piano-natural: var(--bb-color-surface-sunken);
+    --piano-sharp: var(--bb-color-text-primary);
+  }
+  .piano-octave { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1 0 245px; padding-block-start: 3px; background: var(--panel-3); }
+  .piano-octave.mapped { background: var(--accent); }
+  .piano-slot { position: relative; min-inline-size: 0; }
+  .piano-key {
+    display: flex; align-items: center; justify-content: flex-end; flex-direction: column;
+    gap: var(--bb-space-1); padding: var(--bb-space-2); cursor: pointer;
+    border: 1px solid var(--piano-sharp); font: var(--bb-font-mono);
+  }
+  .piano-natural { inline-size: 100%; block-size: 56px; background: var(--piano-natural); color: var(--piano-sharp); }
+  .piano-sharp {
+    position: absolute; z-index: 1; inset-block-start: 0; inset-inline-end: -12px;
+    inline-size: 24px; block-size: 32px; border-radius: 0 0 var(--bb-radius-sm) var(--bb-radius-sm);
+    background: var(--piano-sharp); color: var(--piano-natural);
+  }
+  .piano-key kbd { visibility: hidden; font: inherit; }
+  .piano-octave.mapped kbd { visibility: visible; }
+  .piano-key.active, .audition-pads .active { background: var(--bb-color-accent-strong); color: var(--bb-color-text-on-accent); }
+  #root .piano-key:focus-visible { position: relative; z-index: 2; outline-offset: -2px; }
+  #root .piano-sharp:focus-visible { position: absolute; }
+  .audition-pads { display: flex; flex-wrap: wrap; gap: var(--bb-space-4); align-items: center; }
+  .audition-trigger { min-block-size: 44px; font: var(--bb-font-body-strong); }
+  .audition-trigger kbd, .noise-clock { font: var(--bb-font-caption); }
+  .noise-clock { display: grid; gap: var(--bb-space-2); }
+  .noise-clock [data-current-clock] { border-color: var(--accent); }
   .instrument-commit { flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--bb-space-4); padding: var(--bb-space-5) var(--bb-space-8); border-top: 1px solid var(--edge); background: var(--panel-2); }
   .instrument-commit #draft-state { margin-inline-end: auto; color: var(--muted); }
   .read-only-note { margin: var(--bb-space-4) var(--bb-space-8) 0; padding: var(--bb-space-4); border: 1px solid var(--edge); border-radius: var(--bb-radius-md); background: var(--panel-2); }
   @media (max-width: 1099px) {
-    .instrument-head, .instrument-commit { padding-inline: var(--bb-space-5); }
+    .instrument-head, .instrument-audition, .instrument-commit { padding-inline: var(--bb-space-5); }
     .instrument-fields { padding-inline: var(--bb-space-5); }
     .instrument-content { grid-template-columns: repeat(auto-fit, minmax(min(100%, 312px), 1fr)); gap: var(--bb-space-5); }
     .macro-row[data-macro] summary { padding-block: var(--bb-space-2); }
@@ -101,6 +144,188 @@ const __q = new URLSearchParams(location.search);
 if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
 </script>
 <script>
+function instrumentAudition(type) {
+  const isSample = type === 'dmc';
+  const isNoise = type === 'noise';
+  const pitched = !isSample && !isNoise;
+  const lowestOctave = 2;
+  const highestOctave = 7;
+  let octave = type === 'wave' ? 2 : 4;
+  const pianoSlots = [
+    [['C', 'a'], ['C#', 'w']],
+    [['D', 's'], ['D#', 'e']],
+    [['E', 'd']],
+    [['F', 'f'], ['F#', 't']],
+    [['G', 'g'], ['G#', 'y']],
+    [['A', 'h'], ['A#', 'u']],
+    [['B', 'j']],
+  ];
+  const pianoKey = ([degree, binding], oct) => `
+    <button type="button" class="piano-key ${degree.includes('#') ? 'piano-sharp' : 'piano-natural'}" tabindex="-1"
+      aria-label="Play ${degree}${oct}" data-preview="${degree}${oct}" data-binding="${binding}">
+      <kbd>${binding.toUpperCase()}</kbd>${degree === 'C' ? `<span>C${oct}</span>` : ''}
+    </button>`;
+  const piano = `<div class="audition-piano" role="group" aria-label="Preview piano">
+    ${Array.from({ length: highestOctave - lowestOctave + 1 }, (_, index) => {
+      const oct = lowestOctave + index;
+      return `<div class="piano-octave" data-octave="${oct}">
+        ${pianoSlots.map((slot) => `<div class="piano-slot">${slot.map((key) => pianoKey(key, oct)).join('')}</div>`).join('')}
+      </div>`;
+    }).join('')}
+  </div>`;
+  const pads = `<div class="audition-pads">
+    <button type="button" class="control-button audition-trigger" data-preview="${isSample ? 'Sample' : 'Hit'}"
+      data-trigger aria-keyshortcuts="A Space">${isSample ? 'Trigger sample' : 'Trigger hit'} <kbd>A / Space</kbd></button>
+    ${isNoise ? `<div class="noise-clock" role="group" aria-label="UGE noise clock, audition only">
+      <span>UGE noise clock · audition only</span>
+      <div class="control-row">${Array.from({ length: 7 }, (_, index) => {
+        const note = `C-${index + 3}`;
+        return `<button type="button" class="control-button" data-preview="${note}"
+          aria-label="Audition noise clock ${note}${note === 'C-6' ? ', instrument setting' : ''}"
+          ${note === 'C-6' ? 'data-current-clock' : ''}>${note}</button>`;
+      }).join('')}</div>
+    </div>` : '<span>Designed rate 15 · guidance only</span>'}
+  </div>`;
+  const html = `<section class="instrument-audition" aria-labelledby="audition-title">
+    <div class="audition-heading">
+      <div class="control-row">
+        <h2 id="audition-title">Audition</h2>
+        ${pitched ? `<div class="octave-stepper" role="group" aria-label="Computer-key octave">
+          <button type="button" class="control-button" data-shift-octave="-1" aria-label="Octave down" aria-keyshortcuts="Z">−</button>
+          <output id="audition-octave">Octave ${octave}</output>
+          <button type="button" class="control-button" data-shift-octave="1" aria-label="Octave up" aria-keyshortcuts="X">+</button>
+        </div>
+        <span class="audition-hint">Use the marked keys · <kbd>Z</kbd>/<kbd>X</kbd> shifts octave</span>`
+        : `<span class="audition-hint">${isSample ? 'A MIDI note triggers the sample at its DMC rate.' : 'A MIDI note triggers the hit at the instrument’s noise clock.'}</span>`}
+      </div>
+      <div class="audition-midi control-row" role="group" aria-label="MIDI input">
+        <label class="check-line"><input type="checkbox" id="audition-midi-enabled" checked> MIDI</label>
+        <select class="control-input" aria-label="MIDI input device" id="audition-midi-device">
+          <option value="">Select device…</option><option value="example" selected>Example MIDI keyboard</option>
+        </select>
+        <button type="button" class="control-button" id="audition-midi-refresh">Refresh</button>
+        <span id="audition-midi-status" role="status">Example device</span>
+      </div>
+    </div>
+    ${pitched ? piano : pads}
+    <div class="audition-feedback"><span>Previews the current settings or draft</span><span data-audition-last></span></div>
+  </section>`;
+
+  function bind() {
+    const dock = document.querySelector('.instrument-audition');
+    const keyboard = dock.querySelector('.audition-piano');
+    const keys = [...dock.querySelectorAll('.piano-key')];
+    const trigger = dock.querySelector('[data-trigger]');
+    const status = dock.querySelector('[data-audition-last]');
+    const midiEnabled = dock.querySelector('#audition-midi-enabled');
+    const midiDevice = dock.querySelector('#audition-midi-device');
+    const midiRefresh = dock.querySelector('#audition-midi-refresh');
+    const midiStatus = dock.querySelector('#audition-midi-status');
+    let active;
+    let heldKey;
+
+    function release() {
+      active?.classList.remove('active');
+      active = undefined;
+      heldKey = undefined;
+    }
+    function preview(button, hold = false) {
+      release();
+      status.textContent = `Preview: ${button.dataset.preview}`;
+      if (hold) {
+        active = button;
+        active.classList.add('active');
+      }
+    }
+    function focusableKey(button) {
+      for (const key of keys) key.tabIndex = key === button ? 0 : -1;
+    }
+    function showOctave(delta = 0) {
+      octave = Math.max(lowestOctave, Math.min(highestOctave, octave + delta));
+      const selected = keyboard.querySelector(`[data-octave="${octave}"]`);
+      const pianoFocused = keyboard.contains(document.activeElement);
+      for (const group of keyboard.children) group.classList.toggle('mapped', group === selected);
+      for (const key of keys) {
+        if (selected.contains(key)) key.setAttribute('aria-keyshortcuts', key.dataset.binding.toUpperCase());
+        else key.removeAttribute('aria-keyshortcuts');
+      }
+      const first = selected.querySelector('.piano-key');
+      focusableKey(first);
+      if (pianoFocused) first.focus({ preventScroll: true });
+      keyboard.scrollLeft = selected.offsetLeft - (keyboard.clientWidth - selected.offsetWidth) / 2;
+      dock.querySelector('#audition-octave').value = `Octave ${octave}`;
+      dock.querySelector('[data-shift-octave="-1"]').disabled = octave === lowestOctave;
+      dock.querySelector('[data-shift-octave="1"]').disabled = octave === highestOctave;
+    }
+    if (pitched) showOctave();
+
+    dock.addEventListener('focusin', (event) => {
+      if (event.target.matches('.piano-key')) focusableKey(event.target);
+    });
+    dock.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.shiftOctave) showOctave(Number(button.dataset.shiftOctave));
+      if (button.dataset.preview) preview(button);
+    });
+    dock.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest('button[data-preview]');
+      if (event.button !== 0 || !button) return;
+      button.setPointerCapture(event.pointerId);
+      preview(button, true);
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      dock.addEventListener(event, (event) => {
+        if (active === event.target.closest('button[data-preview]')) release();
+      });
+    }
+    keyboard?.addEventListener('keydown', (event) => {
+      const current = keys.indexOf(event.target);
+      if (current < 0) return;
+      let next = current;
+      if (event.key === 'ArrowLeft') next = Math.max(0, current - 1);
+      else if (event.key === 'ArrowRight') next = Math.min(keys.length - 1, current + 1);
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = keys.length - 1;
+      else return;
+      event.preventDefault();
+      keys[next].focus();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target.closest('input, select, textarea, [contenteditable]')) return;
+      const key = event.key.toLowerCase();
+      if (pitched && (key === 'z' || key === 'x')) {
+        event.preventDefault();
+        if (event.repeat) return;
+        release();
+        showOctave(key === 'z' ? -1 : 1);
+        return;
+      }
+      let play;
+      if (pitched) play = keyboard.querySelector(`.mapped [data-binding="${CSS.escape(key)}"]`);
+      else if (key === 'a' || (key === ' ' && !event.target.closest('button, summary, a'))) play = trigger;
+      if (!play) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      preview(play, true);
+      heldKey = key;
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.key.toLowerCase() === heldKey) release();
+    });
+    window.addEventListener('blur', release);
+
+    function updateMidiState() {
+      midiDevice.disabled = midiRefresh.disabled = !midiEnabled.checked;
+      midiStatus.textContent = !midiEnabled.checked ? 'MIDI off' : midiDevice.value ? 'Example device' : 'No device selected';
+    }
+    midiEnabled.addEventListener('change', updateMidiState);
+    midiDevice.addEventListener('change', updateMidiState);
+    midiRefresh.addEventListener('click', () => { midiStatus.textContent = 'Desktop rescans for MIDI devices'; });
+  }
+  return { html, bind };
+}
 (function renderInstrument() {
   const query = new URLSearchParams(location.search);
   const instruments = [
@@ -215,12 +440,7 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
       <p>Shape preview for the example settings. Edit initial volume, direction, and period in Sound controls.</p>
       ${amplitudeBars([12, 10, 8, 6, 4, 2, 1, 0], 15)}
     </section>`;
-  const preview = type === 'noise' ? `
-    <label>Preview pitch ${BB.select('Preview UGE note', 'C-6', ['C-5', 'C-6', 'C-7'])}</label>
-    <button type="button" class="control-button" data-demo="Auditions the noise instrument in Desktop.">Trigger</button>`
-    : type === 'dmc' ? `<button type="button" class="control-button" data-demo="Auditions the sample in Desktop.">Trigger sample</button>`
-    : `<label>Preview octave ${BB.valueField('Preview octave', { value: type === 'wave' ? 2 : 4, min: 0, max: 8 })}</label>
-       <button type="button" class="control-button" data-demo="Auditions the current instrument or draft in Desktop.">Play preview</button>`;
+  const audition = instrumentAudition(type);
   const chip = isNes ? 'NES' : 'Game Boy';
   const channels = isNes ? ['Pulse 1', 'Pulse 2', 'Triangle', 'Noise', 'DMC'].map((name, index) => ({ id: index + 1, name })) : undefined;
 
@@ -249,7 +469,6 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
           <section class="instrument-editor" aria-labelledby="instrument-title">
             <header class="instrument-head">
               <div><h1 id="instrument-title">Instrument editor</h1><p>${chip} · ${uses}${readOnly ? ' · Imported' : ''}</p></div>
-              <div class="control-row">${preview}</div>
             </header>
             ${readOnly ? '<p class="read-only-note"><b>Imported instrument · read-only.</b> Create a local copy in Desktop to edit these settings.</p>' : ''}
             <form id="instrument-form">
@@ -279,6 +498,7 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
                 </div>
               </fieldset>
             </form>
+            ${audition.html}
             <footer class="instrument-commit">
               <label class="check-line"><input type="checkbox" id="instant-apply"${readOnly ? ' disabled' : ''}> Apply instrument changes as you edit</label>
               <span id="draft-state" role="status">${readOnly ? 'Read-only' : requestedType ? 'Unapplied type change' : 'No unapplied changes'}</span>
@@ -296,9 +516,10 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
       'Select an instrument to see its chip-specific hardware and preview controls.',
       'Sliders, editable values and discrete choices follow the selected instrument type.',
       'Software macro previews follow the step values. Signed offsets are shown above and below zero.',
-      'Preview and Apply demonstrate state only; this mockup does not play or write a song.',
+      'Audition demonstrates computer-key interaction and MIDI controls. This mockup does not play audio, connect to hardware, or write a song.',
     ])}`;
 
+  audition.bind();
   const form = document.getElementById('instrument-form');
   const message = document.getElementById('instrument-message');
   const apply = document.getElementById('apply-instrument');
