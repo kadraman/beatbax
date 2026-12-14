@@ -3,7 +3,7 @@
 Living global standard at `specs/global/ux/` — updated in place, never archived.
 If you are an AI agent implementing or changing Desktop UI, this document is
 binding (constitution §IX; feature 122 FR-006/FR-012, which tracks the
-implementation work in `specs/features/122-desktop-ux-design-system/`).
+implementation work in `specs/complete/122-desktop-ux-design-system/`).
 Violations are PR-rejectable. When in doubt, follow the rule and note the doubt
 in the PR description — do not ask mid-task for things this document answers.
 

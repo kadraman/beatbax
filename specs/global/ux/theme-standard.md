@@ -2,7 +2,7 @@
 
 Living global standard at `specs/global/ux/` — updated in place, never
 archived. Implementation is tracked by feature 122
-(`specs/features/122-desktop-ux-design-system/`). Requirements (feature 122
+(`specs/complete/122-desktop-ux-design-system/`). Requirements (feature 122
 FR-002): zero hardcoded colours, design-token driven, runtime switchable,
 system-theme aware.
 

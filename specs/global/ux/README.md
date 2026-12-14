@@ -7,7 +7,7 @@ lifecycle. They are updated in place, sit at constitution authority level 2
 authority for Visual Mode page/cell/knob *vocabulary* and the shared
 [`../mockups/`](../mockups/) conformance reference). The one-time implementation
 and migration work is tracked by feature
-[`specs/features/122-desktop-ux-design-system/`](../features/122-desktop-ux-design-system/).
+[`specs/complete/122-desktop-ux-design-system/`](../../complete/122-desktop-ux-design-system/).
 
 | File | Invariants |
 |------|------------|
