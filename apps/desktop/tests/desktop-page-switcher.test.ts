@@ -1,6 +1,6 @@
 import { act } from 'react';
 
-import { createDesktopPageSwitcher } from '../src/renderer/src/components/workspace/DesktopPageSwitcher';
+import { createDesktopPageSwitcher } from '../src/renderer/src/features/page-switcher/DesktopPageSwitcher';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,7 +25,7 @@ describe('DesktopPageSwitcher pending page (review #290 finding 8)', () => {
 
     expect(switcher.getPage()).toBe('mix');
     expect(onPageChange).toHaveBeenCalledWith('mix');
-    expect(container.querySelector('.bb-visual-pages__tab--active')?.getAttribute('aria-label')).toBe('Mix');
+    expect(container.querySelector('.bb-visual-pages__tab--active')?.getAttribute('aria-label')).toBe('5 Mix');
 
     await act(async () => switcher.dispose());
     container.remove();

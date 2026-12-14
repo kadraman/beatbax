@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppContext, ParsePipelineHooks } from '@beatbax/app-core';
 import type { BeatBaxEditor } from '@beatbax/app-core/editor';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
@@ -47,7 +47,11 @@ export function DesktopWorkspaceShell({
   const [editorHost, setEditorHost] = useState<HTMLElement | null>(null);
   const [shellHostsReady, setShellHostsReady] = useState(false);
 
-  useLayoutEffect(() => {
+  // Passive effect on purpose: the shell hosts are rendered by DesktopShellLayout,
+  // and a child's layout effect runs before its ancestor host div's ref is attached
+  // (React attaches refs bottom-up in the layout phase). A passive effect runs after
+  // the whole commit, so all four refs are set.
+  useEffect(() => {
     const ready = Boolean(
       menuBarHostRef.current
       && toolbarHostRef.current

@@ -85,7 +85,7 @@ Evidence gathered from the source tree on 2026-12-13.
 | D11 | No forced-colors / high-contrast handling | Medium (a11y) | renderer styles |
 | D12 | web-lite `styles.css` (6,877 lines, 1,646 hex) diverges — out of scope here, separate spec | Low (deferred) | `apps/web-ui` |
 | D13 | Conformance mockups are hand-maintained and have drifted: `mockups/vocab.css` channel palette (`#ff5e62…`) ≠ canonical `channel-meta.ts` (`#569cd6…`); static PNGs rot silently | High | `specs/global/mockups/` |
-| D14 | Legacy chrome is split across separate panels — `DesktopToolbar` + `DesktopTransportBar` as two rows, `DesktopChannelMixer` as a right-pane panel — while the mockups show one app bar with a cut-down transport and a bottom mix rail | High | `components/workspace/`, `components/panels/DesktopChannelMixer.tsx` |
+| D14 | Legacy chrome is split across separate panels — `DesktopToolbar` + `DesktopTransportBar` as two rows, `DesktopChannelMixer` as a right-pane panel — while the mockups show a two-row app bar (toolbar row + transport row) and a bottom mix rail | High | `components/workspace/`, `components/panels/DesktopChannelMixer.tsx` |
 
 ---
 
@@ -140,24 +140,27 @@ testable; violations require a written exception in the feature spec.
 
 Target state per the generated conformance mockups
 (`../mockups/png/01-sequence-page-1920.png`): legacy separate panels
-(toolbar, transport bar, mixer) merge into **one app bar** plus a **bottom mix
-rail**, in both editing modes:
+(toolbar, transport bar, mixer) merge into a **two-row app bar** plus a
+**bottom mix rail**, in both editing modes:
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
 │ Title bar (32 px)                          [menus][drag][min max x]│  row 1 — .desktop-title-bar
 ├────────────────────────────────────────────────────────────────────┤
-│ App bar (46 px): logo · file · [Visual|Code] · pages 1–5 ·        │  row 2 — .bb-app-bar
-│   [⏹ ▶ ⟳] 148 BPM · Game Boy · ⚡Live · … · [Visualizer][Help][Copilot] │
+│ Toolbar row (42 px): logo · file · file/edit/export actions ·     │  row 2 — .bb-app-bar__row--toolbar
+│   spacer · [Visualizer][Help][Copilot][Settings]                  │
 ├────────────────────────────────────────────────────────────────────┤
-│ Workspace  1fr                                   │  row 3 — .desktop-workspace-host
+│ Transport row (40 px): [Visual|Code] pages 1–5 · spacer ·         │  row 3 — .bb-app-bar__row--transport
+│   [⏮ ⏹ ▶ ⏸ ↻ ⚡] BPM 148 + nudge · BAR:BT · STEP · LOOP · VOL    │
+├────────────────────────────────────────────────────────────────────┤
+│ Workspace  1fr                                   │  row 4 — .desktop-workspace-host
 │   Visual: [bank drawer] [page panel + step editor + knob bar]     │
 │   Code:   [editor ⇅ output tabs] [| right pane tabs: … Help Copilot]│
 │   ┌────────────────────────────────────────────────────────────┐   │
-│   │ MIX rail: ch1…chN meters + M/S   (collapsible strip)      │   │  bottom of row 3
+│   │ MIX rail: ch1…chN meters + M/S   (collapsible strip)      │   │  bottom of row 4
 │   └────────────────────────────────────────────────────────────┘   │
 ├────────────────────────────────────────────────────────────────────┤
-│ Status bar (24–28 px, aria-live)      .desktop-status-bar-host      │  row 4
+│ Status bar (24–28 px, aria-live)      .desktop-status-bar-host      │  row 5
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -166,16 +169,21 @@ rail**, in both editing modes:
   controls (minimize / maximize-restore / close) at the right, 32×32 hit
   targets ≥ 24 px icons. macOS: `titleBarStyle: 'hiddenInset'`, traffic lights
   at (12, 11), title bar reserves 80 px left padding.
-- **Row 2 — app bar (46 px)**: the single seamless chrome strip, identical in
-  Visual and Code mode. Left: brand, document name, Visual/Code segmented
-  switch, page switcher (Song/Sequence/Pattern/Instrument/Mix, pages hidden or
-  disabled in Code mode), file/edit actions. Right: the **cut-down transport
-  strip** (stop / play / loop, BPM readout + editor, chip, Live toggle) and the
-  panel toggles (Visualizer / Help / Copilot). Below 1100 px the file/edit
-  actions collapse to icon-only (existing `DesktopToolbarStyle` behaviour);
-  the transport strip NEVER collapses — it is the persistent playback anchor in
-  both modes. This replaces the legacy separate `DesktopToolbar` +
-  `DesktopTransportBar` rows (debt D14).
+- **Row 2 — toolbar row (42 px)**: the app toolbar alone, full window width —
+  brand, document name, file/edit/export/verify actions, panel toggles
+  (Visualizer / Help / Copilot) at the right. It collapses by its density
+  cascade (full → compact → tight → minimal: labels, then export fold, then
+  status line and separators) and never overflows the row.
+- **Row 3 — transport row (40 px)**: left, the **Visual|Code** segmented
+  switch and the page switcher (Song/Sequence/Pattern/Instrument/Mix, kept
+  visible but disabled/greyed in Code mode — removing them made the mode
+  switch jarring); then the **full transport bar** filling the rest of the row —
+  record/rewind, play/pause/stop/apply/live/loop, BPM LCD **with nudge buttons**,
+  BAR:BT/STEP/LOOP/TIME readouts, volume. Identical in Visual and Code mode;
+  hide it with View → Transport Bar (the row then keeps just the mode switch).
+  On narrow windows the transport collapses by its own `data-fit-level` system
+  (pri-1…pri-5; Play/Stop + BPM always survive). This replaces the legacy
+  separate `DesktopToolbar` + `DesktopTransportBar` rows (debt D14).
 - **Row 3 — workspace**: three-pane resizable layout (editor/output/right)
   in Code mode; page-based in Visual mode (bank drawer + page panel + step
   editor + knob bar). Splitters are 4 px, keyboard operable (`role="separator"`,
@@ -216,6 +224,9 @@ rail**, in both editing modes:
   | default | 1100–1439 px | Full docked layout |
   | `--bb-bp-wide` | ≥ 1440 px | Full layout; wider default pane ratios; no centering cap (desktop app uses full width) |
 
+- The transport row keeps the existing `data-fit-level` compaction (pri-1…pri-5)
+  plus the 1149/1199/1279 px media queries in `styles.css`; the toolbar row uses
+  its density cascade. Shell layout switches at 1100/1440.
 - **Resizing**: all panes are fluid (`minmax(0, 1fr)`); no horizontal page
   scroll at any width ≥ 1024; the tracker/pattern grid scroll internally.
 - **Zoom**: Monaco font zoom (8–32, per 108) plus `Ctrl/Cmd+wheel` zoom of the

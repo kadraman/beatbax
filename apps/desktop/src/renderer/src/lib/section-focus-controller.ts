@@ -12,7 +12,7 @@ import {
   type SectionFocusIdentity,
   type SectionFocusInfo,
 } from '@beatbax/app-core/editor/arrangement-slice';
-import type { DesktopPatternGridHandle, ArrangementSlicePlayRequest } from '../components/panels/DesktopPatternGrid';
+import type { DesktopPatternGridHandle, ArrangementSlicePlayRequest } from '../features/pattern-grid/DesktopPatternGrid';
 import type { SectionFocusEditorHandle } from './section-focus-editor';
 
 export interface SectionFocusControllerOptions {

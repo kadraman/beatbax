@@ -214,8 +214,6 @@ const PANEL_CHECK_IDS: Record<string, string> = {
   'transport-bar': 'transport-bar-toggle',
   'channel-mixer': 'channel-mixer-toggle',
   'song-visualizer': 'song-visualizer-toggle',
-  'pattern-grid': 'pattern-grid-toggle',
-  'pattern-tracker': 'pattern-tracker-toggle',
   'instrument-editor': 'instrument-editor-toggle',
   help: 'help-panel-toggle',
 };
@@ -223,8 +221,6 @@ const PANEL_CHECK_IDS: Record<string, string> = {
 /** Feature-gated panels — no checkmark unless the feature flag is on. */
 const PANEL_FEATURE_FLAGS: Partial<Record<string, string>> = {
   'channel-mixer': FeatureFlag.CHANNEL_MIXER,
-  'pattern-grid': FeatureFlag.PATTERN_GRID,
-  'pattern-tracker': FeatureFlag.PATTERN_GRID,
   'instrument-editor': FeatureFlag.INSTRUMENT_EDITOR,
   'song-visualizer': FeatureFlag.SONG_VISUALIZER,
 };
@@ -273,8 +269,6 @@ export class MenuBar {
     ['channel-mixer', true],
     ['toolbar', true],
     ['transport-bar', true],
-    ['pattern-grid', false],
-    ['pattern-tracker', false],
     ['instrument-editor', false],
     ['song-visualizer', false],
     ['ai-assistant', false],
@@ -386,8 +380,6 @@ export class MenuBar {
     this.setItemChecked('editing-mode-visual', mode === 'visual');
     this.setItemChecked('editing-mode-code', mode === 'code');
     const visual = mode === 'visual';
-    this.setItemEnabled('pattern-grid-toggle', visual && isFeatureEnabled(FeatureFlag.PATTERN_GRID));
-    this.setItemEnabled('pattern-tracker-toggle', visual && isFeatureEnabled(FeatureFlag.PATTERN_GRID));
   }
 
   setAutoSaveChecked(checked: boolean): void {
@@ -430,7 +422,8 @@ export class MenuBar {
     // App icon — mirroring the VS Code title-bar logo placement
     const logoImg = document.createElement('img');
     logoImg.src = appAssetUrl('favicon.svg');
-    logoImg.alt = 'BeatBax';
+    logoImg.alt = '';
+    logoImg.setAttribute('aria-hidden', 'true');
     logoImg.className = 'bb-menu-bar__logo';
     this.el.appendChild(logoImg);
 
@@ -458,6 +451,7 @@ export class MenuBar {
     btn.type = 'button';
     btn.className = 'bb-menu__trigger';
     btn.textContent = label;
+    btn.setAttribute('role', 'menuitem');
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', `bb-menu-${id}`);
@@ -837,24 +831,6 @@ export class MenuBar {
         id: 'fullscreen-visualizer',
         shortcut: menuShortcut('view.toggleFullscreenVisualizer'),
         action: () => this.opts.onToggleFullscreenVisualizer?.(),
-      },
-      {
-        type: 'item',
-        label: 'Pattern Grid',
-        id: 'pattern-grid-toggle',
-        checkable: true,
-        shortcut: menuShortcut('view.togglePatternGrid'),
-        disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
-        action: () => this.emitPanelToggle('pattern-grid'),
-      },
-      {
-        type: 'item',
-        label: 'Pattern Tracker',
-        id: 'pattern-tracker-toggle',
-        checkable: true,
-        shortcut: menuShortcut('view.togglePatternTracker'),
-        disabled: !isFeatureEnabled(FeatureFlag.PATTERN_GRID),
-        action: () => this.emitPanelToggle('pattern-tracker'),
       },
       { type: 'separator' },
       {
@@ -1322,16 +1298,11 @@ export class MenuBar {
     // Disable / re-enable feature-gated menu items when the flag is toggled.
     this.opts.eventBus.on('feature-flag:changed', ({ flag, enabled }) => {
       if (flag === FeatureFlag.SONG_VISUALIZER) this.setItemEnabled('song-visualizer-toggle', enabled);
-      if (flag === FeatureFlag.PATTERN_GRID) {
-        this.setItemEnabled('pattern-grid-toggle', enabled);
-        this.setItemEnabled('pattern-tracker-toggle', enabled);
-      }
       if (flag === FeatureFlag.INSTRUMENT_EDITOR) this.setItemEnabled('instrument-editor-toggle', enabled);
       if (flag === FeatureFlag.AI_ASSISTANT)    this.setItemEnabled('ai-assistant', enabled);
       if (flag === FeatureFlag.CHANNEL_MIXER)   this.setItemEnabled('channel-mixer-toggle', enabled);
       if (
         flag === FeatureFlag.SONG_VISUALIZER
-        || flag === FeatureFlag.PATTERN_GRID
         || flag === FeatureFlag.INSTRUMENT_EDITOR
         || flag === FeatureFlag.AI_ASSISTANT
         || flag === FeatureFlag.CHANNEL_MIXER

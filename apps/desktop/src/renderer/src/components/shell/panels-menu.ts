@@ -18,8 +18,6 @@ export type PanelMenuId =
   | 'toolbar'
   | 'transport-bar'
   | 'channel-mixer'
-  | 'pattern-grid'
-  | 'pattern-tracker'
   | 'instrument-editor'
   | 'ai-assistant';
 
@@ -162,26 +160,6 @@ export function buildPanelMenuEntries(state: PanelMenuState): PanelMenuEntry[] {
       shortcut: panelShortcut('view.toggleChannelMixer'),
       checked: state.channelMixerVisible,
       disabled: !isFeatureEnabled(FeatureFlag.CHANNEL_MIXER),
-    });
-  }
-
-  if (caps.patternGrid) {
-    const visualPanelsDisabled = !isFeatureEnabled(FeatureFlag.PATTERN_GRID) || state.editingMode === 'code';
-    entries.push({
-      id: 'pattern-grid',
-      label: 'Pattern grid',
-      group: 'window',
-      shortcut: panelShortcut('view.togglePatternGrid'),
-      checked: state.patternGridVisible,
-      disabled: visualPanelsDisabled,
-    });
-    entries.push({
-      id: 'pattern-tracker',
-      label: 'Pattern tracker',
-      group: 'window',
-      shortcut: panelShortcut('view.togglePatternTracker'),
-      checked: state.patternTrackerVisible,
-      disabled: visualPanelsDisabled,
     });
   }
 

@@ -15,7 +15,7 @@ import { EventBus } from '@beatbax/app-core/utils/event-bus';
 import { instrumentSessionDraft, instrumentSessionSelected } from '@beatbax/app-core/stores/instrument-session.store';
 import { settingTrackerLengthShrink } from '@beatbax/app-core/stores/settings.store';
 
-import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../src/renderer/src/components/panels/DesktopTrackerPanel';
+import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../src/renderer/src/features/tracker/DesktopTrackerPanel';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

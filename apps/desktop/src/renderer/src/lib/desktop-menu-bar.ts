@@ -8,18 +8,16 @@ import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { settingAutoSave, settingFoldComments, settingShowToolbar, settingShowTransportBar, settingWordWrap } from '@beatbax/app-core/stores/settings.store';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { shouldShowChannelMixer } from '@beatbax/app-core/utils/channel-mixer-panel';
-import { shouldShowPatternGrid, shouldShowPatternTracker } from '@beatbax/app-core/utils/pattern-grid-panel';
 import { shouldShowLegacySongVisualizerTab } from '@beatbax/app-core/utils/song-visualizer-panel';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { AboutModalController, ShortcutsModalController } from '../components/shell/modals';
 import { LoadingOverlay } from '../components/shell/loading-overlay';
 import { MenuBar } from '../components/shell/menu-bar';
-import type { ThemeManager } from './theme-manager';
 import type { DesktopCopilotHandle } from './desktop-copilot';
 import { blurChromeFocus, suppressChromeTabFocus } from './desktop-focus';
-import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
-import type { DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
-import type { DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
+import type { DesktopSettingsModalHandle } from '../features/settings/DesktopSettingsModal';
+import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
+import type { DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 
 function readPanelVis(key: string, defaultVal = true): boolean {
   const raw = storage.get(key);
@@ -40,7 +38,7 @@ export interface SetupDesktopMenuBarOptions {
   settingsModal: DesktopSettingsModalHandle;
   shortcutsModal: ShortcutsModalController;
   aboutModal: AboutModalController;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   copilot: DesktopCopilotHandle | null;
   runParse: (content: string) => void;
   handleExport: (format: ExportFormat) => Promise<void>;
@@ -73,7 +71,7 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     settingsModal,
     shortcutsModal,
     aboutModal,
-    themeManager,
+    onToggleTheme,
     copilot,
     runParse,
     handleExport,
@@ -138,7 +136,7 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     onZoomIn: () => zoomEditorFont('in', monacoInst()),
     onZoomOut: () => zoomEditorFont('out', monacoInst()),
     onZoomReset: () => zoomEditorFont('reset', monacoInst()),
-    onToggleTheme: () => themeManager.toggle(),
+    onToggleTheme: () => options.onToggleTheme(),
     onToggleWrapText: () => viewPrefsHandlers.onToggleWrapText(),
     onToggleFoldAll: () => viewPrefsHandlers.onToggleFoldAll(),
     onToggleAutoSave: () => settingAutoSave.set(!settingAutoSave.get()),
@@ -166,8 +164,6 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     toolbar: settingShowToolbar.get(),
     'transport-bar': settingShowTransportBar.get(),
     'channel-mixer': shouldShowChannelMixer(getCurrentCapabilities()),
-    'pattern-grid': shouldShowPatternGrid(getCurrentCapabilities()),
-    'pattern-tracker': shouldShowPatternTracker(getCurrentCapabilities()),
     'song-visualizer': shouldShowLegacySongVisualizerTab(getCurrentCapabilities()),
     'ai-assistant': copilot?.isVisible() ?? false,
     output: bottomTabs.tabOpen.output ?? false,

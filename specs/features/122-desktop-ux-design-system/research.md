@@ -100,3 +100,25 @@ Rules that follow (updates to agent-rules.md / DEC-08):
 Primitives is *not* adopted wholesale; a single Radix package may be added
 only for a specific primitive Base UI lacks (e.g. Hover Card, Context Menu),
 via a spec amendment + license allowlist update. Everything else per §3.
+
+## 7. Mockup coverage gap — follow-up specs needed (2026-12-13, post-P4c review)
+
+New mockups 07–12 in `specs/global/mockups/` cover the screens that had no
+visual reference. They are mockups only — no implementation. Assessment of
+whether each needs its own feature spec:
+
+| Mockup | Screen | Existing coverage | New spec needed? |
+| --- | --- | --- | --- |
+| 07-code-editor-copilot | Code mode: editor + Copilot dock + Problems/Output | 116 (modes), 115 (copilot midi config) cover behaviour; **no visual/UX conformance spec** for the dock layout, Copilot chat affordances, Problems/Output pane | **Yes** — "code-mode dock conformance" (right-pane tabs, bottom pane, Copilot chat UX per component-guidelines §1.x) |
+| 08-settings | Settings window | 118 shipped settings UI; **no conformance spec** for nav + token-driven form controls per mockup 08 | **Yes** — settings modal restyle to primitives (Form fields, RadioGroup) per agent-rules |
+| 09-import-wizard | Import MIDI wizard | 114 (desktop-midi-import-wizard, complete) shipped the wizard; **no token/primitive conformance pass** | Fold into the 08 settings-style conformance spec, or its own if behaviour changes — **likely yes (visual only)** |
+| 10-new-song-wizard | New Song wizard | shipped pre-122; same conformance gap as 09 | Same as 09 |
+| 11-instrument-page | Visual Instrument page | 117/118 shipped; knob bar covered by 06; **no page-level mockup conformance spec** | **Yes** — instrument page conformance (list + waveform/envelope editors + knob bar) |
+| 12-mixer-page | Visual Mix page | 118 shipped mixer; P4c made it the bottom rail; mockup 12 is the page-level (full) view | Extend 118 follow-up or new "mix page conformance" spec — **yes** |
+
+Also still unmocked: fullscreen Visualizer overlay, Help panel content, keyboard
+shortcuts modal, About dialog, toast stack, empty states. Recommend one more
+mockup batch (13–17) before those surfaces are restyled.
+
+Recommendation: open these as draft feature specs (next ids from STATUS.md)
+rather than folding into 122, which is now implementation-complete except ship.

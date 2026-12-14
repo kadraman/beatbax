@@ -1,0 +1,168 @@
+/* Feature 122 — seamless chrome below the title bar (FR-016): TWO rows.
+ *   row 1 (--bb-toolbar-row-h): the app toolbar, full width;
+ *   row 2 (--bb-transport-row-h): the Visual|Code mode switch on the left and
+ *   the FULL transport bar filling the rest, in Visual AND Code mode.
+ * Tokens only. */
+
+:root {
+  --bb-titlebar-h: 32px;
+  --bb-toolbar-row-h: 42px;
+  --bb-transport-row-h: 40px;
+  --bb-appbar-h: calc(var(--bb-toolbar-row-h) + var(--bb-transport-row-h));
+}
+
+/* View → Toolbar unchecked: the toolbar row has no other content, so collapse
+   it entirely instead of leaving a blank strip. --bb-appbar-h shrinks with it,
+   which also keeps the bank-drawer overlay offset (title bar + app bar) right.
+   (The transport row keeps the mode switch when the transport is hidden.) */
+:root.bb-toolbar-hidden {
+  --bb-appbar-h: var(--bb-transport-row-h);
+}
+
+:root.bb-toolbar-hidden .bb-app-bar__row--toolbar {
+  display: none;
+}
+
+.bb-app-bar-host {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.bb-app-bar {
+  display: flex;
+  flex-direction: column;
+  height: var(--bb-appbar-h);
+  background: var(--bb-color-surface-panel);
+  border-bottom: 1px solid var(--bb-color-border);
+}
+
+.bb-app-bar__row {
+  display: flex;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.bb-app-bar__row--toolbar {
+  flex: 0 0 var(--bb-toolbar-row-h);
+  border-bottom: 1px solid var(--bb-color-border);
+}
+
+.bb-app-bar__row--transport {
+  flex: 0 0 var(--bb-transport-row-h);
+  background: var(--bb-color-surface-raised);
+}
+
+.bb-app-bar__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.bb-app-bar__main .bb-toolbar {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+/* The toolbar row has the whole window width, so its density cascade
+   (full → compact → tight → minimal) almost always fits; at the terminal
+   density the main slot clips as a last resort instead of spilling. */
+.bb-app-bar__main:has(> .bb-toolbar[data-density='minimal']) {
+  overflow: hidden;
+}
+
+/* Mode switch at the left of the transport row, immediately next to the
+   page switcher (mockup 01 topbar grouping). */
+.bb-app-bar__mode {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--bb-space-2);
+  border-right: 1px solid var(--bb-color-border);
+}
+
+/* Page switcher seg (Song…Mix, numbered 1–5) between the mode switch and the
+   transport — ux-standard.md §3.1 row 3, mockup 01 topbar. Always visible so
+   switching modes does not reflow the row; in Code mode the tabs render
+   disabled and greyed out (see below). The mode is mirrored onto .bb-app-bar
+   as .bb-app-bar--visual by desktop-workspace.ts because #bb-toolbar-host is
+   not inside the .bb-mode-visual layout host. */
+.bb-app-bar__pages {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--bb-space-2);
+  border-right: 1px solid var(--bb-color-border);
+}
+
+.bb-app-bar:not(.bb-app-bar--visual) .bb-app-bar__pages {
+  opacity: 0.45;
+}
+
+.bb-app-bar:not(.bb-app-bar--visual) .bb-app-bar__pages .bb-visual-pages__tab:disabled {
+  color: var(--bb-color-text-secondary);
+  cursor: default;
+}
+
+.bb-app-bar__pages .bb-visual-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+/* The transport fills the rest of row 2; its own attachTransportBarFit
+   (data-fit-level) plus the media queries in styles.css collapse it when the
+   window is narrow, so the slot can safely clip. */
+.bb-app-bar__transport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.bb-app-bar__transport .bb-transport,
+.bb-app-bar__transport .bb-transport__main {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+}
+
+/* The base .bb-transport rule has flex-shrink: 0 (legacy full-width row). In
+   the app bar the slot is narrower than the content once the pages seg is
+   mounted, so the transport must shrink to the slot: that makes
+   attachTransportBarFit's scrollWidth>clientWidth check see the clip and
+   raise data-fit-level, and the ResizeObserver re-fires on slot resizes. */
+.bb-app-bar__transport .bb-transport {
+  flex-shrink: 1;
+  overflow-x: hidden;
+}
+
+/* The transport factory wraps .bb-transport in a plain host div. It must fill
+   the slot (flex-grow) and shrink below content width (min-width:0) so
+   attachTransportBarFit's scrollWidth>clientWidth check sees the clip and
+   raises data-fit-level; at wide windows the host fills the slot and the
+   transport keeps its full control set (e.g. Loop at 1920 px). */
+.bb-app-bar__transport > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Legacy state classes must beat the ghost primitive base: compound selectors
+ * outrank .bb-btn--ghost regardless of stylesheet order. Tokens only. */
+.bb-app-bar .bb-toolbar__btn--active.bb-btn--ghost {
+  background: var(--bb-color-accent-subtle);
+  border-color: var(--bb-color-accent);
+  color: var(--bb-color-accent);
+}
+
+.bb-app-bar__transport .bb-live-btn--active.bb-btn--ghost,
+.bb-app-bar__transport .bb-loop-btn--active.bb-btn--ghost {
+  background: var(--bb-color-status-success-subtle);
+  border-color: var(--bb-color-status-success);
+  color: var(--bb-color-status-success);
+}

@@ -35,7 +35,7 @@ import {
   revertCopilotEditChange,
 } from './copilot-edit-changes';
 import { computeLineChangeDiff } from './line-change-diff';
-import { createDesktopCopilotPanel, countAIChangeDiff, formatAIChangeBanner, type CopilotAddSelectionOptions, type CopilotAskAboutErrorOptions, type DesktopCopilotPanelHandle } from '../components/panels/DesktopCopilotPanel';
+import { createDesktopCopilotPanel, countAIChangeDiff, formatAIChangeBanner, type CopilotAddSelectionOptions, type CopilotAskAboutErrorOptions, type DesktopCopilotPanelHandle } from '../features/copilot/DesktopCopilotPanel';
 import { notifyEditorContentChanged } from './copilot-editor-sync';
 
 interface PendingAIChange {

@@ -11,7 +11,7 @@ import { settingSongArtist } from '@beatbax/app-core/stores/settings.store';
 import {
   applyDefaultSongArtistDraft,
   commitDefaultSongArtist,
-} from '../src/renderer/src/components/settings/editor';
+} from '../src/renderer/src/features/settings/editor';
 
 beforeEach(() => {
   localStorage.clear();

@@ -4,13 +4,12 @@ import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-f
 import { registerMonacoShortcuts } from '@beatbax/app-core/shortcuts/monaco';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { ShortcutsModalController } from '../components/shell/modals';
-import type { ThemeManager } from './theme-manager';
 import { KeyCode, type IKeyboardEvent, type editor as MonacoEditor, type IDisposable } from 'monaco-editor';
 import type { DesktopCopilotHandle } from './desktop-copilot';
-import type { DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
-import type { DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
-import type { DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
-import type { DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
+import type { DesktopSettingsModalHandle } from '../features/settings/DesktopSettingsModal';
+import type { DesktopChannelMixerHandle } from '../features/mixer/DesktopChannelMixer';
+import type { DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
+import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import type { SectionFocusController } from './section-focus-controller';
 import { createPatternGridShortcutHandlers } from './pattern-grid-shortcuts';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
@@ -23,7 +22,7 @@ export interface SetupDesktopMonacoShortcutsOptions {
   bottomTabs: BottomTabsController;
   shortcutsModal: ShortcutsModalController;
   settingsModal: DesktopSettingsModalHandle;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   channelMixer: DesktopChannelMixerHandle | null;
   copilot: DesktopCopilotHandle | null;
   eventBus: EventBus;
@@ -64,7 +63,7 @@ export function setupDesktopMonacoShortcuts(options: SetupDesktopMonacoShortcuts
     rightTabs,
     shortcutsModal,
     settingsModal,
-    themeManager,
+    onToggleTheme,
     channelMixer,
     copilot,
     eventBus,
@@ -92,7 +91,7 @@ export function setupDesktopMonacoShortcuts(options: SetupDesktopMonacoShortcuts
     { commandId: 'help.showShortcuts', handler: () => { shortcutsModal.open(); } },
     { commandId: 'tools.openSettings', handler: () => { settingsModal.open(); }, requiresCapability: 'settingsPanel' },
     { commandId: 'tools.verifySyntax', handler: () => { onVerify(); } },
-    { commandId: 'view.toggleTheme', handler: () => { themeManager.toggle(); } },
+    { commandId: 'view.toggleTheme', handler: () => { onToggleTheme(); } },
     { commandId: 'view.showSongVisualizer', handler: () => {
       eventBus.emit('panel:toggled', { panel: 'song-visualizer', visible: true });
     }, requiresCapability: 'songVisualizer' },
@@ -112,17 +111,6 @@ export function setupDesktopMonacoShortcuts(options: SetupDesktopMonacoShortcuts
       const vis = transportBar.isVisible?.() ?? false;
       eventBus.emit('panel:toggled', { panel: 'transport-bar', visible: !vis });
     } },
-    { commandId: 'view.togglePatternGrid', handler: () => {
-      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-      const raw = storage.get(StorageKey.PANEL_VIS_PATTERN_GRID);
-      const vis = raw === 'true';
-      eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !vis });
-    }, requiresCapability: 'patternGrid' },
-    { commandId: 'view.togglePatternTracker', handler: () => {
-      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-      const vis = options.isPatternTrackerOpen?.() ?? false;
-      eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !vis });
-    }, requiresCapability: 'patternGrid' },
   ], DESKTOP_CAPABILITIES);
 
   if (patternGridHandlers) {

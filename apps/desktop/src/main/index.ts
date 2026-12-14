@@ -1,4 +1,5 @@
 import { app, BrowserWindow, nativeImage, shell, ipcMain, session } from 'electron';
+import { resolveInitialWindowOptions, attachWindowStatePersistence } from './window-state';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import { join, resolve, isAbsolute } from 'node:path';
@@ -27,6 +28,7 @@ import type { DesktopFilePayload, MenuAction } from '../shared/electron-api';
 registerUserChipPluginSchemes();
 
 let mainWindow: BrowserWindow | null = null;
+let detachWindowStatePersistence: (() => void) | null = null;
 let windowCreation: Promise<void> | null = null;
 let pendingStartupMenuAction: MenuAction | null = null;
 let pendingOpenPaths: string[] = [];
@@ -241,9 +243,13 @@ async function createWindow(): Promise<void> {
   const startupMenuAction = pendingStartupMenuAction;
   pendingStartupMenuAction = null;
 
+  // Feature 122 (P2, T024): restore on the same display when possible (ux-standard.md §3.3).
+  const initialBounds = resolveInitialWindowOptions({ width: 1440, height: 960 });
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 960,
+    width: initialBounds.width,
+    height: initialBounds.height,
+    x: initialBounds.x,
+    y: initialBounds.y,
     minWidth: 1024,
     minHeight: 700,
     show: false,
@@ -270,6 +276,8 @@ async function createWindow(): Promise<void> {
 
   detachWindowStateEvents?.();
   detachWindowStateEvents = attachWindowStateEvents(mainWindow);
+  detachWindowStatePersistence?.();
+  detachWindowStatePersistence = attachWindowStatePersistence(mainWindow);
 
   mainWindow.webContents.on('preload-error', (_event, path, error) => {
     console.error('Preload script failed:', path, error);
@@ -293,6 +301,8 @@ async function createWindow(): Promise<void> {
   mainWindow.on('closed', () => {
     detachWindowStateEvents?.();
     detachWindowStateEvents = null;
+    detachWindowStatePersistence?.();
+    detachWindowStatePersistence = null;
     mainWindow = null;
   });
 

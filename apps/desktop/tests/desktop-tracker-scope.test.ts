@@ -4,7 +4,7 @@ import { resolveSong } from '@beatbax/engine';
 import {
   createDesktopTrackerPanel,
   type DesktopTrackerPanelHandle,
-} from '../src/renderer/src/components/panels/DesktopTrackerPanel';
+} from '../src/renderer/src/features/tracker/DesktopTrackerPanel';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

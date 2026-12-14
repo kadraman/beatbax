@@ -44,7 +44,9 @@ import {
 import { createThreePaneLayout } from '../components/shell/layout';
 import type { PanelMenuId, PanelMenuState } from '../components/shell/panels-menu';
 import { StatusBar } from '../components/shell/status-bar';
-import { ThemeManager } from './theme-manager';
+import { activeTheme, toggleTheme } from '@beatbax/app-core/stores/theme.store';
+import { exportFormat, exportStatus } from '@beatbax/app-core/stores/ui.store';
+import { toast } from '../design-system/components/Toast';
 import { installGlobalErrorHandlers } from '../utils/error-boundary';
 import { installDiagnosticsForwarder, logDiagnostics } from './diagnostics-log';
 import { KeyboardShortcuts } from '../utils/keyboard-shortcuts';
@@ -61,14 +63,14 @@ import { setupFullIdeFeatures, type TransportDisplayState } from './full-ide-set
 import { createEditorViewPrefsHandlers, syncEditorViewPrefsToToolbar, scheduleCommentsFoldPreference, zoomEditorFont } from './editor-view-prefs';
 import { settingAutoSave, settingFoldComments, settingShowToolbar, settingShowTransportBar, settingWordWrap } from '@beatbax/app-core/stores/settings.store';
 import { blurChromeFocus, focusWorkspaceEditor, suppressChromeTabFocus } from './desktop-focus';
-import { createDesktopOutputPanel, type DesktopOutputPanelHandle } from '../components/panels/OutputPanels';
-import { createDesktopHelpPanel, type DesktopHelpPanelHandle } from '../components/panels/HelpPanel';
-import { createDesktopInstrumentEditor, type DesktopInstrumentEditorHandle } from '../components/panels/DesktopInstrumentEditor';
-import { createDesktopSettingsModal, noopDesktopSettingsModal, type DesktopSettingsModalHandle } from '../components/panels/DesktopSettingsModal';
-import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest } from '../components/panels/DesktopPatternGrid';
+import { createDesktopOutputPanel, type DesktopOutputPanelHandle } from '../features/output/OutputPanels';
+import { createDesktopHelpPanel, type DesktopHelpPanelHandle } from '../features/help/HelpPanel';
+import { createDesktopInstrumentEditor, type DesktopInstrumentEditorHandle } from '../features/instrument-editor/DesktopInstrumentEditor';
+import { createDesktopSettingsModal, noopDesktopSettingsModal, type DesktopSettingsModalHandle } from '../features/settings/DesktopSettingsModal';
+import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest } from '../features/pattern-grid/DesktopPatternGrid';
 import { pickTrackerParseAst } from './tracker-parse-ast';
 import { findPatNameAtPosition } from './tracker-caret';
-import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../components/panels/DesktopTrackerPanel';
+import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../features/tracker/DesktopTrackerPanel';
 import { createSectionFocusController, type SectionFocusController } from './section-focus-controller';
 import {
   followActiveLoop,
@@ -81,13 +83,14 @@ import { setupSectionFocusEditor } from './section-focus-editor';
 import { setupSectionFocusOverlay } from './section-focus-overlay';
 import { setupPatternNavFlash } from './pattern-nav-flash';
 import { setupInstrumentEditorNav } from './instrument-editor-nav';
-import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../components/panels/DesktopSongVisualizer';
-import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../components/panels/DesktopChannelMixer';
-import { createDesktopToolbar, type DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
-import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../components/workspace/DesktopTransportBar';
-import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../components/workspace/DesktopPageSwitcher';
-import { createDesktopSongPage, type DesktopSongPageHandle } from '../components/panels/DesktopSongPage';
-import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../components/panels/DesktopBankDrawer';
+import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../features/visualizer/DesktopSongVisualizer';
+import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../features/mixer/DesktopChannelMixer';
+import { mountAppBarChrome } from '../features/app-bar/AppBar';
+import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
+import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
+import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../features/page-switcher/DesktopPageSwitcher';
+import { createDesktopSongPage, type DesktopSongPageHandle } from '../features/song-page/DesktopSongPage';
+import { createDesktopBankDrawer, type DesktopBankDrawerHandle } from '../features/bank-drawer/DesktopBankDrawer';
 import {
   readVisualPage,
   visualInstrumentPresentation,
@@ -131,7 +134,7 @@ export interface DesktopWorkspaceHandle {
   shortcutsModal: ShortcutsModalController;
   aboutModal: AboutModalController;
   keyboardShortcuts: KeyboardShortcuts;
-  themeManager: ThemeManager;
+  onToggleTheme: () => void;
   statusBar: StatusBar | null;
   newSongWizard: NewSongWizardController | null;
   copilot: DesktopCopilotHandle | null;
@@ -170,6 +173,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
 
   const bankDrawerHost = document.createElement('div');
   bankDrawerHost.id = 'bb-bank-drawer-host';
+  // Banks is Visual-only: the whole drawer host (rail tab included) is hidden in Code mode.
+  bankDrawerHost.style.display = settingEditingMode.get() === 'visual' ? '' : 'none';
   workspaceRow.appendChild(bankDrawerHost);
 
   const layoutHost = document.createElement('div');
@@ -197,10 +202,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   trackerPanelContainer.style.overflowY = 'hidden';
   layoutHost.appendChild(trackerPanelContainer);
 
-  const pageSwitcherHost = document.createElement('div');
-  pageSwitcherHost.id = 'bb-visual-pages-host';
-  pageSwitcherHost.style.cssText = 'flex:0 0 auto;min-height:0;';
-  layoutHost.insertBefore(pageSwitcherHost, patternGridContainer);
+  // The page switcher is not a workspace row: it mounts into the app bar's
+  // transport row (appBar.pageSlot, ux-standard.md §3.1 row 3 / mockup 01).
 
   const songPageHost = document.createElement('div');
   songPageHost.id = 'bb-song-page-host';
@@ -249,7 +252,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     mixerHostContainer.style.display = 'none';
   }
 
-  const transportBar = createDesktopTransportBar(layoutHost);
+  // FR-016: two chrome rows — toolbar on row 1; Visual|Code switch + the full
+  // transport bar on row 2 — in both Visual and Code mode. The transport is
+  // the same component with all its controls.
+  const appBar = mountAppBarChrome(toolbarHost);
+  const transportBar = createDesktopTransportBar(appBar.transportSlot);
   if (!settingShowTransportBar.get()) transportBar.hide();
   suppressChromeTabFocus(transportBar.el);
 
@@ -344,9 +351,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   };
 
   if (capabilities.patternGrid) {
+    // The Pattern Grid and Pattern Tracker are no longer user-toggleable on
+    // Desktop: always shown in Visual mode, so any stored "hidden" preference
+    // is cleared at startup.
     const showGrid = shouldShowPatternGrid(capabilities);
+    settingShowPatternGrid.set(true);
+    settingShowPatternTracker.set(true);
     patternGridContainer.style.display = showGrid && currentEditingMode === 'visual' ? '' : 'none';
-    settingShowPatternGrid.set(showGrid);
     patternGrid = createDesktopPatternGrid(patternGridContainer, {
       onNavigate: (patName: string | null) => {
         patternNavFlash.setPat(patName);
@@ -533,7 +544,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     patternNavFlash.setPat(name);
     trackerPanel?.show();
   }));
-  cleanups.push(eventBus.on('visual-bank-toggle', () => bankDrawer?.toggle()));
+  cleanups.push(eventBus.on('visual-bank-toggle', () => {
+    // Banks is Visual-only (FR-016 shell): the shortcut is a silent no-op in Code mode.
+    if (currentEditingMode !== 'visual') return;
+    bankDrawer?.toggle();
+  }));
 
   const bottomTabs = buildBottomTabs(outputPane, layout, {
     onActiveTabChange: (tab) => {
@@ -616,14 +631,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       'view:toggle-song-visualizer': {
         checked: state.channelsOpen && state.rightPaneVisible,
         enabled: isFeatureEnabled(FeatureFlag.SONG_VISUALIZER),
-      },
-      'view:toggle-pattern-grid': {
-        checked: state.patternGridVisible,
-        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID) && currentEditingMode === 'visual',
-      },
-      'view:toggle-pattern-tracker': {
-        checked: state.patternTrackerVisible,
-        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID) && currentEditingMode === 'visual',
       },
       'view:editing-mode-visual': {
         checked: currentEditingMode === 'visual',
@@ -939,9 +946,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     });
   }
 
-  const themeManager = new ThemeManager({ eventBus });
-  themeManager.init();
-  (window as unknown as Record<string, unknown>).__beatbax_themeManager = themeManager;
+  // Theme is initialised once in main.tsx via initTheme() (feature 122).
 
   const runVerify = () => {
     const source = getSource();
@@ -1071,10 +1076,17 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }
     const previousMode = currentEditingMode;
     currentEditingMode = mode;
+    // #bb-toolbar-host is not inside layoutHost, so the app bar root mirrors the
+    // mode under its own class (bb-mode-visual must stay unique to layoutHost —
+    // e2e counts it): the page switcher seg stays visible in the transport row
+    // in both modes but is disabled/greyed in Code (ux-standard.md §3.1 row 3).
+    appBar.root.classList.toggle('bb-app-bar--visual', mode === 'visual');
+    pageSwitcher?.setEnabled(mode === 'visual');
     if (mode === 'visual') {
       // Editor, Problems/Output and the right dock are Code-only; CSS hides them without
       // touching their state so Code mode comes back exactly as it was left.
       layoutHost.classList.add('bb-mode-visual');
+      bankDrawerHost.style.display = '';
       trackerPanelContainer.style.maxHeight = '';
       trackerPanel?.show();
       trackerPanel?.setAllChannels(true);
@@ -1086,6 +1098,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       clearVisualPageClasses();
       // Any Visual-mode overlay moves its panel back into the right pane before it shows.
       hidePanelOverlay();
+      // Banks is Visual-only: close the drawer and hide the whole host (rail
+      // tab included) so no Banks UI remains in Code mode.
+      bankDrawer?.close();
+      bankDrawerHost.style.display = 'none';
       songPageHost.style.display = 'none';
       instrumentPageHost.style.display = 'none';
       // Pattern Grid / Tracker are Visual-only; keep the grid preference for the next Visual session.
@@ -1102,6 +1118,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }
     if (options?.persist !== false) settingEditingMode.set(mode);
     swapMixerVisibilityForMode(previousMode, mode);
+    // FR-016: the step editor (tracker) is tall in Visual mode — collapse the
+    // bottom mix rail there; expand it again in Code mode.
+    channelMixer?.setCollapsed(mode === 'visual');
     window.dispatchEvent(new Event('resize'));
     syncEditingModeChrome(mode);
   };
@@ -1136,8 +1155,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     layoutHost.classList.toggle('bb-visual-page-mix', page === 'mix');
     const showGrid = page === 'sequence';
     const showTracker = page === 'sequence' || page === 'pattern';
+    // Grid and tracker are always shown on their Visual pages (no stored
+    // visibility preference gates them any more).
     patternGridContainer.style.display = showGrid && shouldShowPatternGrid(capabilities) ? '' : 'none';
-    trackerPanelContainer.style.display = showTracker && trackerVisible ? '' : 'none';
+    trackerPanelContainer.style.display = showTracker ? '' : 'none';
     songPageHost.style.display = page === 'song' ? '' : 'none';
     const presentation = visualInstrumentPresentation(currentEditingMode, page);
     instrumentPageHost.style.display = presentation === 'page' ? 'flex' : 'none';
@@ -1168,7 +1189,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     applyVisualPage(page);
   };
 
-  const toolbar = createDesktopToolbar(toolbarHost, {
+  const toolbar = createDesktopToolbar(appBar.mainSlot, {
     initialVisible: settingShowToolbar.get(),
     eventBus,
     onBeforeOpenFile: () => playbackManager.stop(),
@@ -1180,7 +1201,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onSave: () => { void options.onSave(false); },
     onUndo: () => getEditor()?.editor.trigger('toolbar', 'undo', null),
     onRedo: () => getEditor()?.editor.trigger('toolbar', 'redo', null),
-    onToggleTheme: () => themeManager.toggle(),
+    onToggleTheme: () => toggleTheme(),
     onOpenSettings: () => settingsModal.open(),
     onToggleWrap: (wrap) => viewPrefsHandlers?.onToggleWrap(wrap),
     onToggleFoldComments: () => viewPrefsHandlers?.onToggleFoldComments(),
@@ -1195,8 +1216,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   (window as unknown as Record<string, unknown>).__beatbax_toolbar = toolbar;
 
   toolbarRef.current = toolbar;
-  pageSwitcher = createDesktopPageSwitcher(pageSwitcherHost, {
+  // Restore the collapsed toolbar row if the toolbar was hidden last session.
+  document.documentElement.classList.toggle('bb-toolbar-hidden', !settingShowToolbar.get());
+  pageSwitcher = createDesktopPageSwitcher(appBar.pageSlot, {
     initialPage: currentVisualPage,
+    initialEnabled: currentEditingMode === 'visual',
     onPageChange: requestVisualPage,
   });
   applyVisualPage(currentVisualPage);
@@ -1250,7 +1274,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       settingsModal,
       shortcutsModal,
       aboutModal,
-      themeManager,
+      onToggleTheme: toggleTheme,
       copilot,
       runParse,
       handleExport,
@@ -1345,12 +1369,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         break;
       case 'channel-mixer':
         eventBus.emit('panel:toggled', { panel: 'channel-mixer', visible: !s.channelMixerVisible });
-        break;
-      case 'pattern-grid':
-        eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !s.patternGridVisible });
-        break;
-      case 'pattern-tracker':
-        eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !s.patternTrackerVisible });
         break;
       case 'instrument-editor':
         eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: !s.instrumentEditorVisible });
@@ -1550,9 +1568,20 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       }
       toolbar.setStatus(auto ? 'Auto-saved' : `Saved ${filename}`, 'success');
     }),
-    eventBus.on('theme:changed', ({ theme }: { theme: 'dark' | 'light' }) => {
+    activeTheme.subscribe((theme) => {
       toolbar.setThemeIcon(theme);
       transportBar.volKnob.redraw();
+    }),
+    // Feature 122 (P2, T023): export outcomes surface as toasts (bottom-right).
+    exportStatus.listen((status) => {
+      if (status === 'success') {
+        toast(`Exported ${exportFormat.get() ?? 'file'}`, 'success');
+      } else if (status === 'error') {
+        toast('Export failed — see Problems', 'danger', {
+          label: 'Open',
+          onAction: () => bottomTabs.show('problems'),
+        });
+      }
     }),
     eventBus.on('playback:position', ({ current, total, step }) => {
       const mins = Math.floor(current / 60);
@@ -1655,34 +1684,18 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         toolbar[visible ? 'show' : 'hide']?.();
         settingShowToolbar.set(visible);
         menuBar?.seedPanelVisible({ toolbar: visible });
+        // The toolbar row is the toolbar's only content: collapse the whole row
+        // when hidden instead of leaving a blank strip (app-bar.css).
+        document.documentElement.classList.toggle('bb-toolbar-hidden', !visible);
       }
       if (panel === 'transport-bar') {
         transportBar[visible ? 'show' : 'hide']?.();
         settingShowTransportBar.set(visible);
         menuBar?.seedPanelVisible({ 'transport-bar': visible });
       }
-      if (panel === 'pattern-grid') {
-        if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) {
-          if (visible) return;
-          settingShowPatternGrid.set(false);
-          patternGridContainer.style.display = 'none';
-        } else if (currentEditingMode === 'code') {
-          // The grid is hidden in Code mode, so a toggle request means "show me the grid".
-          settingShowPatternGrid.set(true);
-          applyEditingMode('visual');
-        } else {
-          settingShowPatternGrid.set(visible);
-          patternGridContainer.style.display = visible ? '' : 'none';
-        }
-      }
-      if (panel === 'pattern-tracker') {
-        if (visible && !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-        if (visible && currentEditingMode === 'code') applyEditingMode('visual');
-        if (trackerVisible !== visible) {
-          if (visible) trackerPanel?.show();
-          else trackerPanel?.hide();
-        }
-      }
+      // Pattern Grid and Pattern Tracker are no longer user-toggleable on
+      // Desktop (always shown in Visual mode); web-lite still emits these
+      // events for its own profile, so the panel ids stay reserved.
       if (panel === 'instrument-editor') {
         if (visible && !isInstrumentEditorAllowed(capabilities)) return;
         if (currentEditingMode === 'visual') {
@@ -1732,7 +1745,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     onNew: openNewSongWizard,
     onOpen: options.onOpen,
     onSave: options.onSave,
-    themeManager,
+    onToggleTheme: toggleTheme,
     channelMixer,
     copilot,
     getSectionFocusController: () => sectionFocusController,
@@ -1836,7 +1849,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       bottomTabs,
       shortcutsModal,
       settingsModal,
-      themeManager,
+      onToggleTheme: toggleTheme,
       channelMixer,
       copilot,
       eventBus,
@@ -1921,8 +1934,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       'view:toggle-transport-bar': 'transport-bar',
       'view:toggle-channel-mixer': 'channel-mixer',
       'view:toggle-song-visualizer': 'song-visualizer',
-      'view:toggle-pattern-grid': 'pattern-grid',
-      'view:toggle-pattern-tracker': 'pattern-tracker',
       'view:toggle-instrument-editor': 'instrument-editor',
       'view:toggle-ai-assistant': 'ai-assistant',
     };
@@ -2004,7 +2015,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         zoomEditorFont('reset', monacoInst());
         break;
       case 'view:toggle-theme':
-        themeManager.toggle();
+        toggleTheme();
         break;
       case 'view:settings':
         settingsModal.open();
@@ -2035,7 +2046,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     shortcutsModal,
     aboutModal,
     keyboardShortcuts: ks,
-    themeManager,
+    onToggleTheme: toggleTheme,
     statusBar,
     newSongWizard,
     copilot,

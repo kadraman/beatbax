@@ -30,6 +30,8 @@ export const StorageKey = {
   EDITOR_CONTENT: 'editor.content',
   /** Active colour theme ('dark' | 'light' | 'system'). */
   THEME: 'ui.theme',
+  /** Reduce-motion override ('system' | 'on' | 'off'). */
+  REDUCE_MOTION: 'ui.reduceMotion',
   /** Toolbar style ('icons+labels' | 'icons'). */
   TOOLBAR_STYLE: 'ui.toolbarStyle',
   /** BPM preference (number encoded as string). */

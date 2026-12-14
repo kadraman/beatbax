@@ -2,7 +2,7 @@
 title: "Desktop UX design system and UX standard"
 id: 122
 slug: "desktop-ux-design-system"
-status: draft
+status: planned
 authors:
   - "Mistral Vibe (UX architect pass)"
 created: 2026-12-13

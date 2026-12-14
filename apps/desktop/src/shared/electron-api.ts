@@ -70,8 +70,6 @@ export type MenuAction =
   | 'view:toggle-transport-bar'
   | 'view:toggle-channel-mixer'
   | 'view:toggle-song-visualizer'
-  | 'view:toggle-pattern-grid'
-  | 'view:toggle-pattern-tracker'
   | 'view:editing-mode-visual'
   | 'view:editing-mode-code'
   | 'view:fullscreen-visualizer'

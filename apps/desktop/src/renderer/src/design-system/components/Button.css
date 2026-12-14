@@ -1,0 +1,43 @@
+/* Feature 122: Button primitive — tokens only (design-system.md). */
+.bb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bb-space-2);
+  font: var(--bb-font-body-strong);
+  color: var(--bb-color-text-primary);
+  background: var(--bb-color-surface-input);
+  border: 1px solid var(--bb-color-border);
+  border-radius: var(--bb-radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--bb-duration-fast) var(--bb-ease-standard),
+    border-color var(--bb-duration-fast) var(--bb-ease-standard);
+}
+.bb-btn--sm { min-height: 24px; padding: var(--bb-space-1) var(--bb-space-3); font-size: 11px; }
+.bb-btn--md { min-height: 28px; padding: var(--bb-space-2) var(--bb-space-4); }
+.bb-btn--lg { min-height: 32px; padding: var(--bb-space-3) var(--bb-space-5); }
+
+.bb-btn:hover:not(:disabled) { background: var(--bb-color-surface-hover); border-color: var(--bb-color-border-strong); }
+.bb-btn:active:not(:disabled) { background: var(--bb-color-surface-active); }
+
+.bb-btn--primary {
+  background: var(--bb-color-accent-strong);
+  border-color: transparent;
+  color: var(--bb-color-text-on-accent);
+}
+.bb-btn--primary:hover:not(:disabled) { background: var(--bb-color-accent-strong-hover); }
+
+.bb-btn--ghost { background: transparent; border-color: transparent; }
+.bb-btn--ghost:hover:not(:disabled) { background: var(--bb-color-surface-hover); border-color: transparent; }
+
+.bb-btn--danger { background: transparent; border-color: var(--bb-color-status-danger); color: var(--bb-color-status-danger); }
+.bb-btn--danger:hover:not(:disabled) { background: var(--bb-color-status-danger-subtle); }
+
+.bb-btn:disabled {
+  background: var(--bb-color-surface-disabled);
+  color: var(--bb-color-text-disabled);
+  border-color: var(--bb-color-border-subtle);
+  cursor: default;
+}
+.bb-btn[aria-busy='true'] { cursor: progress; }
