@@ -63,8 +63,10 @@ test('starts in Visual mode and switches to Code keeping the buffer and undo sta
     await expect(page.locator('#bb-pattern-grid-host')).toBeVisible();
     await expect(page.locator('#bb-tracker-panel-host')).toBeVisible();
 
-    // The mode switch lives in the title bar; F4 flips between modes.
-    await expect(page.locator('#bb-title-bar-center #tb-mode-visual')).toBeVisible();
+    // The mode switch lives in the app bar's transport row (FR-016), not the
+    // title bar or the toolbar; F4 flips between modes.
+    await expect(page.locator('#bb-app-bar-mode #tb-mode-visual')).toBeVisible();
+    await expect(page.locator('#bb-title-bar-center #tb-mode-visual')).toHaveCount(0);
     await expect(page.locator('.bb-toolbar #tb-mode-visual')).toHaveCount(0);
     await page.keyboard.press('F4');
     await expect(page.locator('#tb-mode-code')).toHaveAttribute('aria-pressed', 'true');

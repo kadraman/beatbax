@@ -27,8 +27,8 @@ import {
   scheduleCommentsFoldPreference,
   syncEditorViewPrefsToToolbar,
 } from './editor-view-prefs';
-import type { DesktopOutputPanelHandle } from '../components/panels/OutputPanels';
-import type { DesktopToolbarHandle } from '../components/workspace/DesktopToolbar';
+import type { DesktopOutputPanelHandle } from '../features/output/OutputPanels';
+import type { DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 
 export interface DesktopEditorSetupOptions {
   editor: BeatBaxEditor;

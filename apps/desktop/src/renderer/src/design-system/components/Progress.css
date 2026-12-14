@@ -1,0 +1,17 @@
+/* Feature 122: Progress/Meter adapter styles — tokens only. */
+.bb-progress__track,
+.bb-meter__track {
+  height: 6px;
+  background: var(--bb-color-surface-input);
+  border-radius: var(--bb-radius-pill);
+  overflow: hidden;
+}
+.bb-progress__indicator,
+.bb-meter__indicator {
+  display: block;
+  height: 100%;
+  background: var(--bb-color-accent);
+  border-radius: var(--bb-radius-pill);
+  transition: width var(--bb-duration-normal) var(--bb-ease-standard);
+}
+.bb-meter__indicator { background: var(--bb-color-status-success); }

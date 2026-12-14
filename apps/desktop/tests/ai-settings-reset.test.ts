@@ -1,7 +1,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { chatSettings, updateChatSettings } from '@beatbax/app-core/stores/chat.store';
-import { AdvancedRequestControls } from '../src/renderer/src/components/settings/ai';
+import { AdvancedRequestControls } from '../src/renderer/src/features/settings/ai';
 import { useStoreValue } from '../src/renderer/src/hooks/useStoreValue';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

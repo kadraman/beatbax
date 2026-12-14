@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>117 mockup 06 — Knob bar</title>
@@ -23,6 +23,12 @@
 <div id="root"></div>
 <script src="vocab.js"></script>
 <script>
+// theme override for captures: ?theme=light (default dark)
+const __q = new URLSearchParams(location.search);
+if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
+</script>
+<script>
+
 const co = BB.co, K = BB.knob;
 const tabs = (on, inst = false) => `<div class="kb-tabs">${(inst ? ['SOUND', 'SWEEP'] : ['NOTE', 'VIB', 'ARP', 'BEND']).map((t) => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}${inst ? '' : '<span style="margin-left:6px">SOUND</span>'}</div>`;
 

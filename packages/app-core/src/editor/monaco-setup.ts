@@ -19,6 +19,23 @@ export function currentBeatBaxEditorTheme(): 'beatbax-dark' | 'beatbax-light' {
   return activeTheme.get() === 'light' ? 'beatbax-light' : 'beatbax-dark';
 }
 
+// Keep the Monaco theme in sync with the resolved app theme (feature 122:
+// single theme mechanism in theme.store.ts).
+let monacoThemeSynced = false;
+export function syncMonacoThemeWithAppTheme(): void {
+  if (monacoThemeSynced) return;
+  monacoThemeSynced = true;
+  const apply = () => {
+    try {
+      monaco.editor.setTheme(currentBeatBaxEditorTheme());
+    } catch {
+      // editor not ready yet — the next activeTheme change re-applies
+    }
+  };
+  apply();
+  activeTheme.subscribe(apply);
+}
+
 export interface EditorOptions {
   /** Container element for the editor */
   container: HTMLElement;

@@ -33,11 +33,14 @@
     "build": "npm run clean:src-emit && npm run prepare-local && npm run typecheck && node ../../node_modules/electron-vite/bin/electron-vite.js build --config electron.vite.config.ts && npm run bundle-validation-host",
     "dist": "npm run build && node scripts/generate-install-docs.cjs && node scripts/generate-mac-icons.cjs && node scripts/run-electron-builder.cjs --publish never",
     "generate-mac-icons": "node scripts/generate-mac-icons.cjs",
-    "test": "jest --config ./jest.config.cjs --runInBand",
+    "test": "node scripts/check-licenses.mjs && node scripts/audit-tokens.mjs && jest --config ./jest.config.cjs --runInBand",
     "test:e2e": "npm run build && playwright test --config ./playwright.config.ts",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "electron-builder install-app-deps",
+    "audit-tokens": "node scripts/audit-tokens.mjs",
+    "check-licenses": "node scripts/check-licenses.mjs"
   },
   "dependencies": {
+    "@base-ui-components/react": "1.0.0-rc.0",
     "@beatbax/app-core": "*",
     "@beatbax/engine": "*",
     "@beatbax/plugin-chip-sms": "^0.3.7",
@@ -47,6 +50,7 @@
     "@beatbax/ui-tokens": "*",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
+    "@floating-ui/react-dom": "2.1.9",
     "buffer": "^6.0.3",
     "dompurify": "^3.3.3",
     "extract-zip": "^2.0.1",
@@ -57,6 +61,7 @@
     "tar": "^7.5.23"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electron-toolkit/eslint-config-prettier": "^3.0.0",
     "@electron-toolkit/eslint-config-ts": "^3.1.0",
     "@electron-toolkit/tsconfig": "^2.0.0",

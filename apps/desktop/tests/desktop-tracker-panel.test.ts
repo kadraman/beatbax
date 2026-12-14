@@ -8,7 +8,7 @@ import {
 import {
   createDesktopTrackerPanel,
   type DesktopTrackerPanelHandle,
-} from '../src/renderer/src/components/panels/DesktopTrackerPanel';
+} from '../src/renderer/src/features/tracker/DesktopTrackerPanel';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -189,7 +189,10 @@ describe('DesktopTrackerPanel', () => {
     expect(container.querySelector('[data-testid="desktop-tracker-panel"]')).not.toBeNull();
     expect(onVisibilityChange).toHaveBeenCalledWith(true);
 
-    await act(async () => byLabel('Close Pattern Tracker')?.click());
+    // No Close control any more (the tracker is always shown in Visual mode);
+    // visibility is driven through the handle.
+    expect(byLabel('Close Pattern Tracker')).toBeNull();
+    await act(async () => panel.hide());
     expect(container.querySelector('[data-testid="desktop-tracker-panel"]')).toBeNull();
     expect(onVisibilityChange).toHaveBeenLastCalledWith(false);
   });

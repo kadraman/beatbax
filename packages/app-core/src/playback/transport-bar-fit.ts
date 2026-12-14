@@ -9,11 +9,18 @@ export function attachTransportBarFit(transportEl: HTMLElement): () => void {
   const main = transportEl.querySelector<HTMLElement>('.bb-transport__main');
   if (!main) return () => {};
 
+  // The transport may not shrink with its slot (flex-shrink: 0) — then it
+  // overflows the PARENT, which clips it, while its own scrollWidth still
+  // equals clientWidth. Observe the parent too and treat parent-level
+  // clipping as overflow, or the fit level gets stuck at 0.
+  const parent = transportEl.parentElement;
+
   let raf = 0;
 
   const overflows = (): boolean =>
     main.scrollWidth > main.clientWidth + 1
-    || transportEl.scrollWidth > transportEl.clientWidth + 1;
+    || transportEl.scrollWidth > transportEl.clientWidth + 1
+    || (parent != null && transportEl.getBoundingClientRect().width > parent.clientWidth + 1);
 
   const measure = (): void => {
     raf = 0;
@@ -39,6 +46,7 @@ export function attachTransportBarFit(transportEl: HTMLElement): () => void {
   const ro = new ResizeObserver(schedule);
   ro.observe(transportEl);
   ro.observe(main);
+  if (parent) ro.observe(parent);
 
   const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
   void fonts?.ready?.then(schedule);

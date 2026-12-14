@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+/**
+ * generate-monaco-themes.mjs — feature 122 (T012, theme-standard.md §1.5).
+ *
+ * Generates `src/monaco-themes.generated.ts` (beatbax-dark / beatbax-light)
+ * from `src/tokens.css`, so the Monaco editor themes can never drift from the
+ * app token layer. Run via `npm run build -w @beatbax/ui-tokens` (prebuild) and
+ * verified in sync by apps/desktop/tests/monaco-themes-sync.test.ts.
+ *
+ * Monaco rule → CSS token mapping (channel keywords use the theme-independent
+ * --bb-chN per FR-007 / ui-vocabulary.md):
+ */
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const srcDir = join(here, '..', 'src');
+const tokensCss = readFileSync(join(srcDir, 'tokens.css'), 'utf8');
+
+// monaco token -> [cssVar, fontStyle?]
+const RULE_MAP = [
+  ['instrument', 'bb-syntax-instrument'],
+  ['pattern', 'bb-syntax-pattern'],
+  ['sequence', 'bb-syntax-sequence'],
+  ['function', 'bb-syntax-function'],
+  ['entity.name.function', 'bb-syntax-function'],
+  ['variable.name', 'bb-syntax-variable'],
+  ['attribute', 'bb-syntax-attribute'],
+  ['string', 'bb-syntax-string'],
+  ['number', 'bb-syntax-number'],
+  ['number.note', 'bb-syntax-number-note'],
+  ['number.rest', 'bb-syntax-number-rest'],
+  ['constant.language', 'bb-syntax-constant'],
+  ['type', 'bb-syntax-type'],
+  ['identifier', 'bb-syntax-identifier'],
+  ['operator', 'bb-syntax-operator'],
+  ['delimiter', 'bb-syntax-delimiter'],
+  ['keyword', 'bb-syntax-keyword'],
+  ['keyword.deprecated', 'bb-syntax-keyword-deprecated', 'italic'],
+  ['keyword.channel.1', 'bb-ch1'],
+  ['keyword.channel.2', 'bb-ch2'],
+  ['keyword.channel.3', 'bb-ch3'],
+  ['keyword.channel.4', 'bb-ch4'],
+  ['keyword.control', 'bb-syntax-control'],
+  ['comment', 'bb-syntax-comment'],
+];
+
+const COLOR_MAP = {
+  'editor.background': 'bb-color-surface-sunken',
+  'editor.foreground': 'bb-color-text-primary',
+  'editorCursor.foreground': 'bb-color-text-primary',
+  'editor.selectionBackground': 'bb-color-selection-bg',
+  'editor.lineHighlightBackground': 'bb-color-surface-hover',
+  'editorLineNumber.foreground': 'bb-color-text-secondary',
+  'editorLineNumber.activeForeground': 'bb-color-text-primary',
+};
+
+function extractBlock(css, selectorRe) {
+  const m = css.match(selectorRe);
+  if (!m) throw new Error(`block not found: ${selectorRe}`);
+  const start = m.index + m[0].length;
+  let depth = 1; // we are already inside the block's opening brace
+  for (let i = start; i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}') {
+      depth--;
+      if (depth === 0) return css.slice(start + 1, i);
+    }
+  }
+  throw new Error('unbalanced braces');
+}
+
+function propsOf(block) {
+  const map = new Map();
+  for (const m of block.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi)) map.set(m[1], m[2].trim());
+  return map;
+}
+
+function toMonacoHex(value) {
+  const v = value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.slice(1).toUpperCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(v)) return v.slice(1).split('').map((c) => c + c).join('').toUpperCase();
+  throw new Error(`unsupported colour for Monaco (needs hex): ${v}`);
+}
+
+const themes = {
+  dark: propsOf(extractBlock(tokensCss, /:root,\s*\[data-theme="dark"\]\s*\{/)),
+  light: new Map([
+    ...propsOf(extractBlock(tokensCss, /:root,\s*\[data-theme="dark"\]\s*\{/)),
+    ...propsOf(extractBlock(tokensCss, /\[data-theme="light"\]\s*\{/)),
+  ]),
+};
+
+function buildTheme(name, base, props) {
+  const rules = RULE_MAP.map(([token, cssVar, fontStyle]) => {
+    const value = props.get(`--${cssVar}`);
+    if (!value) throw new Error(`missing token --${cssVar} in ${name} theme`);
+    const rule = { token, foreground: toMonacoHex(value) };
+    if (fontStyle) rule.fontStyle = fontStyle;
+    return rule;
+  });
+  const colors = Object.fromEntries(
+    Object.entries(COLOR_MAP).map(([monacoKey, cssVar]) => {
+      const value = props.get(`--${cssVar}`);
+      if (!value) throw new Error(`missing token --${cssVar} in ${name} theme`);
+      return [monacoKey, '#' + toMonacoHex(value)];
+    }),
+  );
+  return { base, inherit: true, semanticHighlighting: true, rules, colors };
+}
+
+export function generateMonacoThemes(css = tokensCss) {
+  const darkProps = propsOf(extractBlock(css, /:root,\s*\[data-theme="dark"\]\s*\{/));
+  // CSS cascade: [data-theme="light"] overrides the :root dark block, so the
+  // effective light props are dark props with light layered on top (theme-independent
+  // tokens such as --bb-chN live only in the :root block).
+  const lightProps = new Map([...darkProps, ...propsOf(extractBlock(css, /\[data-theme="light"\]\s*\{/))]);
+  const out = {
+    'beatbax-dark': buildTheme('dark', 'vs-dark', darkProps),
+    'beatbax-light': buildTheme('light', 'vs', lightProps),
+  };
+  return (
+    '// GENERATED by scripts/generate-monaco-themes.mjs from tokens.css — do not edit.\n' +
+    '// Feature 122 (theme-standard.md): Monaco themes derive from the design tokens.\n' +
+    'export const MONACO_THEMES = ' +
+    JSON.stringify(out, null, 2) +
+    ';\n' +
+    "export type MonacoThemeName = keyof typeof MONACO_THEMES;\n"
+  );
+}
+
+// Run directly: regenerate the checked-in file.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const target = join(srcDir, 'monaco-themes.generated.ts');
+  writeFileSync(target, generateMonacoThemes());
+  console.log(`generated ${target}`);
+}

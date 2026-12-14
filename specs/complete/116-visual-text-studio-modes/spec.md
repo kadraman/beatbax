@@ -66,7 +66,7 @@ BeatBax already ships Pattern Grid, Tracker (All Channels), Instrument Editor, m
 
 **Acceptance scenarios**:
 
-1. **Given** Code Mode, **When** the user activates a `pat` CodeLens **Edit** or the Pattern Grid / Pattern Tracker toggle (menu or shortcut), **Then** Desktop switches to Visual Mode and shows the requested surface. For CodeLens **Edit**, the pattern's earliest block on the Pattern Grid is selected and scrolled into view as if clicked, and the Tracker shows that block's slice ready to play and audition; a pattern not used in the arrangement opens on its own, without a block.
+1. **Given** Code Mode, **When** the user activates a `pat` CodeLens **Edit**, **Then** Desktop switches to Visual Mode and shows the requested surface. For CodeLens **Edit**, the pattern's earliest block on the Pattern Grid is selected and scrolled into view as if clicked, and the Tracker shows that block's slice ready to play and audition; a pattern not used in the arrangement opens on its own, without a block.
 2. **Given** Visual Mode, **When** the user activates the grid's **Go to code** action, **Then** Desktop switches to Code Mode with the caret at that source line.
 3. **Given** Visual Mode, **When** the user runs Find, Replace, or the Command Palette, **Then** Desktop switches to Code Mode first.
 
@@ -89,7 +89,7 @@ BeatBax already ships Pattern Grid, Tracker (All Channels), Instrument Editor, m
 
 | Surface | Visual | Code |
 |---|---|---|
-| Pattern Grid | Yes (user may hide it from View) | No |
+| Pattern Grid | Yes (always shown in Visual; no toggle) | No |
 | Pattern Tracker | Yes | No |
 | Monaco editor | Hidden, still mounted | Yes |
 | Problems / Output | Hidden (status-bar counts switch to Code) | Yes |
@@ -116,7 +116,9 @@ Visual is a single composition column: the mixer is its only mixing surface (the
 - **FR-008**: Default mode for new installs MUST be **Visual**.
 - **FR-009**: Mode MUST be switchable from the View menu, a toolbar control, keyboard shortcuts, and Settings → General → Editing mode. The Visual | Code switch is centred in the window title bar (independent of toolbar visibility). Shortcuts: Ctrl/Cmd+Alt+1 (Visual), Ctrl/Cmd+Alt+2 (Code), and F4 (toggle, also from the code editor). The toggle uses a function key so AltGr layouts, where Ctrl+Alt+letter types characters, are unaffected.
 - **FR-010**: Web-lite MUST remain unchanged.
-- **FR-011**: Pattern Grid and Pattern Tracker MUST be hidden in Code Mode regardless of stored panel preferences; their View / Panels toggles MUST be disabled in Code Mode. Code Mode MUST NOT overwrite the stored Pattern Grid preference.
+- **FR-011**: Pattern Grid and Pattern Tracker MUST be hidden in Code Mode regardless of stored panel preferences. Code Mode MUST NOT overwrite the stored Pattern Grid preference.
+
+> Amendment (2026-12-14, spec 122 desktop UX work): the Pattern Grid and Pattern Tracker are no longer configurable options on Desktop — the View menu / macOS menu items, the status-bar Panels menu entries, the `view.togglePatternGrid` / `view.togglePatternTracker` shortcuts (Ctrl/Cmd+Shift+G / +T), and the tracker's Close control are removed, and both surfaces are always shown in Visual Mode (any stored "hidden" preference is cleared at startup). Web-lite keeps its own Pattern Grid toggle (spec 097/123).
 - **FR-012**: Code-only toolbar controls (Wrap, Fold) MUST be hidden in Visual Mode.
 - **FR-013**: Cross-mode actions MUST switch modes as described in User Story 3.
 - **FR-014**: Because Visual Mode is the default and Fullscreen Visualizer is available in both modes, the Desktop Pattern Grid and Song Visualizer MUST NOT require opt-in feature flags. Their entries are removed from Settings → Features, the "Show pattern grid" toggle is removed from Settings → General, and Desktop stores both flags as enabled on startup (overriding a legacy opt-out). Shared app-core defaults are unchanged so web-lite is unaffected.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>117 mockup 01 — Sequence page</title>
@@ -9,9 +9,9 @@
   .narrow .knobbar { width: auto; border-left: 0; border-top: 1px solid var(--edge); display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; }
   .narrow .knobbar .knobs { grid-template-columns: repeat(4, 1fr); }
   .narrow .knob .dial { width: 44px; height: 44px; }
-  .narrow .knob .dial::before { -webkit-mask: radial-gradient(circle, transparent 24px, #000 25px); mask: radial-gradient(circle, transparent 24px, #000 25px); }
+  .narrow .knob .dial::before { -webkit-mask: radial-gradient(circle, transparent 24px, var(--text) 25px); mask: radial-gradient(circle, transparent 24px, var(--text) 25px); }
   .narrow .knob .dial::after { height: 16px; }
-  .narrow .topbar { gap: 8px; }
+  .narrow .topbar .row { gap: 8px; }
   .narrow .hide-narrow { display: none; }
   .narrow { --cell: 32px; }
   .wide { --cell: 46px; }
@@ -23,6 +23,12 @@
 <div id="root"></div>
 <script src="vocab.js"></script>
 <script>
+// theme override for captures: ?theme=light (default dark)
+const __q = new URLSearchParams(location.search);
+if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
+</script>
+<script>
+
 const narrow = new URLSearchParams(location.search).get('w') === '1024';
 const W = narrow ? 1024 : 1920, H = narrow ? 768 : 1080;
 const P = BB.PAT;
@@ -144,15 +150,20 @@ document.getElementById('root').innerHTML = `
 <div class="frame ${narrow ? 'narrow' : 'wide'}" style="width:${W}px;height:${H}px">
   <div class="app">
     <header class="topbar">
-      <span class="logo">BEATBAX</span><span class="file hide-narrow">crypt_of_fallen_kings.bax</span>
-      <span class="seg"><span class="on">Visual</span><span>Code</span></span>
-      <span class="seg pages" style="position:relative">${co(1, 'left:-10px;top:-10px')}
-        <span><span class="num">1</span>Song</span><span class="on"><span class="num">2</span>Sequence</span><span><span class="num">3</span>Pattern</span><span><span class="num">4</span>Instrument</span><span><span class="num">5</span>Mix</span></span>
-      <span class="spacer"></span>
-      <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
-      <span class="hide-narrow" style="color:var(--muted)">140 BPM · Game Boy</span>
-      <span class="btn small hide-narrow">&#9889; Live off</span>
-      <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small hide-narrow">Copilot</span>
+      <div class="row toolbar-row">
+        <span class="logo">BEATBAX</span><span class="file hide-narrow">crypt_of_fallen_kings.bax</span>
+        <span class="spacer"></span>
+        <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small hide-narrow">Copilot</span>
+      </div>
+      <div class="row transport-row">
+        <span class="seg"><span class="on">Visual</span><span>Code</span></span>
+        <span class="seg pages" style="position:relative">${co(1, 'left:-10px;top:-10px')}
+          <span><span class="num">1</span>Song</span><span class="on"><span class="num">2</span>Sequence</span><span><span class="num">3</span>Pattern</span><span><span class="num">4</span>Instrument</span><span><span class="num">5</span>Mix</span></span>
+        <span class="spacer"></span>
+        <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
+        <span class="hide-narrow" style="color:var(--muted)">140 BPM · Game Boy</span>
+        <span class="btn small hide-narrow">&#9889; Live off</span>
+      </div>
     </header>
     <div class="body">
       ${narrow ? '<div style="width:0"></div>' : drawer}

@@ -3,7 +3,7 @@ import { parse } from '@beatbax/engine/parser';
 import {
   createDesktopSongPage,
   type DesktopSongPageHandle,
-} from '../src/renderer/src/components/panels/DesktopSongPage';
+} from '../src/renderer/src/features/song-page/DesktopSongPage';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

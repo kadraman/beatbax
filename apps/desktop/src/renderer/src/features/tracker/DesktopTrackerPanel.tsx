@@ -1,0 +1,1763 @@
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefCallback,
+} from 'react';
+import type { Root } from 'react-dom/client';
+import type { AST } from '@beatbax/engine';
+import { listStatementSpans } from '@beatbax/engine/parser';
+import {
+  describeTrackerPatternContext,
+  instrumentMarkerCoveringStep,
+  projectPatternModel,
+  resolveTrackerCellAudition,
+  resolveTrackerInstrumentAtStep,
+  setEffectsOnNotes,
+  setInstrumentAtStep,
+  setStep,
+  type PatternEditResult,
+  type PatternEditorModel,
+  type StepInput,
+  type TrackerBlockAnchor,
+  type TrackerCellAudition,
+} from '@beatbax/app-core/editor/pattern-editor-model';
+import { insertNamedEffect } from '@beatbax/app-core/editor/tracker-effect-catalog';
+import { collectPatternSilence } from '@beatbax/app-core/editor/bank-model';
+import {
+  createPatternOnChannel,
+  listNewPatternChannels,
+} from '@beatbax/app-core/editor/tracker-new-pattern';
+import {
+  projectSliceStepMatrix, type SliceStepCell, type SliceWindow,
+} from '@beatbax/app-core/editor/slice-step-matrix';
+import { buildChannelTimelines } from '@beatbax/app-core/editor/arrangement-slice';
+import { channelStates } from '@beatbax/app-core/stores/channel.store';
+import { settingTrackerKnobLayout, settingTrackerStepRows } from '@beatbax/app-core/stores/settings.store';
+import { stepRows } from '@beatbax/app-core/editor/step-editor-options';
+import { useStoreValue } from '../../hooks/useStoreValue';
+import { arrangementBlocks, editArrangement, inspectArrangementTarget } from '../../lib/desktop-arrangement-edits';
+import { DesktopSliceMatrix } from '../slice-matrix/DesktopSliceMatrix';
+import { DesktopKnobBar } from '../knob-bar/DesktopKnobBar';
+import type { EventBus, PatternPreviewPlayhead } from '@beatbax/app-core/utils/event-bus';
+import { parse } from '@beatbax/engine/parser';
+import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
+import { icon } from '../../utils/icons';
+import {
+  TrackerEffectDialog,
+  TrackerInstrumentDialog,
+  TrackerNewPatternDialog,
+} from './DesktopTrackerDialogs';
+
+export interface DesktopTrackerPanelHandle {
+  setParseState: (source: string, ast: AST | null, song?: unknown) => void;
+  selectPattern: (patternName: string | null) => void;
+  /** Pattern currently shown, or null when the tracker has none. */
+  getSelectedPattern: () => string | null;
+  /** Pattern audition or song-transport playhead. `null` clears it. */
+  setPlayhead: (playhead: PatternPreviewPlayhead | null) => void;
+  /** Tether the tracker header and Slice action to a clicked Pattern Grid block. */
+  setBlockAnchor: (anchor: TrackerBlockAnchor | null) => void;
+  setSectionWindow: (window: SliceWindow | null) => void;
+  setSongStep: (step: number | null) => void;
+  /** Reflect whether multi-channel arrangement slice playback is active, and its mode. */
+  setSlicePlaying: (playing: boolean, mode?: 'once' | 'loop') => void;
+  /** Active pattern audition on the preview player (drives the This-pattern buttons), or null. */
+  setPatternPreview: (preview: { patternName: string; mode: 'once' | 'loop' } | null) => void;
+  show: () => void;
+  hide: () => void;
+  isVisible: () => boolean;
+  /** Prefer All Channels when the slice matrix is available (spec 116 Visual Mode). */
+  setAllChannels: (on: boolean) => void;
+  /** Set the edit scope (Alone / Together). */
+  setScope: (scope: EditScope) => void;
+  dispose: () => void;
+}
+
+export interface DesktopTrackerPanelOptions {
+  applySource: (nextSource: string, previousSource: string) => boolean | void;
+  onVisibilityChange?: (visible: boolean) => void;
+  /** Notifies when the tracker's visible active pattern changes (`null` when hidden or empty). */
+  onActivePatternChange?: (patternName: string | null) => void;
+  /** Audition only the pattern open in the tracker. */
+  onPlayPattern?: (patternName: string, mode: 'once' | 'loop') => void;
+  onStopPattern?: () => void;
+  /** Play all channels in the tethered Pattern Grid slice (or first channel occurrence). `mode: 'loop'` loops the window and picks up edits each pass (FR-012). */
+  onPlaySlice?: (patternName: string, anchor: TrackerBlockAnchor | null, mode: 'once' | 'loop') => void;
+  onStopSlice?: () => void;
+  /** Audition one clicked cell. Omitted clicks still select the cell. */
+  onAuditionCell?: (audition: TrackerCellAudition) => void;
+  /** After Clone Unique / Make unique, retarget Pattern Grid selection to the forked block. */
+  onPatternCloned?: (info: { newPatternName: string; anchor: TrackerBlockAnchor }) => void;
+  /** T041 knob bar: routes instrument knob writes to the shared instrument session. */
+  eventBus?: EventBus;
+}
+
+const CELL_AUDITION_STORAGE_KEY = 'beatbax.tracker.auditionOnClick';
+
+type TrackerStatus = {
+  tone: 'error' | 'notice';
+  title: string;
+  detail?: string;
+};
+
+/** Note or hit that owns effect suffixes. A `:N` sustain continues that note; it does not carry its own effect. */
+function effectOwnerStep(model: PatternEditorModel, stepIndex: number): number | null {
+  const step = model.steps[stepIndex];
+  if (!step) return null;
+  if ((step.kind === 'note' || step.kind === 'hit') && step.spanOffset === 0) return step.stepIndex;
+  if (step.kind === 'sustain' && step.spanOffset > 0) {
+    const head = model.steps.find((s) => s.spanId === step.spanId && s.spanOffset === 0);
+    if (head && (head.kind === 'note' || head.kind === 'hit')) return head.stepIndex;
+  }
+  return null;
+}
+
+function effectsOnSelectedStep(model: PatternEditorModel, stepIndex: number): string[] {
+  const owner = effectOwnerStep(model, stepIndex);
+  if (owner == null) return [];
+  return model.steps[owner]?.effects ?? [];
+}
+
+function readAuditionOnClick(): boolean {
+  try {
+    return localStorage.getItem(CELL_AUDITION_STORAGE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+type CellZoom = 'sm' | 'md' | 'lg';
+
+const CELL_MIN_WIDTH: Record<CellZoom, number> = {
+  sm: 34,
+  md: 42,
+  lg: 52,
+};
+
+const CELL_MIN_HEIGHT: Record<CellZoom, number> = {
+  sm: 32,
+  md: 38,
+  lg: 46, // >= 44 CSS px for touch targets (spec 105 US5)
+};
+
+/** FR-011: the Together/cycle window is capped at 64 steps for display. */
+const MAX_WINDOW_STEPS = 64;
+
+/** Theme tokens from `.bb-tracker-panel` CSS variables (dark + light). */
+const T = {
+  surface: 'var(--bb-tracker-surface)',
+  surface2: 'var(--bb-tracker-surface-2)',
+  border: 'var(--bb-tracker-border)',
+  fg: 'var(--bb-tracker-fg)',
+  muted: 'var(--bb-tracker-muted)',
+  stepSelected: 'var(--bb-tracker-step-selected)',
+  stepPlaying: 'var(--bb-tracker-step-playing)',
+  accent: 'var(--bb-tracker-accent)',
+  playRing: 'var(--bb-tracker-play-ring)',
+} as const;
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const OCTAVES = [2, 3, 4, 5, 6] as const;
+
+/** Step editor height bounds (spec 117 FR-010). */
+export const PANEL_MIN_HEIGHT = 160;
+export const PANEL_MAX_HEIGHT_FRACTION = 0.7;
+const PANEL_HEIGHT_STORAGE_PREFIX = 'beatbax.tracker.height';
+const PANEL_RESIZE_STEP = 20;
+
+/** Step-editor edit scope (spec 117 FR-011 / T032). Height is remembered per scope. */
+export type EditScope = 'alone' | 'together';
+
+function panelHeightStorageKey(scope: EditScope): string {
+  return `${PANEL_HEIGHT_STORAGE_PREFIX}.${scope}`;
+}
+
+export function clampPanelHeight(value: number, max: number): number {
+  const upper = Math.max(PANEL_MIN_HEIGHT, max);
+  return Math.max(PANEL_MIN_HEIGHT, Math.min(upper, Math.round(value)));
+}
+
+export function readPanelHeight(scope: EditScope): number | null {
+  try {
+    const raw = localStorage.getItem(panelHeightStorageKey(scope));
+    if (raw == null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePanelHeight(scope: EditScope, height: number): void {
+  try {
+    localStorage.setItem(panelHeightStorageKey(scope), String(Math.round(height)));
+  } catch {
+    /* preference stays in memory for this view */
+  }
+}
+
+/** 70% of the workspace height (the layout host two parents up), with a window fallback. */
+function workspaceMaxHeight(el: HTMLElement | null): number {
+  const workspace = el?.parentElement?.parentElement ?? null;
+  const workspaceHeight = workspace?.getBoundingClientRect().height ?? 0;
+  const max = Math.round(workspaceHeight * PANEL_MAX_HEIGHT_FRACTION);
+  if (max >= PANEL_MIN_HEIGHT) return max;
+  const fallback = Math.round(window.innerHeight * PANEL_MAX_HEIGHT_FRACTION);
+  return fallback >= PANEL_MIN_HEIGHT ? fallback : 600;
+}
+
+interface PendingSharedEdit {
+  pendingEdit: PatternEditResult;
+  replay: (source: string, model: PatternEditorModel) => PatternEditResult;
+}
+
+function DesktopTrackerPanelView({
+  panelRef,
+  applySource,
+  onVisibilityChange,
+  onActivePatternChange,
+  onPlayPattern,
+  onStopPattern,
+  onPlaySlice,
+  onStopSlice,
+  onAuditionCell,
+  onPatternCloned,
+  eventBus,
+}: DesktopTrackerPanelOptions & { panelRef: RefCallback<DesktopTrackerPanelHandle> }) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const confirmedEditAllKeysRef = useRef<Set<string>>(new Set());
+
+  const [visible, setVisible] = useState(false);
+  const [source, setSource] = useState('');
+  const [ast, setAst] = useState<AST | null>(null);
+  const [song, setSong] = useState<unknown>(null);
+  const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
+  const [selectedStep, setSelectedStep] = useState<number>(0);
+  const [octave, setOctave] = useState<number>(4);
+  const [cellZoom, setCellZoom] = useState<CellZoom>('md');
+  const [pendingSharedEdit, setPendingSharedEdit] = useState<PendingSharedEdit | null>(null);
+  const [statusMessage, setStatusMessage] = useState<TrackerStatus | null>(null);
+  const [playhead, setPlayhead] = useState<PatternPreviewPlayhead | null>(null);
+  const [blockAnchor, setBlockAnchor] = useState<TrackerBlockAnchor | null>(null);
+  const [blockWindow, setBlockWindow] = useState<SliceWindow | null>(null);
+  const [sectionWindow, setSectionWindow] = useState<SliceWindow | null>(null);
+  const [scope, setScope] = useState<EditScope>('alone');
+  const [songStep, setSongStep] = useState<number | null>(null);
+  const [slicePick, setSlicePick] = useState<SliceStepCell | null>(null);
+  const [ghostPick, setGhostPick] = useState<SliceStepCell | null>(null);
+  const [channelInfo, setChannelInfo] = useState(channelStates.get());
+  const [confirmClone, setConfirmClone] = useState<(() => void) | null>(null);
+  const confirmedCloneKeys = useRef(new Set<string>());
+  const [slicePlaying, setSlicePlaying] = useState(false);
+  const [sliceMode, setSliceMode] = useState<'once' | 'loop'>('once');
+  const [patternPreview, setPatternPreview] = useState<{ patternName: string; mode: 'once' | 'loop' } | null>(null);
+  const [auditionOnClick, setAuditionOnClick] = useState(readAuditionOnClick);
+  const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
+  const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
+  const [newPatternOpen, setNewPatternOpen] = useState(false);
+  const knobLayoutSetting = useStoreValue(settingTrackerKnobLayout);
+  const stepRowLayout = useStoreValue(settingTrackerStepRows);
+  const [panelHeight, setPanelHeight] = useState<number | null>(() => {
+    const stored = readPanelHeight('alone');
+    return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
+  });
+  const resizeGestureRef = useRef<{ cleanup: () => void } | null>(null);
+
+  // Load the remembered height for the active edit scope (FR-010), clamped to
+  // the current workspace bounds.
+  useEffect(() => {
+    const stored = readPanelHeight(scope);
+    setPanelHeight(stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(rootRef.current)));
+  }, [scope]);
+
+  // Re-clamp when the workspace shrinks: a height saved in a larger window must
+  // not exceed the current bounds.
+  useEffect(() => {
+    const onWindowResize = () => {
+      setPanelHeight((current) => current == null
+        ? current
+        : clampPanelHeight(current, workspaceMaxHeight(rootRef.current)));
+    };
+    globalThis.addEventListener('resize', onWindowResize);
+    return () => globalThis.removeEventListener('resize', onWindowResize);
+  }, []);
+
+  // Remove any active resize gesture listeners on unmount.
+  useEffect(() => () => {
+    resizeGestureRef.current?.cleanup();
+    resizeGestureRef.current = null;
+  }, []);
+
+  const patternNames = useMemo(() => {
+    if (!source) return [];
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const s of listStatementSpans(source)) {
+      if (s.kind === 'pat' && !seen.has(s.name)) {
+        seen.add(s.name);
+        names.push(s.name);
+      }
+    }
+    return names;
+  }, [source]);
+
+  const activePattern = useMemo(() => {
+    if (selectedPattern && patternNames.includes(selectedPattern)) return selectedPattern;
+    return patternNames[0] ?? null;
+  }, [selectedPattern, patternNames]);
+
+  const model: PatternEditorModel | null = useMemo(() => {
+    if (!ast || !activePattern || !source) return null;
+    return projectPatternModel(source, ast, activePattern);
+  }, [source, ast, activePattern]);
+
+  const patternContext = useMemo(
+    () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
+    [ast, activePattern, blockAnchor],
+  );
+
+  // FR-009: all-rest pattern in the step editor shows a silence chip (dim +
+  // hatch + length); sustain-only patterns are not silence.
+  const patternSilence = useMemo(() => collectPatternSilence(source, ast), [source, ast]);
+  const activeSilence = activePattern ? patternSilence.get(activePattern) : undefined;
+  // FR-011: cap the Together/cycle display window at 64 steps so selecting a long
+  // sequence stays usable; the Window playback buttons still use the full span.
+  const rawWindow = sectionWindow ?? blockWindow;
+  const window = useMemo(() => {
+    if (!rawWindow) return null;
+    if (rawWindow.endStep - rawWindow.startStep <= MAX_WINDOW_STEPS) return rawWindow;
+    return { startStep: rawWindow.startStep, endStep: rawWindow.startStep + MAX_WINDOW_STEPS };
+  }, [rawWindow]);
+  const windowCapped = !!rawWindow && !!window && rawWindow.endStep - rawWindow.startStep > MAX_WINDOW_STEPS;
+  const canShowMatrix = !!(song && ast && window && window.endStep > window.startStep
+    && activePattern && patternContext.usageCount > 0);
+  const matrix = useMemo(
+    () => scope === 'together' && canShowMatrix && window ? projectSliceStepMatrix(source, song, ast, window) : null,
+    [scope, canShowMatrix, source, song, ast, window],
+  );
+  const sliceModels = useMemo(() => {
+    const models = new Map<string, PatternEditorModel>();
+    if (!ast || !matrix) return models;
+    for (const row of matrix.rows) {
+      for (const cell of row.cells) {
+        if (!models.has(cell.patName)) models.set(cell.patName, projectPatternModel(source, ast, cell.patName));
+      }
+    }
+    return models;
+  }, [source, ast, matrix]);
+  const timelineBlocks = useMemo(() => matrix
+    ? new Map(buildChannelTimelines(source, song, ast).map((row) => [row.channelId, arrangementBlocks(row.segments)]))
+    : null, [matrix, source, song, ast]);
+  const validSlicePick = matrix && slicePick && matrix.rows.some((row) => row.channelId === slicePick.channelId
+    && row.cells.some((cell) => cell.songStep === slicePick.songStep && cell.patName === activePattern
+      && !cell.readOnlyReason));
+  const editingEnabled = scope !== 'together' || (!!slicePick && !!validSlicePick);
+
+  // Desktop either wraps each group of 16 step cells into its own row (T033,
+  // default) or keeps one row that scrolls sideways — the user's choice; the
+  // pattern length itself stays variable.
+  const stepPages = useMemo<PatternEditorModel['steps'][]>(
+    () => stepRows(model?.steps ?? [], stepRowLayout),
+    [model, stepRowLayout],
+  );
+
+  useEffect(() => channelStates.subscribe((states) => setChannelInfo({ ...states })), []);
+  useEffect(() => {
+    if (scope !== 'alone' && !canShowMatrix) setScope('alone');
+  }, [scope, canShowMatrix]);
+
+  useEffect(() => {
+    onActivePatternChange?.(visible ? activePattern : null);
+  }, [visible, activePattern, onActivePatternChange]);
+
+  useEffect(() => {
+    if (!statusMessage || statusMessage.tone !== 'notice') return;
+    const timer = globalThis.setTimeout(() => setStatusMessage(null), 4000);
+    return () => globalThis.clearTimeout(timer);
+  }, [statusMessage]);
+
+  useEffect(() => {
+    if (!model) return;
+    if (model.steps.length === 0) {
+      if (selectedStep !== 0) setSelectedStep(0);
+      return;
+    }
+    const clamped = Math.max(0, Math.min(selectedStep, model.steps.length - 1));
+    if (clamped !== selectedStep) setSelectedStep(clamped);
+  }, [model, selectedStep]);
+
+  useEffect(() => {
+    if (!visible || (playhead?.stepIndex == null && songStep == null)) return;
+    const el = rootRef.current?.querySelector('[data-playhead="true"]');
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [visible, playhead, songStep]);
+
+  const updateVisibility = useCallback((next: boolean) => {
+    setVisible(next);
+    onVisibilityChange?.(next);
+  }, [onVisibilityChange]);
+
+  useImperativeHandle(panelRef, () => ({
+    setParseState(nextSource, nextAst, nextSong) {
+      // Always keep the latest source. Clear the editable AST on parse failure so
+      // tracker writeback cannot rewrite from a stale last-valid snapshot.
+      setSource(nextSource);
+      setAst(nextAst);
+      setSong(nextSong ?? null);
+      if (nextSource !== source) {
+        setPendingSharedEdit(null);
+        setGhostPick(null);
+        setConfirmClone(null);
+      }
+    },
+    selectPattern(patternName) {
+      if (patternName) {
+        setSelectedPattern(patternName);
+        setSelectedStep(0);
+        setSlicePick(null);
+        setGhostPick(null);
+        setPendingSharedEdit(null);
+        setConfirmClone(null);
+      }
+    },
+    getSelectedPattern() {
+      return activePattern;
+    },
+    setPlayhead(next) {
+      setPlayhead(next);
+    },
+    setBlockAnchor(anchor) {
+      setBlockAnchor(anchor);
+      setBlockWindow((prev) => anchor && prev?.startStep === anchor.startStep && prev.endStep === anchor.endStep
+        ? prev : anchor ? { startStep: anchor.startStep, endStep: anchor.endStep } : null);
+    },
+    setSectionWindow(next) {
+      setSectionWindow((prev) => next && prev?.startStep === next.startStep && prev.endStep === next.endStep ? prev : next);
+    },
+    setSongStep,
+    setSlicePlaying(playing, mode) {
+      setSlicePlaying(playing);
+      if (playing) setSliceMode(mode ?? 'once');
+    },
+    setPatternPreview(preview) {
+      setPatternPreview(preview);
+    },
+    show() {
+      updateVisibility(true);
+    },
+    hide() {
+      updateVisibility(false);
+    },
+    isVisible() {
+      return visible;
+    },
+    setAllChannels(on) {
+      setScope(on ? 'together' : 'alone');
+    },
+    setScope(next) {
+      setScope(next);
+    },
+    dispose() {
+      // handled by unmountReactRoot
+    },
+  }), [updateVisibility, visible, activePattern, source]);
+
+  const retargetAfterClone = useCallback((newPatternName: string, anchor: TrackerBlockAnchor) => {
+    const nextAnchor = { ...anchor, patName: newPatternName };
+    setSelectedPattern(newPatternName);
+    setBlockAnchor(nextAnchor);
+    onPatternCloned?.({ newPatternName, anchor: nextAnchor });
+  }, [onPatternCloned]);
+
+  const commitEdit = useCallback((
+    res: PatternEditResult,
+    options?: {
+      retargetPattern?: string;
+      retargetAnchor?: TrackerBlockAnchor;
+    },
+  ) => {
+    if (!res.ok) {
+      setStatusMessage({ tone: 'error', title: res.reason ?? 'Edit not allowed.' });
+      return;
+    }
+    setStatusMessage(null);
+    // Compact `pat` RHS expands on first edit without a confirm dialog: the header chip
+    // already warns, and Monaco Undo restores the compact form.
+    if (applySource(res.nextSource, source) === false) {
+      setStatusMessage({ tone: 'error', title: 'The text changed. Wait for the song to reparse before editing again.' });
+      return;
+    }
+    // Monaco already has nextSource; adopt it locally so the next cell edit does not
+    // race async parse:success and fail the previous-match gate.
+    setSource(res.nextSource);
+    try {
+      setAst(parse(res.nextSource));
+    } catch {
+      setAst(null);
+    }
+    if (options?.retargetPattern && options.retargetAnchor) {
+      retargetAfterClone(options.retargetPattern, options.retargetAnchor);
+    }
+  }, [applySource, retargetAfterClone, source]);
+
+  const runCloneUnique = useCallback((
+    replay?: (source: string, model: PatternEditorModel) => PatternEditResult,
+    anchor = blockAnchor,
+    picked?: SliceStepCell,
+  ): boolean => {
+    if (!source || !ast || !anchor) {
+      setStatusMessage({ tone: 'error', title: 'Select a Pattern Grid block to clone.' });
+      return false;
+    }
+    if (anchor === blockAnchor && anchor.patName !== activePattern && replay) {
+      setStatusMessage({ tone: 'error', title: 'Tether a grid block that matches this pattern first.' });
+      return false;
+    }
+    if (typeof anchor.itemIndexInSeq !== 'number') {
+      setStatusMessage({ tone: 'error', title: 'This block cannot be forked from the arrangement yet.' });
+      return false;
+    }
+    const target = inspectArrangementTarget(source, ast, { ...anchor, channelItemIndex: anchor.channelItemIndex ?? null });
+    if (target.reason || target.model.items[anchor.itemIndexInSeq]?.name !== anchor.patName) {
+      setStatusMessage({ tone: 'error', title: target.reason ?? 'This block does not map to a single editable item.' });
+      return false;
+    }
+    // A repeat of an entire named seq still shares the same authored items.
+    // Editing one of those items cannot fork a single pass.
+    if (anchor.seqName && (anchor.repeatIndex ?? 0) > 0) {
+      setStatusMessage({ tone: 'error', title: 'Expand the channel’s repeated sequence in text to clone a single pass.' });
+      return false;
+    }
+    const clone = editArrangement(source, target, 'clone', anchor.itemIndexInSeq);
+    if (!clone.ok || !clone.newPatternName) {
+      setStatusMessage({ tone: 'error', title: clone.reason ?? 'Clone Unique failed.' });
+      return false;
+    }
+
+    const workingSource = clone.nextSource;
+    const newName = clone.newPatternName;
+    let workingAst: AST;
+    try {
+      workingAst = parse(workingSource);
+    } catch {
+      setStatusMessage({ tone: 'error', title: 'Clone Unique produced invalid song text.' });
+      return false;
+    }
+
+    const apply = () => {
+      const rebound = song && typeof song === 'object'
+        ? buildChannelTimelines(workingSource, { ...song, pats: workingAst.pats }, workingAst)
+          .find((row) => row.channelId === anchor.channelId)
+        : null;
+      const nextAnchor = (rebound && arrangementBlocks(rebound.segments).find((block) =>
+        block.patName === newName && block.startStep === anchor.startStep)) || anchor;
+      setSlicePick((prev) => picked || prev ? { ...(picked ?? prev!), patName: newName } : null);
+      if (picked) setSelectedStep(picked.localStep);
+      if (replay) {
+        const clonedModel = projectPatternModel(workingSource, workingAst, newName);
+        const edited = replay(workingSource, clonedModel);
+        if (!edited.ok) {
+          setStatusMessage({ tone: 'error', title: edited.reason ?? 'Edit failed after Clone Unique.' });
+          return;
+        }
+        commitEdit(edited, { retargetPattern: newName, retargetAnchor: nextAnchor });
+      } else {
+        if (applySource(workingSource, source) === false) {
+          setStatusMessage({ tone: 'error', title: 'The text changed. Wait for the song to reparse before editing again.' });
+          return;
+        }
+        setSource(workingSource);
+        setAst(workingAst);
+        retargetAfterClone(newName, nextAnchor);
+        setStatusMessage({ tone: 'notice', title: `Cloned as ${newName}` });
+      }
+    };
+    if (clone.requiresFlattenConfirm && !confirmedCloneKeys.current.has(clone.statementKey)) {
+      setConfirmClone(() => () => {
+        confirmedCloneKeys.current.add(clone.statementKey);
+        setConfirmClone(null);
+        apply();
+      });
+    } else {
+      apply();
+    }
+    return true;
+  }, [source, ast, song, activePattern, blockAnchor, applySource, commitEdit, retargetAfterClone]);
+
+  const activateSliceCell = (cell: SliceStepCell, shared = false) => {
+    const cellModel = sliceModels.get(cell.patName);
+    if (!ast || !cellModel || cell.readOnlyReason) return null;
+    const anchor = timelineBlocks?.get(cell.channelId)?.find((block) =>
+      block.patName === cell.patName && block.startStep <= cell.songStep && cell.songStep < block.endStep) ?? null;
+    setSlicePick(cell);
+    setSelectedPattern(cell.patName);
+    setSelectedStep(cell.localStep);
+    setBlockAnchor(anchor);
+    setPendingSharedEdit(null);
+    setStatusMessage(null);
+    if (shared) confirmedEditAllKeysRef.current.add(cellModel.statementKey);
+    if (auditionOnClick && onAuditionCell) {
+      const audition = resolveTrackerCellAudition(cellModel, cell.localStep, ast);
+      if (audition) onAuditionCell(audition);
+    }
+    rootRef.current?.focus({ preventScroll: true });
+    return anchor;
+  };
+
+  const gateSharedEdit = useCallback((
+    res: PatternEditResult,
+    replay: (source: string, model: PatternEditorModel) => PatternEditResult,
+  ) => {
+    if (!res.ok) {
+      setStatusMessage({ tone: 'error', title: res.reason ?? 'Edit not allowed.' });
+      return;
+    }
+    const sharedKey = res.model.statementKey;
+    const shouldPrompt = patternContext.usageCount > 1
+      && patternContext.tethered
+      && Boolean(blockAnchor)
+      && blockAnchor?.patName === activePattern
+      && typeof blockAnchor?.itemIndexInSeq === 'number'
+      && !confirmedEditAllKeysRef.current.has(sharedKey);
+    if (shouldPrompt) {
+      setPendingSharedEdit({ pendingEdit: res, replay });
+      return;
+    }
+    commitEdit(res);
+  }, [patternContext.usageCount, patternContext.tethered, blockAnchor, activePattern, commitEdit]);
+
+  const handleSetStep = useCallback((stepIndex: number, input: StepInput) => {
+    if (!model || !source) return;
+    const res = setStep(source, model, stepIndex, input);
+    gateSharedEdit(res, (src, nextModel) => setStep(src, nextModel, stepIndex, input));
+  }, [model, source, gateSharedEdit]);
+
+  const namedEffects = useMemo(() => {
+    const table = (ast as { effects?: Record<string, string> } | null)?.effects ?? {};
+    return Object.entries(table).map(([name, body]) => ({ name, body }));
+  }, [ast]);
+
+  const instrumentNames = useMemo(() => Object.keys(ast?.insts ?? {}), [ast]);
+  const newPatternChannels = useMemo(
+    () => listNewPatternChannels(source, ast),
+    [source, ast],
+  );
+
+  const auditionEnteredNote = useCallback((note: string, stepIndex: number) => {
+    if (!auditionOnClick || !model || !ast || !onAuditionCell) return;
+    const instrument = resolveTrackerInstrumentAtStep(model, stepIndex, ast);
+    if (!instrument) return;
+    onAuditionCell({ mode: 'note', instrument, note });
+  }, [auditionOnClick, model, ast, onAuditionCell]);
+
+  const enterNoteAtSelected = useCallback((pitchClass: string) => {
+    if (!model || !editingEnabled || ghostPick || confirmClone) return;
+    const value = `${pitchClass}${octave}`;
+    handleSetStep(selectedStep, { kind: 'note', value });
+    auditionEnteredNote(value, selectedStep);
+  }, [model, octave, selectedStep, handleSetStep, auditionEnteredNote]);
+
+  const handleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
+      return;
+    }
+    if (!rootRef.current?.contains(document.activeElement)) return;
+    if (!model) return;
+
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setSelectedStep((s) => Math.min(Math.max(0, model.steps.length - 1), s + 1));
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setSelectedStep((s) => Math.max(0, s - 1));
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setOctave((o) => Math.min(OCTAVES[OCTAVES.length - 1], o + 1));
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOctave((o) => Math.max(OCTAVES[0], o - 1));
+      return;
+    }
+    if (/^[2-6]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const nextOctave = Number(e.key);
+      setOctave(nextOctave);
+      // Digit alone sets the octave for later entry; with a note already in the
+      // selected cell (letter typed first, or an existing pitch) it retunes that note.
+      const step = model.steps[selectedStep];
+      if (step?.kind === 'note') {
+        const match = /^([A-Ga-g]#?)/.exec(step.token);
+        if (match) {
+          const pitchClass = match[1].length > 1
+            ? `${match[1][0].toUpperCase()}#`
+            : match[1].toUpperCase();
+          const retuned = `${pitchClass}${nextOctave}`;
+          handleSetStep(selectedStep, { kind: 'note', value: retuned });
+          auditionEnteredNote(retuned, selectedStep);
+        }
+      }
+      return;
+    }
+    if (e.key === '.' || e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      handleSetStep(selectedStep, { kind: 'rest', value: '.' });
+      return;
+    }
+    if (e.key === '_') {
+      e.preventDefault();
+      handleSetStep(selectedStep, { kind: 'sustain' });
+      return;
+    }
+    const upper = e.key.toUpperCase();
+    if (['C', 'D', 'E', 'F', 'G', 'A', 'B'].includes(upper) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      // Shift + letter writes the sharp when the chromatic palette has one (no E# / B#).
+      const sharp = e.shiftKey && upper !== 'E' && upper !== 'B';
+      enterNoteAtSelected(`${upper}${sharp ? '#' : ''}`);
+    }
+  }, [model, editingEnabled, ghostPick, confirmClone, selectedStep, handleSetStep, enterNoteAtSelected, auditionEnteredNote]);
+
+  if (!visible) return null;
+
+  const audition = playhead?.active && playhead.patternName === activePattern ? playhead : null;
+  const playingStep = audition && audition.stepIndex != null
+    && model
+    && audition.stepIndex < model.steps.length
+    ? audition.stepIndex
+    : null;
+  // Button state comes from the preview player itself, not from playhead
+  // events, so Stop is always one click regardless of transport Loop.
+  const activePreview = patternPreview?.patternName === activePattern ? patternPreview : null;
+  const playingOnce = activePreview?.mode === 'once';
+  const playingLoop = activePreview?.mode === 'loop';
+  const canAudition = Boolean(activePattern && model && model.steps.length > 0);
+  const canPlaySlice = Boolean(onPlaySlice && activePattern && patternContext.usageCount > 0);
+  // Only the button matching the active slice mode shows the stop state, so
+  // Play slice and Loop slice never render as two identical stop buttons.
+  const slicePlayingOnce = slicePlaying && sliceMode === 'once';
+  const slicePlayingLoop = slicePlaying && sliceMode === 'loop';
+  const songHasChannels = (ast?.channels?.length ?? 0) > 0;
+  const contextParts: string[] = [];
+  if (patternContext.channelId !== null) contextParts.push(`Ch ${patternContext.channelId}`);
+  if (patternContext.seqName) contextParts.push(patternContext.seqName);
+  if (patternContext.tethered && patternContext.stepWindow) {
+    contextParts.push(`steps ${patternContext.stepWindow.start}–${patternContext.stepWindow.end}`);
+  }
+  if (patternContext.instrument) contextParts.push(`inst ${patternContext.instrument}`);
+  const contextSummary = contextParts.join(' · ');
+
+  const minW = CELL_MIN_WIDTH[cellZoom];
+  const minH = CELL_MIN_HEIGHT[cellZoom];
+  const selectedKind = model?.steps[selectedStep]?.kind;
+  const canEditEffects = selectedKind === 'note' || selectedKind === 'hit';
+  const canEditInstrument = selectedKind === 'note' || selectedKind === 'hit' || selectedKind === 'rest';
+
+  const currentPanelHeight = (): number => {
+    const natural = rootRef.current?.getBoundingClientRect().height ?? 0;
+    return panelHeight ?? Math.max(PANEL_MIN_HEIGHT, natural);
+  };
+
+  const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (resizeGestureRef.current) return; // one active gesture at a time
+    const root = rootRef.current;
+    const pointerId = event.pointerId;
+    const startY = event.clientY;
+    const startHeight = currentPanelHeight();
+    const maxHeight = workspaceMaxHeight(root);
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return; // ignore unrelated pointers
+      setPanelHeight(clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight));
+    };
+    const finish = (save: boolean) => (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
+      setPanelHeight(next);
+      if (save) writePanelHeight(scope, next);
+      cleanup();
+    };
+    const up = finish(true);
+    const cancel = finish(false);
+    const cleanup = () => {
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', up);
+      globalThis.removeEventListener('pointercancel', cancel);
+      if (resizeGestureRef.current?.cleanup === cleanup) resizeGestureRef.current = null;
+    };
+    resizeGestureRef.current = { cleanup };
+    globalThis.addEventListener('pointermove', move);
+    globalThis.addEventListener('pointerup', up);
+    globalThis.addEventListener('pointercancel', cancel);
+  };
+
+  const handleResizeKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowUp' ? PANEL_RESIZE_STEP : -PANEL_RESIZE_STEP;
+    const next = clampPanelHeight(currentPanelHeight() + delta, workspaceMaxHeight(rootRef.current));
+    setPanelHeight(next);
+    writePanelHeight(scope, next);
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      data-testid="desktop-tracker-panel"
+      data-silence={activeSilence?.silence ? 'true' : undefined}
+      className={`bb-tracker-panel${activeSilence?.silence ? ' bb-tracker-panel--silence' : ''}`}
+      style={panelHeight != null ? { height: `${panelHeight}px`, maxHeight: '100%' } : undefined}
+    >
+      <div
+        className="bb-tracker-panel__resize"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize step editor height"
+        tabIndex={0}
+        title="Drag to resize · Arrow keys adjust"
+        onPointerDown={beginResize}
+        onKeyDown={handleResizeKey}
+      />
+      <div className="bb-tracker-panel__header">
+        <label className="bb-tracker-panel__pattern">
+          <select
+            className="bb-tracker-panel__pattern-select"
+            aria-label="Tracker pattern"
+            value={activePattern ?? ''}
+            onChange={(e) => {
+              setSelectedPattern(e.target.value || null);
+              setSelectedStep(0);
+              setSlicePick(null);
+              setGhostPick(null);
+              setPendingSharedEdit(null);
+              setConfirmClone(null);
+            }}
+          >
+            {patternNames.length === 0 ? (
+              <option value="">No patterns</option>
+            ) : (
+              patternNames.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))
+            )}
+          </select>
+        </label>
+
+        <div className="bb-tracker-panel__actions" role="group" aria-label="Edit scope">
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'alone'} onClick={() => {
+            setScope('alone');
+            setGhostPick(null);
+            setConfirmClone(null);
+          }}>Alone</button>
+          <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'together'} disabled={!canShowMatrix}
+            title={canShowMatrix ? 'Show the aligned song channels' : 'Open a placed block or focus a section to see All Channels'}
+            onClick={() => setScope('together')}>Together</button>
+        </div>
+        {song && activePattern && patternContext.usageCount === 0 ? (
+          <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
+        ) : null}
+        {activePattern && activeSilence?.silence ? (
+          <span
+            className="bb-tracker-panel__chip bb-tracker-panel__chip--silence"
+            data-testid="tracker-silence-chip"
+            title={`All ${activeSilence.lengthSteps} steps are rests — this pattern plays silence`}
+          >
+            Silence · {activeSilence.lengthSteps} steps
+          </span>
+        ) : null}
+        {windowCapped && (
+          <span
+            className="bb-tracker-panel__chip bb-tracker-panel__chip--warn"
+            title={`Showing the first ${MAX_WINDOW_STEPS} steps of the window; the Window buttons still play the whole block`}
+          >
+            Window capped at {MAX_WINDOW_STEPS} steps (FR-011)
+          </span>
+        )}
+
+        <div className="bb-tracker-panel__actions">
+          <button
+            type="button"
+            className="bb-tracker-panel__btn bb-tracker-panel__btn--icon"
+            aria-label="New pattern"
+            title="Create a new pattern"
+            onClick={() => setNewPatternOpen(true)}
+            dangerouslySetInnerHTML={{ __html: icon('plus') }}
+          />
+          <button
+            type="button"
+            className={`bb-tracker-panel__btn${playingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+            aria-label={playingOnce ? 'Stop pattern' : 'Play pattern'}
+            title={playingOnce ? 'Stop this pattern' : 'Play only this pattern once (other channels stay silent)'}
+            disabled={!canAudition}
+            onClick={() => {
+              if (!activePattern || !canAudition) return;
+              if (playingOnce) onStopPattern?.();
+              else onPlayPattern?.(activePattern, 'once');
+            }}
+          >
+            <span dangerouslySetInnerHTML={{ __html: icon(playingOnce ? 'stop' : 'play') }} />
+            This pattern
+          </button>
+          <button
+            type="button"
+            className={`bb-tracker-panel__btn${playingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+            aria-label={playingLoop ? 'Stop pattern loop' : 'Loop pattern'}
+            title={playingLoop ? 'Stop this pattern loop' : 'Loop only this pattern — edits are heard on the next pass'}
+            disabled={!canAudition}
+            onClick={() => {
+              if (!activePattern || !canAudition) return;
+              if (playingLoop) onStopPattern?.();
+              else onPlayPattern?.(activePattern, 'loop');
+            }}
+          >
+            <span dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }} />
+            This pattern ⟳
+          </button>
+          {onPlaySlice && (
+            <>
+              <button
+                type="button"
+                className={`bb-tracker-panel__btn${slicePlayingOnce ? ' bb-tracker-panel__btn--active' : ''}`}
+                aria-label={slicePlayingOnce ? 'Stop slice' : 'Play slice'}
+                title={
+                  slicePlayingOnce
+                    ? 'Stop window playback'
+                    : canPlaySlice
+                      ? 'Play everything in the tethered window once (all channels in it)'
+                      : 'Place this pattern on a channel to hear it in song context'
+                }
+                disabled={!slicePlayingOnce && !canPlaySlice}
+                onClick={() => {
+                  if (slicePlayingOnce) {
+                    onStopSlice?.();
+                    return;
+                  }
+                  if (!activePattern || !canPlaySlice) return;
+                  if (playingOnce || playingLoop) onStopPattern?.();
+                  onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'once');
+                }}
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingOnce ? 'stop' : 'waveform') }} />
+                Window
+              </button>
+              <button
+                type="button"
+                className={`bb-tracker-panel__btn${slicePlayingLoop ? ' bb-tracker-panel__btn--active' : ''}`}
+                aria-label={slicePlayingLoop ? 'Stop slice loop' : 'Loop slice'}
+                title={
+                  slicePlayingLoop
+                    ? 'Stop looping the arrangement window'
+                    : canPlaySlice
+                      ? 'Loop the tethered window only (all channels in it) — edits are heard on the next pass'
+                      : 'Place this pattern on a channel to hear it in song context'
+                }
+                disabled={!slicePlayingLoop && !canPlaySlice}
+                onClick={() => {
+                  if (slicePlayingLoop) {
+                    onStopSlice?.();
+                    return;
+                  }
+                  if (!activePattern || !canPlaySlice) return;
+                  if (playingOnce || playingLoop) onStopPattern?.();
+                  onPlaySlice(activePattern, patternContext.tethered ? blockAnchor : null, 'loop');
+                }}
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingLoop ? 'stop' : 'arrow-path') }} />
+                Window ⟳
+              </button>
+            </>
+          )}
+        </div>
+
+        <label
+          className="bb-tracker-panel__check"
+          title="Audition a note, sustain, or hit when its cell is clicked, and notes entered from the keyboard or palette"
+        >
+          <input
+            type="checkbox"
+            aria-label="Hear cell on click"
+            checked={auditionOnClick}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setAuditionOnClick(next);
+              try {
+                localStorage.setItem(CELL_AUDITION_STORAGE_KEY, next ? '1' : '0');
+              } catch {
+                /* preference stays in memory for this view */
+              }
+            }}
+          />
+          Hear on click
+        </label>
+
+        {activePattern && (contextSummary || patternContext.modifiers.length > 0 || songHasChannels) && (
+          <span className="bb-tracker-panel__chips" data-testid="tracker-pattern-context">
+            {contextSummary && (
+              <span
+                className={`bb-tracker-panel__chip${patternContext.tethered ? ' bb-tracker-panel__chip--tether' : ''}`}
+                title={
+                  patternContext.tethered
+                    ? 'Tethered to the selected Pattern Grid block'
+                    : 'Resolved song channel and instrument for this pattern'
+                }
+              >
+                {contextSummary}
+              </span>
+            )}
+            {patternContext.modifiers.length > 0 && (
+              <span
+                className="bb-tracker-panel__chip bb-tracker-panel__chip--mod"
+                title="Sequence modifier active on this block — tracker cells show raw pattern tokens"
+              >
+                :{patternContext.modifiers.join(':')}
+              </span>
+            )}
+            {songHasChannels && (
+              <span
+                className={`bb-tracker-panel__chip${patternContext.usageCount === 0 ? ' bb-tracker-panel__chip--unused' : ''}`}
+                title={
+                  patternContext.usageCount === 0
+                    ? 'This pattern is not placed on any channel timeline yet'
+                    : `Placed ${patternContext.usageCount} time${patternContext.usageCount === 1 ? '' : 's'} across channel timelines`
+                }
+              >
+                {patternContext.usageCount === 0 ? 'Unused' : `Used ×${patternContext.usageCount}`}
+              </span>
+            )}
+            {editingEnabled && patternContext.usageCount > 1 && patternContext.tethered && blockAnchor && (
+              <button
+                type="button"
+                className="bb-tracker-panel__btn"
+                aria-label="Clone Unique"
+                title="Fork this tethered block into a new pattern"
+                onClick={() => {
+                  setPendingSharedEdit(null);
+                  runCloneUnique();
+                }}
+              >
+                <span dangerouslySetInnerHTML={{ __html: icon('document-duplicate') }} />
+                Clone Unique
+              </button>
+            )}
+          </span>
+        )}
+
+        {model?.readOnly && (
+          <span className="bb-tracker-panel__chip bb-tracker-panel__chip--warn">
+            Read-only: {model.readOnlyReason}
+          </span>
+        )}
+        {model && !model.readOnly && model.isCompact && (
+          <span className="bb-tracker-panel__chip bb-tracker-panel__chip--notice">
+            Repeats — first edit writes every step
+          </span>
+        )}
+
+        <div className="bb-tracker-panel__spacer">
+          <span className="bb-tracker-panel__zoom-label">Cell size</span>
+          {(['sm', 'md', 'lg'] as const).map((z) => (
+            <button
+              key={z}
+              type="button"
+              className={`bb-tracker-panel__btn${cellZoom === z ? ' bb-tracker-panel__btn--active' : ''}`}
+              aria-label={`Cell size ${z.toUpperCase()}`}
+              aria-pressed={cellZoom === z}
+              onClick={() => setCellZoom(z)}
+            >
+              {z.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {scope === 'together' && matrix && (
+        <DesktopSliceMatrix matrix={matrix}
+          chip={(song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy'}
+          channels={channelInfo}
+          selected={validSlicePick ? slicePick : null}
+          playhead={songStep}
+          patternPlayhead={audition && audition.mode !== 'song' && audition.stepIndex != null && audition.patternName
+            ? { patName: audition.patternName, localStep: audition.stepIndex }
+            : null}
+          cellWidth={minW}
+          tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
+          onPick={(cell) => {
+            setConfirmClone(null);
+            if (cell.isGhostRepeat) {
+              setPendingSharedEdit(null);
+              setGhostPick(cell);
+            } else {
+              setGhostPick(null);
+              activateSliceCell(cell);
+            }
+          }} />
+      )}
+      {matrix && ghostPick && (
+        <div className="bb-tracker-slice__prompt" role="group" aria-label="Repeat editing options">
+          <span>{ghostPick.patName} · repeat pass {ghostPick.passIndex + 1}</span>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => {
+            setGhostPick(null);
+            activateSliceCell(ghostPick, true);
+          }}>Edit primary step</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => {
+            setGhostPick(null);
+            const anchor = timelineBlocks?.get(ghostPick.channelId)?.find((block) =>
+              block.patName === ghostPick.patName && block.startStep <= ghostPick.songStep && ghostPick.songStep < block.endStep);
+            if (!anchor) return;
+            runCloneUnique(undefined, anchor, ghostPick);
+          }}>Clone / Unroll</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => setGhostPick(null)}>Cancel</button>
+        </div>
+      )}
+      {confirmClone && (
+        <div className="bb-tracker-slice__prompt" role="group" aria-label="Expand repeated arrangement">
+          <span>Expand repeated blocks to clone this slot?</span>
+          <button type="button" className="bb-tracker-panel__btn" onClick={confirmClone}>Expand</button>
+          <button type="button" className="bb-tracker-panel__btn" onClick={() => setConfirmClone(null)}>Cancel</button>
+        </div>
+      )}
+
+      {pendingSharedEdit && (
+        <div
+          role="alertdialog"
+          data-testid="tracker-make-unique-dialog"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+            padding: '6px 10px',
+            background: '#1c2333',
+            border: '1px solid #388bfd',
+            borderRadius: '4px',
+          }}
+        >
+          <span>
+            <strong>{activePattern}</strong> is used ×{patternContext.usageCount}. Make this block unique, or edit every linked use?
+          </span>
+          <button
+            type="button"
+            aria-label="Make unique for this block"
+            onClick={() => {
+              const pending = pendingSharedEdit;
+              setPendingSharedEdit(null);
+              runCloneUnique(pending.replay);
+            }}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              border: 'none',
+              background: '#1f6feb',
+              color: '#fff',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Make unique for this block
+          </button>
+          <button
+            type="button"
+            aria-label="Edit all linked uses"
+            onClick={() => {
+              if (pendingSharedEdit.pendingEdit.model.statementKey) {
+                confirmedEditAllKeysRef.current.add(pendingSharedEdit.pendingEdit.model.statementKey);
+              }
+              const edit = pendingSharedEdit.pendingEdit;
+              setPendingSharedEdit(null);
+              commitEdit(edit);
+            }}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              border: `1px solid ${T.border}`,
+              background: T.surface2,
+              color: T.fg,
+              cursor: 'pointer',
+            }}
+          >
+            Edit all ×{patternContext.usageCount}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPendingSharedEdit(null)}
+            style={{
+              padding: '3px 8px',
+              borderRadius: '4px',
+              border: `1px solid ${T.border}`,
+              background: T.surface2,
+              color: T.fg,
+              cursor: 'pointer',
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {statusMessage && (
+        <div
+          role={statusMessage.tone === 'error' ? 'alert' : 'status'}
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px',
+            padding: '6px 8px',
+            borderRadius: '4px',
+            fontSize: '12px',
+            lineHeight: 1.4,
+            color: statusMessage.tone === 'error' ? '#ffd7d5' : '#d2e3f5',
+            background: statusMessage.tone === 'error' ? '#3d1418' : '#13283d',
+            border: `1px solid ${statusMessage.tone === 'error' ? '#f85149' : '#2f6fad'}`,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>{statusMessage.title}</div>
+            {statusMessage.detail && <div>{statusMessage.detail}</div>}
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss status"
+            title="Dismiss"
+            onClick={() => setStatusMessage(null)}
+            style={{
+              flexShrink: 0,
+              marginTop: '-1px',
+              padding: '0 4px',
+              border: 'none',
+              background: 'transparent',
+              color: 'inherit',
+              opacity: 0.75,
+              cursor: 'pointer',
+              fontSize: '14px',
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div
+        className={`bb-tracker-panel__editor bb-tracker-panel__editor--${knobLayoutSetting}`}
+        data-knob-layout={knobLayoutSetting}
+        data-step-rows={stepRowLayout}
+      >
+      <div className="bb-tracker-panel__canvas">
+      {model && editingEnabled && !ghostPick && !confirmClone ? (
+        <>
+          <div
+            className={`bb-tracker-panel__steps${activeSilence?.silence ? ' bb-tracker-panel__steps--silence' : ''}`}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              overflowX: 'auto',
+              paddingBottom: '4px',
+              touchAction: 'none',
+            }}
+            data-testid="tracker-step-pages"
+          >
+            {stepPages.map((page, pageIndex) => (
+            <div
+              key={pageIndex}
+              data-step-page={pageIndex}
+              style={{ display: 'flex', alignItems: 'flex-end', gap: '4px' }}
+            >
+            {page.map((step) => {
+              const isSelected = step.stepIndex === selectedStep;
+              const isPlaying = step.stepIndex === playingStep;
+              const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
+                && step.spanOffset === 0
+                && step.effects.length > 0;
+              const covering = instrumentMarkerCoveringStep(model, step.stepIndex);
+              const corner: CSSProperties = {
+                position: 'absolute',
+                bottom: '2px',
+                height: '11px',
+                padding: '0 2px',
+                borderRadius: '2px',
+                border: '1px solid rgba(0, 0, 0, 0.35)',
+                fontSize: '7px',
+                fontWeight: 700,
+                lineHeight: '9px',
+                letterSpacing: '0.04em',
+                color: '#0d1117',
+                cursor: 'pointer',
+              };
+              return (
+                <div
+                  key={step.stepIndex}
+                  style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
+                >
+                  <button
+                    type="button"
+                    data-playhead={isPlaying ? 'true' : undefined}
+                    aria-current={isPlaying ? 'step' : undefined}
+                    onPointerDown={() => setSelectedStep(step.stepIndex)}
+                    onClick={() => {
+                      setSelectedStep(step.stepIndex);
+                      if (!auditionOnClick || !model || !ast) return;
+                      const audition = resolveTrackerCellAudition(model, step.stepIndex, ast);
+                      if (audition) onAuditionCell?.(audition);
+                    }}
+                    style={{
+                      minWidth: `${minW}px`,
+                      minHeight: `${minH}px`,
+                      padding: '3px 3px 13px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'flex-start',
+                      borderRadius: '4px',
+                      border: isSelected ? `2px solid ${T.accent}` : `1px solid ${T.border}`,
+                      boxShadow: isPlaying ? `inset 0 0 0 2px ${T.playRing}` : undefined,
+                      background: isPlaying ? T.stepPlaying : isSelected ? T.stepSelected : T.surface,
+                      color: step.kind === 'rest' ? T.muted : T.fg,
+                      cursor: 'pointer',
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    <span style={{ fontSize: '10px', color: T.muted }}>
+                      {String(step.stepIndex + 1).padStart(2, '0')}
+                    </span>
+                    <span style={{ fontWeight: 600 }}>{step.token}</span>
+                  </button>
+                  {covering && (
+                    <button
+                      type="button"
+                      aria-label={`Instrument on step ${step.stepIndex + 1}`}
+                      title={covering.kind === 'temp-inst' && covering.duration
+                        ? `inst(${covering.name},${covering.duration})`
+                        : `inst ${covering.name}`}
+                      onClick={() => {
+                        setSelectedStep(covering.stepIndex);
+                        setInstrumentDialogStep(covering.stepIndex);
+                      }}
+                      style={{ ...corner, left: '2px', background: '#79c0ff' }}
+                    >
+                      INS
+                    </button>
+                  )}
+                  {ownsEffects && (
+                    <button
+                      type="button"
+                      aria-label={`Effects on step ${step.stepIndex + 1}`}
+                      title={step.effects.join(' ')}
+                      onClick={() => {
+                        setSelectedStep(step.stepIndex);
+                        setEffectDialogStep(step.stepIndex);
+                      }}
+                      style={{ ...corner, right: '2px', background: '#d2a8ff' }}
+                    >
+                      FX
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            {pageIndex === stepPages.length - 1 && !model.readOnly && (
+              <button
+                type="button"
+                onClick={() => handleSetStep(model.steps.length, { kind: 'rest', value: '.' })}
+                style={{
+                  minWidth: `${minW}px`,
+                  minHeight: `${minH}px`,
+                  borderRadius: '4px',
+                  border: `1px dashed ${T.border}`,
+                  background: 'transparent',
+                  color: T.muted,
+                  cursor: 'pointer',
+                }}
+                title="Append rest step"
+              >
+                +
+              </button>
+            )}
+            </div>
+            ))}
+          </div>
+
+          {!model.readOnly && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <span>Oct</span>
+                <select
+                  aria-label="Tracker octave"
+                  value={octave}
+                  onChange={(e) => setOctave(Number(e.target.value))}
+                  style={{
+                    background: T.surface,
+                    color: T.fg,
+                    border: `1px solid ${T.border}`,
+                    borderRadius: '4px',
+                    padding: '2px 4px',
+                  }}
+                >
+                  {OCTAVES.map((oct) => (
+                    <option key={oct} value={oct}>{oct}</option>
+                  ))}
+                </select>
+              </label>
+
+              {NOTE_NAMES.map((note) => (
+                <button
+                  key={note}
+                  type="button"
+                  onClick={() => enterNoteAtSelected(note)}
+                  style={{
+                    minWidth: '28px',
+                    minHeight: '28px',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    border: `1px solid ${T.border}`,
+                    background: T.surface2,
+                    color: T.fg,
+                    cursor: 'pointer',
+                    fontFamily: 'monospace',
+                  }}
+                >
+                  {note}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => handleSetStep(selectedStep, { kind: 'rest', value: '.' })}
+                style={{
+                  minHeight: '28px',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
+                  cursor: 'pointer',
+                }}
+              >
+                Rest (.)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetStep(selectedStep, { kind: 'sustain' })}
+                style={{
+                  minHeight: '28px',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
+                  cursor: 'pointer',
+                }}
+              >
+                Sustain (_)
+              </button>
+              <button
+                type="button"
+                disabled={!canEditEffects}
+                title={canEditEffects ? 'Edit effects on this note or hit' : 'Effects are edited on the note or hit'}
+                onClick={() => {
+                  if (!canEditEffects) return;
+                  setEffectDialogStep(selectedStep);
+                }}
+                style={{
+                  minHeight: '28px',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
+                  cursor: canEditEffects ? 'pointer' : 'default',
+                  opacity: canEditEffects ? 1 : 0.45,
+                }}
+              >
+                Effects
+              </button>
+              <button
+                type="button"
+                disabled={!canEditInstrument}
+                title={canEditInstrument ? 'Set the instrument from this step' : 'An instrument starts on a note, hit, or rest'}
+                onClick={() => {
+                  if (!canEditInstrument) return;
+                  setInstrumentDialogStep(selectedStep);
+                }}
+                style={{
+                  minHeight: '28px',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  border: `1px solid ${T.border}`,
+                  background: T.surface2,
+                  color: T.fg,
+                  cursor: canEditInstrument ? 'pointer' : 'default',
+                  opacity: canEditInstrument ? 1 : 0.45,
+                }}
+              >
+                Instrument
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <div style={{ color: T.muted }}>{matrix ? 'Select an editable cell to edit its pattern.' : 'Select or parse a pattern to edit steps.'}</div>
+      )}
+      </div>
+
+      {model && activePattern && eventBus && scope === 'alone' && (
+        <DesktopKnobBar
+          chip={(song as { chip?: string } | null)?.chip ?? ast?.chip ?? 'gameboy'}
+          ast={ast}
+          source={source}
+          model={model}
+          selectedStep={selectedStep}
+          eventBus={eventBus}
+          commitEdit={commitEdit}
+          gateSharedEdit={gateSharedEdit}
+        />
+      )}
+      </div>
+
+      {model && effectDialogStep != null && (
+        <TrackerEffectDialog
+          stepNumber={effectDialogStep + 1}
+          effects={effectsOnSelectedStep(model, effectDialogStep)}
+          namedEffects={namedEffects}
+          onCancel={() => setEffectDialogStep(null)}
+          onApply={({ effects, noteCount, named }) => {
+            const step = effectDialogStep;
+            const applyNamed = (
+              editRes: PatternEditResult,
+            ): PatternEditResult => {
+              if (editRes.ok && named) {
+                return {
+                  ...editRes,
+                  nextSource: insertNamedEffect(editRes.nextSource, named.name, named.body),
+                };
+              }
+              return editRes;
+            };
+            const res = applyNamed(setEffectsOnNotes(source, model, step, effects, noteCount));
+            gateSharedEdit(res, (src, nextModel) => applyNamed(
+              setEffectsOnNotes(src, nextModel, step, effects, noteCount),
+            ));
+            if (res.ok) setEffectDialogStep(null);
+          }}
+        />
+      )}
+      {model && instrumentDialogStep != null && (
+        <TrackerInstrumentDialog
+          stepNumber={instrumentDialogStep + 1}
+          instruments={instrumentNames}
+          initial={(() => {
+            const marker = model.instMarkers.find((item) => item.stepIndex === instrumentDialogStep)
+              ?? instrumentMarkerCoveringStep(model, instrumentDialogStep);
+            if (!marker) return null;
+            return {
+              name: marker.name,
+              notes: marker.kind === 'temp-inst' ? marker.duration ?? 1 : null,
+            };
+          })()}
+          onCancel={() => setInstrumentDialogStep(null)}
+          onApply={(value) => {
+            const step = instrumentDialogStep;
+            const res = setInstrumentAtStep(source, model, step, value);
+            gateSharedEdit(res, (src, nextModel) => setInstrumentAtStep(src, nextModel, step, value));
+            if (res.ok) setInstrumentDialogStep(null);
+          }}
+        />
+      )}
+      {newPatternOpen && (
+        <TrackerNewPatternDialog
+          channels={newPatternChannels}
+          onCancel={() => setNewPatternOpen(false)}
+          onCreate={(name, channelId, placement) => {
+            const res = createPatternOnChannel(source, ast, name, channelId, placement);
+            if (!res.ok) {
+              return res.reason ?? 'Could not create the pattern.';
+            }
+            if (applySource(res.nextSource, source) === false) {
+              return 'The text changed. Wait for the song to reparse before trying again.';
+            }
+            setSource(res.nextSource);
+            try {
+              setAst(parse(res.nextSource));
+            } catch {
+              setAst(null);
+            }
+            if (res.notice) {
+              setStatusMessage({ tone: 'notice', title: res.notice.title, detail: res.notice.detail });
+            } else {
+              setStatusMessage(null);
+            }
+            setSelectedPattern(res.patternName);
+            setSelectedStep(0);
+            setNewPatternOpen(false);
+            return null;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function createDesktopTrackerPanel(
+  container: HTMLElement,
+  options: DesktopTrackerPanelOptions,
+): DesktopTrackerPanelHandle {
+  let root: Root | null = null;
+  let currentHandle: DesktopTrackerPanelHandle | null = null;
+  const queuedParse: { source: string; ast: AST | null; song?: unknown }[] = [];
+  let queuedSelect: string | null = null;
+  let queuedVisible: boolean | null = null;
+  let queuedPlayhead: PatternPreviewPlayhead | null | undefined;
+  let queuedBlockAnchor: TrackerBlockAnchor | null | undefined;
+  let queuedSlicePlaying: { playing: boolean; mode?: 'once' | 'loop' } | undefined;
+  let queuedPatternPreview: { patternName: string; mode: 'once' | 'loop' } | null | undefined;
+  let queuedSectionWindow: SliceWindow | null | undefined;
+  let queuedSongStep: number | null | undefined;
+  let queuedAllChannels: boolean | undefined;
+  let queuedScope: EditScope | undefined;
+
+  const refCallback: RefCallback<DesktopTrackerPanelHandle> = (handle) => {
+    currentHandle = handle;
+    if (!handle) return;
+    if (queuedVisible !== null) {
+      if (queuedVisible) handle.show();
+      else handle.hide();
+      queuedVisible = null;
+    }
+    if (queuedAllChannels !== undefined) {
+      handle.setAllChannels(queuedAllChannels);
+      queuedAllChannels = undefined;
+    }
+    if (queuedScope !== undefined) {
+      handle.setScope(queuedScope);
+      queuedScope = undefined;
+    }
+    while (queuedParse.length > 0) {
+      const next = queuedParse.shift()!;
+      handle.setParseState(next.source, next.ast, next.song);
+    }
+    if (queuedSelect !== null) {
+      handle.selectPattern(queuedSelect);
+      queuedSelect = null;
+    }
+    if (queuedPlayhead !== undefined) {
+      handle.setPlayhead(queuedPlayhead);
+      queuedPlayhead = undefined;
+    }
+    if (queuedBlockAnchor !== undefined) {
+      handle.setBlockAnchor(queuedBlockAnchor);
+      queuedBlockAnchor = undefined;
+    }
+    if (queuedSlicePlaying !== undefined) {
+      handle.setSlicePlaying(queuedSlicePlaying.playing, queuedSlicePlaying.mode);
+      queuedSlicePlaying = undefined;
+    }
+    if (queuedPatternPreview !== undefined) {
+      handle.setPatternPreview(queuedPatternPreview);
+      queuedPatternPreview = undefined;
+    }
+    if (queuedSectionWindow !== undefined) {
+      handle.setSectionWindow(queuedSectionWindow);
+      queuedSectionWindow = undefined;
+    }
+    if (queuedSongStep !== undefined) {
+      handle.setSongStep(queuedSongStep);
+      queuedSongStep = undefined;
+    }
+  };
+
+  root = mountReactRoot(container);
+  root.render(
+    <DesktopTrackerPanelView
+      panelRef={refCallback}
+      applySource={options.applySource}
+      onVisibilityChange={options.onVisibilityChange}
+      onActivePatternChange={options.onActivePatternChange}
+      onPlayPattern={options.onPlayPattern}
+      onStopPattern={options.onStopPattern}
+      onPlaySlice={options.onPlaySlice}
+      onStopSlice={options.onStopSlice}
+      onAuditionCell={options.onAuditionCell}
+      onPatternCloned={options.onPatternCloned}
+      eventBus={options.eventBus}
+    />,
+  );
+
+  return {
+    setParseState(source, ast, song) {
+      if (currentHandle) currentHandle.setParseState(source, ast, song);
+      else queuedParse.push({ source, ast, song });
+    },
+    selectPattern(patternName) {
+      if (currentHandle) currentHandle.selectPattern(patternName);
+      else queuedSelect = patternName;
+    },
+    getSelectedPattern() {
+      return currentHandle?.getSelectedPattern() ?? queuedSelect;
+    },
+    setPlayhead(playhead) {
+      if (currentHandle) currentHandle.setPlayhead(playhead);
+      else queuedPlayhead = playhead;
+    },
+    setBlockAnchor(anchor) {
+      if (currentHandle) currentHandle.setBlockAnchor(anchor);
+      else queuedBlockAnchor = anchor;
+    },
+    setSectionWindow(window) {
+      if (currentHandle) currentHandle.setSectionWindow(window);
+      else queuedSectionWindow = window;
+    },
+    setSongStep(step) {
+      if (currentHandle) currentHandle.setSongStep(step);
+      else queuedSongStep = step;
+    },
+    setSlicePlaying(playing, mode) {
+      if (currentHandle) currentHandle.setSlicePlaying(playing, mode);
+      else queuedSlicePlaying = { playing, mode };
+    },
+    setPatternPreview(preview) {
+      if (currentHandle) currentHandle.setPatternPreview(preview);
+      else queuedPatternPreview = preview;
+    },
+    show() {
+      if (currentHandle) currentHandle.show();
+      else queuedVisible = true;
+    },
+    hide() {
+      if (currentHandle) currentHandle.hide();
+      else queuedVisible = false;
+    },
+    isVisible() {
+      return currentHandle?.isVisible() ?? Boolean(queuedVisible);
+    },
+    setAllChannels(on) {
+      if (currentHandle) currentHandle.setAllChannels(on);
+      else queuedAllChannels = on;
+    },
+    setScope(next) {
+      if (currentHandle) currentHandle.setScope(next);
+      else queuedScope = next;
+    },
+    dispose() {
+      unmountReactRoot(container, root);
+      root = null;
+      currentHandle = null;
+    },
+  };
+}

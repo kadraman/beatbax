@@ -180,8 +180,6 @@ function buildMacViewMenu(
         accelerator: accel('view.toggleFullscreenVisualizer'),
         click: () => sendMenuAction(handlers, 'view:fullscreen-visualizer'),
       },
-      toggle('Pattern Grid', 'view:toggle-pattern-grid', accel('view.togglePatternGrid')),
-      toggle('Pattern Tracker', 'view:toggle-pattern-tracker', accel('view.togglePatternTracker')),
       { type: 'separator' },
       toggle('AI Assistant', 'view:toggle-ai-assistant', accel('tools.toggleCopilot')),
       { type: 'separator' },

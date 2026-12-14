@@ -154,6 +154,16 @@ test('transport loop and live controls are wired', async () => {
   test.setTimeout(60_000);
   const { electronApp, page } = await launchDesktopApp();
 
+  // The Loop control is hidden when the app-bar transport slot is narrow
+  // (fit-level ≥ 2, styles.css priority cascade; the slot needs ~1400px+),
+  // so widen the window before asserting visibility.
+  await electronApp.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    win.unmaximize();
+    win.setSize(1920, 1000);
+  });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1920);
+
   const loopButton = page.getByRole('button', { name: /Toggle loop playback/i });
   const liveButton = page.getByRole('button', { name: /Toggle live-play mode/i });
   const rewindButton = page.getByRole('button', { name: /Rewind to start/i });

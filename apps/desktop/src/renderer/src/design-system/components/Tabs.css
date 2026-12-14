@@ -1,0 +1,25 @@
+/* Feature 122: Tabs adapter styles — tokens only. */
+.bb-tabs { display: flex; flex-direction: column; min-height: 0; }
+.bb-tabs__list {
+  display: flex;
+  gap: var(--bb-space-1);
+  border-bottom: 1px solid var(--bb-color-border-subtle);
+  padding: 0 var(--bb-space-3);
+}
+.bb-tabs__tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--bb-color-text-secondary);
+  font: var(--bb-font-body-sm);
+  padding: var(--bb-space-2) var(--bb-space-3);
+  min-height: 28px;
+  cursor: pointer;
+}
+.bb-tabs__tab:hover { color: var(--bb-color-text-primary); }
+.bb-tabs__tab[data-selected] {
+  color: var(--bb-color-text-primary);
+  border-bottom-color: var(--bb-color-accent);
+}
+.bb-tabs__tab[data-disabled] { color: var(--bb-color-text-disabled); cursor: default; }
+.bb-tabs__panel { flex: 1; min-height: 0; overflow: auto; }

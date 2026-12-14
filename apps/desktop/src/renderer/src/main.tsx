@@ -5,6 +5,9 @@ import { loadPluginsFromStorage } from '@beatbax/app-core/plugins/registry-confi
 import '@beatbax/ui-tokens/tokens.css';
 import './styles.css';
 import App from './App';
+import { ThemeProvider } from './design-system/theme/ThemeProvider';
+import { initTheme } from '@beatbax/app-core/stores/theme.store';
+import { syncMonacoThemeWithAppTheme } from '@beatbax/app-core/editor/monaco-setup';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadEnabledUserChipPlugins } from './plugins/user-chip-plugins';
 
@@ -17,11 +20,18 @@ async function bootstrap(): Promise<void> {
   loadExporterPluginsFromStorage();
   await loadEnabledUserChipPlugins();
 
+  // Single theme mechanism (feature 122): store stamps data-theme/color-scheme;
+  // Monaco follows activeTheme.
+  initTheme();
+  syncMonacoThemeWithAppTheme();
+
   const rootEl = document.getElementById('root')!;
   const root = createRoot(rootEl);
   root.render(
     <ErrorBoundary>
-      <App />
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
     </ErrorBoundary>,
   );
 

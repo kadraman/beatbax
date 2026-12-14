@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>117 mockup 02 — Song page</title>
@@ -9,9 +9,9 @@
   .h { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: 1px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
   .roles .lane { height: 50px; }
   .roles .lane-body { --bar: 176px; }
-  .code { padding: 10px 12px; border-radius: 8px; background: #0b0c10; border: 1px solid var(--edge); color: #c9cbd6; white-space: pre; font-size: 12px; }
-  .code .add { background: #1f3a26; color: #9df2b4; }
-  .code .k { color: #ff9ad5; }
+  .code { padding: 10px 12px; border-radius: 8px; background: var(--bb-color-surface-sunken); border: 1px solid var(--edge); color: var(--text); white-space: pre; font-size: 12px; }
+  .code .add { background: var(--bb-color-status-success-subtle); color: var(--bb-color-status-success); }
+  .code .k { color: var(--bb-syntax-function); }
   .sbtn-pos { position: relative; }
 </style>
 </head>
@@ -19,9 +19,15 @@
 <div id="root"></div>
 <script src="vocab.js"></script>
 <script>
+// theme override for captures: ?theme=light (default dark)
+const __q = new URLSearchParams(location.search);
+if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
+</script>
+<script>
+
 const P = BB.PAT, co = BB.co, stepPx = 11;
 const seqItem = (name, items, uses, extra = '', tag = '') => `
-  <div class="bank-item ${extra}" style="--ch:#5c7bb8">
+  <div class="bank-item ${extra}" style="--ch:var(--bb-color-status-info)">
     <div class="row"><span class="name">${name}</span>${tag}${uses === 0 ? '<span class="tag unused">Unused</span>' : ''}<span class="meta">${uses === null ? '' : '×' + uses}</span></div>
     <div style="color:var(--muted);font-size:10px">${items}</div>
   </div>`;

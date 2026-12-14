@@ -61,7 +61,6 @@ Below the steps, the knob bar shows up to **four rotary knobs** per page with pa
 | Shortcut | Action |
 |---|---|
 | `F4` | toggle Visual / Code mode |
-| `Ctrl/Cmd+Shift+G` / `Ctrl/Cmd+Shift+T` | show Pattern Grid / Pattern Tracker (switches to Visual) |
 | `Ctrl/Cmd+1…5` | Song / Sequence / Pattern / Instrument / Mix page |
 | `Ctrl/Cmd+Shift+V` | Song Visualizer overlay |
 | `Shift+F1` or `Alt+Shift+H` | Help overlay |

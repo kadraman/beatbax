@@ -20,7 +20,7 @@ import {
   instrumentSessionSelected,
 } from '@beatbax/app-core/stores/instrument-session.store';
 
-import { createDesktopInstrumentEditor } from '../src/renderer/src/components/panels/DesktopInstrumentEditor';
+import { createDesktopInstrumentEditor } from '../src/renderer/src/features/instrument-editor/DesktopInstrumentEditor';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

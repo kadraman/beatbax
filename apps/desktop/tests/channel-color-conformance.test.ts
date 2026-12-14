@@ -23,12 +23,12 @@ import {
 import {
   createDesktopPatternGrid,
   type DesktopPatternGridHandle,
-} from '../src/renderer/src/components/panels/DesktopPatternGrid';
+} from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
 import {
   createDesktopSongPage,
   type DesktopSongPageHandle,
-} from '../src/renderer/src/components/panels/DesktopSongPage';
-import { DesktopSliceMatrix } from '../src/renderer/src/components/panels/DesktopSliceMatrix';
+} from '../src/renderer/src/features/song-page/DesktopSongPage';
+import { DesktopSliceMatrix } from '../src/renderer/src/features/slice-matrix/DesktopSliceMatrix';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,13 +40,13 @@ if (typeof ResizeObserver === 'undefined') {
   };
 }
 
-const PANELS_DIR = resolve(__dirname, '../src/renderer/src/components/panels');
+const FEATURES_DIR = resolve(__dirname, '../src/renderer/src/features');
 const SURFACES = [
-  'DesktopPatternGrid.tsx',
-  'DesktopSongPage.tsx',
-  'DesktopSliceMatrix.tsx',
-  'DesktopChannelMixer.tsx',
-  'DesktopSongVisualizer.tsx',
+  'pattern-grid/DesktopPatternGrid.tsx',
+  'song-page/DesktopSongPage.tsx',
+  'slice-matrix/DesktopSliceMatrix.tsx',
+  'mixer/DesktopChannelMixer.tsx',
+  'visualizer/DesktopSongVisualizer.tsx',
 ];
 
 describe('FR-014 single channel colour source', () => {
@@ -68,7 +68,7 @@ describe('FR-014 single channel colour source', () => {
 
   it('every visual surface imports channel-meta and declares no local palette', () => {
     for (const file of SURFACES) {
-      const source = readFileSync(resolve(PANELS_DIR, file), 'utf8');
+      const source = readFileSync(resolve(FEATURES_DIR, file), 'utf8');
       expect(source).toContain('@beatbax/ui-tokens/channel-meta');
       expect(source).not.toMatch(/CHANNEL_COLORS\s*=\s*\[/);
       expect(source).not.toMatch(/const\s+\w*[Cc]olou?r\w*\s*=\s*\[\s*'#[0-9a-fA-F]{6}'/);

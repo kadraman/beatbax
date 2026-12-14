@@ -73,6 +73,54 @@ export interface ThreePaneLayoutManager extends LayoutManager {
 const DEFAULT_STORAGE_KEY = 'beatbax-layout-sizes';
 
 /**
+ * Feature 122 (P2, T022): splitter accessibility — role="separator",
+ * aria-orientation, focusable, arrow-key resize (Shift = larger step).
+ * `onArrow` receives a signed percentage-point delta.
+ */
+function attachSplitterA11y(
+  el: HTMLElement,
+  orientation: 'vertical' | 'horizontal',
+  label: string,
+  onArrow: (deltaPercent: number) => void,
+  getValue: () => number,
+): () => void {
+  el.setAttribute('role', 'separator');
+  // `orientation` is the resize axis (Left/Right = horizontal); aria-orientation
+  // describes the separator itself, which is perpendicular to that axis.
+  el.setAttribute('aria-orientation', orientation === 'horizontal' ? 'vertical' : 'horizontal');
+  el.setAttribute('aria-label', label);
+  // Focusable separators must expose a value (ARIA required attributes). The
+  // value is always derived from the actual pane ratio via getValue() — never
+  // accumulated locally — so restored layouts, drags, and constrained resizes
+  // all report correctly. Returns an update() for the shared resize paths.
+  el.setAttribute('aria-valuemin', '0');
+  el.setAttribute('aria-valuemax', '100');
+  const update = (): void => {
+    el.setAttribute('aria-valuenow', String(Math.round(getValue() * 10) / 10));
+  };
+  update();
+  el.tabIndex = 0;
+  el.addEventListener('keydown', (e: KeyboardEvent) => {
+    const step = e.shiftKey ? 10 : 2;
+    let delta = 0;
+    if (orientation === 'horizontal') {
+      if (e.key === 'ArrowLeft') delta = -step;
+      else if (e.key === 'ArrowRight') delta = step;
+    } else {
+      if (e.key === 'ArrowUp') delta = -step;
+      else if (e.key === 'ArrowDown') delta = step;
+    }
+    if (delta !== 0) {
+      e.preventDefault();
+      onArrow(delta);
+      update();
+    }
+  });
+  return update;
+}
+
+
+/**
  * Create a layout manager with resizable split panes
  * Vanilla JS implementation with draggable splitter
  */
@@ -120,18 +168,29 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   const splitter = document.createElement('div');
   splitter.style.width = '4px';
   splitter.style.height = '100%';
-  splitter.style.backgroundColor = '#333';
+  splitter.style.backgroundColor = 'var(--bb-color-splitter)';
   splitter.style.cursor = 'col-resize';
   splitter.style.flexShrink = '0';
-  splitter.style.transition = 'background-color 0.2s';
+  splitter.style.transition = 'background-color var(--bb-duration-normal, 200ms)';
 
   splitter.addEventListener('mouseenter', () => {
-    splitter.style.backgroundColor = '#007acc';
+    splitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
   });
 
   splitter.addEventListener('mouseleave', () => {
-    splitter.style.backgroundColor = '#333';
+    splitter.style.backgroundColor = 'var(--bb-color-splitter)';
   });
+
+  // Keyboard resize (T022): arrows move the editor/output split by percent.
+  const updateSplitterValue = attachSplitterA11y(splitter, 'horizontal', 'Resize editor and output panes', (delta) => {
+    const containerRect = splitContainer.getBoundingClientRect();
+    const containerWidth = containerRect.width || 1;
+    const next = Math.min(100 - (minSize / containerWidth) * 100, Math.max((minSize / containerWidth) * 100, currentEditorSize + delta));
+    currentEditorSize = next;
+    editorPane.style.width = `${next}%`;
+    window.dispatchEvent(new Event('resize'));
+    saveSizes();
+  }, () => currentEditorSize);
 
   // Create output pane
   const outputPane = document.createElement('div');
@@ -139,8 +198,8 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   outputPane.style.flex = '1';
   outputPane.style.height = '100%';
   outputPane.style.overflow = 'auto';
-  outputPane.style.backgroundColor = '#1e1e1e';
-  outputPane.style.color = '#d4d4d4';
+  outputPane.style.backgroundColor = 'var(--bb-color-surface-panel)';
+  outputPane.style.color = 'var(--bb-color-text-primary)';
   outputPane.style.padding = '10px';
   outputPane.style.fontFamily = 'monospace';
   outputPane.style.fontSize = '12px';
@@ -176,6 +235,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
     const newEditorPercent = (newEditorWidth / containerWidth) * 100;
     currentEditorSize = newEditorPercent;
     editorPane.style.width = `${newEditorPercent}%`;
+    updateSplitterValue();
 
     // Trigger resize events for editor
     window.dispatchEvent(new Event('resize'));
@@ -222,6 +282,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
         if (sizes.editor !== undefined) {
           currentEditorSize = sizes.editor;
           editorPane.style.width = `${currentEditorSize}%`;
+          updateSplitterValue();
         }
       }
     } catch (e) {
@@ -233,6 +294,7 @@ export function createLayout(config: LayoutConfig): LayoutManager {
   function reset() {
     currentEditorSize = editorSize;
     editorPane.style.width = `${editorSize}%`;
+    updateSplitterValue();
     if (persist) {
       try {
         localStorage.removeItem(storageKey);
@@ -278,7 +340,7 @@ export function createOutputPanelContent(container: HTMLElement): {
   const errorsTitle = document.createElement('div');
   errorsTitle.textContent = '❌ Errors';
   errorsTitle.style.fontWeight = 'bold';
-  errorsTitle.style.color = '#f48771';
+  errorsTitle.style.color = 'var(--bb-color-status-danger)';
   errorsTitle.style.marginBottom = '8px';
   errorsPanel.appendChild(errorsTitle);
 
@@ -300,7 +362,7 @@ export function createOutputPanelContent(container: HTMLElement): {
   const warningsTitle = document.createElement('div');
   warningsTitle.textContent = '⚠️ Warnings';
   warningsTitle.style.fontWeight = 'bold';
-  warningsTitle.style.color = '#cca700';
+  warningsTitle.style.color = 'var(--bb-color-status-warning)';
   warningsTitle.style.marginBottom = '8px';
   warningsPanel.appendChild(warningsTitle);
 
@@ -468,11 +530,21 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
   verticalSplitter.style.width = '100%';
   verticalSplitter.style.cursor = 'row-resize';
   verticalSplitter.style.flexShrink = '0';
-  verticalSplitter.style.transition = 'background-color 0.2s';
+  verticalSplitter.style.transition = 'background-color var(--bb-duration-normal, 200ms)';
 
   verticalSplitter.addEventListener('mouseenter', () => {
-    verticalSplitter.style.backgroundColor = '#007acc';
+    verticalSplitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
   });
+
+  const updateVerticalSplitterValue = attachSplitterA11y(verticalSplitter, 'vertical', 'Resize editor and output panes', (delta) => {
+    const containerRect = topWrapper.getBoundingClientRect();
+    const containerHeight = containerRect.height || 1;
+    const next = Math.min(100 - (minSize / containerHeight) * 100, Math.max((minSize / containerHeight) * 100, editorHeight + delta));
+    editorHeight = next;
+    editorPane.style.height = `${next}%`;
+    window.dispatchEvent(new Event('resize'));
+    saveSizes();
+  }, () => editorHeight);
 
   verticalSplitter.addEventListener('mouseleave', () => {
     verticalSplitter.style.removeProperty('background-color');
@@ -519,11 +591,21 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
   horizontalSplitter.style.height = '100%';
   horizontalSplitter.style.cursor = 'col-resize';
   horizontalSplitter.style.flexShrink = '0';
-  horizontalSplitter.style.transition = 'background-color 0.2s';
+  horizontalSplitter.style.transition = 'background-color var(--bb-duration-normal, 200ms)';
 
   horizontalSplitter.addEventListener('mouseenter', () => {
-    horizontalSplitter.style.backgroundColor = '#007acc';
+    horizontalSplitter.style.backgroundColor = 'var(--bb-color-focus-ring)';
   });
+
+  const updateHorizontalSplitterValue = attachSplitterA11y(horizontalSplitter, 'horizontal', 'Resize left and right panes', (delta) => {
+    const containerRect = mainContainer.getBoundingClientRect();
+    const containerWidth = containerRect.width || 1;
+    const next = Math.min(100 - (minSize / containerWidth) * 100, Math.max((minSize / containerWidth) * 100, leftAreaWidth + delta));
+    leftAreaWidth = next;
+    leftContentArea.style.width = `${next}%`;
+    window.dispatchEvent(new Event('resize'));
+    saveSizes();
+  }, () => leftAreaWidth);
 
   horizontalSplitter.addEventListener('mouseleave', () => {
     horizontalSplitter.style.removeProperty('background-color');
@@ -576,6 +658,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     const newEditorPercent = (newEditorHeight / containerHeight) * 100;
     editorHeight = newEditorPercent;
     editorPane.style.height = `${newEditorPercent}%`;
+    updateVerticalSplitterValue();
 
     // Trigger resize events for editor
     window.dispatchEvent(new Event('resize'));
@@ -615,6 +698,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     const newLeftPercent = (newLeftWidth / containerWidth) * 100;
     leftAreaWidth = newLeftPercent;
     leftContentArea.style.width = `${newLeftPercent}%`;
+    updateHorizontalSplitterValue();
 
     // Trigger resize events for editor
     window.dispatchEvent(new Event('resize'));
@@ -664,10 +748,12 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
         if (sizes.leftArea !== undefined) {
           leftAreaWidth = sizes.leftArea;
           leftContentArea.style.width = `${leftAreaWidth}%`;
+          updateHorizontalSplitterValue();
         }
         if (sizes.editor !== undefined) {
           editorHeight = Math.min(80, Math.max(35, sizes.editor));
           editorPane.style.height = `${editorHeight}%`;
+          updateVerticalSplitterValue();
         }
       }
     } catch (e) {
@@ -681,6 +767,8 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
     editorHeight = 70;
     leftContentArea.style.width = `${leftAreaWidth}%`;
     editorPane.style.height = `${editorHeight}%`;
+    updateHorizontalSplitterValue();
+    updateVerticalSplitterValue();
     if (persist) {
       try {
         localStorage.removeItem(storageKey);
@@ -705,6 +793,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
       horizontalSplitter.style.display = visible ? '' : 'none';
       rightPaneExpandStrip.style.display = visible ? 'none' : 'flex';
       leftContentArea.style.width = visible ? `${leftAreaWidth}%` : '100%';
+      updateHorizontalSplitterValue();
       window.dispatchEvent(new Event('resize'));
     },
     getRightPaneExpandStrip: () => rightPaneExpandStrip,
@@ -720,6 +809,7 @@ export function createThreePaneLayout(config: LayoutConfig): ThreePaneLayoutMana
       verticalSplitter.style.display = visible ? '' : 'none';
       outputPaneExpandStrip.style.display = visible ? 'none' : 'flex';
       editorPane.style.height = visible ? `${editorHeight}%` : '100%';
+      updateVerticalSplitterValue();
       window.dispatchEvent(new Event('resize'));
     },
     reset,

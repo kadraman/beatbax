@@ -4,7 +4,7 @@ import { resolveSong } from '@beatbax/engine';
 import {
   createDesktopPatternGrid,
   type DesktopPatternGridHandle,
-} from '../src/renderer/src/components/panels/DesktopPatternGrid';
+} from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

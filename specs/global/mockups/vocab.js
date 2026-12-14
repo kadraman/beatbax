@@ -84,14 +84,19 @@ const BB = (() => {
   function topbar(active) {
     const pages = PAGES.map((p, i) => `<span class="${p === active ? 'on' : ''}"><span class="num">${i + 1}</span>${p}</span>`).join('');
     return `<header class="topbar">
-      <span class="logo">BEATBAX</span><span class="file">crypt_of_fallen_kings.bax</span>
-      <span class="seg"><span class="on">Visual</span><span>Code</span></span>
-      <span class="seg pages">${pages}</span>
-      <span class="spacer"></span>
-      <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
-      <span style="color:var(--muted)">140 BPM · Game Boy</span>
-      <span class="btn small">&#9889; Live off</span>
-      <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small">Copilot</span>
+      <div class="row toolbar-row">
+        <span class="logo">BEATBAX</span><span class="file">crypt_of_fallen_kings.bax</span>
+        <span class="spacer"></span>
+        <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small">Copilot</span>
+      </div>
+      <div class="row transport-row">
+        <span class="seg"><span class="on">Visual</span><span>Code</span></span>
+        <span class="seg pages">${pages}</span>
+        <span class="spacer"></span>
+        <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
+        <span style="color:var(--muted)">140 BPM · Game Boy</span>
+        <span class="btn small">&#9889; Live off</span>
+      </div>
     </header>`;
   }
 

@@ -1,0 +1,48 @@
+/* Feature 122: Toast adapter styles — tokens only (bottom-right, above status bar). */
+.bb-toast-region {
+  position: fixed;
+  right: var(--bb-space-4);
+  bottom: calc(28px + var(--bb-space-4)); /* above the status bar */
+  z-index: var(--bb-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-3);
+  max-width: 360px;
+}
+.bb-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-3);
+  padding: var(--bb-space-3) var(--bb-space-4);
+  background: var(--bb-color-surface-overlay);
+  color: var(--bb-color-text-primary);
+  border: 1px solid var(--bb-color-border);
+  border-left: 3px solid var(--bb-color-status-info);
+  border-radius: var(--bb-radius-md);
+  box-shadow: var(--bb-elevation-2);
+  font: var(--bb-font-body-sm);
+}
+.bb-toast--success { border-left-color: var(--bb-color-status-success); }
+.bb-toast--warning { border-left-color: var(--bb-color-status-warning); }
+.bb-toast--danger  { border-left-color: var(--bb-color-status-danger); }
+.bb-toast__icon { display: inline-flex; width: 16px; height: 16px; flex-shrink: 0; }
+.bb-toast__icon svg { width: 100%; height: 100%; }
+.bb-toast--success .bb-toast__icon { color: var(--bb-color-status-success); }
+.bb-toast--warning .bb-toast__icon { color: var(--bb-color-status-warning); }
+.bb-toast--danger  .bb-toast__icon { color: var(--bb-color-status-danger); }
+.bb-toast--info    .bb-toast__icon { color: var(--bb-color-status-info); }
+.bb-toast__message { flex: 1; min-width: 0; }
+.bb-toast__action,
+.bb-toast__dismiss {
+  background: transparent;
+  border: none;
+  color: var(--bb-color-text-link);
+  cursor: pointer;
+  padding: var(--bb-space-1) var(--bb-space-2);
+  font: var(--bb-font-body-sm);
+  border-radius: var(--bb-radius-sm);
+}
+.bb-toast__dismiss { color: var(--bb-color-text-secondary); display: inline-flex; width: 20px; height: 20px; }
+.bb-toast__dismiss svg { width: 100%; height: 100%; }
+.bb-toast__action:hover,
+.bb-toast__dismiss:hover { background: var(--bb-color-surface-hover); }

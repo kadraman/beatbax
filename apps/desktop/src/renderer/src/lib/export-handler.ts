@@ -6,7 +6,7 @@ import { buildImportResolverOptions } from '@beatbax/app-core/import/import-reso
 import type { ExportManager } from '@beatbax/app-core/export/export-manager';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
-import type { DesktopOutputPanelHandle } from '../components/panels/OutputPanels';
+import type { DesktopOutputPanelHandle } from '../features/output/OutputPanels';
 
 export interface ExportHandlerDeps {
   eventBus: EventBus;

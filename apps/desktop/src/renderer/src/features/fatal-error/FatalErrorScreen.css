@@ -1,0 +1,51 @@
+/* Feature 122 dogfood (SC-006): fatal-error screen, token-only, co-located
+ * with the component per agent-rules.md. */
+
+.bb-fatal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-4);
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: var(--bb-space-8);
+  background: var(--bb-color-surface-app);
+  color: var(--bb-color-text-primary);
+  font: var(--bb-font-body);
+  overflow: auto;
+}
+
+.bb-fatal__heading {
+  margin: 0;
+  font: var(--bb-font-heading);
+  color: var(--bb-color-status-danger);
+}
+
+.bb-fatal__heading:focus-visible {
+  outline: 2px solid var(--bb-color-focus-ring);
+  outline-offset: var(--bb-space-1);
+}
+
+.bb-fatal__message {
+  margin: 0;
+  padding: var(--bb-space-3);
+  max-width: 70ch;
+  overflow: auto;
+  border: 1px solid var(--bb-color-status-danger);
+  border-radius: var(--bb-radius-md);
+  background: var(--bb-color-status-danger-subtle);
+  color: var(--bb-color-text-primary);
+  font: var(--bb-font-mono);
+  white-space: pre-wrap;
+}
+
+.bb-fatal__actions {
+  display: flex;
+  gap: var(--bb-space-3);
+}
+
+.bb-fatal__hint {
+  margin: 0;
+  color: var(--bb-color-text-secondary);
+  font: var(--bb-font-caption);
+}
