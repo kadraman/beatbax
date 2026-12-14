@@ -46,19 +46,19 @@ export function vocabCss() {
     + '\n' + layout;
 }
 
-export function pageHtml(page) {
+export function pageHtml(page, { cssUrl, scriptUrl }) {
   return `<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>${page.title}</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="${cssUrl}">
 <style>
 ${page.style}</style>
 </head>
 <body>
 <div id="root"></div>
-<script src="vocab.js"></script>
+<script src="${scriptUrl}"></script>
 <script>
 // theme override for captures: ?theme=light (default dark)
 const __q = new URLSearchParams(location.search);
@@ -66,26 +66,30 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
 </script>
 <script>
 ${page.script}</script>
+<script>
+BB.syncRanges();
+BB.bindChannels();
+</script>
 </body>
 </html>
 `;
 }
 
-export function indexHtml(pages) {
+export function indexHtml(pages, cssUrl) {
   const items = pages.map((p) => {
-    const links = p.widths.map((w) =>
-      w === '1920'
-        ? `<a href="${p.slug}.html">${w} px</a>`
-        : `<a href="${p.slug}.html?w=${w}">${w} px</a>`,
-    ).join(' · ');
-    return `  <li><a href="${p.slug}.html">${p.title}</a> — ${links}</li>`;
+    const pageUrl = `${p.slug}.html?v=${p.revision}`;
+    const captures = p.widths.map((w) => `<a href="png/${p.slug}-${w}.png">${w} px</a>`).join(' · ');
+    const examples = (p.variants ?? []).map(({ suffix, query, widths }) =>
+      `<a href="${pageUrl}&amp;${new URLSearchParams({ w: widths[0], ...query }).toString().replaceAll('&', '&amp;')}">${suffix.replaceAll('-', ' ')}</a>`,
+    );
+    return `  <li><a href="${pageUrl}">${p.title}</a> — captures: ${captures}${examples.length ? ` — examples: ${examples.join(' · ')}` : ''}</li>`;
   }).join('\n');
   return `<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>BeatBax Desktop mockups</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="${cssUrl}">
 <style> body { padding: 24px; font-size: 14px; } a { color: var(--accent); } li { margin: 6px 0; } </style>
 </head>
 <body>

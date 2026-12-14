@@ -11,8 +11,9 @@ issue: "TBD — open a feature issue before implementation PRs"
 area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
-  - "specs/features/118-visual-groovebox-controls/spec.md"
+  - "specs/complete/118-visual-groovebox-controls/spec.md"
   - "specs/features/120-pattern-view-relevance/spec.md"
+  - "specs/features/126-sequence-page-mockup-conformance/spec.md"
   - "specs/global/ui-vocabulary.md"
   - "specs/global/mockups/"
 ---
@@ -66,7 +67,10 @@ one undoable `.bax` edit.
 
 ## Requirements
 
-- TBD — filled in when the 120 page disassembly lands.
+- TBD — filled in when the 126 page conformance lands (mockup 01 presentation of
+  lanes/blocks/drag/context-menu is the concrete requirement set; editing
+  semantics stay as 113/117 shipped: one undo per block action, docked step
+  editor, 64-step display cap).
 
 ## Decisions (recorded 2026-12-11, from manual QA review)
 
@@ -88,4 +92,5 @@ one undoable `.bax` edit.
 ## References
 
 - [Desktop mockups (shared)](../../global/mockups/) — 01-sequence-page, 04-context-menu-drag
+- [126 sequence page mockup conformance](../126-sequence-page-mockup-conformance/spec.md)
 - [ui-vocabulary.md](../../global/ui-vocabulary.md)

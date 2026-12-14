@@ -19,7 +19,7 @@ specs/global/mockups/
 │   │                           # @beatbax/ui-tokens/channel-meta.ts at generation time
 │   └── vocab-layout.css        # mockup-local layout rules (appended to vocab.css)
 ├── generate.mjs                # regenerates NN-*.html + index.html + vocab.css + vocab.js
-├── capture.mjs                 # regenerates png/ via Playwright at 1024 and 1920 px,
+├── capture.mjs                 # regenerates declared widths and examples via Playwright,
 │                               # both data-theme="dark" and "light"
 ├── check.mjs                   # regenerates to a temp dir and byte-diffs — fails on drift
 ├── 01-sequence-page.html …     # GENERATED
@@ -46,30 +46,35 @@ Rules:
   canonical `#569cd6…` (D13).
 - **Deterministic output**: stable ordering, no timestamps/random ids;
   `check.mjs` must be byte-identical across runs and machines (constitution VI).
+  Gallery page URLs and shared asset URLs carry content revisions so a newer
+  mockup does not reuse older cached HTML, CSS or controls.
 - **Regenerate in the same PR** as any change to `packages/ui-tokens` or
   `specs/global/ux/` that affects visuals; `npm run mockups:check` fails on
   drift, so generated files can never silently rot.
-- **PNG captures**: 1024 and 1920 px widths (per page `widths`), both themes,
-  named `NN-slug-<width>[-light].png` (dark has no suffix).
+- **PNG captures**: 1024×700, 1280×900, and 1920×1080 (per page `widths`),
+  both themes. Optional `variants` declare example URLs and capture widths.
+  Files are named `NN-slug-<width>[-<example>][-light].png`.
 - **View locally**: open any `NN-*.html` via `file://` (or serve the repo root,
   e.g. `python -m http.server` from the repo root) and open `index.html`.
-  Append `?theme=light` to a page URL for the light theme; `?w=1024` on pages
-  that declare it switches the narrow layout.
+  Append `?theme=light` for light mode. Resize the browser for the responsive
+  Instrument, Mix, and parameter-bar pages; use `?w=1024` for Sequence's
+  compact example. The redesigned pages offer keyboard-operable example
+  controls without reading or writing songs, playing audio, or exporting files.
 
 Current mockups:
 
-- `01-sequence-page` — Sequence page (1920/1024 px), the seamless-shell reference
+- `01-sequence-page` — Sequence page (1920/1024 px); compact bank drawer open and closed, note controls and shared Channels action
 - `02-song-page` — Song page
 - `03-step-editor-scopes` — step editor: Alone / Together, pages of 16
 - `04-context-menu-drag` — context menu, bank drag, refused drop, keyboard path
 - `05-silence` — silence styling on grid, banks, step editor
-- `06-knob-bar` — contextual four-knob bar
+- `06-knob-bar` — contextual Desktop parameter bar: named controls for the selection, with sliders, exact values, number inputs, and selectors
 - `07-code-editor-copilot` — Code mode: editor, Copilot dock (right pane), Problems/Output (bottom pane)
 - `08-settings` — Settings window (nav + token-driven form controls)
-- `09-import-wizard` — Import MIDI wizard, track→channel arrangement step
-- `10-new-song-wizard` — New Song wizard (chip picker + template)
-- `11-instrument-page` — Visual Instrument page (list + waveform/envelope + knob bar)
-- `12-mixer-page` — Visual Mix page (per-channel cards, fader/pan/M-S)
+- `09-import-wizard` — Import MIDI wizard, step 2 Song shape (five-step header, config banner, arrangement radio cards, section bars/title)
+- `10-new-song-wizard` — New Song wizard (chip carousel + metadata form + starter-kit toggles)
+- `11-instrument-page` — Visual Instrument editor with chip-specific fields, draft/apply and audition controls, software macro step previews, Game Boy waveform drawing, and an NES DMC example
+- `12-mixer-page` — Visual Mix: chip-dependent vertical faders with editable percentages, Master Output, shared Mute/Solo, collapsible oscilloscopes, and WAV mixdown options
 - PNG captures in `png/` (both themes)
 
 FM-1 (hardware device) screen layout is specified in the FM-1 repository, not

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>122 mockup 07 — Code mode: editor + Copilot + Problems</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="vocab.css?v=d890317ebca4">
 <style>
 
   .code-body { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
@@ -36,7 +36,7 @@
 </head>
 <body>
 <div id="root"></div>
-<script src="vocab.js"></script>
+<script src="vocab.js?v=f52cfb125ab8"></script>
 <script>
 // theme override for captures: ?theme=light (default dark)
 const __q = new URLSearchParams(location.search);
@@ -61,9 +61,9 @@ const code = [
 
 document.getElementById('root').innerHTML = `
 <div class="frame" style="width:1920px">
-  ${BB.topbar('')}
-  <div class="app" style="height:1000px">
-    <div class="code-body" style="grid-row:2">
+  ${BB.topbar('', { code: true })}
+  <div class="app" style="height:1000px;grid-template-rows:1fr">
+    <div class="code-body">
       <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
         <div class="editor">${code}</div>
         <div class="bottom-pane">
@@ -88,6 +88,10 @@ document.getElementById('root').innerHTML = `
 </div>
 ${BB.caption('07 Code mode · 1920', ['Monaco editor, BeatBax syntax', 'right dock tabs: Channels / Help / Copilot', 'Copilot chat with apply-able fix', 'bottom pane: Problems / Output / Terminal', 'transport strip stays in the app bar'])}
 `;
+</script>
+<script>
+BB.syncRanges();
+BB.bindChannels();
 </script>
 </body>
 </html>

@@ -145,6 +145,10 @@ applicable), plus **selected** and **danger** where applicable.
   `--bb-color-surface-raised`/`--bb-color-border`.
 
 ### 1.17 Mix rail
+> Feature 130 retires this shipped rail in the redesigned shell. The target
+> puts Master Output on the Mix page and exposes Mute/Solo through the shared
+> Channels control in Visual and Code. See [mockup 12](../mockups/12-mixer-page.html).
+
 - The channel mixer as a **bottom strip of the workspace** (ux-standard.md
   §3.1), not a right-pane panel: one row of per-channel strips (channel colour
   from `channel-meta.ts`, level `role="meter"`, M/S toggle buttons, label),

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>122 mockup 08 — Settings window</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="vocab.css?v=d890317ebca4">
 <style>
 
   .scrim { position: absolute; inset: 0; background: color-mix(in srgb, black 45%, transparent); display: grid; place-items: center; }
@@ -32,7 +32,7 @@
 </head>
 <body>
 <div id="root"></div>
-<script src="vocab.js"></script>
+<script src="vocab.js?v=f52cfb125ab8"></script>
 <script>
 // theme override for captures: ?theme=light (default dark)
 const __q = new URLSearchParams(location.search);
@@ -64,6 +64,10 @@ document.getElementById('root').innerHTML = `
 </div>
 ${BB.caption('08 Settings · 1920', ['left nav: General/Editor/Playback/AI/Features/Plugins/Advanced', 'token-driven form controls (seg, toggle, input)', 'footer: reset / cancel / save', 'modal over the dimmed workspace'])}
 `;
+</script>
+<script>
+BB.syncRanges();
+BB.bindChannels();
 </script>
 </body>
 </html>

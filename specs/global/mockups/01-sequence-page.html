@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>117 mockup 01 — Sequence page</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="vocab.css?v=d890317ebca4">
 <style>
   .narrow .step-editor { grid-template-columns: 1fr; }
-  .narrow .knobbar { width: auto; border-left: 0; border-top: 1px solid var(--edge); display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; }
-  .narrow .knobbar .knobs { grid-template-columns: repeat(4, 1fr); }
-  .narrow .knob .dial { width: 44px; height: 44px; }
-  .narrow .knob .dial::before { -webkit-mask: radial-gradient(circle, transparent 24px, var(--text) 25px); mask: radial-gradient(circle, transparent 24px, var(--text) 25px); }
-  .narrow .knob .dial::after { height: 16px; }
+   .sequence-parameters { position: relative; width: 416px; margin: 8px; }
+   .narrow .sequence-parameters { width: auto; margin-top: 0; }
+   .grid-wrap .lane { grid-template-columns: 152px 1fr; }
+   .grid-wrap .ruler { margin-left: 152px; }
+   .lane-head .channel-actions { margin-inline-start: auto; }
   .narrow .topbar .row { gap: 8px; }
   .narrow .hide-narrow { display: none; }
   .narrow { --cell: 32px; }
@@ -21,7 +21,7 @@
 </head>
 <body>
 <div id="root"></div>
-<script src="vocab.js"></script>
+<script src="vocab.js?v=f52cfb125ab8"></script>
 <script>
 // theme override for captures: ?theme=light (default dark)
 const __q = new URLSearchParams(location.search);
@@ -29,8 +29,10 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
 </script>
 <script>
 
-const narrow = new URLSearchParams(location.search).get('w') === '1024';
-const W = narrow ? 1024 : 1920, H = narrow ? 768 : 1080;
+const query = new URLSearchParams(location.search);
+const narrow = query.get('w') === '1024';
+const drawerOverlay = narrow && query.get('drawer') !== 'closed';
+const W = narrow ? 1024 : 1920, H = narrow ? 700 : 1080;
 const P = BB.PAT;
 const stepPx = narrow ? 9 : 11;
 const co = (n, style) => `<span class="callout" style="${style}">${n}</span>`;
@@ -73,7 +75,7 @@ const ruler = Array.from({ length: 8 }, (_, i) => `<span style="left:${i * 16 * 
 
 const laneHTML = lanes.map((l) => `
   <div class="lane ${l.ch}">
-    <div class="lane-head"><span class="chnum">${l.n}</span><span class="nm">${l.name}</span><span class="ms"><b>M</b><b>S</b></span></div>
+    <div class="lane-head"><span class="chnum">${l.n}</span><span class="nm">${l.name}</span>${BB.channelButtons({ id: l.n, name: l.name }, true)}</div>
     <div class="lane-body" style="--bar:${16 * stepPx}px">${l.blocks.map((b) => BB.block(b, stepPx)).join('')}</div>
   </div>`).join('');
 
@@ -106,7 +108,6 @@ const drawer = `
     ${bankItem('rest16', '', 16, 2, P.rest16, 'silence')}
   </aside>`;
 
-const ghosts = [{ ch: 'ch2', tokens: P.harm_a }, { ch: 'ch3', tokens: P.bass_a }, { ch: 'ch4', tokens: P.drum_fill }];
 const stepEditor = `
   <section class="step-editor ch1" style="${narrow ? '' : 'min-height:430px'}">
     <span class="resize-handle" title="Drag to resize"></span>
@@ -114,34 +115,24 @@ const stepEditor = `
     <div class="se-main">
       <div class="se-head">
         <span class="se-title"><span class="chnum">1</span>lead_a <span style="color:var(--muted);font-weight:400">· 16 steps · bar 4 on Pulse 1 · linked ×4</span></span>
-        <span class="seg" style="position:relative">${co(8, 'left:-10px;top:-10px')}<span>Alone</span><span class="on">Alone + ghosts</span><span>Together</span></span>
+        <span class="seg" style="position:relative">${co(8, 'left:-10px;top:-10px')}<span class="on">Alone</span><span>Together</span></span>
         <span class="spacer"></span>
         <span class="btn hw">&#9654; This pattern</span><span class="btn hw">&#9654; Window</span><span class="btn hw lit">&#10227; Loop</span>
       </div>
       <div class="rows">
         <div class="srow ch1"><div class="lab"><span class="chnum">1</span>notes</div>
-          <div class="cells" style="position:relative">${BB.cells(P.lead_a, { selected: 6, fx: { 6: 'vib', 9: 'arp' }, ghosts })}
+          <div class="cells" style="position:relative">${BB.cells(P.lead_a, { selected: 6, fx: { 6: 'vib', 9: 'arp' } })}
           ${co(9, `left:calc(6 * (var(--cell) + 4px) - 14px);top:-14px`)}</div></div>
         <div class="srow fx-lane ch1"><div class="lab">FX (view)</div>
           <div class="cells">${Array.from({ length: 16 }, (_, i) => `<div class="cell">${i === 6 ? '<span class="fx-chip">vib 3,6</span>' : i === 9 ? '<span class="fx-chip">arp 4,7</span>' : ''}</div>`).join('')}</div></div>
-        <div class="srow"><div class="lab">ghosts</div><div style="display:flex;gap:12px;color:var(--muted);font-size:11px">
-          <span><i style="display:inline-block;width:10px;height:4px;background:var(--ch2)"></i> harm_a</span>
-          <span><i style="display:inline-block;width:10px;height:4px;background:var(--ch3)"></i> bass_a</span>
-          <span><i style="display:inline-block;width:10px;height:4px;background:var(--ch4)"></i> drum_fill</span>
-          <span>· shown faintly at the foot of each cell, not editable</span></div></div>
       </div>
     </div>
-    <div class="knobbar" style="position:relative">
+    <div class="parameter-bar sequence-parameters">
       ${co(10, narrow ? 'right:6px;top:6px' : 'left:-10px;top:-10px')}
-      <div>
-        <div class="kb-tabs"><span class="on">NOTE</span><span>VIB</span><span>ARP</span><span>BEND</span><span style="margin-left:6px">SOUND</span><span>SWEEP</span></div>
-        <div class="kb-target">Writes to <b>this note</b> (step 7, G5)</div>
-      </div>
-      <div class="knobs">
-        ${BB.knob('Pitch', 'G5', .62, 'this note', 'active')}
-        ${BB.knob('Length', '3', .2, 'this note')}
-        ${BB.knob('Inst', 'lead', .4, 'pick')}
-        ${BB.knob('Pan', 'C', .5, 'this note')}
+      <div class="parameter-pages"><span class="parameter-tab on">Note</span><span class="parameter-tab">Vibrato</span><span class="parameter-tab">Arpeggio</span><span class="parameter-tab">Bend</span></div>
+      <div class="parameter-target">Writes to <b>this note</b> (step 7, G5)</div>
+      <div class="parameters">
+        ${BB.noteParameters({ pitch: 'G5', length: 3 })}
       </div>
     </div>
   </section>`;
@@ -153,6 +144,7 @@ document.getElementById('root').innerHTML = `
       <div class="row toolbar-row">
         <span class="logo">BEATBAX</span><span class="file hide-narrow">crypt_of_fallen_kings.bax</span>
         <span class="spacer"></span>
+        ${BB.channelsTool()}
         <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small hide-narrow">Copilot</span>
       </div>
       <div class="row transport-row">
@@ -177,27 +169,28 @@ document.getElementById('root').innerHTML = `
           </div>
           <div class="ruler">${ruler}</div>
           ${laneHTML}
-          ${narrow ? '' : co(3, `left:${120 + 12 + 32 * stepPx - 30}px;top:66px`)}
-          ${narrow ? '' : co(4, `left:${120 + 12 + 16 * stepPx - 30}px;top:126px`)}
-          ${co(5, `left:${120 + 12 + 64 * stepPx - 30}px;top:66px`)}
+          ${narrow ? '' : co(3, `left:${152 + 12 + 32 * stepPx - 30}px;top:66px`)}
+          ${narrow ? '' : co(4, `left:${152 + 12 + 16 * stepPx - 30}px;top:126px`)}
+          ${co(5, `left:${152 + 12 + 64 * stepPx - 30}px;top:66px`)}
         </div>
         ${stepEditor}
-        <div class="vu"><span>MIX</span>
-          ${[1, 2, 3, 4].map((n) => `<span class="m ch${n}"><span class="chnum" style="width:16px;height:16px;font-size:10px">${n}</span><span class="bar"><i style="width:${[70, 45, 60, 80][n - 1]}%"></i></span></span>`).join('')}
-          <span class="spacer"></span><span>mixer collapsed while step editor is tall</span></div>
       </div>
     </div>
   </div>
-  ${narrow ? '<div class="scrim"></div>' + drawer : ''}
+  ${drawerOverlay ? '<div class="scrim"></div>' + drawer : ''}
 </div>
 <div class="caption" style="width:${W}px">
-  <span><b>01 Sequence page</b> · ${W} × ${H}${narrow ? ' · drawer overlays and closes after a drop' : ' · drawer pushes the workspace'}</span>
+  <span><b>01 Sequence page</b> · ${W} × ${H}${drawerOverlay ? ' · drawer overlays and closes after a drop' : narrow ? ' · drawer closed' : ' · drawer pushes the workspace'}</span>
   <span class="legend">
     <span data-n="1">pages in shared order</span><span data-n="2">bank drawer (left)</span><span data-n="3">linked block (dashed, &#9901;)</span>
     <span data-n="4">silence: dim + hatch</span><span data-n="5">selected block: white outline, no text buttons</span>
     <span data-n="6">auto-follow scroll only</span><span data-n="7">resize handle</span><span data-n="8">edit scope</span>
-    <span data-n="9">selected note with FX</span><span data-n="10">knob bar page + target</span></span>
+    <span data-n="9">selected note with FX</span><span data-n="10">contextual parameter bar + target</span></span>
 </div>`;
+</script>
+<script>
+BB.syncRanges();
+BB.bindChannels();
 </script>
 </body>
 </html>

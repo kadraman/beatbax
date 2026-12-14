@@ -50,9 +50,9 @@ const code = [
 
 document.getElementById('root').innerHTML = \`
 <div class="frame" style="width:1920px">
-  \${BB.topbar('')}
-  <div class="app" style="height:1000px">
-    <div class="code-body" style="grid-row:2">
+  \${BB.topbar('', { code: true })}
+  <div class="app" style="height:1000px;grid-template-rows:1fr">
+    <div class="code-body">
       <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
         <div class="editor">\${code}</div>
         <div class="bottom-pane">

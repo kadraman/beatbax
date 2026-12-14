@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>117 mockup 05 — Silence</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="vocab.css?v=d890317ebca4">
 <style>
   :root { --cell: 38px; }
   .sheet { width: 1920px; padding: 16px; display: grid; grid-template-columns: 1.4fr 300px 1fr; gap: 16px; align-items: start; }
@@ -18,7 +18,7 @@
 </head>
 <body>
 <div id="root"></div>
-<script src="vocab.js"></script>
+<script src="vocab.js?v=f52cfb125ab8"></script>
 <script>
 // theme override for captures: ?theme=light (default dark)
 const __q = new URLSearchParams(location.search);
@@ -62,6 +62,10 @@ const editor = `
 document.getElementById('root').innerHTML = `
 <div class="frame" style="width:1920px"><div class="sheet">${grid}${bank}${editor}</div></div>
 ${BB.caption('05 Silence · 1920 wide', ['all-rest blocks: dim + hatch + length, never hidden', 'sustain-only blocks stay normal', 'silence tag in the banks', 'silence in the step editor'])}`;
+</script>
+<script>
+BB.syncRanges();
+BB.bindChannels();
 </script>
 </body>
 </html>

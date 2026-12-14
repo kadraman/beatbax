@@ -64,9 +64,81 @@ const BB = (() => {
     return `<div class="mini">${tokens.slice(0, n).map((t) => `<i class="${kind(t)}"></i>`).join('')}</div>`;
   }
 
-  function knob(label, value, frac, target = '', extra = '') {
-    return `<div class="knob ${extra}" style="--v:${frac}">
-      <div class="dial"></div><div class="kl">${label}</div><div class="kv">${value}</div><div class="kt">${target}</div></div>`;
+  function valueField(label, { value, min, max, step = 1, unit = '' }) {
+    const unitName = unit === '%' ? 'percent' : unit;
+    return `<span class="value-field">
+      <input class="control-input" type="number" aria-label="${label}${unitName ? ` (${unitName})` : ''}" value="${value}" min="${min}" max="${max}" step="${step}">
+      ${unit ? `<span aria-hidden="true">${unit}</span>` : ''}
+    </span>`;
+  }
+
+  function rangeValue(label, options) {
+    const { value, min, max, step = 1, unit = '', vertical = false } = options;
+    return `<div class="range-value${vertical ? ' range-value-vertical' : ''}">
+      <input type="range" aria-label="${label}"${vertical ? ' aria-orientation="vertical"' : ''}${unit ? ` data-unit="${unit}" aria-valuetext="${value}${unit === '%' ? '' : ' '}${unit}"` : ''} value="${value}" min="${min}" max="${max}" step="${step}">
+      ${valueField(`${label} value`, options)}
+    </div>`;
+  }
+
+  function select(label, value, choices) {
+    return `<select class="control-input" aria-label="${label}">${choices.map((choice) => {
+      const [key, text] = Array.isArray(choice) ? choice : [choice, choice];
+      return `<option value="${key}"${key === value ? ' selected' : ''}>${text}</option>`;
+    }).join('')}</select>`;
+  }
+
+  function parameter(label, options) {
+    const control = options.choices ? select(label, options.value, options.choices)
+      : options.slider ? rangeValue(label, options)
+      : valueField(label, options);
+    return `<div class="parameter">
+      <span class="parameter-label">${label}</span>
+      ${control}
+    </div>`;
+  }
+
+  function noteParameters({ pitch, length, noise = false }) {
+    const pitchNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const pitches = Array.from({ length: 73 }, (_, i) => `${pitchNames[i % 12]}${1 + Math.floor(i / 12)}`);
+    const pan = [['L', 'Left'], ['C', 'Centre'], ['R', 'Right']];
+    return (noise ? '' : parameter('Pitch', { value: pitch, choices: pitches }))
+      + parameter('Length', { value: length, min: 1, max: 64 })
+      + parameter('Pan', { value: noise ? 'L' : 'C', choices: pan });
+  }
+
+  function vibratoParameters(depth, rate) {
+    return parameter('Depth', { value: depth, min: 0, max: 15, slider: true })
+      + parameter('Rate', { value: rate, min: 0, max: 100 });
+  }
+
+  function syncRanges() {
+    document.addEventListener('keydown', (event) => {
+      const slider = event.target;
+      if (!slider.matches('.range-value input[type=range]')) return;
+      if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+      event.preventDefault();
+      slider.value = slider.valueAsNumber + (event.key === 'PageUp' ? 10 : -10) * Number(slider.step);
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    document.addEventListener('input', (event) => {
+      const range = event.target.closest('.range-value');
+      if (!range || event.target.type !== 'range') return;
+      range.querySelector('input[type=number]').value = event.target.value;
+      updateRangeValueText(event.target);
+    });
+    document.addEventListener('change', (event) => {
+      const range = event.target.closest('.range-value');
+      if (!range || event.target.type !== 'number') return;
+      const slider = range.querySelector('input[type=range]');
+      if (Number.isFinite(event.target.valueAsNumber)) slider.value = event.target.value;
+      event.target.value = slider.value;
+      updateRangeValueText(slider);
+    });
+  }
+
+  function updateRangeValueText(slider) {
+    const unit = slider.dataset.unit;
+    if (unit) slider.setAttribute('aria-valuetext', `${slider.value}${unit === '%' ? '' : ' '}${unit}`);
   }
 
   function block(b, stepPx) {
@@ -81,20 +153,104 @@ const BB = (() => {
 
   const PAGES = ['Song', 'Sequence', 'Pattern', 'Instrument', 'Mix'];
 
-  function topbar(active) {
+  const GB_CHANNELS = ['Pulse 1', 'Pulse 2', 'Wave', 'Noise'].map((name, index) => ({ id: index + 1, name }));
+
+  function channelButtons({ id, name, muted = false, solo = false }, compact = false) {
+    return `<span class="channel-actions">
+      <button type="button" class="control-button${compact ? ' compact' : ''}" aria-label="Mute ${name}"${compact ? ` title="Mute ${name}"` : ''} aria-pressed="${muted}" data-mute="${id}">${compact ? 'M' : 'Mute'}</button>
+      <button type="button" class="control-button${compact ? ' compact' : ''}" aria-label="Solo ${name}"${compact ? ` title="Solo ${name}"` : ''} aria-pressed="${solo}" data-solo="${id}">${compact ? 'S' : 'Solo'}</button>
+    </span>`;
+  }
+
+  function channelsTool(channels = GB_CHANNELS) {
+    return `<details class="channels-tool">
+      <summary class="control-button">Channels<span data-channel-summary></span></summary>
+      <div class="channels-popover" role="group" aria-label="Channel monitoring">
+        <div class="channels-popover-title">Channel monitoring</div>
+        ${channels.map((channel) => `<div class="channel-tool-row ch${channel.id}">
+          <span class="chnum">${channel.id}</span><span>${channel.name}</span>
+          ${channelButtons(channel)}
+        </div>`).join('')}
+        <div class="channel-tool-row"><button type="button" class="control-button" data-channel-clear="mute">Unmute all</button>
+          <button type="button" class="control-button" data-channel-clear="solo">Clear solo</button></div>
+      </div>
+    </details>`;
+  }
+
+  function bindChannels() {
+    const states = { mute: new Set(), solo: new Set() };
+    for (const action of Object.keys(states)) {
+      for (const button of document.querySelectorAll(`[data-${action}][aria-pressed="true"]`)) {
+        states[action].add(button.dataset[action]);
+      }
+    }
+    function update() {
+      for (const [action, channels] of Object.entries(states)) {
+        for (const button of document.querySelectorAll(`[data-${action}]`)) {
+          button.setAttribute('aria-pressed', channels.has(button.dataset[action]));
+        }
+        for (const button of document.querySelectorAll(`[data-channel-clear="${action}"]`)) {
+          button.disabled = channels.size === 0;
+        }
+      }
+      for (const element of document.querySelectorAll('[data-channel-state]')) {
+        const id = element.dataset.channelState;
+        element.textContent = states.mute.has(id) ? 'Muted' : states.solo.has(id) ? 'Soloed'
+          : states.solo.size ? 'Silenced by solo' : 'Audible';
+      }
+      const labels = [];
+      if (states.mute.size) labels.push(`${states.mute.size} muted`);
+      if (states.solo.size) labels.push('Solo on');
+      for (const element of document.querySelectorAll('[data-channel-summary]')) {
+        element.textContent = labels.length ? ` · ${labels.join(' · ')}` : '';
+      }
+      document.dispatchEvent(new CustomEvent('mock-monitoring-change', { detail: states }));
+    }
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-mute], button[data-solo], button[data-channel-clear]');
+      if (!button) return;
+      const { mute, solo, channelClear } = button.dataset;
+      if (channelClear) states[channelClear].clear();
+      if (mute && !states.mute.delete(mute)) {
+        states.mute.add(mute);
+        states.solo.delete(mute);
+      }
+      if (solo) {
+        const wasSoloed = states.solo.has(solo);
+        states.solo.clear();
+        if (!wasSoloed) {
+          states.solo.add(solo);
+          states.mute.delete(solo);
+        }
+      }
+      update();
+    });
+    document.addEventListener('keydown', (event) => {
+      const tool = event.target.closest('.channels-tool[open]');
+      if (event.key === 'Escape' && tool) {
+        event.preventDefault();
+        tool.open = false;
+        tool.querySelector('summary').focus();
+      }
+    });
+    update();
+  }
+
+  function topbar(active, { chip = 'Game Boy', channels = GB_CHANNELS, code = false } = {}) {
     const pages = PAGES.map((p, i) => `<span class="${p === active ? 'on' : ''}"><span class="num">${i + 1}</span>${p}</span>`).join('');
     return `<header class="topbar">
       <div class="row toolbar-row">
         <span class="logo">BEATBAX</span><span class="file">crypt_of_fallen_kings.bax</span>
         <span class="spacer"></span>
+        ${channelsTool(channels)}
         <span class="btn small">Visualizer</span><span class="btn small">Help</span><span class="btn small">Copilot</span>
       </div>
       <div class="row transport-row">
-        <span class="seg"><span class="on">Visual</span><span>Code</span></span>
-        <span class="seg pages">${pages}</span>
+        <span class="seg"><span class="${code ? '' : 'on'}">Visual</span><span class="${code ? 'on' : ''}">Code</span></span>
+        <span class="seg pages"${code ? ' aria-disabled="true"' : ''}>${pages}</span>
         <span class="spacer"></span>
         <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
-        <span style="color:var(--muted)">140 BPM · Game Boy</span>
+        <span style="color:var(--muted)">140 BPM · ${chip}</span>
         <span class="btn small">&#9889; Live off</span>
       </div>
     </header>`;
@@ -110,5 +266,9 @@ const BB = (() => {
     return `<div class="caption"><span><b>${title}</b></span><span class="legend">${items.map((t, i) => `<span data-n="${i + 1}">${t}</span>`).join('')}</span></div>`;
   }
 
-  return { PAT, PAGES, toks, kind, cell, cells, restartMarkers, mini, knob, block, topbar, laneHead, co, caption };
+  return {
+    PAT, PAGES, toks, kind, cell, cells, restartMarkers, mini, valueField, rangeValue, select, parameter,
+    noteParameters, vibratoParameters,
+    syncRanges, block, topbar, laneHead, channelButtons, channelsTool, bindChannels, co, caption,
+  };
 })();

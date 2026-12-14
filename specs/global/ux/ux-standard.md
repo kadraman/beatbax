@@ -143,6 +143,11 @@ Target state per the generated conformance mockups
 (toolbar, transport bar, mixer) merge into a **two-row app bar** plus a
 **bottom mix rail**, in both editing modes:
 
+> The diagram describes the shipped feature 122 shell. The redesigned mockups
+> follow draft [130](../../features/130-mix-page-mockup-conformance/spec.md):
+> remove the rail, put Master Output on Mix, and keep Mute/Solo available
+> through the app-bar Channels control in both modes.
+
 ```
 ┌────────────────────────────────────────────────────────────────────┐
 │ Title bar (32 px)                          [menus][drag][min max x]│  row 1 — .desktop-title-bar

@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>117 mockup 02 — Song page</title>
-<link rel="stylesheet" href="vocab.css">
+<link rel="stylesheet" href="vocab.css?v=d890317ebca4">
 <style>
   .song { padding: 14px 16px; display: grid; gap: 14px; align-content: start; position: relative; }
   .h { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: 1px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
-  .roles .lane { height: 50px; }
+   .roles .lane { height: 50px; grid-template-columns: 152px 1fr; }
+   .roles .channel-actions { margin-inline-start: auto; }
   .roles .lane-body { --bar: 176px; }
   .code { padding: 10px 12px; border-radius: 8px; background: var(--bb-color-surface-sunken); border: 1px solid var(--edge); color: var(--text); white-space: pre; font-size: 12px; }
   .code .add { background: var(--bb-color-status-success-subtle); color: var(--bb-color-status-success); }
@@ -17,7 +18,7 @@
 </head>
 <body>
 <div id="root"></div>
-<script src="vocab.js"></script>
+<script src="vocab.js?v=f52cfb125ab8"></script>
 <script>
 // theme override for captures: ?theme=light (default dark)
 const __q = new URLSearchParams(location.search);
@@ -59,7 +60,8 @@ const roles = [
 
 const roleLanes = roles.map((r) => `
   <div class="lane ${r.ch}">
-    ${BB.laneHead(r.ch, r.n, r.role + ' <span style="color:var(--dim)">ch' + r.n + '</span>')}
+    <div class="lane-head"><span class="chnum">${r.n}</span><span class="nm">${r.role}</span>
+      ${BB.channelButtons({ id: r.n, name: ['Pulse 1', 'Pulse 2', 'Wave', 'Noise'][r.n - 1] }, true)}</div>
     <div class="lane-body" style="--bar:${16 * stepPx}px">
       ${(r.items || []).map((b) => BB.block(b, stepPx)).join('')}
       ${r.seq ? `<div class="item seqref" style="left:0;width:${r.seq.len * stepPx - 4}px">${r.seq.name} <span style="color:var(--muted)">· ${r.seq.len} st</span></div>` : ''}
@@ -96,10 +98,10 @@ document.getElementById('root').innerHTML = `
         </div>
         <div class="roles" style="position:relative">
           <div class="h">Section chorus · role lanes ${co(3, 'position:static')} <span style="text-transform:none;letter-spacing:0">patterns and sequences both drop here</span></div>
-          <div class="ruler" style="margin-left:120px">${Array.from({ length: 4 }, (_, i) => `<span style="left:${i * 16 * stepPx + 3}px">${i + 1}</span>`).join('')}</div>
+           <div class="ruler" style="margin-left:152px">${Array.from({ length: 4 }, (_, i) => `<span style="left:${i * 16 * stepPx + 3}px">${i + 1}</span>`).join('')}</div>
           ${roleLanes}
-          ${co(4, `left:${120 + 16 * stepPx - 6}px;top:46px`)}
-          <div class="tooltip" style="left:${120 + 16 * stepPx + 400}px;top:60px">Insert <b>chorus_lead</b> after lead_b in role <b>mel</b> · one undo</div>
+           ${co(4, `left:${152 + 16 * stepPx - 6}px;top:46px`)}
+           <div class="tooltip" style="left:${152 + 16 * stepPx + 400}px;top:60px">Insert <b>chorus_lead</b> after lead_b in role <b>mel</b> · one undo</div>
         </div>
         <div>
           <div class="h">Text after drop ${co(5, 'position:static')} <span style="text-transform:none;letter-spacing:0">read-only preview; the .bax text stays the song</span></div>
@@ -122,6 +124,10 @@ document.getElementById('root').innerHTML = `
   </div>
 </div>
 ${BB.caption('02 Song page · 1920 × 1080', ['section buttons (selected = white outline)', 'form order', 'role lanes for the selected section', 'insertion marker while dragging a sequence from the Sequence Bank', 'resulting text, no new syntax', 'classic seq songs: explain and offer, never convert silently'])}`;
+</script>
+<script>
+BB.syncRanges();
+BB.bindChannels();
 </script>
 </body>
 </html>
