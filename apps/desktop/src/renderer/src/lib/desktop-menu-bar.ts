@@ -8,7 +8,6 @@ import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { settingAutoSave, settingFoldComments, settingShowToolbar, settingShowTransportBar, settingWordWrap } from '@beatbax/app-core/stores/settings.store';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
 import { shouldShowChannelMixer } from '@beatbax/app-core/utils/channel-mixer-panel';
-import { shouldShowPatternGrid, shouldShowPatternTracker } from '@beatbax/app-core/utils/pattern-grid-panel';
 import { shouldShowLegacySongVisualizerTab } from '@beatbax/app-core/utils/song-visualizer-panel';
 import type { BottomTabsController, RightTabsController } from '../components/shell/tabs';
 import type { AboutModalController, ShortcutsModalController } from '../components/shell/modals';
@@ -165,8 +164,6 @@ export function setupDesktopMenuBar(options: SetupDesktopMenuBarOptions): {
     toolbar: settingShowToolbar.get(),
     'transport-bar': settingShowTransportBar.get(),
     'channel-mixer': shouldShowChannelMixer(getCurrentCapabilities()),
-    'pattern-grid': shouldShowPatternGrid(getCurrentCapabilities()),
-    'pattern-tracker': shouldShowPatternTracker(getCurrentCapabilities()),
     'song-visualizer': shouldShowLegacySongVisualizerTab(getCurrentCapabilities()),
     'ai-assistant': copilot?.isVisible() ?? false,
     output: bottomTabs.tabOpen.output ?? false,

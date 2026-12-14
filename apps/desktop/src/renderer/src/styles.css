@@ -307,14 +307,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: none !important;
 }
 
-#bb-visual-pages-host { display: none; }
-.bb-mode-visual #bb-visual-pages-host {
-  display: block;
-  flex: 0 0 auto;
-  min-height: 0;
-  padding: 2px 8px;
-  border-bottom: 1px solid var(--bb-toolbar-separator, #3c3c3c);
-}
+/* The page switcher lives in the app bar's transport row now
+   (.bb-app-bar__pages, app-bar.css); there is no workspace-level host row. */
 .bb-visual-pages { display: inline-flex; gap: 2px; }
 .bb-visual-pages__tab {
   border: 1px solid transparent;

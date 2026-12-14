@@ -175,8 +175,9 @@ Target state per the generated conformance mockups
   cascade (full → compact → tight → minimal: labels, then export fold, then
   status line and separators) and never overflows the row.
 - **Row 3 — transport row (40 px)**: left, the **Visual|Code** segmented
-  switch and the page switcher (Song/Sequence/Pattern/Instrument/Mix, hidden in
-  Code mode); then the **full transport bar** filling the rest of the row —
+  switch and the page switcher (Song/Sequence/Pattern/Instrument/Mix, kept
+  visible but disabled/greyed in Code mode — removing them made the mode
+  switch jarring); then the **full transport bar** filling the rest of the row —
   record/rewind, play/pause/stop/apply/live/loop, BPM LCD **with nudge buttons**,
   BAR:BT/STEP/LOOP/TIME readouts, volume. Identical in Visual and Code mode;
   hide it with View → Transport Bar (the row then keeps just the mode switch).

@@ -1084,14 +1084,6 @@ function DesktopTrackerPanelView({
               {z.toUpperCase()}
             </button>
           ))}
-          <button
-            type="button"
-            className="bb-tracker-panel__btn bb-tracker-panel__btn--icon"
-            aria-label="Close Pattern Tracker"
-            title="Close Pattern Tracker"
-            onClick={() => updateVisibility(false)}
-            dangerouslySetInnerHTML={{ __html: icon('x-mark') }}
-          />
         </div>
       </div>
 

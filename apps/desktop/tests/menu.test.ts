@@ -217,7 +217,6 @@ describe('desktop native menu', () => {
       'view:toggle-transport-bar': { checked: false },
       'view:toggle-channel-mixer': { checked: false, enabled: true },
       'view:toggle-song-visualizer': { checked: false, enabled: true },
-      'view:toggle-pattern-grid': { checked: false, enabled: true },
       'view:toggle-instrument-editor': { checked: false, enabled: false },
       'view:toggle-ai-assistant': { checked: false, enabled: true },
       'view:toggle-wrap-text': { checked: true },

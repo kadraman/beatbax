@@ -111,17 +111,6 @@ export function setupDesktopMonacoShortcuts(options: SetupDesktopMonacoShortcuts
       const vis = transportBar.isVisible?.() ?? false;
       eventBus.emit('panel:toggled', { panel: 'transport-bar', visible: !vis });
     } },
-    { commandId: 'view.togglePatternGrid', handler: () => {
-      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-      const raw = storage.get(StorageKey.PANEL_VIS_PATTERN_GRID);
-      const vis = raw === 'true';
-      eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !vis });
-    }, requiresCapability: 'patternGrid' },
-    { commandId: 'view.togglePatternTracker', handler: () => {
-      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-      const vis = options.isPatternTrackerOpen?.() ?? false;
-      eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !vis });
-    }, requiresCapability: 'patternGrid' },
   ], DESKTOP_CAPABILITIES);
 
   if (patternGridHandlers) {

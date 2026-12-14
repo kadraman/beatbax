@@ -26,7 +26,7 @@ From Visual Mode, the Visualizer (`Ctrl/Cmd+Shift+V`), Help (`Shift+F1`) and Cop
 
 Cross-links between the modes:
 
-- In Code Mode, a `pat` line's CodeLens **Edit** switches to Visual Mode, selects the pattern's first block on the Pattern Grid (as if you clicked it), and opens that block in the Tracker, ready to play and audition. The Pattern Grid / Tracker shortcuts (`Ctrl/Cmd+Shift+G`, `Ctrl/Cmd+Shift+T`) also switch to Visual Mode.
+- In Code Mode, a `pat` line's CodeLens **Edit** switches to Visual Mode, selects the pattern's first block on the Pattern Grid (as if you clicked it), and opens that block in the Tracker, ready to play and audition.
 - In Visual Mode, the grid's **Go to code** button switches to Code Mode at that source line.
 
 ## Fullscreen Visualizer

@@ -4,8 +4,10 @@
  *
  * TWO rows, in BOTH Visual and Code mode:
  *   row 1 — the app toolbar (features/toolbar), full width;
- *   row 2 — the Visual|Code mode switch on the left, then the FULL transport
- *           bar (features/transport) filling the rest of the row. The
+ *   row 2 — the Visual|Code mode switch on the left, then the page switcher
+ *           (features/page-switcher, Visual mode only — ux-standard.md §3.1
+ *           row 3 / mockup 01 topbar), then the FULL transport bar
+ *           (features/transport) filling the rest of the row. The
  *           transport is the same component with all its controls (BPM LCD +
  *           nudge, readouts, play/pause/stop/apply/live/loop/record/rewind,
  *           volume); no cut-down strip.
@@ -20,6 +22,7 @@ export interface AppBarSlots {
   root: HTMLDivElement;
   mainSlot: HTMLDivElement;
   modeSlot: HTMLDivElement;
+  pageSlot: HTMLDivElement;
   transportSlot: HTMLDivElement;
 }
 
@@ -43,18 +46,26 @@ export function mountAppBarChrome(host: HTMLElement): AppBarSlots {
   transportRow.className = 'bb-app-bar__row bb-app-bar__row--transport';
 
   // The Visual|Code mode switch sits at the left of the transport row,
-  // immediately next to the transport controls.
+  // immediately next to the page switcher (ux-standard.md §3.1 row 3:
+  // "[Visual|Code] pages 1–5 · spacer · transport…").
   const modeSlot = document.createElement('div');
   modeSlot.className = 'bb-app-bar__mode';
   modeSlot.id = 'bb-app-bar-mode';
+
+  // The page switcher (Song/Sequence/Pattern/Instrument/Mix) lives in the
+  // transport row too, between the mode switch and the transport controls;
+  // CSS hides it in Code mode (the row keeps just the mode switch).
+  const pageSlot = document.createElement('div');
+  pageSlot.className = 'bb-app-bar__pages';
+  pageSlot.id = 'bb-app-bar-pages';
 
   const transportSlot = document.createElement('div');
   transportSlot.className = 'bb-app-bar__transport';
   transportSlot.id = 'bb-app-bar-transport';
   transportSlot.setAttribute('aria-label', 'Transport');
 
-  transportRow.append(modeSlot, transportSlot);
+  transportRow.append(modeSlot, pageSlot, transportSlot);
   root.append(toolbarRow, transportRow);
   host.appendChild(root);
-  return { root, mainSlot, modeSlot, transportSlot };
+  return { root, mainSlot, modeSlot, pageSlot, transportSlot };
 }

@@ -11,6 +11,18 @@
   --bb-appbar-h: calc(var(--bb-toolbar-row-h) + var(--bb-transport-row-h));
 }
 
+/* View → Toolbar unchecked: the toolbar row has no other content, so collapse
+   it entirely instead of leaving a blank strip. --bb-appbar-h shrinks with it,
+   which also keeps the bank-drawer overlay offset (title bar + app bar) right.
+   (The transport row keeps the mode switch when the transport is hidden.) */
+:root.bb-toolbar-hidden {
+  --bb-appbar-h: var(--bb-transport-row-h);
+}
+
+:root.bb-toolbar-hidden .bb-app-bar__row--toolbar {
+  display: none;
+}
+
 .bb-app-bar-host {
   flex: 0 0 auto;
   min-height: 0;
@@ -60,13 +72,43 @@
 }
 
 /* Mode switch at the left of the transport row, immediately next to the
-   transport controls (mockup 01 topbar grouping). */
+   page switcher (mockup 01 topbar grouping). */
 .bb-app-bar__mode {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   padding: 0 var(--bb-space-2);
   border-right: 1px solid var(--bb-color-border);
+}
+
+/* Page switcher seg (Song…Mix, numbered 1–5) between the mode switch and the
+   transport — ux-standard.md §3.1 row 3, mockup 01 topbar. Always visible so
+   switching modes does not reflow the row; in Code mode the tabs render
+   disabled and greyed out (see below). The mode is mirrored onto .bb-app-bar
+   as .bb-app-bar--visual by desktop-workspace.ts because #bb-toolbar-host is
+   not inside the .bb-mode-visual layout host. */
+.bb-app-bar__pages {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--bb-space-2);
+  border-right: 1px solid var(--bb-color-border);
+}
+
+.bb-app-bar:not(.bb-app-bar--visual) .bb-app-bar__pages {
+  opacity: 0.45;
+}
+
+.bb-app-bar:not(.bb-app-bar--visual) .bb-app-bar__pages .bb-visual-pages__tab:disabled {
+  color: var(--bb-color-text-secondary);
+  cursor: default;
+}
+
+.bb-app-bar__pages .bb-visual-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
 }
 
 /* The transport fills the rest of row 2; its own attachTransportBarFit
@@ -88,6 +130,23 @@
   min-width: 0;
   background: transparent;
   border: 0;
+}
+
+/* The base .bb-transport rule has flex-shrink: 0 (legacy full-width row). In
+   the app bar the slot is narrower than the content once the pages seg is
+   mounted, so the transport must shrink to the slot: that makes
+   attachTransportBarFit's scrollWidth>clientWidth check see the clip and
+   raise data-fit-level, and the ResizeObserver re-fires on slot resizes. */
+.bb-app-bar__transport .bb-transport {
+  flex-shrink: 1;
+  overflow-x: hidden;
+}
+
+/* The transport factory wraps .bb-transport in a plain host div. As a flex
+   item of the slot its min-width:auto would hold it at content width, clipping
+   the slot without any scrollWidth signal — let it shrink to the slot. */
+.bb-app-bar__transport > * {
+  min-width: 0;
 }
 
 /* Legacy state classes must beat the ghost primitive base: compound selectors

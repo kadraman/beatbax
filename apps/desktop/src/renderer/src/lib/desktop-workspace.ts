@@ -202,10 +202,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   trackerPanelContainer.style.overflowY = 'hidden';
   layoutHost.appendChild(trackerPanelContainer);
 
-  const pageSwitcherHost = document.createElement('div');
-  pageSwitcherHost.id = 'bb-visual-pages-host';
-  pageSwitcherHost.style.cssText = 'flex:0 0 auto;min-height:0;';
-  layoutHost.insertBefore(pageSwitcherHost, patternGridContainer);
+  // The page switcher is not a workspace row: it mounts into the app bar's
+  // transport row (appBar.pageSlot, ux-standard.md §3.1 row 3 / mockup 01).
 
   const songPageHost = document.createElement('div');
   songPageHost.id = 'bb-song-page-host';
@@ -353,9 +351,13 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   };
 
   if (capabilities.patternGrid) {
+    // The Pattern Grid and Pattern Tracker are no longer user-toggleable on
+    // Desktop: always shown in Visual mode, so any stored "hidden" preference
+    // is cleared at startup.
     const showGrid = shouldShowPatternGrid(capabilities);
+    settingShowPatternGrid.set(true);
+    settingShowPatternTracker.set(true);
     patternGridContainer.style.display = showGrid && currentEditingMode === 'visual' ? '' : 'none';
-    settingShowPatternGrid.set(showGrid);
     patternGrid = createDesktopPatternGrid(patternGridContainer, {
       onNavigate: (patName: string | null) => {
         patternNavFlash.setPat(patName);
@@ -629,14 +631,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       'view:toggle-song-visualizer': {
         checked: state.channelsOpen && state.rightPaneVisible,
         enabled: isFeatureEnabled(FeatureFlag.SONG_VISUALIZER),
-      },
-      'view:toggle-pattern-grid': {
-        checked: state.patternGridVisible,
-        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID) && currentEditingMode === 'visual',
-      },
-      'view:toggle-pattern-tracker': {
-        checked: state.patternTrackerVisible,
-        enabled: isFeatureEnabled(FeatureFlag.PATTERN_GRID) && currentEditingMode === 'visual',
       },
       'view:editing-mode-visual': {
         checked: currentEditingMode === 'visual',
@@ -1082,6 +1076,12 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     }
     const previousMode = currentEditingMode;
     currentEditingMode = mode;
+    // #bb-toolbar-host is not inside layoutHost, so the app bar root mirrors the
+    // mode under its own class (bb-mode-visual must stay unique to layoutHost —
+    // e2e counts it): the page switcher seg stays visible in the transport row
+    // in both modes but is disabled/greyed in Code (ux-standard.md §3.1 row 3).
+    appBar.root.classList.toggle('bb-app-bar--visual', mode === 'visual');
+    pageSwitcher?.setEnabled(mode === 'visual');
     if (mode === 'visual') {
       // Editor, Problems/Output and the right dock are Code-only; CSS hides them without
       // touching their state so Code mode comes back exactly as it was left.
@@ -1155,8 +1155,10 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     layoutHost.classList.toggle('bb-visual-page-mix', page === 'mix');
     const showGrid = page === 'sequence';
     const showTracker = page === 'sequence' || page === 'pattern';
+    // Grid and tracker are always shown on their Visual pages (no stored
+    // visibility preference gates them any more).
     patternGridContainer.style.display = showGrid && shouldShowPatternGrid(capabilities) ? '' : 'none';
-    trackerPanelContainer.style.display = showTracker && trackerVisible ? '' : 'none';
+    trackerPanelContainer.style.display = showTracker ? '' : 'none';
     songPageHost.style.display = page === 'song' ? '' : 'none';
     const presentation = visualInstrumentPresentation(currentEditingMode, page);
     instrumentPageHost.style.display = presentation === 'page' ? 'flex' : 'none';
@@ -1214,8 +1216,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   (window as unknown as Record<string, unknown>).__beatbax_toolbar = toolbar;
 
   toolbarRef.current = toolbar;
-  pageSwitcher = createDesktopPageSwitcher(pageSwitcherHost, {
+  // Restore the collapsed toolbar row if the toolbar was hidden last session.
+  document.documentElement.classList.toggle('bb-toolbar-hidden', !settingShowToolbar.get());
+  pageSwitcher = createDesktopPageSwitcher(appBar.pageSlot, {
     initialPage: currentVisualPage,
+    initialEnabled: currentEditingMode === 'visual',
     onPageChange: requestVisualPage,
   });
   applyVisualPage(currentVisualPage);
@@ -1364,12 +1369,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         break;
       case 'channel-mixer':
         eventBus.emit('panel:toggled', { panel: 'channel-mixer', visible: !s.channelMixerVisible });
-        break;
-      case 'pattern-grid':
-        eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !s.patternGridVisible });
-        break;
-      case 'pattern-tracker':
-        eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !s.patternTrackerVisible });
         break;
       case 'instrument-editor':
         eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: !s.instrumentEditorVisible });
@@ -1685,34 +1684,18 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         toolbar[visible ? 'show' : 'hide']?.();
         settingShowToolbar.set(visible);
         menuBar?.seedPanelVisible({ toolbar: visible });
+        // The toolbar row is the toolbar's only content: collapse the whole row
+        // when hidden instead of leaving a blank strip (app-bar.css).
+        document.documentElement.classList.toggle('bb-toolbar-hidden', !visible);
       }
       if (panel === 'transport-bar') {
         transportBar[visible ? 'show' : 'hide']?.();
         settingShowTransportBar.set(visible);
         menuBar?.seedPanelVisible({ 'transport-bar': visible });
       }
-      if (panel === 'pattern-grid') {
-        if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) {
-          if (visible) return;
-          settingShowPatternGrid.set(false);
-          patternGridContainer.style.display = 'none';
-        } else if (currentEditingMode === 'code') {
-          // The grid is hidden in Code mode, so a toggle request means "show me the grid".
-          settingShowPatternGrid.set(true);
-          applyEditingMode('visual');
-        } else {
-          settingShowPatternGrid.set(visible);
-          patternGridContainer.style.display = visible ? '' : 'none';
-        }
-      }
-      if (panel === 'pattern-tracker') {
-        if (visible && !isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-        if (visible && currentEditingMode === 'code') applyEditingMode('visual');
-        if (trackerVisible !== visible) {
-          if (visible) trackerPanel?.show();
-          else trackerPanel?.hide();
-        }
-      }
+      // Pattern Grid and Pattern Tracker are no longer user-toggleable on
+      // Desktop (always shown in Visual mode); web-lite still emits these
+      // events for its own profile, so the panel ids stay reserved.
       if (panel === 'instrument-editor') {
         if (visible && !isInstrumentEditorAllowed(capabilities)) return;
         if (currentEditingMode === 'visual') {
@@ -1951,8 +1934,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       'view:toggle-transport-bar': 'transport-bar',
       'view:toggle-channel-mixer': 'channel-mixer',
       'view:toggle-song-visualizer': 'song-visualizer',
-      'view:toggle-pattern-grid': 'pattern-grid',
-      'view:toggle-pattern-tracker': 'pattern-tracker',
       'view:toggle-instrument-editor': 'instrument-editor',
       'view:toggle-ai-assistant': 'ai-assistant',
     };

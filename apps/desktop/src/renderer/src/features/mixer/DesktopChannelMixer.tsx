@@ -782,6 +782,21 @@ export function createDesktopChannelMixer(options: DesktopChannelMixerOptions): 
             eventBus={options.eventBus}
             mixerRef={(handle) => {
               handleRef.current = handle;
+              // flushSync does not always attach the imperative handle before
+              // mount() returns (observed at workspace startup), so replay
+              // any queued state here — same pattern as the page switcher.
+              if (handle) {
+                if (pendingVisible != null) {
+                  const v = pendingVisible;
+                  pendingVisible = null;
+                  v ? handle.show() : handle.hide();
+                }
+                if (pendingCollapsed != null) {
+                  const c = pendingCollapsed;
+                  pendingCollapsed = null;
+                  handle.setCollapsed(c);
+                }
+              }
             }}
             onDockModeChanged={mount}
             playbackManager={options.playbackManager}
@@ -792,19 +807,34 @@ export function createDesktopChannelMixer(options: DesktopChannelMixerOptions): 
     if (host.parentElement !== target) target.appendChild(host);
   };
 
+  // React may attach the imperative handle after the factory returns; queue
+  // calls issued in between instead of dropping them (same pending-slot
+  // pattern as the page switcher's pre-mount setPage).
+  let pendingVisible: boolean | null = null;
+  let pendingCollapsed: boolean | null = null;
+
   mount(readInitialDockMode());
 
   return {
-    show: () => handleRef.current?.show(),
-    hide: () => handleRef.current?.hide(),
+    show: () => {
+      if (handleRef.current) handleRef.current.show();
+      else pendingVisible = true;
+    },
+    hide: () => {
+      if (handleRef.current) handleRef.current.hide();
+      else pendingVisible = false;
+    },
     toggle: () => handleRef.current?.toggle(),
-    isVisible: () => handleRef.current?.isVisible() ?? false,
+    isVisible: () => handleRef.current?.isVisible() ?? readInitialVisible(),
     getDockMode: () => handleRef.current?.getDockMode() ?? readInitialDockMode(),
     setDockMode: (mode) => {
       mount(mode);
       handleRef.current?.setDockMode(mode);
     },
-    setCollapsed: (collapsed) => handleRef.current?.setCollapsed(collapsed),
+    setCollapsed: (collapsed) => {
+      if (handleRef.current) handleRef.current.setCollapsed(collapsed);
+      else pendingCollapsed = collapsed;
+    },
     destroy: () => {
       handleRef.current?.destroy();
       if (host) unmountReactRoot(host, root);

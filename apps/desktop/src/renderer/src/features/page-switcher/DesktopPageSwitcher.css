@@ -5,3 +5,10 @@
   border-color: var(--bb-color-status-info);
   color: var(--bb-color-text-primary);
 }
+
+/* Page number badge (1–5, the Ctrl/Cmd+1…5 shortcuts) — mockup topbar .num. */
+.bb-visual-pages__num {
+  color: var(--bb-color-text-secondary);
+  font-size: 10px;
+  margin-right: 4px;
+}

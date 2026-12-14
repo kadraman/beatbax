@@ -1,7 +1,6 @@
 import type { EventBus } from '@beatbax/app-core/utils/event-bus';
 import type { BeatBaxEditor } from '@beatbax/app-core/editor';
 import { isFeatureEnabled, FeatureFlag } from '@beatbax/app-core/utils/feature-flags';
-import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { registerCatalogShortcuts, type ShortcutHandlers } from '@beatbax/app-core/shortcuts';
 import type { EditingMode } from '@beatbax/app-core/utils/editing-mode';
 import type { VisualPage } from '@beatbax/app-core/utils/visual-page';
@@ -94,17 +93,6 @@ export function registerDesktopShortcuts(opts: RegisterDesktopShortcutsOptions):
     'view.toggleTransportBar': () => {
       const vis = transportBar.isVisible?.() ?? false;
       eventBus.emit('panel:toggled', { panel: 'transport-bar', visible: !vis });
-    },
-    'view.togglePatternGrid': () => {
-      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-      const raw = storage.get(StorageKey.PANEL_VIS_PATTERN_GRID);
-      const vis = raw === 'true';
-      eventBus.emit('panel:toggled', { panel: 'pattern-grid', visible: !vis });
-    },
-    'view.togglePatternTracker': () => {
-      if (!isFeatureEnabled(FeatureFlag.PATTERN_GRID)) return;
-      const vis = opts.isPatternTrackerOpen?.() ?? false;
-      eventBus.emit('panel:toggled', { panel: 'pattern-tracker', visible: !vis });
     },
     'view.toggleBankDrawer': () => {
       eventBus.emit('visual-bank-toggle', undefined);
