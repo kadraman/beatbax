@@ -74,3 +74,41 @@ describe('check-licenses gate (nested + workspace-local deps)', () => {
     expect(r.stdout).toContain('check-licenses: clean');
   });
 });
+
+describe('check-licenses gate (copied @beatbax packages)', () => {
+  let root: string;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'beatbax-licenses-scoped-'));
+    pkg(root, { name: 'fixture-root', private: true });
+    pkg(join(root, 'node_modules', 'good'), { name: 'good', version: '1.0.0', license: 'MIT' });
+    // Copied first-party package: its own license is disallowed, so it proves
+    // the @beatbax scope stays exempt from license reporting.
+    pkg(join(root, 'node_modules', '@beatbax', 'copied-pkg'), {
+      name: '@beatbax/copied-pkg', version: '1.0.0', license: 'AGPL-3.0-only',
+    });
+    // Nested dependency of that copy: must be scanned and fail the gate.
+    pkg(join(root, 'node_modules', '@beatbax', 'copied-pkg', 'node_modules', 'evil-scoped-nested'), {
+      name: 'evil-scoped-nested', version: '1.0.0', license: 'GPL-3.0-only',
+    });
+  });
+
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('fails on the nested dep of a copied @beatbax package, exempting the package itself', () => {
+    const r = runGate(root);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('GPL-3.0-only');
+    expect(r.stderr).toContain('evil-scoped-nested');
+    expect(r.stderr).not.toContain('AGPL-3.0-only');
+  });
+
+  it('passes once the nested disallowed dep is gone', () => {
+    rmSync(join(root, 'node_modules', '@beatbax', 'copied-pkg', 'node_modules', 'evil-scoped-nested'), { recursive: true, force: true });
+    const r = runGate(root);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('check-licenses: clean');
+  });
+});

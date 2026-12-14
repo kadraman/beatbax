@@ -68,8 +68,8 @@ function* walkNodeModules(nm) {
   for (const entry of readdirSync(nm, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
     if (entry.name.startsWith('@')) {
-      // @beatbax/* are workspace links/copies — scanned as first-party below.
-      if (entry.name === '@beatbax') continue;
+      // All scopes (incl. @beatbax) are traversed; visitNm exempts first-party
+      // packages from license reporting but still scans their nested deps.
       for (const sub of readdirSync(join(nm, entry.name), { withFileTypes: true })) {
         if (sub.isDirectory() || sub.isSymbolicLink()) yield join(nm, entry.name, sub.name);
       }
@@ -97,6 +97,13 @@ function* walkAllPackages(rootDir) {
     && !real.split(sep).includes('node_modules');
   // Handles dir's own node_modules and recurses into package-local ones only
   // (never descends into package internals like test fixtures).
+  // True when pkgDir sits directly inside an @beatbax scope dir (workspace
+  // link or copy). Nested deps of such a package are NOT under the scope.
+  const isBeatbaxScope = (pkgDir) => {
+    const parts = pkgDir.split(sep);
+    const nmIdx = parts.lastIndexOf('node_modules');
+    return nmIdx >= 0 && parts[nmIdx + 1] === '@beatbax';
+  };
   function* visitNm(dir) {
     const nm = join(dir, 'node_modules');
     if (!existsSync(nm)) return;
@@ -107,12 +114,15 @@ function* walkAllPackages(rootDir) {
     for (const pkgDir of walkNodeModules(nm)) {
       let realPkg = pkgDir;
       try { realPkg = realpathSync(pkgDir); } catch { /* keep */ }
-      // Symlinked/copied first-party packages resolve inside the repo; those
-      // are reported via the workspace-package descent below, not as deps.
-      if (isFirstParty(realPkg)) continue;
-      if (seenPkg.has(realPkg)) continue;
-      seenPkg.add(realPkg);
-      yield pkgDir;
+      // First-party packages (workspace links/copies, incl. the @beatbax
+      // scope) are exempt from license reporting — but their nested
+      // node_modules are still scanned.
+      const firstParty = isFirstParty(realPkg) || isBeatbaxScope(pkgDir);
+      if (!firstParty) {
+        if (seenPkg.has(realPkg)) continue;
+        seenPkg.add(realPkg);
+        yield pkgDir;
+      }
       yield* visitNm(pkgDir); // package-local nested node_modules
     }
   }
