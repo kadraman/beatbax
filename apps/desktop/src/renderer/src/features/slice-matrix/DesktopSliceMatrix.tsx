@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import {
   isChannelAudible, toggleChannelMuted, toggleChannelSoloed, type ChannelInfo,
@@ -8,7 +10,7 @@ import type { SliceStepCell, SliceStepMatrix } from '@beatbax/app-core/editor/sl
 const STEP_PAGE = 16;
 
 export function DesktopSliceMatrix({
-  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, onPick, tokenAt,
+  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, onPick, tokenAt, continuesAt,
 }: {
   matrix: SliceStepMatrix;
   chip: string;
@@ -24,6 +26,8 @@ export function DesktopSliceMatrix({
   cellWidth: number;
   onPick: (cell: SliceStepCell) => void;
   tokenAt: (cell: SliceStepCell) => string;
+  /** Spec 121 FR-005: steps of the pattern still running past the window end, or null. */
+  continuesAt?: (cell: SliceStepCell) => number | null;
 }) {
   const songHeadByChannel = new Map<number, SliceStepCell>();
   if (playhead != null) {
@@ -61,7 +65,7 @@ export function DesktopSliceMatrix({
           const color = getChannelColor(chip, row.channelId);
           const songHead = songHeadByChannel.get(row.channelId);
           return [
-            <div className="bb-tracker-slice__label" key={`label-${row.channelId}`} style={{ borderInlineStart: `3px solid ${color}` }}>
+            <div className="bb-tracker-slice__label" key={`label-${row.channelId}`} style={{ '--bb-channel': color, borderInlineStart: `3px solid ${color}` } as CSSProperties}>
               <span title={row.instrument ?? undefined}>Ch {row.channelId}</span>
               <button type="button" className="bb-tracker-panel__btn" aria-label={`Mute channel ${row.channelId} in tracker`}
                 aria-pressed={!!channels[row.channelId]?.muted} onClick={() => toggleChannelMuted(row.channelId)}>M</button>
@@ -98,8 +102,26 @@ export function DesktopSliceMatrix({
                 && cell.patName === patternPlayhead.patName
                 && cell.localStep === patternPlayhead.localStep;
               const playing = playingSong || playingLinked || playingPattern;
+              // Spec 121 FR-005: same cell vocabulary as the Alone editor — kind from the
+              // token, beat emphasis from the window start, desaturated read-only rows,
+              // hatched repeat passes with a restart marker, continues marker when the
+              // window cuts the pattern.
+              const token = tokenAt(cell);
+              const kindClass = token === '.' ? 'rest' : token === '_' ? 'sustain' : 'note';
+              const rowIsSelected = selected != null && selected.channelId === row.channelId;
+              const isLastWindowCell = pageIndex === stepPages.length - 1 && step === page[page.length - 1].step;
+              const continues = isLastWindowCell && continuesAt ? continuesAt(cell) : null;
               return (
-                <button key={key} type="button" className="bb-tracker-slice__cell"
+                <button key={key} type="button"
+                  className={
+                    'bb-tracker-slice__cell bb-stepcell'
+                    + ` bb-stepcell--${kindClass}`
+                    + ((step - matrix.window.startStep) % 4 === 0 ? ' bb-stepcell--beat' : '')
+                    + (!rowIsSelected || cell.readOnlyReason ? ' bb-stepcell--readonly' : '')
+                    + (cell.isGhostRepeat ? ' bb-stepcell--repeat' : '')
+                    + (runStart ? ' bb-stepcell--runstart' : '')
+                    + (continues != null ? ' bb-tracker-slice__cell--cut' : '')
+                  }
                   aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}`}
                   aria-pressed={isSelected} aria-current={playing ? 'step' : undefined}
                   data-playhead={playing ? 'true' : undefined}
@@ -107,9 +129,18 @@ export function DesktopSliceMatrix({
                   data-run-start={runStart ? 'true' : undefined}
                   data-muted={audible ? undefined : 'true'}
                   disabled={!!cell.readOnlyReason}
-                  style={{ borderInlineStart: runStart ? '2px solid rgba(255, 255, 255, 0.4)' : undefined }}
+                  style={{ '--bb-channel': color } as CSSProperties}
                   title={cell.readOnlyReason ?? `${runStart ? 'Pattern starts here · ' : ''}${cell.patName} · step ${cell.localStep + 1}${cell.isGhostRepeat ? ` · repeat pass ${cell.passIndex + 1}` : ''}${cell.transforms.length ? ` · :${cell.transforms.join(':')} (raw tokens shown)` : ''}`}
-                  onClick={() => onPick(cell)}>{tokenAt(cell)}</button>
+                  onClick={() => onPick(cell)}
+                >
+                  {runStart && cell.passIndex > 0 && (
+                    <span className="bb-stepcell__restart" aria-hidden="true">↻</span>
+                  )}
+                  {token}
+                  {continues != null && (
+                    <span className="bb-stepcell__continues" aria-hidden="true">▶ continues {continues} more</span>
+                  )}
+                </button>
               );
             }),
           ];

@@ -66,7 +66,8 @@ describe('DesktopTrackerPanel', () => {
   }
 
   function cell(stepNumber: string): HTMLButtonElement | undefined {
-    return Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(stepNumber));
+    // Spec 121: step numbers live on the ruler, cells carry data-step (1-based).
+    return container.querySelector(`[data-step="${parseInt(stepNumber, 10)}"]`) as HTMLButtonElement | null ?? undefined;
   }
 
   async function setField(label: string, value: string): Promise<void> {
@@ -201,7 +202,105 @@ describe('DesktopTrackerPanel', () => {
     await open('pat melody = C4 D4 E4 .\n');
     expect(cell('01')?.textContent).toContain('C4');
     expect(cell('02')?.textContent).toContain('D4');
-    expect(cell('04')?.textContent).toContain('.');
+    expect(cell('04')?.textContent).toContain('·'); // rest glyph (spec 121)
+  });
+
+  it('spec 121 T013: cells use the bb-stepcell class vocabulary, numbers on the ruler', async () => {
+    await open('pat melody = C4 _ . E4\n');
+    const faces = container.querySelectorAll('.bb-stepcell:not(.bb-stepcell--append) .bb-stepcell__face');
+    expect(faces).toHaveLength(4);
+    // One kind class per state (note / sustain / rest).
+    expect(container.querySelectorAll('.bb-stepcell--note')).toHaveLength(2);
+    expect(container.querySelectorAll('.bb-stepcell--sustain')).toHaveLength(1);
+    expect(container.querySelectorAll('.bb-stepcell--rest')).toHaveLength(1);
+    // Beat emphasis on every 4th cell from the row start.
+    expect(container.querySelectorAll('.bb-stepcell--beat')).toHaveLength(1);
+    // Token-only cell content; the step number moved to the ruler (FR-002).
+    expect(faces[0].textContent).toBe('C4');
+    expect(faces[2].textContent).toBe('·');
+    const ruler = Array.from(container.querySelectorAll('.bb-stepruler span')).map((s) => s.textContent);
+    expect(ruler).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('spec 121 T013: selection and playhead land as cell classes', async () => {
+    await open('pat melody = C4 D4 E4 .\n');
+    await act(async () => cell('03')?.click());
+    await act(async () => {
+      panel.setPlayhead({ patternName: 'melody', stepIndex: 1, active: true, mode: 'once' });
+    });
+    const selected = container.querySelector('.bb-stepcell--selected');
+    expect(selected?.querySelector('.bb-stepcell__face')?.getAttribute('data-step')).toBe('3');
+    const playing = container.querySelector('[data-playhead="true"]');
+    expect(playing?.closest('.bb-stepcell')?.className).toContain('bb-stepcell--playing');
+    expect(playing?.textContent).toContain('D4');
+  });
+
+  it('spec 121 T013: all-rest pattern keeps the silence hatch (118 T050)', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat resty = . . . .',
+      'channel 1 => inst lead seq resty',
+      '',
+    ].join('\n'));
+    expect(container.querySelector('.bb-tracker-panel__steps--silence')).not.toBeNull();
+    expect(container.querySelectorAll('.bb-stepcell--rest')).toHaveLength(4);
+  });
+
+  it('spec 121 T012/T022: FX chip on the cell and full bodies in the FX lane', async () => {
+    await open('pat melody = C4<vib:4,6>:4 D4\n');
+    const fxChip = container.querySelector('button.bb-stepcell__fx[aria-label="Effects on step 1"]');
+    expect(fxChip?.textContent).toBe('FX');
+    expect(fxChip?.getAttribute('title')).toContain('vib:4,6');
+    const laneChip = container.querySelector('.bb-fxlane .bb-fxchip') as HTMLElement | null;
+    expect(laneChip?.textContent).toContain('vib:4,6');
+    // The lane repeats the bodies read-only but clicking still opens the dialog.
+    await act(async () => laneChip?.click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('spec 121 T020/T024: header title line with channel chip, summary and segmented scope', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat lead_pat = C4 D4 E4 F4',
+      'seq main = lead_pat lead_pat',
+      'channel 1 => inst lead seq main',
+      '',
+    ].join('\n'));
+    const title = container.querySelector('.bb-tracker-panel__title');
+    expect(title?.querySelector('.bb-chnum')?.textContent).toBe('1');
+    const summary = container.querySelector('[data-testid="tracker-pattern-summary"]');
+    expect(summary?.textContent).toContain('4 steps');
+    expect(summary?.textContent).toContain('linked ×2');
+    const seg = container.querySelector('.bb-tracker-panel__seg[aria-label="Edit scope"]');
+    expect(seg).not.toBeNull();
+    const alone = Array.from(seg!.querySelectorAll('button')).find((b) => b.textContent === 'Alone');
+    const together = Array.from(seg!.querySelectorAll('button')).find((b) => b.textContent === 'Together');
+    expect(alone?.getAttribute('aria-pressed')).toBe('true');
+    expect(together?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('spec 121 T021: step row label column shows channel chip, pattern name and state', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat lead_pat = C4 D4',
+      'channel 1 => inst lead seq lead_pat',
+      '',
+    ].join('\n'));
+    const label = container.querySelector('.bb-steprow:not(.bb-steprow--ruler):not(.bb-fxlane) .bb-steprow__label');
+    expect(label?.querySelector('.bb-chnum')?.textContent).toBe('1');
+    expect(label?.querySelector('.bb-steprow__name')?.textContent).toBe('lead_pat');
+    expect(label?.textContent).toContain('editable');
+  });
+
+  it('spec 121 T023: resize handle stays a keyboard-operable separator', async () => {
+    await open('pat melody = C4\n');
+    const handle = container.querySelector('.bb-tracker-panel__resize');
+    expect(handle?.getAttribute('role')).toBe('separator');
+    expect(handle?.getAttribute('aria-label')).toBe('Resize step editor height');
+    expect(handle?.getAttribute('tabindex')).toBe('0');
   });
 
   it('writes a flat edit straight through applySource without a flatten prompt', async () => {
@@ -299,7 +398,7 @@ describe('DesktopTrackerPanel', () => {
       panel.setPlayhead({ patternName: 'melody', stepIndex: 3, active: true, mode: 'once' });
       panel.setPatternPreview({ patternName: 'melody', mode: 'once' });
     });
-    expect(container.querySelector('[data-playhead="true"]')?.textContent).toContain('.');
+    expect(container.querySelector('[data-playhead="true"]')?.textContent).toContain('·');
     expect(byLabel('Stop pattern')).not.toBeNull();
 
     await act(async () => byLabel('Stop pattern')?.click());
@@ -857,10 +956,16 @@ describe('DesktopTrackerPanel', () => {
     const pages = container.querySelectorAll('[data-step-page]');
     expect(pages).toHaveLength(2);
     // 16 step cells per page; the append-rest button sits in the last page.
-    expect(pages[0].querySelectorAll('button')).toHaveLength(16);
-    expect(pages[1].querySelectorAll('button')).toHaveLength(17);
-    expect(pages[0].querySelector('button')?.textContent).toContain('01');
-    expect(pages[1].querySelector('button')?.textContent).toContain('17');
+    expect(pages[0].querySelectorAll('.bb-stepcell__face')).toHaveLength(16);
+    expect(pages[1].querySelectorAll('.bb-stepcell__face')).toHaveLength(17);
+    // Spec 121 FR-002/FR-008: step numbers live on the ruler above each wrapped
+    // row, continuing across the page break (17… on the second page).
+    const ruler0 = pages[0].querySelectorAll('.bb-stepruler span');
+    const ruler1 = pages[1].querySelectorAll('.bb-stepruler span');
+    expect(ruler0).toHaveLength(16);
+    expect(ruler0[0].textContent).toBe('1');
+    expect(ruler1[0].textContent).toBe('17');
+    expect(ruler1[15].textContent).toBe('32');
   });
 
   it('docks the knob bar per the setting, with `auto` decided by a container query (mockups 01)', async () => {

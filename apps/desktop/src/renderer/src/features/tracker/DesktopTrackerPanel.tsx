@@ -29,6 +29,8 @@ import {
   type TrackerCellAudition,
 } from '@beatbax/app-core/editor/pattern-editor-model';
 import { insertNamedEffect } from '@beatbax/app-core/editor/tracker-effect-catalog';
+
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { collectPatternSilence } from '@beatbax/app-core/editor/bank-model';
 import {
   createPatternOnChannel,
@@ -322,6 +324,14 @@ function DesktopTrackerPanelView({
     () => describeTrackerPatternContext(ast, activePattern, blockAnchor),
     [ast, activePattern, blockAnchor],
   );
+
+  // FR-014 / spec 121: the step rows carry the single per-chip channel colour
+  // as --bb-channel; the cell classes in styles.css consume it.
+  const chipName = useMemo(
+    () => (song as { chip?: string } | null)?.chip ?? ast?.chip ?? 'gameboy',
+    [song, ast],
+  );
+  const channelColor = getChannelColor(chipName, patternContext.channelId ?? 1);
 
   // FR-009: all-rest pattern in the step editor shows a silence chip (dim +
   // hatch + length); sustain-only patterns are not silence.
@@ -836,31 +846,49 @@ function DesktopTrackerPanelView({
         onKeyDown={handleResizeKey}
       />
       <div className="bb-tracker-panel__header">
-        <label className="bb-tracker-panel__pattern">
-          <select
-            className="bb-tracker-panel__pattern-select"
-            aria-label="Tracker pattern"
-            value={activePattern ?? ''}
-            onChange={(e) => {
-              setSelectedPattern(e.target.value || null);
-              setSelectedStep(0);
-              setSlicePick(null);
-              setGhostPick(null);
-              setPendingSharedEdit(null);
-              setConfirmClone(null);
-            }}
+        <div className="bb-tracker-panel__title">
+          <span
+            className="bb-chnum"
+            style={{ '--bb-channel': channelColor } as CSSProperties}
+            title={patternContext.channelId != null ? `Channel ${patternContext.channelId}` : 'No channel resolved'}
           >
-            {patternNames.length === 0 ? (
-              <option value="">No patterns</option>
-            ) : (
-              patternNames.map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))
-            )}
-          </select>
-        </label>
+            {patternContext.channelId ?? '–'}
+          </span>
+          <label className="bb-tracker-panel__pattern">
+            <select
+              className="bb-tracker-panel__pattern-select"
+              aria-label="Tracker pattern"
+              value={activePattern ?? ''}
+              onChange={(e) => {
+                setSelectedPattern(e.target.value || null);
+                setSelectedStep(0);
+                setSlicePick(null);
+                setGhostPick(null);
+                setPendingSharedEdit(null);
+                setConfirmClone(null);
+              }}
+            >
+              {patternNames.length === 0 ? (
+                <option value="">No patterns</option>
+              ) : (
+                patternNames.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))
+              )}
+            </select>
+          </label>
+          {activePattern && (
+            <span className="bb-tracker-panel__summary" data-testid="tracker-pattern-summary">
+              {`${model?.steps.length ?? 0} steps`}
+              {contextSummary ? ` · ${contextSummary}` : ''}
+              {songHasChannels
+                ? ` · ${patternContext.usageCount === 0 ? 'unused' : `linked ×${patternContext.usageCount}`}`
+                : ''}
+            </span>
+          )}
+        </div>
 
-        <div className="bb-tracker-panel__actions" role="group" aria-label="Edit scope">
+        <div className="bb-tracker-panel__actions bb-tracker-panel__seg" role="group" aria-label="Edit scope">
           <button type="button" className="bb-tracker-panel__btn" aria-pressed={scope === 'alone'} onClick={() => {
             setScope('alone');
             setGhostPick(null);
@@ -1098,6 +1126,14 @@ function DesktopTrackerPanelView({
             : null}
           cellWidth={minW}
           tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
+          continuesAt={(cell) => {
+            // Spec 121 FR-005: a pattern longer than the window shows how much is cut
+            // off; looping repeat passes are marked with ↻ instead.
+            const cellModel = sliceModels.get(cell.patName);
+            if (!cellModel || cell.isGhostRepeat) return null;
+            const remaining = cellModel.steps.length - (cell.localStep + 1);
+            return remaining > 0 ? remaining : null;
+          }}
           onPick={(cell) => {
             setConfirmClone(null);
             if (cell.isGhostRepeat) {
@@ -1265,131 +1301,150 @@ function DesktopTrackerPanelView({
           <div
             className={`bb-tracker-panel__steps${activeSilence?.silence ? ' bb-tracker-panel__steps--silence' : ''}`}
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              overflowX: 'auto',
-              paddingBottom: '4px',
-              touchAction: 'none',
-            }}
+              '--bb-channel': channelColor,
+              '--bb-cell-w': `${minW}px`,
+              '--bb-cell-h': `${minH}px`,
+            } as CSSProperties}
             data-testid="tracker-step-pages"
           >
             {stepPages.map((page, pageIndex) => (
-            <div
-              key={pageIndex}
-              data-step-page={pageIndex}
-              style={{ display: 'flex', alignItems: 'flex-end', gap: '4px' }}
-            >
-            {page.map((step) => {
-              const isSelected = step.stepIndex === selectedStep;
-              const isPlaying = step.stepIndex === playingStep;
-              const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
-                && step.spanOffset === 0
-                && step.effects.length > 0;
-              const covering = instrumentMarkerCoveringStep(model, step.stepIndex);
-              const corner: CSSProperties = {
-                position: 'absolute',
-                bottom: '2px',
-                height: '11px',
-                padding: '0 2px',
-                borderRadius: '2px',
-                border: '1px solid rgba(0, 0, 0, 0.35)',
-                fontSize: '7px',
-                fontWeight: 700,
-                lineHeight: '9px',
-                letterSpacing: '0.04em',
-                color: '#0d1117',
-                cursor: 'pointer',
-              };
-              return (
+            <div key={pageIndex} data-step-page={pageIndex} className="bb-stepper">
+              <div className="bb-steprow bb-steprow--ruler">
+                <div className="bb-steprow__label" />
                 <div
-                  key={step.stepIndex}
-                  style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
+                  className="bb-stepruler"
+                  style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
                 >
-                  <button
-                    type="button"
-                    data-playhead={isPlaying ? 'true' : undefined}
-                    aria-current={isPlaying ? 'step' : undefined}
-                    onPointerDown={() => setSelectedStep(step.stepIndex)}
-                    onClick={() => {
-                      setSelectedStep(step.stepIndex);
-                      if (!auditionOnClick || !model || !ast) return;
-                      const audition = resolveTrackerCellAudition(model, step.stepIndex, ast);
-                      if (audition) onAuditionCell?.(audition);
-                    }}
-                    style={{
-                      minWidth: `${minW}px`,
-                      minHeight: `${minH}px`,
-                      padding: '3px 3px 13px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      borderRadius: '4px',
-                      border: isSelected ? `2px solid ${T.accent}` : `1px solid ${T.border}`,
-                      boxShadow: isPlaying ? `inset 0 0 0 2px ${T.playRing}` : undefined,
-                      background: isPlaying ? T.stepPlaying : isSelected ? T.stepSelected : T.surface,
-                      color: step.kind === 'rest' ? T.muted : T.fg,
-                      cursor: 'pointer',
-                      fontFamily: 'monospace',
-                    }}
-                  >
-                    <span style={{ fontSize: '10px', color: T.muted }}>
-                      {String(step.stepIndex + 1).padStart(2, '0')}
-                    </span>
-                    <span style={{ fontWeight: 600 }}>{step.token}</span>
-                  </button>
-                  {covering && (
-                    <button
-                      type="button"
-                      aria-label={`Instrument on step ${step.stepIndex + 1}`}
-                      title={covering.kind === 'temp-inst' && covering.duration
-                        ? `inst(${covering.name},${covering.duration})`
-                        : `inst ${covering.name}`}
-                      onClick={() => {
-                        setSelectedStep(covering.stepIndex);
-                        setInstrumentDialogStep(covering.stepIndex);
-                      }}
-                      style={{ ...corner, left: '2px', background: '#79c0ff' }}
-                    >
-                      INS
-                    </button>
-                  )}
-                  {ownsEffects && (
-                    <button
-                      type="button"
-                      aria-label={`Effects on step ${step.stepIndex + 1}`}
-                      title={step.effects.join(' ')}
-                      onClick={() => {
-                        setSelectedStep(step.stepIndex);
-                        setEffectDialogStep(step.stepIndex);
-                      }}
-                      style={{ ...corner, right: '2px', background: '#d2a8ff' }}
-                    >
-                      FX
-                    </button>
-                  )}
+                  {page.map((step) => (
+                    <span key={step.stepIndex}>{step.stepIndex + 1}</span>
+                  ))}
                 </div>
-              );
-            })}
-            {pageIndex === stepPages.length - 1 && !model.readOnly && (
-              <button
-                type="button"
-                onClick={() => handleSetStep(model.steps.length, { kind: 'rest', value: '.' })}
-                style={{
-                  minWidth: `${minW}px`,
-                  minHeight: `${minH}px`,
-                  borderRadius: '4px',
-                  border: `1px dashed ${T.border}`,
-                  background: 'transparent',
-                  color: T.muted,
-                  cursor: 'pointer',
-                }}
-                title="Append rest step"
-              >
-                +
-              </button>
-            )}
+              </div>
+              <div className="bb-steprow">
+                <div className="bb-steprow__label" title={activePattern ?? undefined}>
+                  <span className="bb-chnum">{patternContext.channelId ?? '–'}</span>
+                  <span className="bb-steprow__name">{activePattern}</span>
+                  <small>editable</small>
+                </div>
+                <div
+                  className="bb-steprow__cells"
+                  style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
+                >
+                {page.map((step) => {
+                  const isSelected = step.stepIndex === selectedStep;
+                  const isPlaying = step.stepIndex === playingStep;
+                  const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
+                    && step.spanOffset === 0
+                    && step.effects.length > 0;
+                  const covering = instrumentMarkerCoveringStep(model, step.stepIndex);
+                  const kindClass = step.kind === 'sustain' ? 'sustain'
+                    : step.kind === 'rest' ? 'rest' : 'note';
+                  return (
+                    <div
+                      key={step.stepIndex}
+                      className={
+                        `bb-stepcell bb-stepcell--${kindClass}`
+                        + (step.stepIndex % 4 === 0 ? ' bb-stepcell--beat' : '')
+                        + (isSelected ? ' bb-stepcell--selected' : '')
+                        + (isPlaying ? ' bb-stepcell--playing' : '')
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="bb-stepcell__face"
+                        data-step={step.stepIndex + 1}
+                        data-playhead={isPlaying ? 'true' : undefined}
+                        aria-current={isPlaying ? 'step' : undefined}
+                        onPointerDown={() => setSelectedStep(step.stepIndex)}
+                        onClick={() => {
+                          setSelectedStep(step.stepIndex);
+                          if (!auditionOnClick || !model || !ast) return;
+                          const audition = resolveTrackerCellAudition(model, step.stepIndex, ast);
+                          if (audition) onAuditionCell?.(audition);
+                        }}
+                      >
+                        <span className="bb-stepcell__token">{step.kind === 'rest' ? '·' : step.token}</span>
+                      </button>
+                      {covering && (
+                        <button
+                          type="button"
+                          className="bb-stepcell__inst"
+                          aria-label={`Instrument on step ${step.stepIndex + 1}`}
+                          title={covering.kind === 'temp-inst' && covering.duration
+                            ? `inst(${covering.name},${covering.duration})`
+                            : `inst ${covering.name}`}
+                          onClick={() => {
+                            setSelectedStep(covering.stepIndex);
+                            setInstrumentDialogStep(covering.stepIndex);
+                          }}
+                        >
+                          INS
+                        </button>
+                      )}
+                      {ownsEffects && (
+                        <button
+                          type="button"
+                          className="bb-stepcell__fx"
+                          aria-label={`Effects on step ${step.stepIndex + 1}`}
+                          title={step.effects.join(' ')}
+                          onClick={() => {
+                            setSelectedStep(step.stepIndex);
+                            setEffectDialogStep(step.stepIndex);
+                          }}
+                        >
+                          FX
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {pageIndex === stepPages.length - 1 && !model.readOnly && (
+                  <div className="bb-stepcell bb-stepcell--append">
+                    <button
+                      type="button"
+                      className="bb-stepcell__face"
+                      onClick={() => handleSetStep(model.steps.length, { kind: 'rest', value: '.' })}
+                      title="Append rest step"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+                </div>
+              </div>
+              <div className="bb-steprow bb-fxlane">
+                <div className="bb-steprow__label"><small>FX</small></div>
+                <div
+                  className="bb-steprow__cells"
+                  style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
+                >
+                  {page.map((step) => {
+                    const laneEffects = effectsOnSelectedStep(model, step.stepIndex);
+                    return (
+                      <div
+                        key={step.stepIndex}
+                        className="bb-stepcell"
+                        title={laneEffects.length > 0 ? laneEffects.join(' ') : undefined}
+                      >
+                        {laneEffects.length > 0 && (
+                          <span
+                            className="bb-fxchip"
+                            role="button"
+                            tabIndex={-1}
+                            aria-label={`Effects on step ${step.stepIndex + 1}`}
+                            onClick={() => {
+                              setSelectedStep(step.stepIndex);
+                              setEffectDialogStep(step.stepIndex);
+                            }}
+                          >
+                            {laneEffects.join(' ')}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
             ))}
           </div>

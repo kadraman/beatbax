@@ -15,6 +15,9 @@ Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop
 | Wide window: Together window caps at 64 steps, Window buttons still play the full block | _ | FR-011 |
 | Step editor resize handle and keyboard resize keep cells readable | _ | T030 |
 | Zoom (cell size SM/MD/LG, fit) keeps rows of 16 aligned | _ | T033 |
+| Side-by-side with mockup 03 Alone panel: cell vocabulary (note fill, sustain tie, rest ·, beat emphasis, silence hatch), ruler numbers, FX lane (spec 121 SC-001) | _ | 121 T010–T013 |
+| Side-by-side with mockup 03 header + mockup 01 step editor: title line, segmented Alone \| Together, row labels, centred-pill resize handle | _ | 121 T020–T024 |
+| Side-by-side with mockup 03 Together panel: desaturated read-only rows, ↻ restart markers on repeat passes, `continues N more` on cut patterns | _ | 121 T030–T032 |
 
 ## Keyboard / pointer-only use
 

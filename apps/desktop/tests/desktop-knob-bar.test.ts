@@ -151,7 +151,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
 
   it('T042: shared named effect knob asks "this note only / all ×N"', async () => {
     // Select the first wob hit step (step index 1).
-    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    const cell = (n: string) => container.querySelector(`[data-step="${parseInt(n, 10)}"]`) as HTMLButtonElement | null ?? undefined;
     await act(async () => cell('02')!.click()); // step index 1 = first wob hit
     await clickTab('VIB');
     const canvas = knobCanvas('vib.depth')!;
@@ -169,7 +169,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   });
 
   it('T042: "this note only" inlines the edited body on that step', async () => {
-    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    const cell = (n: string) => container.querySelector(`[data-step="${parseInt(n, 10)}"]`) as HTMLButtonElement | null ?? undefined;
     await act(async () => cell('02')!.click());
     await clickTab('VIB');
     await key(knobCanvas('vib.depth')!, 'ArrowUp');
@@ -267,7 +267,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   });
 
   it('drops a named-effect confirmation when the selection changes while it is open', async () => {
-    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    const cell = (n: string) => container.querySelector(`[data-step="${parseInt(n, 10)}"]`) as HTMLButtonElement | null ?? undefined;
     await act(async () => cell('02')!.click()); // step index 1, the wob hit
     await clickTab('VIB');
     await key(knobCanvas('vib.depth')!, 'ArrowUp');

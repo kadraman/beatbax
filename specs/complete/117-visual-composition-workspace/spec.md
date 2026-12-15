@@ -253,7 +253,7 @@ This feature amends the following; each amended spec gets a note linking here wh
 - **SC-002**: Every arranging action is reachable by drag, by context menu and by keyboard, and no text action row appears on block selection.
 - **SC-003**: Editing a pattern Together with patterns of different lengths never edits a repeat pass by mistake, and live edits are heard while looping.
 - **SC-004**: All-rest patterns are distinguishable from music at a glance on every surface.
-- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the shared Desktop mockups in `specs/global/mockups/`. (FM-1 device-screen layout and emulator validation are tracked in the FM-1 repository, not here.)
+- **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the shared Desktop mockups in `specs/global/mockups/`. (FM-1 device-screen layout and emulator validation are tracked in the FM-1 repository, not here.) Step-editor conformance to mockups 01/03 shipped as [spec 121](../features/121-step-editor-mockup-conformance/spec.md).
 - **SC-006**: All existing Code Mode, web-lite and export tests pass unchanged.
 - **SC-007**: A user can tell from the page labels and mockups that Song assigns one sequence per role, while Sequence edits the patterns inside a sequence; no Song role drop presents a bare pattern as its final arrangement item.
 

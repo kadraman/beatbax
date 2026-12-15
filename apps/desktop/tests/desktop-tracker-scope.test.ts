@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import {
   createDesktopTrackerPanel,
   type DesktopTrackerPanelHandle,
@@ -107,6 +108,57 @@ describe('step editor edit scope (T032)', () => {
     expect(runStarts.length).toBe(4);
     // Second page header names its song-step range.
     expect(pages[1].querySelector('.bb-tracker-slice__label')?.textContent).toContain('17–32');
+  });
+
+  it('spec 121 T031/T032: repeat passes are hatched with restart markers, other rows desaturated', async () => {
+    const longSong = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 C4 C4 C4 C4 C4 C4 C4',
+      'seq s = a*4',
+      'channel 1 => inst lead seq s',
+      '',
+    ].join('\n');
+    const ast = parse(longSong);
+    await act(async () => {
+      panel.setParseState(longSong, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'a', seqName: 's', startStep: 0, endStep: 32 });
+      panel.show();
+    });
+    await act(async () => button('Together')!.click());
+
+    // Passes 2–4 of the 8-step pattern are hatched repeat passes (24 of 32 cells).
+    expect(container.querySelectorAll('.bb-stepcell--repeat')).toHaveLength(24);
+    // ↻ restart marker where each repeat pass after the first starts (steps 9, 17, 25).
+    expect(container.querySelectorAll('.bb-stepcell__restart')).toHaveLength(3);
+    // No row is selected yet, so every matrix cell renders desaturated read-only.
+    expect(container.querySelectorAll('.bb-tracker-slice__cell.bb-stepcell--readonly')).toHaveLength(32);
+    // The pre-121 run-start data hook is preserved.
+    expect(container.querySelectorAll('.bb-tracker-slice__cell[data-run-start="true"]')).toHaveLength(4);
+    // Cells carry the FR-014 channel colour as --bb-channel.
+    const cell = container.querySelector<HTMLElement>('.bb-tracker-slice__cell');
+    expect(cell?.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+  });
+
+  it('spec 121 T031/T032: a pattern cut by the window shows the continues marker', async () => {
+    const longSong = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      `pat a = ${Array.from({ length: 32 }, () => 'C4').join(' ')}`,
+      'seq s = a',
+      'channel 1 => inst lead seq s',
+      '',
+    ].join('\n');
+    const ast = parse(longSong);
+    await act(async () => {
+      panel.setParseState(longSong, ast, resolveSong(ast));
+      panel.setBlockAnchor({ channelId: 1, patName: 'a', seqName: 's', startStep: 0, endStep: 16 });
+      panel.show();
+    });
+    await act(async () => button('Together')!.click());
+
+    const marker = container.querySelector('.bb-stepcell__continues');
+    expect(marker?.textContent).toContain('continues 16 more');
   });
 
   it('Together caps a long window at 64 steps with a notice (FR-011)', async () => {

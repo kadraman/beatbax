@@ -4779,14 +4779,19 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: none;
 }
 
+/* Spec 121 FR-006: the resize handle is the mockup's centred pill on the top border. */
 .bb-tracker-panel__resize {
-  flex-shrink: 0;
-  height: 5px;
-  margin: -6px -6px 2px;
-  border-radius: 2px;
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 60px;
+  height: 7px;
+  margin-left: -30px;
+  border-radius: 4px;
   background: var(--bb-tracker-surface-2);
   border: 1px solid var(--bb-tracker-border);
   cursor: ns-resize;
+  z-index: 6;
 }
 
 .bb-tracker-panel__resize:focus-visible {
@@ -5316,6 +5321,315 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-tracker-slice__cell[aria-pressed='true'] { border-color: var(--bb-tracker-accent); background: var(--bb-tracker-step-selected); }
 .bb-tracker-slice__cell[data-playhead='true'] { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
 .bb-tracker-slice__label button[aria-pressed='true'] { border-color: var(--bb-tracker-accent); }
+
+/* ── Step editor cell vocabulary (spec 121; reference specs/global/mockups/vocab.css) ──
+ * One class vocabulary for the Alone rows and the Together matrix. The channel
+ * colour arrives as --bb-channel (FR-014 source set in the component); cell
+ * size arrives as --bb-cell-w/--bb-cell-h from the zoom control, so the ruler,
+ * rows and FX lane stay aligned at every SM/MD/LG size and in scroll mode. */
+
+.bb-tracker-panel {
+  --bb-cell-bg: var(--bb-tracker-surface);
+  --bb-cell-bg-alt: var(--bb-tracker-surface-2);
+  --bb-cell-edge: var(--bb-tracker-border);
+  --bb-ink-on-channel: color-mix(in srgb, black 78%, transparent);
+  --bb-hatch: color-mix(in srgb, var(--bb-tracker-fg) 7%, transparent);
+}
+
+.bb-tracker-panel__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  touch-action: none;
+}
+
+.bb-steprow {
+  display: grid;
+  grid-template-columns: 110px max-content;
+  gap: 8px;
+  align-items: center;
+  width: max-content;
+}
+
+.bb-steprow__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--bb-tracker-muted);
+}
+
+.bb-steprow__label .bb-steprow__name {
+  color: var(--bb-tracker-fg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-steprow__label small { font-weight: 400; }
+
+.bb-chnum {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background: var(--bb-channel, var(--bb-tracker-muted));
+  color: var(--bb-ink-on-channel);
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.bb-stepruler {
+  display: grid;
+  gap: 4px;
+}
+
+.bb-stepruler span {
+  font-size: 10px;
+  color: var(--bb-tracker-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-steprow__cells {
+  display: grid;
+  gap: 4px;
+  width: max-content;
+}
+
+.bb-stepcell {
+  position: relative;
+  width: var(--bb-cell-w, 42px);
+  height: var(--bb-cell-h, 38px);
+  border-radius: 4px;
+  background: var(--bb-cell-bg);
+  border: 1px solid var(--bb-cell-edge);
+}
+
+/* Beat emphasis: every 4th cell from the row start is slightly lighter
+ * (bb-stepcell--beat is set from the step index, so wrapped pages and the
+ * Together matrix stay bar-aligned). */
+.bb-stepcell.bb-stepcell--beat { background: var(--bb-cell-bg-alt); }
+
+.bb-stepcell__face {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--bb-tracker-fg);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bb-stepcell__token { pointer-events: none; }
+
+.bb-stepcell.bb-stepcell--note {
+  background: var(--bb-channel, var(--bb-tracker-muted));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 60%, white);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 55%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, black 25%, transparent);
+}
+
+.bb-stepcell--note .bb-stepcell__face { color: var(--bb-ink-on-channel); }
+
+.bb-stepcell.bb-stepcell--sustain {
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 40%, var(--bb-cell-bg));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 50%, var(--bb-cell-edge));
+}
+
+.bb-stepcell--sustain .bb-stepcell__face { color: transparent; }
+
+.bb-stepcell--sustain::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  right: 0;
+  top: 45%;
+  height: 4px;
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 75%, var(--bb-tracker-bg));
+}
+
+.bb-stepcell--rest .bb-stepcell__token { font-size: 14px; color: var(--bb-tracker-muted); }
+
+.bb-stepcell.bb-stepcell--silence {
+  background:
+    color-mix(in srgb, var(--bb-tracker-bg) 85%, var(--bb-tracker-surface-2))
+    repeating-linear-gradient(45deg, var(--bb-hatch) 0 4px, transparent 4px 8px);
+}
+
+.bb-stepcell--selected {
+  outline: 2px solid var(--bb-color-selection-outline);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+.bb-stepcell--playing { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
+
+.bb-stepcell.bb-stepcell--append {
+  background: transparent;
+  border-style: dashed;
+}
+
+.bb-stepcell--append .bb-stepcell__face { color: var(--bb-tracker-muted); }
+
+/* FX chip (accent, top-right) and INS chip (kept — the only instrument-dialog affordance). */
+.bb-stepcell__fx,
+.bb-stepcell__inst {
+  position: absolute;
+  top: -6px;
+  z-index: 3;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.bb-stepcell__fx {
+  right: -4px;
+  background: var(--bb-tracker-surface-2);
+  color: var(--bb-tracker-accent);
+  border: 1px solid var(--bb-tracker-accent);
+}
+
+.bb-stepcell__inst {
+  left: -4px;
+  background: var(--bb-tracker-surface-2);
+  color: var(--bb-color-status-info);
+  border: 1px solid var(--bb-color-status-info);
+}
+
+/* FX lane: read-only full effect bodies under the editable row, aligned with the cells. */
+.bb-fxlane .bb-stepcell {
+  height: 22px;
+  background: transparent;
+  border-style: dashed;
+}
+
+.bb-fxchip {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: var(--bb-color-accent-subtle);
+  border: 1px solid var(--bb-tracker-accent);
+  color: var(--bb-tracker-accent);
+  font-size: 8px;
+  font-family: ui-monospace, Consolas, monospace;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Header title line + segmented scope control (spec 121 FR-004). */
+.bb-tracker-panel__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bb-tracker-panel__summary {
+  color: var(--bb-tracker-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-tracker-panel__seg {
+  border: 1px solid var(--bb-tracker-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bb-tracker-panel__seg .bb-tracker-panel__btn {
+  border: 0;
+  border-right: 1px solid var(--bb-tracker-border);
+  border-radius: 0;
+}
+
+.bb-tracker-panel__seg .bb-tracker-panel__btn:last-child { border-right: 0; }
+
+.bb-tracker-panel__seg .bb-tracker-panel__btn[aria-pressed='true'] {
+  background: var(--bb-tracker-step-selected);
+  color: var(--bb-tracker-fg);
+  box-shadow: inset 0 -2px 0 var(--bb-tracker-accent);
+}
+
+[data-theme=light] .bb-tracker-panel__seg .bb-tracker-panel__btn[aria-pressed='true'] {
+  background: var(--bb-tracker-step-selected);
+  color: var(--bb-tracker-fg);
+  box-shadow: inset 0 -2px 0 var(--bb-tracker-accent);
+}
+
+/* Together matrix: same cell vocabulary, desaturated for read-only channels (spec 121 FR-005). */
+.bb-tracker-slice__cell.bb-stepcell--note {
+  background: var(--bb-channel, var(--bb-tracker-surface));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 60%, white);
+  color: var(--bb-ink-on-channel);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 55%, transparent);
+}
+
+.bb-tracker-slice__cell.bb-stepcell--sustain {
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 40%, var(--bb-tracker-surface));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 50%, var(--bb-tracker-border));
+  color: transparent;
+}
+
+.bb-tracker-slice__cell.bb-stepcell--rest { color: var(--bb-tracker-muted); }
+
+.bb-tracker-slice__cell.bb-stepcell--readonly { filter: saturate(0.55) brightness(0.85); }
+
+.bb-tracker-slice__cell.bb-stepcell--repeat {
+  opacity: 0.35;
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bb-tracker-fg) 12%, transparent) 0 3px, transparent 3px 6px);
+  box-shadow: none;
+}
+
+.bb-tracker-slice__cell.bb-stepcell--runstart { overflow: visible; }
+
+.bb-stepcell__restart {
+  position: absolute;
+  top: -13px;
+  left: -4px;
+  color: var(--bb-tracker-accent);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.bb-tracker-slice__cell--cut { overflow: visible; }
+
+.bb-stepcell__continues {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  color: var(--bb-tracker-muted);
+  font-size: 10px;
+  pointer-events: none;
+}
+
 .bb-pgrid__gutter {
   display: flex;
   flex-direction: column;
