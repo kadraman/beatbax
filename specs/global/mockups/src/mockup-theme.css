@@ -39,7 +39,7 @@
   --font: "Cascadia Mono", "Consolas", "Menlo", monospace;
   --cell: 34px;
 
-  /* Component surfaces that must flip with the theme (menus, knobs, panels).
+  /* Component surfaces that must flip with the theme (menus and panels).
    * All var()-derived, so [data-theme="light"] flips them automatically. */
   --menu-bg: var(--bb-color-surface-overlay);
   --tooltip-bg: var(--bb-color-surface-overlay);
@@ -49,13 +49,7 @@
   --cell-edge: color-mix(in srgb, var(--edge) 80%, var(--bg));
   --ink-on-accent: var(--bb-color-text-on-accent);
   --ink-on-channel: color-mix(in srgb, black 78%, transparent);
-  --knobbar-hi: var(--panel-2);
-  --knobbar-lo: var(--panel);
-  --knob-face-hi: color-mix(in srgb, var(--panel-3) 60%, var(--text));
-  --knob-face-lo: color-mix(in srgb, var(--panel) 70%, var(--bg));
-  --knob-track: color-mix(in srgb, var(--edge) 75%, var(--bg));
-  --knob-shadow: color-mix(in srgb, var(--bg) 85%, black);
-  --knob-indicator: var(--text);
+  --button-shadow: color-mix(in srgb, var(--bg) 85%, black);
   --shadow: color-mix(in srgb, black 45%, transparent);
   --hatch: color-mix(in srgb, var(--text) 7%, transparent);
 }
