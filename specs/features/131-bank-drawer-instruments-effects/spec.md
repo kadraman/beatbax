@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-15"
 issue: "https://github.com/kadraman/beatbax/issues/302"
 area: desktop
 related:
@@ -26,15 +26,18 @@ related:
 Extend the bank drawer (`features/bank-drawer/`) beyond patterns/sequences to
 instruments and effects: per-page context shows an Instruments bank and an
 Effects bank with channel colour / type tag / "used ×N" / "unused" tags;
-items are drag sources for Pattern-page step cells (instrument → INS chip,
-effect → `<name>` suffix) and Sequence lanes; double-click opens the
-respective editor.
+instrument/effect items are drag sources for Pattern-page step cells
+(instrument → INS chip, effect → `<name>` suffix); the existing pattern and
+sequence sources target Sequence lanes and Song roles (pattern drops on Song
+create a one-pattern sequence). Double-click opens the respective editor.
 
 ## Problem
 
-- The bank drawer only lists sequences (Song page) and patterns (Sequence /
-  Pattern pages). Instruments and effects have no bank presence: no list, no
-  usage counts, no drag sources.
+- The bank drawer lists sequences on the Song page and patterns on the Sequence
+  and Pattern pages. The Song page also exposes a clearly labelled, wrapper-only
+  Pattern source: dropping a pattern onto a role creates a one-pattern
+  sequence, so roles still contain sequences only. Instruments and effects
+  have no bank presence: no list, no usage counts, no drag sources.
 
 ## User scenarios
 
@@ -59,8 +62,9 @@ drop is one undoable edit.
 - **FR-002**: Instrument items MUST show name, type tag, channel colour when
   bound, and "used ×N"; effect items show name and "used ×N" / "Unused" tag.
 - **FR-003**: Items MUST be drag sources: instrument → Pattern-page step cell
-  (INS write), effect → step cell (`<name>` suffix) and FX lane; sequence /
-  pattern → Sequence lanes (existing).
+  (INS write), effect → step cell (`<name>` suffix) and FX lane; pattern →
+  Sequence lanes and Song roles (a Song-role drop creates a one-pattern
+  sequence); sequence → Song roles.
 - **FR-004**: Double-click / Enter on an instrument opens the Instrument page
   editor (128); on an effect opens the effect editor (129).
 - **FR-005**: Bank model (`@beatbax/app-core/editor/bank-model`) MUST be

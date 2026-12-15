@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-15"
 issue: "https://github.com/kadraman/beatbax/issues/297"
 area: desktop
 related:
@@ -26,9 +26,10 @@ related:
 
 Restyle the Sequence page to shared mockup 01 — channel lanes with pattern
 blocks (linked / selected / silence states), the docked step editor below
-with its tether chip, bank-drawer drag sources with insertion marker, and the
-right-click context menu per mockup 04 — so a side-by-side review passes the
-way 117 SC-005 intended.
+with its tether chip, a Pattern-only bank drawer, and the right-click context
+menu per mockup 04. When opened from a Song role, show the section/role/sequence
+context and a return path; Song itself assigns sequences to roles, while this
+page edits the patterns inside them.
 
 ## Problem
 
@@ -53,6 +54,12 @@ side-by-side with `png/01-sequence-page-*.png` passes.
    below shows the tether chip (Ch · seq · steps x–y) and the block's steps.
 3. **Given** the ruler, **When** rendered, **Then** bar numbers sit above
    the lanes with a playhead line.
+4. **Given** the Sequence page, **When** the bank drawer is open, **Then** it
+   lists patterns only; the Sequence Bank is available on Song, whose role
+   blocks represent sequences rather than their constituent patterns.
+5. **Given** the Sequence page opened from a Song role, **When** rendered,
+   **Then** its context identifies the Song section, role and sequence and
+   provides a return action to Song.
 
 ### User Story 2 — Drag and context menu per mockups (Priority: P1)
 
@@ -78,6 +85,12 @@ context menu with the 113/117 actions styled per mockup 04.
   MUST keep its notice; the grid shows the whole song.
 - **FR-006**: No behaviour change to selection, drag-drop, context-menu actions,
   undo, or write paths — rendering and presentation only.
+- **FR-007**: The Sequence page MUST make clear that its channel lanes edit
+  patterns within sequences. Its bank drawer MUST show patterns only. The
+  Song page MUST present one sequence per role, label its Pattern source as
+  creating a sequence on drop, and provide an **Edit sequence** path to this
+  page with Song/section/role context and a return path. These presentation
+  requirements MUST NOT alter `.bax` language semantics.
 
 ### Non-goals
 
@@ -101,9 +114,7 @@ context menu with the 113/117 actions styled per mockup 04.
 
 ## Open questions
 
-1. Does the bank drawer on the Sequence page need a "Generated from sections"
-  group like the Song page mockup 02?
-2. Auto-focus step editor to the selected block on selection (119 OQ1)?
+1. Auto-focus step editor to the selected block on selection (119 OQ1)?
 
 ## References
 

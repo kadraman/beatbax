@@ -1,7 +1,7 @@
 // Source for generated `01-sequence-page.html` — edit here, then run `node generate.mjs`.
 export default {
   slug: "01-sequence-page",
-  title: "117 mockup 01 \u2014 Sequence page",
+  title: 'Desktop Mockup 01 - Sequence Page',
   widths: ["1024", "1920"],
   variants: [{ suffix: 'drawer-closed', query: { drawer: 'closed' }, widths: ['1024'] }],
   style: `  .narrow .step-editor { grid-template-columns: 1fr; }
@@ -15,7 +15,11 @@ export default {
   .narrow { --cell: 32px; }
   .wide { --cell: 46px; }
   .wide .cell { font-size: 12px; }
+  .sequence-context { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); font-size: 11px; }
+  .sequence-context .trail { color: var(--muted); }
   .scrim { position: absolute; inset: 46px 0 0 0; background: rgba(0,0,0,.35); z-index: 25; }
+  .scrim[hidden], .drawer[hidden] { display: none; }
+  .drawer-hint { color: var(--muted); font-size: 10px; line-height: 1.4; }
 `,
   script: `
 const query = new URLSearchParams(location.search);
@@ -76,12 +80,14 @@ const bankItem = (name, ch, len, uses, tokens, extra = '') => \`
   </div>\`;
 
 const drawer = \`
-  <aside class="drawer \${narrow ? 'overlay' : ''}">
+  <aside class="drawer \${narrow ? 'overlay' : ''}" id="bank-drawer" aria-label="Pattern bank" aria-hidden="\${narrow && !drawerOverlay}"\${narrow && !drawerOverlay ? ' hidden' : ''}>
     <div class="drawer-head">
-      <div class="seg"><span class="on">Patterns 9</span><span>Sequences 4</span></div>
+      <div class="bank-title"><span>Pattern Bank · 9</span></div>
       <div class="search">&#128269; Search patterns…</div>
       <div style="display:flex;gap:6px"><span class="btn small">+ New</span><span class="btn small">Preview &#9654;</span>
+      \${narrow ? '<button type="button" class="btn small" id="bank-close">Close</button>' : ''}
       <span style="margin-left:auto;color:var(--muted)">\${narrow ? 'closes after drop' : 'pinned'}</span></div>
+      \${narrow ? '<div class="drawer-hint">Drop inserts between blocks. Escape or Close returns focus to Banks.</div>' : ''}
     </div>
     <div class="bank-title"><span>Pulse</span><span>sort: use</span></div>
     \${bankItem('lead_a', 'ch1', 16, 4, P.lead_a)}
@@ -150,9 +156,10 @@ document.getElementById('root').innerHTML = \`
       \${narrow ? '<div style="width:0"></div>' : drawer}
       <div class="main">
         <div class="grid-wrap">
+          <div class="sequence-context"><span class="tag">Opened from Song</span><span class="trail">Chorus › mel ›</span><b>lead_hook</b><span class="spacer"></span><span class="btn small">← Song</span></div>
           <div class="grid-tools">
-            <span class="btn small" style="position:relative">\${co(2, 'left:-10px;top:-10px')}&#9776; Banks</span>
-            <span>Sequence page · channel lanes</span><span class="spacer"></span>
+            \${narrow ? '<button type="button" class="btn small" id="bank-toggle" aria-controls="bank-drawer" aria-expanded="' + drawerOverlay + '">' + co(2, 'left:-10px;top:-10px') + '&#9776; Banks</button>' : '<span class="btn small" style="position:relative">' + co(2, 'left:-10px;top:-10px') + '&#9776; Banks</span>'}
+            <span>Patterns within the selected sequence</span><span class="spacer"></span>
             <span class="btn small lit" style="position:relative">\${co(6, 'left:-10px;top:-10px')}Follow: on (scroll)</span>
             <span class="btn small">Zoom: Auto</span>
           </div>
@@ -166,15 +173,35 @@ document.getElementById('root').innerHTML = \`
       </div>
     </div>
   </div>
-  \${drawerOverlay ? '<div class="scrim"></div>' + drawer : ''}
+  \${narrow ? '<div class="scrim"' + (drawerOverlay ? '' : ' hidden') + '></div>' + drawer : ''}
 </div>
 <div class="caption" style="width:\${W}px">
   <span><b>01 Sequence page</b> · \${W} × \${H}\${drawerOverlay ? ' · drawer overlays and closes after a drop' : narrow ? ' · drawer closed' : ' · drawer pushes the workspace'}</span>
   <span class="legend">
-    <span data-n="1">pages in shared order</span><span data-n="2">bank drawer (left)</span><span data-n="3">linked block (dashed, &#9901;)</span>
+  <span data-n="1">pages in shared order</span><span data-n="2">Pattern Bank only; Song opens a selected sequence here</span><span data-n="3">linked block (dashed, &#9901;)</span>
     <span data-n="4">silence: dim + hatch</span><span data-n="5">selected block: white outline, no text buttons</span>
     <span data-n="6">auto-follow scroll only</span><span data-n="7">resize handle</span><span data-n="8">edit scope</span>
     <span data-n="9">selected note with FX</span><span data-n="10">contextual parameter bar + target</span></span>
 </div>\`;
+if (narrow) {
+  const drawer = document.getElementById('bank-drawer');
+  const scrim = document.querySelector('.scrim');
+  const toggle = document.getElementById('bank-toggle');
+  const close = document.getElementById('bank-close');
+  const setOpen = (open) => {
+    drawer.hidden = !open;
+    scrim.hidden = !open;
+    drawer.setAttribute('aria-hidden', String(!open));
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) close.focus();
+    else toggle.focus();
+  };
+  toggle.addEventListener('click', () => setOpen(drawer.hidden));
+  close.addEventListener('click', () => setOpen(false));
+  scrim.addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !drawer.hidden) setOpen(false);
+  });
+}
 `,
 };

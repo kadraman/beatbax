@@ -88,6 +88,16 @@ function renderMix() {
               <button type="button" class="control-button primary" id="open-export">Export / mixdown…</button>
             </div>
           </header>
+          <section class="song-volume-control" aria-labelledby="song-volume-title">
+            <div class="song-volume-copy">
+              <h2 id="song-volume-title">Song Volume <span class="tag">Saved with song</span></h2>
+              <p>Authored song gain. This is separate from the live Master Output control below.</p>
+            </div>
+            <div class="song-volume-setting">
+              <span class="strip-label">Song volume · 0 to 1</span>
+              ${BB.rangeValue('Song volume', { min: 0, max: 1, value: 0.75, step: 0.01 })}
+            </div>
+          </section>
           <div class="mix-rack" aria-label="Channel and master faders">
             ${channels.map(strip).join('')}
             <section class="mix-strip master-strip" id="master-strip" aria-labelledby="master-name">
@@ -108,7 +118,7 @@ function renderMix() {
             <div class="scope-grid">${channels.map(wave).join('')}</div>
           </details>
         </main>
-        <footer class="mock-status" role="status">Monitor mix · ${chip}<span>Song unchanged</span></footer>
+        <footer class="mock-status" role="status">Monitor mix · ${chip}<span>Song Volume is saved with the song · Master Output is live monitoring</span></footer>
       </div>
       <dialog class="mix-export" aria-labelledby="export-title">
         <form method="dialog">
@@ -123,6 +133,7 @@ function renderMix() {
             </label>
             <fieldset id="wav-options">
               <legend>WAV mixdown options</legend>
+              <p class="export-help">These export-only options are separate from the monitoring state shown on the Mix page.</p>
               <label class="export-check"><input type="checkbox"> Use master output level</label>
               <label class="export-check"><input type="checkbox"> Respect current Solo</label>
               <details ${query.get('view') === 'export' ? 'open' : ''}>
@@ -143,7 +154,8 @@ function renderMix() {
     </div>
     ${BB.caption('12 Mix page · Desktop', [
       `<a href="${variants({})}">NES example</a> · <a href="${variants({ chip: 'gameboy' })}">Game Boy example</a>`,
-      'Volume faders are vertical and chip-dependent. Master Output belongs here.',
+      'Song Volume is saved with the song; Master Output is live monitoring and remains a separate control.',
+      'Channel faders are vertical and chip-dependent. WAV can use Master Output only when selected in export options.',
       'Mute and Solo are shared with the Channels control in the app bar.',
       `<a href="${variants({ ...(isGameBoy ? { chip: 'gameboy' } : {}), view: 'export' })}">WAV options example</a> · no file is written by the mockup.`,
     ])}`;
@@ -194,7 +206,7 @@ function renderMix() {
 
 export default {
   slug: '12-mixer-page',
-  title: 'Desktop mockup 12 — Mix and WAV mixdown',
+  title: 'Desktop Mockup 12 - Mix and WAV Mixdown',
   widths: ['1024', '1280', '1920'],
   variants: [
     { suffix: 'gameboy', query: { chip: 'gameboy' }, widths: ['1024'] },
@@ -207,6 +219,13 @@ export default {
   .mix-header { display: flex; flex-wrap: wrap; gap: var(--bb-space-5); align-items: center; justify-content: space-between; margin-bottom: var(--bb-space-6); }
   .mix-header h1 { margin: 0; font: var(--bb-font-heading); }
   .mix-header p, .mix-export p { margin: var(--bb-space-2) 0 0; color: var(--muted); }
+  .song-volume-control { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); gap: var(--bb-space-5); align-items: center; margin-bottom: var(--bb-space-6); padding: var(--bb-space-5); border: 1px solid var(--edge); border-inline-start: 4px solid var(--accent); border-radius: var(--bb-radius-lg); background: var(--panel-2); }
+  .song-volume-copy h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bb-space-3); margin: 0; font: var(--bb-font-body-strong); }
+  .song-volume-copy p { margin: var(--bb-space-2) 0 0; color: var(--muted); }
+  .song-volume-setting { display: grid; gap: var(--bb-space-2); min-width: 0; }
+  .song-volume-setting .range-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--bb-space-3); }
+  .song-volume-setting input[type="range"] { width: 100%; }
+  .song-volume-setting .value-field input { inline-size: 58px; padding-inline: var(--bb-space-2); }
   .mix-rack { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); border: 1px solid var(--edge); border-radius: var(--bb-radius-lg); overflow: hidden; }
   .mix-strip { --strip-accent: var(--ch, var(--accent)); min-width: 0; padding: var(--bb-space-5); display: grid; align-content: start; gap: var(--bb-space-4); border-block-start: 4px solid var(--strip-accent); border-inline-end: 1px solid var(--edge); border-block-end: 1px solid var(--edge); background: var(--panel); }
   .master-strip { background: var(--panel-2); }
@@ -268,6 +287,7 @@ export default {
   @media (max-width: 1099px) {
     .mix-workspace { padding: var(--bb-space-5); }
     .mix-strip { padding-inline: var(--bb-space-3); }
+    .song-volume-control { grid-template-columns: minmax(0, 1fr); }
   }
   `,
   script: `(${renderMix.toString()})();\n`,

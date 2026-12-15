@@ -1,7 +1,7 @@
 // Source for generated `05-silence.html` — edit here, then run `node generate.mjs`.
 export default {
   slug: "05-silence",
-  title: "117 mockup 05 \u2014 Silence",
+  title: 'Desktop Mockup 05 - Silence',
   widths: ["1920"],
   style: `  :root { --cell: 38px; }
   .sheet { width: 1920px; padding: 16px; display: grid; grid-template-columns: 1.4fr 300px 1fr; gap: 16px; align-items: start; }

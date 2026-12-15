@@ -1,7 +1,7 @@
 // Source for generated `04-context-menu-drag.html` — edit here, then run `node generate.mjs`.
 export default {
   slug: "04-context-menu-drag",
-  title: "117 mockup 04 \u2014 Context menu and drag states",
+  title: 'Desktop Mockup 04 - Context Menu and Drag States',
   widths: ["1920"],
   style: `  .sheet { width: 1920px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .panel { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px 16px; min-height: 450px; }

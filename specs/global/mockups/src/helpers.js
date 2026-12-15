@@ -236,8 +236,12 @@ const BB = (() => {
     update();
   }
 
-  function topbar(active, { chip = 'Game Boy', channels = GB_CHANNELS, code = false } = {}) {
+  function topbar(active, { chip = 'Game Boy', channels = GB_CHANNELS, code = false, fullTransport = false } = {}) {
     const pages = PAGES.map((p, i) => `<span class="${p === active ? 'on' : ''}"><span class="num">${i + 1}</span>${p}</span>`).join('');
+    const fitLevel = window.innerWidth <= 900 ? 3 : window.innerWidth <= 1150 ? 2 : window.innerWidth <= 1440 ? 1 : 0;
+    const transportRewind = fullTransport ? '<button type="button" class="btn hw transport-rewind" aria-label="Rewind to start" title="Rewind to start">⏮</button>' : '';
+    const transportApply = fullTransport ? '<button type="button" class="btn hw transport-apply" aria-label="Apply and replay" title="Apply and replay">↻ Apply</button>' : '';
+    const transportPosition = fullTransport ? '<span class="transport-position" aria-label="Position, bar 1 beat 1">001:01</span>' : '';
     return `<header class="topbar">
       <div class="row toolbar-row">
         <span class="logo">BEATBAX</span><span class="file">crypt_of_fallen_kings.bax</span>
@@ -249,9 +253,17 @@ const BB = (() => {
         <span class="seg"><span class="${code ? '' : 'on'}">Visual</span><span class="${code ? 'on' : ''}">Code</span></span>
         <span class="seg pages"${code ? ' aria-disabled="true"' : ''}>${pages}</span>
         <span class="spacer"></span>
-        <span class="btn hw">&#9632;</span><span class="btn hw lit">&#9654;</span><span class="btn hw">&#10227;</span>
-        <span style="color:var(--muted)">140 BPM · ${chip}</span>
-        <span class="btn small">&#9889; Live off</span>
+        <div class="transport-controls"${fullTransport ? ` data-transport-fit data-fit-level="${fitLevel}"` : ''}>
+          ${transportRewind}
+          <button type="button" class="btn hw lit transport-play" aria-label="Play" title="Play">▶</button>
+          <button type="button" class="btn hw" aria-label="Stop playback" title="Stop">■</button>
+          ${transportApply}
+          <button type="button" class="btn hw transport-loop" aria-label="Toggle loop" aria-pressed="false" title="Toggle loop">↻</button>
+          ${transportPosition}
+          <button type="button" class="btn small transport-bpm" aria-label="Tempo: 140 BPM. Open tempo editor" title="Open tempo editor">140 BPM</button>
+          <span class="transport-chip">${chip}</span>
+          <button type="button" class="btn small transport-live" aria-label="Toggle live mode" aria-pressed="false" title="Toggle live mode">⚡ Live off</button>
+        </div>
       </div>
     </header>`;
   }

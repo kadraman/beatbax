@@ -63,18 +63,19 @@ Rules:
 
 Current mockups:
 
-- `01-sequence-page` — Sequence page (1920/1024 px); compact bank drawer open and closed, note controls and shared Channels action
-- `02-song-page` — Song page
+- `01-sequence-page` — Sequence page (1920/1024 px); Pattern-only drawer, channel pattern lanes, step editor, and Song → section → role sequence context
+- `02-song-page` — Song page; editable metadata, compact Song Settings summary below metadata with an in-place editor, section/form overview with one sequence assigned per role, Sequence Bank, wrapper-only Pattern source, Edit sequence paths, and a separate classic-song empty state
 - `03-step-editor-scopes` — step editor: Alone / Together, pages of 16
 - `04-context-menu-drag` — context menu, bank drag, refused drop, keyboard path
 - `05-silence` — silence styling on grid, banks, step editor
 - `06-knob-bar` — contextual Desktop parameter bar: named controls for the selection, with sliders, exact values, number inputs, and selectors
 - `07-code-editor-copilot` — Code mode: editor, Copilot dock (right pane), Problems/Output (bottom pane)
-- `08-settings` — Settings window (nav + token-driven form controls)
-- `09-import-wizard` — Import MIDI wizard, step 2 Song shape (five-step header, config banner, arrangement radio cards, section bars/title)
-- `10-new-song-wizard` — New Song wizard (chip carousel + metadata form + starter-kit toggles)
-- `11-instrument-page` — Visual Instrument editor with chip-specific fields, draft/apply, a docked piano or Trigger with computer-key and MIDI controls, software macro step previews, Game Boy waveform drawing, and an NES DMC example
-- `12-mixer-page` — Visual Mix: chip-dependent vertical faders with editable percentages, Master Output, shared Mute/Solo, collapsible oscilloscopes, and WAV mixdown options
+- `08-settings` — Settings window (nav + token-driven form controls; 1024/1280/1920 captures)
+- `09-import-wizard` — Import MIDI wizard, step 2 Song shape (five-step header, config banner, arrangement radio cards, section bars/title; 1024/1280/1920 captures)
+- `10-new-song-wizard` — New Song wizard (chip carousel + metadata form + starter-kit toggles; 1024/1280/1920 captures)
+- `11-instrument-page` — Visual Instrument editor with chip-specific fields, draft/apply, a docked piano or Trigger, software macro step previews, Game Boy waveform drawing and native subpattern editing, and an NES DMC example
+- `12-mixer-page` — Visual Mix: saved Song Volume separate from live Master Output, chip-dependent vertical channel faders, shared Mute/Solo, collapsible oscilloscopes, and WAV mixdown options
+- `13-transport-strip` — reconciled wide/compact transport: persistent playback controls at 1024 px, with Rewind, Apply, and position yielding space as needed
 - PNG captures in `png/` (both themes)
 
 FM-1 (hardware device) screen layout is specified in the FM-1 repository, not

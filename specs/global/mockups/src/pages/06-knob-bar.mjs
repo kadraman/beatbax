@@ -32,8 +32,20 @@ function renderParameters() {
       </header>
       <div class="example-grid">
         ${example('pulse-note', 'Pulse note', 'ch1', 'Pattern <code>lead_a</code> · step 7 · <b>G5</b>', 'NOTE', notePages,
-          target('this note', 'only step 7'),
+          target('this note', 'step 7 after choosing an edit scope'),
           BB.noteParameters({ pitch: 'G5', length: 3 }))}
+          ${example('linked-pattern', 'First edit to a linked pattern', 'ch1', 'Pattern <code>lead_a</code> · linked ×4', 'NOTE', notePages,
+          target('this occurrence', 'choose before the first edit'),
+          BB.noteParameters({ pitch: 'G5', length: 3 }), `
+            <div class="example-message">
+              <b>This pattern is shared by 4 blocks</b>
+              <p>Choose whether this edit changes one block or the shared pattern before editing.</p>
+              <div class="control-row">
+                <button type="button" class="control-button" data-choice>Make unique for this block</button>
+                <button type="button" class="control-button" data-choice>Edit all 4 uses</button>
+                <button type="button" class="control-button" data-choice>Cancel</button>
+              </div><p class="example-result" role="status" hidden></p>
+            </div>`)}
         ${example('shared-effect', 'Shared vibrato', 'ch1', 'Pattern <code>lead_a</code> · <code>&lt;wobble&gt;</code>', 'VIB', notePages,
           target('effect wobble', 'used by 6 notes'),
           BB.vibratoParameters(4, 5), `
@@ -41,7 +53,7 @@ function renderParameters() {
               <p>A change to the shared effect can update all 6 notes or create a change for this note only.</p>
               <div class="control-row">
                 <button type="button" class="control-button" data-choice>This note only</button>
-                <button type="button" class="control-button primary" data-choice>All 6 uses</button>
+                <button type="button" class="control-button" data-choice>All 6 uses</button>
                 <button type="button" class="control-button" data-choice>Cancel</button>
               </div><p class="example-result" role="status" hidden></p>
             </div>`)}
@@ -64,7 +76,7 @@ function renderParameters() {
     ${BB.caption('06 Contextual parameter bar · Desktop', ['Controls are operable examples; they do not edit a song.'])}`;
   for (const button of document.querySelectorAll('[data-choice]')) {
     button.addEventListener('click', () => {
-      const result = document.querySelector('.example-result');
+      const result = button.closest('.example-message').querySelector('.example-result');
       result.hidden = false;
       result.textContent = `Selected: ${button.textContent}`;
     });
@@ -73,7 +85,7 @@ function renderParameters() {
 
 export default {
   slug: '06-knob-bar',
-  title: 'Desktop mockup 06 — Contextual parameter bar',
+  title: 'Desktop Mockup 06 - Contextual Parameter Bar',
   widths: ['1024', '1280', '1920'],
   style: `
   .parameter-sheet { display: grid; gap: var(--bb-space-6); padding: var(--bb-space-8); font: var(--bb-font-body); }

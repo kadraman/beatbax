@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-15"
 issue: "https://github.com/kadraman/beatbax/issues/295"
 area: desktop
 related:
@@ -48,11 +48,21 @@ the name in the UI rewrites the source line.
 
 1. **Given** a song with `song name "X"`, **When** the Song page (or app
    header) renders, **Then** "X" is displayed in a metadata field.
-2. **Given** the metadata field, **When** the user edits it and commits,
+2. **Given** the metadata panel, **When** the user selects **Edit metadata**,
+   **Then** the four labelled fields open in place with **Save changes** and
+   **Cancel** actions.
+3. **Given** an open metadata form, **When** the user saves changes,
+   **Then** each changed field writes its corresponding source line as one
+   undoable edit; **Cancel** discards all pending edits.
+4. **Given** the metadata field, **When** the user edits it and commits,
    **Then** the `.bax` source has exactly one changed `song name` line and one
    undo step reverts it.
-3. **Given** a song with no metadata lines, **When** the user types a name,
+5. **Given** a song with no metadata lines, **When** the user types a name,
    **Then** a new `song name "..."` line is inserted after the header block.
+6. **Given** a long song description, **When** the Song page displays or edits
+   it, **Then** the full description remains readable in a wrapping display and
+   a multiline, vertically resizable text area; it is not truncated to a
+   single-line field.
 
 ### User Story 2 — All four keys supported (Priority: P2)
 
@@ -65,8 +75,7 @@ through the UI to the source and back.
 
 - **FR-001**: The Desktop UI MUST show the current values of `song name`,
   `song artist`, `song description`, `song tags` parsed from the AST
-  (`ast.metadata`), in a metadata panel on the Song page (per mockup 02 header
-  area) and/or the app toolbar's document area.
+  (`ast.metadata`) in a metadata panel on the Song page.
 - **FR-002**: Editing a field MUST write the corresponding `song <key> "<value>"`
   line via the existing source write-back path (one undoable edit); quoting
  /escaping MUST match the wizard's `quoteMetadataValue`.
@@ -75,6 +84,15 @@ through the UI to the source and back.
   the file basename when present.
 - **FR-005**: No new grammar syntax; only the existing `SongMetaStmt` keys that
   the wizard writes (`name`, `artist`, `description`, `tags`) are exposed.
+- **FR-006**: The Song page MUST have a visible **Edit metadata** action that
+  opens the four fields in place. The form MUST provide **Save changes** and
+  **Cancel**; save commits each changed field with one undo step, while Cancel
+  discards pending edits.
+- **FR-007**: Tags MUST use a comma-separated text field, matching the New Song
+  Wizard's existing input and normalization.
+- **FR-008**: The `description` field MUST use a multiline, vertically resizable
+  text area and the Song page's read view MUST wrap and display the full value
+  without single-line truncation.
 
 ### Non-goals
 
@@ -88,7 +106,7 @@ through the UI to the source and back.
   assert `ast.metadata` values match.
 - **SC-002**: One undo per edit; e2e covers edit + undo.
 - **SC-003**: Mockup for the metadata panel added to `specs/global/mockups/`
-  and `mockups:check` green.
+  with view and edit states; `mockups:check` green.
 
 ## Assumptions
 
@@ -97,11 +115,12 @@ through the UI to the source and back.
 - Write-back reuses the bank-definition write-back helpers' pattern
   (`apps/desktop` source editing), not a new mechanism.
 
-## Open questions
+## Resolved decisions
 
-1. Metadata panel on the Song page vs a popover from the toolbar document
-   name — pick during planning against mockup 02.
-2. Should tags be a comma-separated text field or chip editor?
+1. Metadata is edited in place on the Song page using a visible **Edit
+   metadata** action and **Save changes** / **Cancel** controls; no toolbar
+   popover.
+2. Tags use a comma-separated text field, matching the New Song Wizard.
 
 ## References
 

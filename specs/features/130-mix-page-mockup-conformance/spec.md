@@ -11,6 +11,7 @@ issue: "https://github.com/kadraman/beatbax/issues/301"
 area: desktop
 related:
   - "specs/features/125-transport-strip-redesign/spec.md (volume moves here)"
+  - "specs/features/132-song-level-directive-settings/spec.md (Song Settings placement)"
   - "specs/complete/004-daw-channel-mixer/"
   - "specs/complete/055-per-channel-analyser/"
   - "specs/global/mockups/12-mixer-page.html"
@@ -26,16 +27,18 @@ related:
 ## Summary
 
 Build the Visual Mix page around aligned channel strips and a dedicated
-Master Output strip. Channel gain uses vertical faders with editable percentages
-where the chip supports runtime gain. Mute/Solo remains available across
-Desktop views through shared channel controls; the bottom mix rail is retired.
-The Mix page has one Export / mixdown entry point, with WAV-specific options.
+Master Output strip, plus a separate persisted Song Volume control. Channel gain
+uses vertical faders with editable percentages where the chip supports runtime
+gain. Mute/Solo remains available across Desktop views through shared channel
+controls; the bottom mix rail is retired. The Mix page has one Export / mixdown
+entry point, with WAV-specific options.
 
 ## Problem
 
 - The legacy panel (`DesktopChannelMixer.tsx`) has channel and master faders
   but no Mix-page export controls.
-- The transport duplicates master volume. Spec 125 moves Master Output to Mix.
+- The transport duplicates master volume. Spec 125 moves live Master Output to
+  Mix, where persisted Song Volume must remain a clearly separate control.
 
 ## User scenarios
 
@@ -57,6 +60,12 @@ channel shows an explicit off state.
 **Independent test**: Choose WAV and save the full song offline. Independently
 toggle using the current Master Output level and respecting current Solo;
 verify each option affects the render only when selected.
+
+### User Story 4 — Distinguish saved Song Volume from live monitoring (Priority: P1)
+
+**Independent test**: Change Song Volume and Master Output separately. Song
+Volume updates the saved song setting; Master Output changes monitoring only.
+WAV options can independently include Master Output in an offline render.
 
 ## Requirements
 
@@ -86,6 +95,10 @@ verify each option affects the render only when selected.
   controls and Mix use the same channel state.
 - **FR-007**: There is no mixer-wide per-channel pan control. Authored note
   pan is unaffected.
+- **FR-008**: The Mix page MUST provide Song Volume backed by the existing
+  top-level `volume` directive and label it as saved with the song. It MUST be
+  visually and behaviorally separate from live Master Output; changing Master
+  Output MUST NOT write the song's `volume` directive.
 
 ### Non-goals
 
@@ -100,6 +113,8 @@ verify each option affects the render only when selected.
   the compact shell has no mix rail. Analyser-off channels show the off state.
 - **SC-003**: WAV tests distinguish master and solo options, and authored-song
   format exports continue through their existing exporters.
+- **SC-004**: Song Volume and live Master Output are independently adjustable;
+  WAV use-Master-Output remains an explicit export-only option.
 
 ## Assumptions
 

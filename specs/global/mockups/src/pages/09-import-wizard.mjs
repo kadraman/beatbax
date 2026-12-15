@@ -5,11 +5,11 @@
 // section bars, title) plus the config banner carried from step 1.
 export default {
   slug: '09-import-wizard',
-  title: '122 mockup 09 — Import MIDI wizard',
-  widths: ['1920'],
+  title: 'Desktop Mockup 09 - Import MIDI Wizard',
+  widths: ['1024', '1280', '1920'],
   style: `
   .scrim { position: fixed; inset: 0; top: 84px; background: color-mix(in srgb, black 45%, transparent); display: grid; place-items: center; }
-  .wiz { width: 920px; max-width: 94vw; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 24px 60px var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .wiz { width: 920px; max-width: 94vw; max-height: calc(100vh - 100px); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 24px 60px var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
   .wiz-head { display: flex; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--edge); }
   .wiz-head h2 { margin: 0; font-size: 15px; color: var(--text); }
   .wiz-head .fn { margin-left: 10px; color: var(--muted); font-size: 11px; }
@@ -22,7 +22,7 @@ export default {
   .wiz-steps > .on .n { background: var(--accent); color: var(--ink-on-accent); }
   .wiz-steps > .done { color: var(--text); }
   .wiz-steps > .done .n { background: var(--bb-color-status-success); color: var(--ink-on-accent); }
-  .wiz-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; min-height: 400px; }
+  .wiz-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; }
   .cfg { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; font-size: 11px; color: var(--muted); }
   .cfg b { color: var(--text); }
   .cfg .spacer { flex: 1; }
@@ -47,9 +47,11 @@ export default {
   .gap { flex: 1; }
 `,
   script: `
+const width = Number(new URLSearchParams(location.search).get('w') || 1920);
+const height = ({ 1024: 700, 1280: 900, 1920: 1080 })[width] || 1080;
 document.getElementById('root').innerHTML = \`
-<div class="frame" style="width:1920px;height:1080px">
-  <div class="app" style="height:1000px">\${BB.topbar('')}<div style="background:var(--bg)"></div></div>
+<div class="frame" style="width:\${width}px;height:\${height}px">
+  <div class="app" style="height:\${height - 80}px">\${BB.topbar('')}<div style="background:var(--bg)"></div></div>
   <div class="scrim">
     <div class="wiz" role="dialog" aria-label="Import MIDI">
       <div class="wiz-head"><h2>Import MIDI</h2><span class="fn">beethoven_piano.mid — 6 tracks · 4:12</span><span class="x">✕</span></div>
@@ -89,7 +91,7 @@ document.getElementById('root').innerHTML = \`
     </div>
   </div>
 </div>
-\${BB.caption('09 Import MIDI wizard · step 2 Song shape · 1920', [
+\${BB.caption('09 Import MIDI wizard · step 2 Song shape · ' + width + ' × ' + height, [
   'five-step header with done (✓) / current (accent) / todo states — actual labels: File & chip, Song shape, Timing, Confirm, Results',
   'config banner carried from step 1: companion .import.json auto-detected, Browse / Clear',
   'arrangement radio cards with promise + example code (Classic sequences / Sections + form / Beginner Mode)',

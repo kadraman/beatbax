@@ -36,8 +36,7 @@ function instrumentAudition(type) {
       <div class="control-row">${Array.from({ length: 7 }, (_, index) => {
         const note = `C-${index + 3}`;
         return `<button type="button" class="control-button" data-preview="${note}"
-          aria-label="Audition noise clock ${note}${note === 'C-6' ? ', instrument setting' : ''}"
-          ${note === 'C-6' ? 'data-current-clock' : ''}>${note}</button>`;
+          aria-label="Audition noise clock ${note}">${note}</button>`;
       }).join('')}</div>
     </div>` : '<span>Designed rate 15 · guidance only</span>'}
   </div>`;
@@ -51,7 +50,7 @@ function instrumentAudition(type) {
           <button type="button" class="control-button" data-shift-octave="1" aria-label="Octave up" aria-keyshortcuts="X">+</button>
         </div>
         <span class="audition-hint">Use the marked keys · <kbd>Z</kbd>/<kbd>X</kbd> shifts octave</span>`
-        : `<span class="audition-hint">${isSample ? 'A MIDI note triggers the sample at its DMC rate.' : 'A MIDI note triggers the hit at the instrument’s noise clock.'}</span>`}
+        : `<span class="audition-hint">${isSample ? 'A MIDI note triggers the sample at its DMC rate.' : 'Trigger and MIDI use the instrument’s UGE base note: <b data-noise-base></b>.'}</span>`}
       </div>
       <div class="audition-midi control-row" role="group" aria-label="MIDI input">
         <label class="check-line"><input type="checkbox" id="audition-midi-enabled" checked> MIDI</label>
@@ -179,7 +178,158 @@ function instrumentAudition(type) {
     midiDevice.addEventListener('change', updateMidiState);
     midiRefresh.addEventListener('click', () => { midiStatus.textContent = 'Desktop rescans for MIDI devices'; });
   }
-  return { html, bind };
+  function showNoiseBase(note) {
+    const dock = document.querySelector('.instrument-audition');
+    dock.querySelector('[data-noise-base]').textContent = note;
+    for (const button of dock.querySelectorAll('.noise-clock button')) {
+      const current = button.dataset.preview === note;
+      button.toggleAttribute('data-current-clock', current);
+      button.setAttribute('aria-label', `Audition noise clock ${button.dataset.preview}${current ? ', instrument setting' : ''}`);
+    }
+  }
+  return { html, bind, showNoiseBase };
+}
+
+function instrumentSubpatterns(current, instruments, open) {
+  const maxRows = 64;
+  const draftFields = [
+    ['offset', 'Offset', 'type="number"'],
+    ['vol', 'Vol', 'type="number" min="0" max="15"'],
+    ['timbre', 'Timbre', 'type="number"'],
+    ['fxCode', 'FX code', 'type="text" pattern="[0-9A-Fa-f]+" placeholder="C"'],
+    ['fxParam', 'FX param', 'type="text" pattern="[0-9A-Fa-f]+" placeholder="0"'],
+    ['jump', 'Jump', 'type="number" min="1"'],
+  ];
+  let draft = {
+    name: current.subpattern ?? '',
+    definitions: {
+      kick_body: [{ empty: true }, { offset: 0, vol: 15 }, { offset: -2, vol: 12, jump: 4 }, { offset: -6, vol: 0, halt: true }],
+      soft_decay: [{ offset: 0, vol: 12 }, { vol: 6 }, { vol: 0, halt: true }],
+    },
+  };
+  let saved = structuredClone(draft);
+  let panel;
+  let editor;
+  let macroFields;
+  let lockNote;
+  const html = `<details class="editor-section subpattern-section"${open ? ' open' : ''}>
+    <summary><b>Subpattern</b><span data-subpattern-summary></span></summary>
+    <div class="subpattern-body"></div>
+  </details>`;
+  const rowField = (key, label, attrs) => `<label>${label}<input class="control-input" ${attrs} data-row-field="${key}"></label>`;
+  const checkField = (key, label) => `<label class="check-line"><input type="checkbox" data-row-field="${key}">${label}</label>`;
+
+  function render(focus) {
+    const { name, definitions } = draft;
+    const attached = Boolean(name);
+    panel.querySelector('[data-subpattern-summary]').textContent = name || 'None attached';
+    macroFields.disabled = attached;
+    lockNote.hidden = !attached;
+    if (current.imported) {
+      editor.textContent = 'Imported instrument. Copy into the song to edit its subpattern.';
+      return;
+    }
+    const rows = definitions[name] ?? [];
+    const attachNames = Object.keys(definitions).filter((choice) => choice !== name);
+    const sharedWith = instruments.filter((item) => item !== current && item.subpattern === name).map((item) => item.key);
+    editor.innerHTML = `
+      <div class="control-row">
+        <button type="button" class="control-button" data-subpat-action="create">Create subpattern</button>
+        <select class="control-input" aria-label="Attach subpattern" data-attach-subpattern${attachNames.length ? '' : ' disabled'}>
+          <option value="">Attach existing…</option>
+          ${attachNames.map((choice) => `<option>${choice}</option>`).join('')}
+        </select>
+        ${attached ? `<button type="button" class="control-button" data-subpat-action="detach">Detach</button>
+          <button type="button" class="control-button" data-subpat-action="reveal">Show definition</button>` : ''}
+      </div>
+      ${attached ? `<p>One row per tick. Offsets are relative to the note; jump targets start at row 1. Software macros are locked while attached.</p>
+        ${sharedWith.length ? `<p><b>Shared with ${sharedWith.join(', ')}.</b> Edits affect every instrument using this definition.</p>` : ''}
+        <div class="subpattern-rows">
+          ${rows.map((row, index) => `<fieldset class="subpattern-row" data-subpat-row="${index}">
+            <legend>Row ${index + 1}</legend>
+            ${checkField('empty', 'Empty')}
+            <fieldset class="subpattern-values"${row.empty ? ' disabled' : ''} aria-label="Row values">
+              ${draftFields.map(([key, label, attrs]) => rowField(key, label, key === 'jump' ? `${attrs} max="${rows.length}"` : attrs)).join('')}
+              ${checkField('halt', 'Halt')}
+            </fieldset>
+            <button type="button" class="control-button" data-subpat-action="remove"
+              aria-label="Remove row ${index + 1}"${rows.length === 1 ? ' disabled' : ''}>Remove</button>
+          </fieldset>`).join('')}
+        </div>
+        <div class="control-row"><button type="button" class="control-button" data-subpat-action="add"${rows.length >= maxRows ? ' disabled' : ''}>+ Add row</button>
+          <span>${rows.length} / ${maxRows} rows</span></div>`
+      : '<p>Create a new tick program or attach one from this song. Detaching keeps its definition.</p>'}`;
+    for (const input of editor.querySelectorAll('[data-row-field]')) {
+      const value = rows[Number(input.closest('[data-subpat-row]').dataset.subpatRow)][input.dataset.rowField];
+      if (input.type === 'checkbox') input.checked = Boolean(value);
+      else input.value = value ?? '';
+    }
+    if (focus) editor.querySelector(focus)?.focus();
+  }
+
+  function bind(form, onEdit, showMessage) {
+    panel = form.querySelector('.subpattern-section');
+    editor = panel.querySelector('.subpattern-body');
+    macroFields = form.querySelector('.macro-fields');
+    lockNote = form.querySelector('[data-macro-lock]');
+    render();
+    editor.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-subpat-action]');
+      if (!button) return;
+      const action = button.dataset.subpatAction;
+      if (action === 'reveal') {
+        showMessage(`Desktop reveals the ${draft.name} subpattern definition in Code.`);
+        return;
+      }
+      let focus = '[data-subpat-action="create"]';
+      if (action === 'create') {
+        const base = `${current.key}_subpat`;
+        let name = base;
+        for (let suffix = 2; Object.hasOwn(draft.definitions, name); suffix++) name = `${base}${suffix}`;
+        draft.name = name;
+        draft.definitions[name] = [{ empty: true }];
+      } else if (action === 'detach') {
+        draft.name = '';
+      } else {
+        const rows = draft.definitions[draft.name];
+        if (action === 'add') {
+          rows.push({ empty: true });
+          focus = `[data-subpat-row="${rows.length - 1}"] [data-row-field="empty"]`;
+        } else {
+          const index = Number(button.closest('[data-subpat-row]').dataset.subpatRow);
+          rows.splice(index, 1);
+          focus = `[data-subpat-row="${Math.min(index, rows.length - 1)}"] [data-row-field="empty"]`;
+        }
+      }
+      render(focus);
+      onEdit();
+    });
+  }
+
+  function edit(input) {
+    if (input.matches('[data-attach-subpattern]')) {
+      if (!input.value) return false;
+      draft.name = input.value;
+      render('[data-attach-subpattern]');
+    } else if (input.dataset.rowField) {
+      const index = Number(input.closest('[data-subpat-row]').dataset.subpatRow);
+      const rows = draft.definitions[draft.name];
+      const key = input.dataset.rowField;
+      if (key === 'empty') {
+        rows[index] = input.checked ? { empty: true } : { offset: 0 };
+        render(`[data-subpat-row="${index}"] [data-row-field="empty"]`);
+      } else {
+        rows[index][key] = input.type === 'checkbox' ? input.checked : input.value;
+      }
+    }
+    return true;
+  }
+
+  return {
+    html, bind, edit,
+    remember: () => { saved = structuredClone(draft); },
+    restore: () => { draft = structuredClone(saved); render(); },
+  };
 }
 
 // Visual Instrument examples. The controls edit example data, never a .bax file.
@@ -187,10 +337,10 @@ function renderInstrument() {
   const query = new URLSearchParams(location.search);
   const instruments = [
     { key: 'lead', type: 'pulse1', channel: 1, uses: 4 },
-    { key: 'harm', type: 'pulse2', channel: 2, uses: 2 },
+    { key: 'harm', type: 'pulse2', channel: 2, uses: 2, subpattern: 'soft_decay' },
     { key: 'bass', type: 'wave', channel: 3, uses: 2 },
-    { key: 'drums', type: 'noise', channel: 4, uses: 3 },
-    { key: 'kit_lead', type: 'pulse1', uses: 0, imported: true },
+    { key: 'drums', type: 'noise', channel: 4, uses: 3, subpattern: 'kick_body' },
+    { key: 'kit_lead', type: 'pulse1', uses: 0, imported: true, subpattern: 'kit_attack' },
   ];
   const types = { pulse1: 'Pulse 1', pulse2: 'Pulse 2', wave: 'Wave', noise: 'Noise', dmc: 'DMC' };
   const instrumentKey = query.get('instrument');
@@ -208,6 +358,7 @@ function renderInstrument() {
     const next = new URLSearchParams(query);
     next.set('instrument', key);
     next.delete('type');
+    next.delete('panel');
     return '?' + next.toString();
   }
   const choice = (label, value, choices) => BB.parameter(label, { value, choices });
@@ -216,6 +367,9 @@ function renderInstrument() {
   const duty = [['12.5', '12.5%'], ['12', '12%'], ['25', '25%'], ['50', '50%'], ['75', '75%']];
   const directions = [['down', 'Down'], ['up', 'Up'], ['flat', 'Flat']];
   const bitWidths = [['7', '7-bit'], ['15', '15-bit']];
+  const ugeNotes = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
+  const ugeBaseNotes = Array.from({ length: 73 }, (_, index) => `${ugeNotes[index % 12]}${3 + Math.floor(index / 12)}`);
+  const subpatterns = isNes ? null : instrumentSubpatterns(current, instruments, query.get('panel') === 'subpattern');
   const envelope = (first, initialVolume) =>
     first + level(initialVolume) + choice('Envelope direction', 'down', directions) + step('Envelope period', 2, 0, 7);
   const sound = isPulse ? envelope(choice('Duty', '50', duty), 12)
@@ -273,10 +427,13 @@ function renderInstrument() {
       <p class="section-note">Initial DAC level is for export; BeatBax playback starts at 64.</p>
     </section>` : `
     <section class="editor-section"><h2>Software macros</h2><p>Open a preview to edit step values or looping.</p>
-      ${macro('Volume', 'vol_env', [15, 12, 9, 6, 4], 0, 15)}
-      ${isPulse ? macro('Duty', 'duty_env', [2, 2, 1, 1], 0, 3) : ''}
-      ${macro('Arpeggio', 'arp_env', [0, 4, 7], -24, 24)}
-      ${macro('Pitch', 'pitch_env', [0, -2, -4], -24, 24)}
+      <p data-macro-lock hidden><b>Locked:</b> the attached subpattern takes precedence over software macros.</p>
+      <fieldset class="macro-fields" aria-label="Software macro controls">
+        ${macro('Volume', 'vol_env', [15, 12, 9, 6, 4], 0, 15)}
+        ${isPulse ? macro('Duty', 'duty_env', [2, 2, 1, 1], 0, 3) : ''}
+        ${macro('Arpeggio', 'arp_env', [0, 4, 7], -24, 24)}
+        ${macro('Pitch', 'pitch_env', [0, -2, -4], -24, 24)}
+      </fieldset>
     </section>`;
   const detail = type === 'wave' ? `
     <section class="editor-section"><h2>Waveform</h2>
@@ -336,7 +493,9 @@ function renderInstrument() {
                     ${BB.select('Instrument type', type, allowedTypes.map((key) => [key, types[key]]))}
                   </label>
                   ${isNes ? '' : `<label class="editor-field">GM program ${BB.valueField('GM program', { value: 81, min: 0, max: 127 })}</label>`}
+                  ${type === 'noise' ? `<label class="editor-field">UGE base note ${BB.select('UGE base note', 'C-6', ugeBaseNotes)}</label>` : ''}
                 </div>
+                ${subpatterns?.html ?? ''}
                 <div class="instrument-content">
                   <div class="instrument-primary">
                     <section class="parameter-bar" aria-labelledby="sound-controls">
@@ -373,6 +532,7 @@ function renderInstrument() {
       'Select an instrument to see its chip-specific hardware and preview controls.',
       'Sliders, editable values and discrete choices follow the selected instrument type.',
       'Software macro previews follow the step values. Signed offsets are shown above and below zero.',
+      'Game Boy subpatterns are edited as tick rows. Attaching one locks software macros; Noise keeps its UGE base note separate from audition.',
       'Audition demonstrates computer-key interaction and MIDI controls. This mockup does not play audio, connect to hardware, or write a song.',
     ])}`;
 
@@ -384,6 +544,7 @@ function renderInstrument() {
   const instant = document.getElementById('instant-apply');
   const draft = document.getElementById('draft-state');
   const name = form.elements.namedItem('instrument-name');
+  const ugeNote = form.querySelector('[aria-label="UGE base note"]');
   const waveTrack = form.querySelector('[data-wave-track]');
   const waveStatus = form.querySelector('[data-wave-status]');
   const waveInputs = [...form.querySelectorAll('[data-wave-values] input')];
@@ -406,8 +567,13 @@ function renderInstrument() {
     waveStatus.textContent = `Sample ${index + 1} · level ${input.value}`;
   }
 
-  function rememberWave() {
+  function rememberEdit() {
     for (const input of waveInputs) input.defaultValue = input.value;
+    if (ugeNote) {
+      const selectedNote = ugeNote.value;
+      for (const option of ugeNote.options) option.defaultSelected = option.value === selectedNote;
+    }
+    subpatterns?.remember();
   }
 
   if (waveTrack && !readOnly) {
@@ -462,6 +628,17 @@ function renderInstrument() {
     draft.textContent = dirty ? 'Unapplied changes' : 'No unapplied changes';
     document.getElementById('target-name').textContent = name.value || current.key;
   }
+  function updateDraftState() {
+    if (!instant.checked || !form.checkValidity() || !waveInputs.every(validWaveValue)) {
+      showDraft(true);
+      return;
+    }
+    rememberEdit();
+    showDraft(false);
+    message.textContent = 'Live edit · example changes applied';
+  }
+  subpatterns?.bind(form, updateDraftState, (text) => { message.textContent = text; });
+  if (ugeNote) audition.showNoiseBase(ugeNote.value);
   form.addEventListener('submit', (event) => event.preventDefault());
   form.addEventListener('input', (event) => {
     if (event.target.tagName === 'SELECT' && event.target.getAttribute('aria-label') === 'Instrument type') {
@@ -471,26 +648,22 @@ function renderInstrument() {
       location.search = next.toString();
       return;
     }
+    if (subpatterns && !subpatterns.edit(event.target)) return;
+    if (event.target === ugeNote) audition.showNoiseBase(ugeNote.value);
     const macroRow = event.target.closest('[data-macro]');
     if (macroRow) updateMacro(macroRow);
     const waveIndex = waveInputs.indexOf(event.target);
     if (waveIndex >= 0) {
       updateWave();
       showWaveSample(waveIndex);
-      if (instant.checked) {
-        if (!waveInputs.every(validWaveValue)) {
-          showDraft(true);
-          return;
-        }
-        rememberWave();
-      }
     }
-    showDraft(!instant.checked);
-    if (instant.checked) message.textContent = 'Live edit · example changes applied';
+    updateDraftState();
   });
   apply.addEventListener('click', () => {
+    const invalidSubpattern = form.querySelector('.subpattern-section :invalid');
+    if (invalidSubpattern) invalidSubpattern.closest('details').open = true;
     if (!form.reportValidity() || !waveInputs.every(validWaveValue)) return;
-    rememberWave();
+    rememberEdit();
     unappliedType = false;
     showDraft(false);
     message.textContent = 'Example changes applied';
@@ -501,6 +674,8 @@ function renderInstrument() {
       return;
     }
     form.reset();
+    subpatterns?.restore();
+    if (ugeNote) audition.showNoiseBase(ugeNote.value);
     updateWave();
     if (waveTrack) {
       waveTrack.querySelector('.active')?.classList.remove('active');
@@ -528,11 +703,12 @@ function renderInstrument() {
 
 export default {
   slug: '11-instrument-page',
-  title: 'Desktop mockup 11 — Instrument editor',
+  title: 'Desktop Mockup 11 - Instrument Editor',
   widths: ['1024', '1280', '1920'],
   variants: [
     { suffix: 'wave', query: { instrument: 'bass' }, widths: ['1280'] },
     { suffix: 'noise', query: { instrument: 'drums' }, widths: ['1280'] },
+    { suffix: 'subpattern', query: { instrument: 'drums', panel: 'subpattern' }, widths: ['1280'] },
     { suffix: 'dmc', query: { instrument: 'snare' }, widths: ['1280'] },
   ],
   style: `
@@ -564,6 +740,19 @@ export default {
   .instrument-content { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: var(--bb-space-6); }
   .instrument-primary, .instrument-secondary { display: grid; gap: var(--bb-space-5); min-width: 0; }
   .editor-section { display: grid; gap: var(--bb-space-4); padding: var(--bb-space-5); border: 1px solid var(--edge); border-radius: var(--bb-radius-lg); background: var(--panel); }
+  .subpattern-section { display: block; }
+  .subpattern-section summary { cursor: pointer; min-block-size: 24px; }
+  .subpattern-section summary span { margin-inline-start: var(--bb-space-4); font: var(--bb-font-mono); color: var(--muted); }
+  .subpattern-body { display: grid; gap: var(--bb-space-3); padding-block-start: var(--bb-space-3); }
+  .subpattern-body [data-attach-subpattern] { inline-size: auto; }
+  .subpattern-rows, .macro-fields { display: grid; gap: var(--bb-space-3); }
+  .subpattern-row, .subpattern-values { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--bb-space-2) var(--bb-space-3); min-inline-size: 0; margin: 0; }
+  .subpattern-row { padding: var(--bb-space-2) var(--bb-space-3); border: 1px solid var(--edge); border-radius: var(--bb-radius-md); }
+  .subpattern-row legend { padding-inline: var(--bb-space-2); color: var(--muted); font: var(--bb-font-caption); }
+  .subpattern-values, .macro-fields { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+  .subpattern-values label:not(.check-line) { display: grid; gap: var(--bb-space-1); font: var(--bb-font-caption); }
+  .subpattern-values .control-input { inline-size: 64px; padding-inline: var(--bb-space-2); }
+  .subpattern-values:disabled { opacity: .7; }
   .sample-bars { display: flex; gap: var(--bb-space-2); align-items: end; block-size: 72px; padding: var(--bb-space-3); border-radius: var(--bb-radius-md); background: var(--bb-color-surface-sunken); border: 1px solid var(--edge); }
   .sample-bars i { flex: 1; background: var(--accent); }
   .wave-editor { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--bb-space-2) var(--bb-space-3); }
@@ -664,5 +853,5 @@ export default {
     .macro-scale { line-height: 1; }
   }
   `,
-  script: `${instrumentAudition.toString()}\n(${renderInstrument.toString()})();\n`,
+  script: `${instrumentAudition.toString()}\n${instrumentSubpatterns.toString()}\n(${renderInstrument.toString()})();\n`,
 };

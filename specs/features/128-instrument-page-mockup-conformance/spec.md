@@ -11,6 +11,7 @@ issue: "https://github.com/kadraman/beatbax/issues/299"
 area: desktop
 related:
   - "specs/complete/103-instrument-editor-workspace/"
+  - "specs/complete/082-gameboy-uge-instrument-subpatterns/"
   - "specs/complete/098-instrument-editor-preview-pitch/"
   - "specs/complete/099-instrument-editor-live-edit/"
   - "specs/features/131-bank-drawer-instruments-effects/spec.md"
@@ -20,8 +21,9 @@ related:
 # Feature Specification: Instrument page mockup conformance (Desktop)
 
 > **Status: draft.** Opened 2026-12-14. Mockup 11 was redesigned 2026-12-14 to
-> match the real instrument-editor capabilities (Game Boy pulse1/pulse2/wave/
-> noise; NES triangle/DMC) and the shared mockup look and feel.
+> demonstrate the shared layout with Game Boy pulse1/pulse2/wave/noise and
+> NES DMC examples. The page must preserve the capabilities of the existing
+> editor even where a specific chip or control is not illustrated.
 
 ## Summary
 
@@ -29,7 +31,7 @@ Turn the Visual Instrument page from a re-hosted dialog (`presentation:
 'page'`) into a real page component per mockup 11: instrument list (channel
 colour, type, usage) on the left; instrument identity above the schema-driven
 settings and a docked audition strip below; named Sound/Sweep parameters, hardware
-previews and editable macro or sample values. Keep the draft state and
+previews, native Game Boy subpatterns, and editable macro or sample values. Keep the draft state and
 Apply/Revert visible while settings scroll. Presets stay in the New flow (103).
 
 ## Problem
@@ -48,7 +50,8 @@ to verify that the appropriate controls and availability are shown.
 ### User Story 2 — All editor capabilities work from the page (Priority: P1)
 
 **Independent test**: type switch changes fields; envelope/sweep widgets edit;
-macros edit; presets create candidates; audition uses the selected instrument
+macros edit; Game Boy subpatterns can be created, attached, edited, and
+detached; presets create candidates; audition uses the selected instrument
 or draft; Live edit + Apply/Revert behave as
 in the modal.
 
@@ -60,6 +63,10 @@ in the modal.
 2. **Given** the Sound controls, **When** the user edits a value with the slider,
    a keyboard adjustment or direct entry, **Then** it edits the selected
    instrument through the existing Live edit/draft path.
+3. **Given** a local Game Boy instrument, **When** the user opens Subpattern,
+   **Then** they can Create or Attach a definition, edit its rows, or Detach it
+   without deleting the definition. An attached subpattern locks software
+   macros; Apply/Revert and Live edit cover the attachment and rows.
 
 ## Requirements
 
@@ -98,6 +105,29 @@ in the modal.
 - **FR-006**: Code mode keeps the modal presentation unchanged.
 - **FR-007**: Instrument list items show channel colour (when bound to a
   channel), type tag, and "used ×N" computed from the AST.
+- **FR-008**: The Visual Instrument page MUST preserve the Game Boy Subpattern
+  workflow from [103](../../complete/103-instrument-editor-workspace/spec.md#user-story-4--game-boy-subpat-row-editor-priority-p1).
+  At the top of instrument settings, show the attached name or the unattached
+  state and reveal row editing on demand. Preserve Create, Attach, Detach,
+  add/remove row, source reveal, and the shared-definition notice. Rows MUST
+  support Empty, Offset, Vol, Timbre, Fx, Jump, and Halt. Only local Game Boy
+  instruments have write controls; an attached subpattern takes precedence
+  over software macros and locks those controls. Game Boy Noise retains its
+  editable UGE base note separately from audition-only notes.
+
+### Remaining mockup coverage gaps
+
+- **Properties and hardware:** Default note is not shown. Envelope has a
+  static example preview, and sweep has controls but no preview.
+- **Program editing:** Waveform drawing and exact sample values are shown,
+  but not hex paste or shape presets. Software macros show value and loop
+  toggles, not add/remove, graph painting, or loop-point editing.
+- **Instrument management:** New describes the flow but does not show
+  selecting and auditioning a candidate. Imported instruments show the
+  read-only state but not the **Copy into song** action.
+- **NES:** Only DMC is illustrated. The DMC example omits the bundled, Local,
+  HTTPS, and GitHub source selector and should show **Browse…** only for
+  Local, per [103](../../complete/103-instrument-editor-workspace/spec.md).
 
 ### Non-goals
 
@@ -111,7 +141,8 @@ in the modal.
   and 1920 px. At minimum size the settings scroll independently of the draft strip.
 - **SC-002**: All existing instrument-editor tests pass; page-mode e2e covers
   type switch, waveform drawing and exact entry, audition from the screen,
-  computer keys and MIDI, apply/revert, and read-only instruments.
+  computer keys and MIDI, subpattern attach/edit/detach and macro locking,
+  apply/revert, and read-only instruments.
 - **SC-003**: `mockups:check` green (mockup 11 already regenerated).
 
 ## Assumptions

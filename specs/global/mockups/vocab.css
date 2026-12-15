@@ -502,6 +502,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.
 .topbar .row { display: flex; align-items: center; gap: 12px; padding: 0 12px; }
 .topbar .toolbar-row { height: 42px; border-bottom: 1px solid var(--edge); }
 .topbar .transport-row { height: 40px; background: var(--panel-2); }
+.transport-controls { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.transport-controls .btn { flex: 0 0 auto; justify-content: center; padding: 4px 7px; font-family: var(--font); cursor: pointer; }
+.transport-chip { color: var(--muted); white-space: nowrap; }
 .logo { font-weight: 800; letter-spacing: 1px; color: var(--accent); }
 .file { color: var(--muted); }
 .seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
@@ -616,7 +619,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.
 .bank-item .row { display: flex; gap: 6px; align-items: center; }
 .bank-item .name { font-weight: 700; }
 .bank-item .meta { margin-left: auto; color: var(--muted); font-size: 10px; }
-.bank-item.silence { opacity: .6; background-image: repeating-linear-gradient(45deg, var(--hatch) 0 4px, transparent 4px 8px); }
+.bank-item.silence { background-image: repeating-linear-gradient(45deg, var(--hatch) 0 4px, transparent 4px 8px); }
+.bank-item.silence .name { color: var(--text); }
+.bank-item.silence .meta { color: var(--muted); }
 .bank-item.readonly .name::after { content: " \1F512"; font-size: 10px; }
 .bank-item.dragging { opacity: .35; outline: 1px dashed var(--muted); }
 .mini { display: flex; gap: 1px; height: 8px; }
@@ -645,8 +650,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.
 .block .notes i { flex: 1; background: var(--ch); opacity: .85; border-radius: 1px; }
 .block.linked { border-style: dashed; }
 .block.linked .bn::after { content: " \26AD"; color: var(--muted); font-weight: 400; }
-.block.silence { background: color-mix(in srgb, var(--bg) 85%, var(--panel-2)) repeating-linear-gradient(45deg, var(--hatch) 0 4px, transparent 4px 8px); border-color: var(--edge); color: var(--dim); }
+.block.silence { background: color-mix(in srgb, var(--bg) 85%, var(--panel-2)) repeating-linear-gradient(45deg, var(--hatch) 0 4px, transparent 4px 8px); border-color: var(--edge); color: var(--text); }
 .block.silence .bn::before { content: "\2205 "; }
+.block.silence .bl { color: var(--muted); }
 .block.selected { outline: 2px solid var(--sel); outline-offset: 1px; z-index: 3; }
 .block.ghostdrag { opacity: .75; box-shadow: 0 10px 24px var(--shadow); transform: rotate(-1.5deg); z-index: 20; }
 .block.ro { filter: saturate(.4); }
