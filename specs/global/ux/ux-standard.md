@@ -143,6 +143,13 @@ Target state per the generated conformance mockups
 (toolbar, transport bar, mixer) merge into a **two-row app bar** plus a
 **bottom mix rail**, in both editing modes:
 
+> The diagram describes the shipped feature 122 shell. The redesigned mockups
+> follow draft [125](../../features/125-transport-strip-redesign/spec.md) for
+> the cut-down transport and draft
+> [130](../../features/130-mix-page-mockup-conformance/spec.md) to remove the
+> rail, put Master Output on Mix, and keep Mute/Solo available through the
+> app-bar Channels control in both modes.
+
 ```
 ┌────────────────────────────────────────────────────────────────────┐
 │ Title bar (32 px)                          [menus][drag][min max x]│  row 1 — .desktop-title-bar
@@ -151,7 +158,7 @@ Target state per the generated conformance mockups
 │   spacer · [Visualizer][Help][Copilot][Settings]                  │
 ├────────────────────────────────────────────────────────────────────┤
 │ Transport row (40 px): [Visual|Code] pages 1–5 · spacer ·         │  row 3 — .bb-app-bar__row--transport
-│   [⏮ ⏹ ▶ ⏸ ↻ ⚡] BPM 148 + nudge · BAR:BT · STEP · LOOP · VOL    │
+│   [▶/⏸ ⏹ ↻] BPM 148 · chip · Live                            │
 ├────────────────────────────────────────────────────────────────────┤
 │ Workspace  1fr                                   │  row 4 — .desktop-workspace-host
 │   Visual: [bank drawer] [page panel + step editor + knob bar]     │
@@ -177,13 +184,15 @@ Target state per the generated conformance mockups
 - **Row 3 — transport row (40 px)**: left, the **Visual|Code** segmented
   switch and the page switcher (Song/Sequence/Pattern/Instrument/Mix, kept
   visible but disabled/greyed in Code mode — removing them made the mode
-  switch jarring); then the **full transport bar** filling the rest of the row —
-  record/rewind, play/pause/stop/apply/live/loop, BPM LCD **with nudge buttons**,
-  BAR:BT/STEP/LOOP/TIME readouts, volume. Identical in Visual and Code mode;
-  hide it with View → Transport Bar (the row then keeps just the mode switch).
-  On narrow windows the transport collapses by its own `data-fit-level` system
-  (pri-1…pri-5; Play/Stop + BPM always survive). This replaces the legacy
-  separate `DesktopToolbar` + `DesktopTransportBar` rows (debt D14).
+  switch jarring); then the **cut-down transport strip** filling the rest of
+  the row — persistent Play/Pause, Stop, Loop, BPM button, chip label, and Live
+  toggle. Rewind, Apply, and a compact bar:beat readout are shown at wide
+  widths; the readout hides first, then Rewind and Apply as space tightens. At
+  1024 px the six persistent controls remain visible; below the supported
+  layout, Play/Pause, Stop, and BPM are the minimum. Playback time stays in the
+  status bar. The strip is identical in Visual and Code mode; hide it with
+  View → Transport Bar (the row then keeps just the mode switch). This replaces
+  the legacy separate `DesktopToolbar` + `DesktopTransportBar` rows (debt D14).
 - **Row 3 — workspace**: three-pane resizable layout (editor/output/right)
   in Code mode; page-based in Visual mode (bank drawer + page panel + step
   editor + knob bar). Splitters are 4 px, keyboard operable (`role="separator"`,

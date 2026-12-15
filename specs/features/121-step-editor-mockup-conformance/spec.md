@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-15
 issue: "TBD — open a feature issue before implementation PRs"
 area: desktop
 related:
@@ -151,6 +151,17 @@ marker where the row starts again, and a longer cut pattern shows the
 - **FR-007**: All behaviour (writes, undo, gating, prompts, looping,
   auto-follow, silence) MUST be unchanged; this feature MUST NOT touch the
   `.bax` write paths.
+- **FR-008**: The step editor MUST keep exactly **16 columns per page at every
+  width** (1024–1920 and beyond); the column count MUST NOT change with screen
+  width — 16 steps = one bar at the default 4 steps/bar, wrapped rows stay
+  bar-aligned, and the FM-1 shares the same page (117 decision: desktop wraps,
+  FM-1 pages). Cell *size* SHOULD scale with available workspace width
+  (extending the Pattern Grid `Zoom: Auto` rule of 100 to the step editor) up
+  to a readability cap, so wide windows show larger cells instead of dead
+  space; the shipped captures use 32/46 px cells at the 1024/1280/1920
+  breakpoints. For patterns longer than 16 steps, the ruler MUST mark the
+  wrapped page break (bar label or gap at step 17), not number 1–32 straight
+  across the wrap.
 
 ### Non-goals
 

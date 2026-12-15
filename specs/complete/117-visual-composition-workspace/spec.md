@@ -6,7 +6,7 @@ status: "complete"
 authors:
   - "kadraman"
 created: "2026-12-06"
-updated: "2026-12-11"
+updated: "2026-12-15"
 issue: "https://github.com/kadraman/beatbax/issues/287"
 area: "desktop"
 related:
@@ -58,8 +58,8 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 ## Concepts
 
 - **Pages** — Visual Mode is organised into pages shared with FM-1, in this order: **Song**, **Sequence**, **Pattern**, **Instrument**, **Mix**. "Mode" stays reserved for Visual / Code (116).
-- **Sequence page** — arrange patterns: place, reorder and edit `pat` references on channel lanes (`channel … seq …`, classic `seq` lists, or one `section` role at a time).
-- **Song page** — arrange the song: create sequences, put sequences or patterns into `section` roles, and order sections in a `form`. Sections appear as a row of section buttons.
+- **Sequence page** — arrange the patterns inside sequences on channel lanes, and edit their steps. When opened from a Song role, it identifies the section, role and sequence being edited.
+- **Song page** — arrange the song at the section/form level: order sections in a `form` and assign one sequence to each role in a section. It does not expose pattern blocks as role items; patterns are arranged inside sequences on the Sequence page.
 - **Pattern page** — the step editor for the selected pattern, with its edit scope and knob bar.
 - **Pattern Bank** — every `pat` in the file, with usage count and Unused badge (exists since 113; becomes a drawer here).
 - **Sequence Bank** — every `seq` in the file, plus generated `<section>_<role>` sequences shown read-only and tagged *generated*.
@@ -88,24 +88,27 @@ Spec 116 made Visual Mode exclusive and gave it the screen, but composing there 
 
 **Why this priority**: Structured songs are BeatBax's taught model (Beginner Mode, New Song wizard), yet sections cannot be assembled from sequences visually.
 
-**Independent test**: On a `section`/`form` song, create a new sequence `chorus_lead` from two patterns, create a section `chorus`, drop `chorus_lead` into its lead role, add `chorus` to the form twice, and play it. Undo walks back each step.
+**Independent test**: On a `section`/`form` song, create a new sequence `lead_hook` from two patterns on the Sequence page, create a section `chorus`, assign `lead_hook` to its lead role on the Song page, add `chorus` to the form twice, open the role's sequence on the Sequence page, and play it. Undo walks back each edit.
 
 **Acceptance scenarios**:
 
-1. **Given** the Song page, **When** the user creates a sequence (from the Sequence Bank with **New**, or with **Group into sequence** on a contiguous multi-selection in one editable lane), **Then** a `seq` definition is added and listed in the Sequence Bank. Cross-lane grouping is refused with an explanation rather than guessing which lane to use.
-2. **Given** a section, **When** the user drops a sequence from the Sequence Bank (or a pattern from the Pattern Bank) onto one of its role lanes, **Then** that `section` role's item list is rewritten to include it (block or Beginner `use` form preserved where possible, as in 113). Role items may name sequences ([008](../../complete/008-song-composition-abstractions/spec.md)).
-3. **Given** the Song page, **When** the user creates, renames, duplicates, reorders or deletes sections, **Then** the `section` definitions and `form` list are rewritten; the song structure is shown as a row of section buttons (Intro, Verse, Chorus, … , add new) as well as on the timeline.
-4. **Given** a classic `seq` song with no sections, **When** the user opens the Song page, **Then** BeatBax explains that the song has no sections and offers to create the first one; it never converts the song silently. Because spec 008 rejects empty sections, **Create first section** creates a valid rest-backed role/form scaffold with collision-free names and leaves all existing channel bindings unchanged. Its rest placeholders are replaced by later bank drops.
+1. **Given** Visual Mode, **When** the user creates a sequence with **New** from the Song page's Sequence Bank or uses **Group into sequence** on a contiguous multi-selection in one editable Sequence-page lane, **Then** a `seq` definition is added and listed in the Sequence Bank. Cross-lane grouping is refused with an explanation rather than guessing which lane to use. On the Song page, the user assigns it from the Sequence Bank to a role.
+2. **Given** a section, **When** the user drops a sequence from the Sequence Bank onto one of its role lanes, **Then** that role is assigned the sequence and the Song page presents it as one sequence reference, not as its constituent patterns.
+3. **Given** a pattern from the Pattern Bank, **When** the user drops it onto a Song role, **Then** BeatBax creates a one-pattern sequence named `<pattern>_seq` (appending the smallest available numeric suffix on collision) and assigns that sequence to the role in one undoable edit. The sequence is listed in the Sequence Bank and can be edited on the Sequence page.
+4. **Given** a section role that already contains direct pattern items, **When** the user views it on the Song page, **Then** the existing song is preserved and the role is identified as needing conversion; an explicit **Wrap in sequence** action moves the full ordered role item list, including modifiers, into a sequence named `<section>_<role>_seq` (appending the smallest available numeric suffix on collision) and replaces the role items with that sequence reference in one undoable edit. Opening the page never rewrites existing songs silently.
+5. **Given** the Song page, **When** the user creates, renames, duplicates, reorders or deletes sections, **Then** the `section` definitions and `form` list are rewritten; the song structure is shown as a row of section buttons (Intro, Verse, Chorus, … , add new) as well as on the timeline.
+6. **Given** a sequence assigned to a section role, **When** the user chooses **Edit sequence**, **Then** the Sequence page opens with the section, role and sequence identified and the sequence's patterns available for editing. A return action leads back to the Song page.
+7. **Given** a classic `seq` song with no sections, **When** the user opens the Song page, **Then** BeatBax explains that the song has no sections and offers to create the first one; it never converts the song silently. Because spec 008 rejects empty sections, **Create first section** creates a valid rest-backed role/form scaffold with collision-free names and leaves all existing channel bindings unchanged. Its rest placeholders are replaced by later bank drops.
 
 ### User Story 3 — Banks in a drawer (Priority: P1)
 
 **Why this priority**: Banks are the source for drag-and-drop and the quickest way to find and edit material.
 
-**Independent test**: Open the bank drawer with one key, search for `drum`, double-click `drum_fill` to edit it in the step editor, then drag it onto the grid.
+**Independent test**: On Song, search the Sequence Bank and assign a sequence to a role; switch to the Pattern source and drop a pattern onto a role, confirming the role displays the resulting sequence. On Sequence, search the Pattern Bank and edit a pattern.
 
 **Acceptance scenarios**:
 
-1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** a left drawer lists the bank for the current page: patterns on Sequence and Pattern, sequences on Song, with search, usage counts and Unused badges. Instrument and Mix have no pattern or sequence bank, so the drawer says so. At window widths of 1280 px and wider it pushes the workspace aside; below that it overlays and closes after a drop. It never covers the step editor's selected cell or the mixer.
+1. **Given** Visual Mode, **When** the user opens the bank drawer (toolbar, View menu or shortcut), **Then** the Sequence page lists patterns; the Song page lists sequences and offers a clearly labelled Pattern source ("drop to create a sequence"). A Song role always displays and stores a sequence reference: dropping a sequence assigns it, while dropping a pattern creates and assigns a one-pattern sequence. Instrument and Mix have no pattern or sequence bank, so the drawer says so. At window widths of 1280 px and wider it pushes the workspace aside; below that it overlays and closes after a drop. It never covers the step editor's selected cell or the mixer.
 2. **Given** a bank entry, **When** the user double-clicks it or chooses **Edit**, **Then** it opens in the step editor (alone when unused; tethered to its first use otherwise, as for CodeLens Edit in 116). Generated `<section>_<role>` sequences open read-only with **Go to section**.
 3. **Given** a bank, **When** the user chooses **New**, **Duplicate**, **Rename** or **Delete** on an entry, **Then** the definition is created or changed; rename updates every reference, and delete of a used entry asks first and lists its uses. Confirming used deletion explicitly deletes the definition and its references in one edit; the operation is refused if it would leave a required sequence, role or form empty. Generated entries remain read-only.
 4. **Given** a pattern or sequence entry, **When** the user previews it, **Then** it plays on its own (087 combination preview rules) without changing playback position.
@@ -206,8 +209,8 @@ On the PATTERN page, **Length** appends rests when growing and requires confirma
 - **FR-001**: `.bax` text MUST remain the only durable song model; every gesture (drop, move, knob drag, bank action) MUST apply as one undoable edit followed by an immediate parse (113 FR-001).
 - **FR-002**: The feature MUST NOT add `.bax` syntax or change AST, ISM or scheduler semantics. If a requested action cannot be expressed in existing syntax, it is out of scope until a language spec covers it.
 - **FR-003**: Visual Mode MUST organise its views as the pages Song, Sequence, Pattern, Instrument and Mix, in that order, with the Sequence page and Song page for arranging (US1, US2), and MUST remember the last page per song. Instrument is a true page host reusing the 103 editor state/writeback (Code Mode keeps the modal), and Mix hosts the existing mixer as its primary surface.
-- **FR-004**: A left bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename, delete and preview (US3). The listed bank follows the page: sequences on Song, patterns on Sequence and Pattern. Instrument and Mix do not list a bank. It pushes the workspace at 1280 px and wider and overlays below that. This amends 113 FR-005 (strip → drawer).
-- **FR-005**: Patterns and sequences MUST be draggable from the banks onto valid grid targets, and blocks MUST be draggable along and between valid lanes, with visible insertion markers and refusal on invalid targets. Dropping MUST insert, never replace; replacing is an explicit action.
+- **FR-004**: A left bank drawer MUST hold the Pattern Bank and a new Sequence Bank with search, usage counts, Unused badges, edit, new, duplicate, rename, delete and preview (US3). The Sequence page lists patterns; the Song page lists sequences and a clearly labelled Pattern source whose drops create sequences. New and converted Song roles MUST use sequence references only. Existing direct-pattern roles remain intact and visibly marked for explicit conversion until wrapped in a sequence. Instrument and Mix do not list a bank. It pushes the workspace at 1280 px and wider and overlays below that. This amends 113 FR-005 (strip → drawer).
+- **FR-005**: Patterns and sequences MUST be draggable from the page-appropriate bank onto valid grid targets: patterns onto Sequence-page pattern lanes, sequences onto Song-page role lanes, and patterns from the Song page's clearly labelled wrapper-only Pattern source onto Song roles. A dropped pattern MUST be wrapped in a sequence named `<pattern>_seq`; if that name collides with an authored pattern/sequence or generated section-role sequence, append the smallest available numeric suffix. The sequence and role assignment MUST be one undoable edit. Blocks MUST be draggable along and between valid lanes, with visible insertion markers and refusal on invalid targets. Dropping MUST insert, never replace; replacing is an explicit action.
 - **FR-006**: Every drag action MUST have a pointer-only and a keyboard equivalent (context menu, shortcuts); 113's no-drag-only rule stays. Visual Mode shortcuts MUST be scoped to Visual Mode and MUST NOT reuse F4, F11, Shift+F11, Ctrl/Cmd+Alt+1/2, Ctrl/Cmd+Alt+I, Ctrl/Cmd+Shift+T/M, the font-zoom keys or Ctrl/Cmd+wheel.
 - **FR-007**: Selecting a grid block MUST NOT show a row of text action buttons; actions move to a context menu, keyboard and drag (US1).
 - **FR-008**: The grid MUST keep newly added, duplicated or moved blocks in view when auto-follow is on (default on, scroll only, never changing zoom); the option MUST be user-selectable.
@@ -220,6 +223,7 @@ On the PATTERN page, **Length** appends rests when growing and requires confirma
 - **FR-015**: `specs/global/ui-vocabulary.md` MUST define the elements in US7 and be the reference for both desktop Visual Mode and FM-1 work.
 - **FR-016**: Code Mode, web-lite and exports MUST behave as today.
 - **FR-017**: Before Sequence Bank grouping or sequence drops into sequences ship, the language spec and grammar doc MUST state that a `seq` item may name another `seq` (current engine behaviour, including cycle handling).
+- **FR-018**: Visual Mode MUST make the page hierarchy explicit: the Song page arranges sections and assigns sequences to roles; the Sequence page edits the patterns inside those sequences. Opening a role's **Edit sequence** action MUST identify the Song section and role in the Sequence page and provide a return path to Song. These are Visual editing rules only; existing `.bax` section role lists and Code Mode remain valid and unchanged.
 
 ### Amendments to other specs
 
@@ -251,6 +255,7 @@ This feature amends the following; each amended spec gets a note linking here wh
 - **SC-004**: All-rest patterns are distinguishable from music at a glance on every surface.
 - **SC-005**: `specs/global/ui-vocabulary.md` exists, Desktop Visual Mode matches it in a side-by-side review with the shared Desktop mockups in `specs/global/mockups/`. (FM-1 device-screen layout and emulator validation are tracked in the FM-1 repository, not here.)
 - **SC-006**: All existing Code Mode, web-lite and export tests pass unchanged.
+- **SC-007**: A user can tell from the page labels and mockups that Song assigns one sequence per role, while Sequence edits the patterns inside a sequence; no Song role drop presents a bare pattern as its final arrangement item.
 
 ## Assumptions
 
@@ -265,7 +270,7 @@ Answered on 2026-12-07; reasoning and sources in [research.md](research.md#decis
 
 1. **Names**: pages Song, Sequence, Pattern, Instrument, Mix, in that order, shared with FM-1. "Sequence mode / Section mode" are retired.
 2. **Song page on classic songs**: explain and offer to create the first section; never convert silently; no conversion action in 117.
-3. **Sequence Bank contents**: includes generated `<section>_<role>` sequences, read-only and tagged; **Group into sequence** creates a sequence from selected blocks (after FR-017).
+3. **Sequence Bank contents**: includes generated `<section>_<role>` sequences, read-only and tagged; **Group into sequence** creates a sequence from selected blocks (after FR-017). Song role drops use authored sequences; pattern drops create a one-pattern sequence and assign it to the role.
 4. **Different lengths in Together**: 113 window and repeat passes, continues and loop-restart markers, optional capped Cycle window; first pass of the selected pattern is the only editable one.
 5. **Live edit timing while looping**: heard on the next pass at the latest; aim for the next time the step is reached.
 6. **Silence**: dim, never hide; only all-rest patterns count.

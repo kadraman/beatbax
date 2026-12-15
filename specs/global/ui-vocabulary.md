@@ -12,7 +12,7 @@ The primary pages, in order, are:
 2. **Sequence** — patterns on channel lanes.
 3. **Pattern** — step cells, edit scope, and contextual parameters.
 4. **Instrument** — instrument sound settings.
-5. **Mix** — channel monitoring and instrument-backed levels.
+5. **Mix** — channel monitoring, chip-dependent gain, and Master Output.
 
 “Page” is distinct from Desktop's Visual / Code **editing mode**. FM-1 `SEQ` advances through this order. Desktop remembers the last page per document. Detail pages such as Envelope, Vibrato, Effects, Arpeggio, and Settings do not change the primary order.
 
@@ -75,13 +75,20 @@ FM-1 composition screens use a **24 × 20 character grid**, with **10 × 12-pixe
 
 The current composer draws selection as a full-width yellow bar (`0xFFE0`). Later step-cell selection uses that same inversion. Desktop's white outline stays on Desktop. Silence, on a screen that draws it, uses a checker or shade glyph plus dimming. Icons must be readable monochrome glyphs, defined before use. Do not assume arbitrary vector outlines, rotary graphics, or a full frame buffer. The rotary encoders are the panel skin; the LCD shows K1–K4 as labelled text/value rows.
 
-## Knob bar
+## Contextual parameter bar (FM-1 knob bar)
 
-A knob page always has exactly four logical parameters, **K1–K4**, in a stable left-to-right or top-to-bottom order. More parameters mean another page, never more knobs.
+On FM-1, **K1–K4** are the four physical encoders. Its knob pages keep those
+four positions in hardware order. Desktop does not show encoder labels or
+reserve empty positions; it shows the named parameters that apply to the current selection.
 
 Page names are **NOTE**, **VIB**, **ARP**, **BEND**, **SOUND**, **SWEEP**, and **PATTERN**. Labels come from the chip editor/effect schema where applicable and state their target: “this note” or “instrument ×N”. Note pages have no volume control because per-note volume is not expressible.
 
-Desktop presents four rotary/slider controls. FM-1 presents four labelled text/value rows driven by K1–K4. Both expose detents for enumerated values and a visible value for every parameter. Desktop commits one pointer drag as one undo; discrete keyboard adjustments are one undo each. FM-1 uses its model-edit and canonical-write path.
+Desktop uses a slider and editable value for ranged parameters, number fields
+for small integers, and labelled selectors for named choices, as shown in
+[mockup 06](mockups/06-knob-bar.html). Sound and Sweep controls belong to the
+Instrument page. FM-1 presents four labelled text/value rows driven by K1–K4.
+Desktop commits one pointer drag as one undo; discrete keyboard adjustments
+are one undo each. FM-1 uses its model-edit and canonical-write path.
 
 ## FM-1 controls
 
@@ -104,7 +111,7 @@ These bindings are scoped to Visual Mode and its focused surface. They do not re
 |--------|---------|
 | Song / Sequence / Pattern / Instrument / Mix page | Ctrl/Cmd+1 / 2 / 3 / 4 / 5 |
 | Toggle bank drawer | Ctrl/Cmd+B |
-| Cycle Alone / Alone with ghosts / Together | Ctrl/Cmd+\ |
+| Cycle Alone / Together | Ctrl/Cmd+\ |
 | Toggle capped Cycle window | Ctrl/Cmd+Shift+\ |
 | Play this pattern once / loop | F7 / Shift+F7 |
 | Play everything in the window once / loop | F9 / Shift+F9 |

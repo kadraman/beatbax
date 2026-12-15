@@ -129,22 +129,29 @@ applicable), plus **selected** and **danger** where applicable.
   screen readers where essential.
 
 ### 1.16 App bar + cut-down transport strip (seamless chrome)
-- The single 46 px bar under the title bar, identical in Visual and Code mode
-  (ux-standard.md §3.1). Left cluster: brand, document name, Visual/Code
-  segmented switch (`role="tablist"`-like seg control, `aria-pressed` per
-  option), page switcher (1–5), file/edit icon actions (collapse to icons below
-  1100 px). Right cluster: transport strip — stop / play / loop IconButtons
-  (`aria-pressed` on loop, `aria-label`s), BPM (button opening tempo editor),
-  chip label, Live toggle — then Visualizer / Help / Copilot panel toggles.
-- The transport strip is **never collapsed**: it is the persistent playback
-  anchor in both modes. Play button reflects playback state
-  (`aria-label` "Play"/"Pause"); all transport actions have the shortcuts from
-  `ui-vocabulary.md` shown in tooltips.
+- The app bar is identical in Visual and Code mode (ux-standard.md §3.1).
+  Its transport row keeps the Visual/Code switch and page switcher (1–5) beside
+  the transport strip. The toolbar row contains brand, document name,
+  file/edit actions, and Visualizer / Help / Copilot toggles.
+- Persistent transport controls: state-reflecting Play/Pause, Stop, Loop
+  (`aria-pressed`), BPM (button opening the tempo editor), chip label, and Live
+  toggle. At wide widths, Rewind, Apply, and a compact bar:beat readout are
+  also visible. The readout hides first as the row compacts, followed by Rewind
+  and Apply; at the supported 1024 px compact width, the six persistent controls
+  remain visible. At narrower widths, Play/Pause, Stop, and BPM are the minimum
+  controls that remain. Playback time stays in the status bar, not the
+  transport. See [mockup 13](../mockups/13-transport-strip.html).
+- The transport row is **never collapsed away** in Visual or Code mode. All
+  transport actions retain their existing shortcuts and accessible names.
 - **Migration source**: legacy `DesktopToolbar.tsx` + `DesktopTransportBar.tsx`
   merge into `features/app-bar/`; `--bb-transport-*` tokens map to
   `--bb-color-surface-raised`/`--bb-color-border`.
 
 ### 1.17 Mix rail
+> Feature 130 retires this shipped rail in the redesigned shell. The target
+> puts Master Output on the Mix page and exposes Mute/Solo through the shared
+> Channels control in Visual and Code. See [mockup 12](../mockups/12-mixer-page.html).
+
 - The channel mixer as a **bottom strip of the workspace** (ux-standard.md
   §3.1), not a right-pane panel: one row of per-channel strips (channel colour
   from `channel-meta.ts`, level `role="meter"`, M/S toggle buttons, label),
