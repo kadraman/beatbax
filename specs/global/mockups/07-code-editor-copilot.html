@@ -36,6 +36,10 @@
   .diff .before { color: var(--bb-color-status-danger); }
   .diff .after { color: var(--bb-color-status-success); }
   .diff button { margin-top: 8px; }
+  @media (max-width: 1099px) {
+    .code-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    .right-dock { border-left: 0; border-top: 1px solid var(--edge); max-height: 320px; }
+  }
 </style>
 </head>
 <body>
@@ -48,6 +52,9 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
 </script>
 <script>
 
+const width = Number(new URLSearchParams(location.search).get('w') || 1920);
+const height = ({ 1024: 700, 1280: 900, 1920: 1080 })[width] || 1080;
+const appH = width === 1920 ? 1000 : height - 84;
 const renderCode = (fixed) => {
   const rows = [
     '<span class="k">chip</span> <span class="v">gameboy</span>',
@@ -70,9 +77,9 @@ const renderCode = (fixed) => {
 };
 
 document.getElementById('root').innerHTML = `
-<div class="frame" style="width:1920px">
+<div class="frame" style="width:${width}px">
   ${BB.topbar('', { code: true })}
-  <div class="app" style="height:1000px;grid-template-rows:1fr">
+  <div class="app" style="height:${appH}px;grid-template-rows:1fr">
     <div class="code-body">
       <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
         <div class="editor" aria-label="BeatBax source code">${renderCode(false)}</div>
@@ -98,7 +105,7 @@ document.getElementById('root').innerHTML = `
     </div>
   </div>
 </div>
-${BB.caption('07 Code mode · 1920', ['BeatBax source uses pat / seq / channel declarations', 'diagnostic points to the sequence line that ends early', 'proposed source diff is visible before Apply', 'bottom pane: Problems / Output / Terminal', 'transport strip stays in the app bar'])}
+${BB.caption('07 Code mode · ' + width, ['BeatBax source uses pat / seq / channel declarations', 'diagnostic points to the sequence line that ends early', 'proposed source diff is visible before Apply', 'bottom pane: Problems / Output / Terminal', 'transport strip stays in the app bar'])}
 `;
 document.getElementById('apply-fix').addEventListener('click', (event) => {
   document.querySelector('[data-code-line="11"]').innerHTML = '<span class="k">seq</span> drums_seq = drums_alt*2';

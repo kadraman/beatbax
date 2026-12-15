@@ -36,9 +36,10 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
 const query = new URLSearchParams(location.search);
 const narrow = query.get('w') === '1024';
 const drawerOverlay = narrow && query.get('drawer') !== 'closed';
-const W = narrow ? 1024 : 1920, H = narrow ? 700 : 1080;
+const W = Number(query.get('w')) || 1920;
+const H = ({ 1024: 700, 1280: 900, 1920: 1080 })[W] || 1080;
 const P = BB.PAT;
-const stepPx = narrow ? 9 : 11;
+const stepPx = W >= 1920 ? 11 : 9;
 const co = (n, style) => `<span class="callout" style="${style}">${n}</span>`;
 
 const lanes = [

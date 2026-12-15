@@ -2,9 +2,10 @@
 export default {
   slug: "05-silence",
   title: 'Desktop Mockup 05 - Silence',
-  widths: ["1920"],
+  widths: ['1024', '1280', '1920'],
   style: `  :root { --cell: 38px; }
-  .sheet { width: 1920px; padding: 16px; display: grid; grid-template-columns: 1.4fr 300px 1fr; gap: 16px; align-items: start; }
+  .sheet { width: 100%; max-width: 1920px; padding: 16px; display: grid; grid-template-columns: 1.4fr 300px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1600px) { .sheet { grid-template-columns: 1fr; } }
   .panel { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px 16px; }
   .panel h3 { margin: 0 0 10px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
   .panel h3 small { color: var(--muted); font-weight: 400; }
@@ -14,6 +15,7 @@ export default {
   .drawer { width: auto; border: 1px solid var(--edge); border-radius: 10px; padding-bottom: 8px; }
 `,
   script: `
+const width = Number(new URLSearchParams(location.search).get('w') || 1920);
 const P = BB.PAT, co = BB.co, px = 8;
 const lane = (ch, n, name, blocks) => \`<div class="lane \${ch}">\${BB.laneHead(ch, n, name)}<div class="lane-body">\${blocks.map((b) => BB.block(b, px)).join('')}</div></div>\`;
 
@@ -48,7 +50,7 @@ const editor = \`
   </div>\`;
 
 document.getElementById('root').innerHTML = \`
-<div class="frame" style="width:1920px"><div class="sheet">\${grid}\${bank}\${editor}</div></div>
-\${BB.caption('05 Silence · 1920 wide', ['all-rest blocks: dim + hatch + length, never hidden', 'sustain-only blocks stay normal', 'silence tag in the banks', 'silence in the step editor'])}\`;
+<div class="frame" style="width:\${width}px"><div class="sheet">\${grid}\${bank}\${editor}</div></div>
+\${BB.caption('05 Silence · ' + width + ' wide', ['all-rest blocks: dim + hatch + length, never hidden', 'sustain-only blocks stay normal', 'silence tag in the banks', 'silence in the step editor'])}\`;
 `,
 };

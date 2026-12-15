@@ -6,15 +6,16 @@
 <link rel="stylesheet" href="vocab.css?v=78beb51dbf7b">
 <style>
   :root { --cell: 40px; }
-  .sheet { width: 1920px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .sheet { width: 100%; max-width: 1920px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1440px) { .sheet { grid-template-columns: 1fr; } }
   .panel { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px 16px; }
-  .panel.span2 { grid-column: span 2; }
+  .panel.span2 { grid-column: 1 / -1; }
   .panel h3 { margin: 0 0 10px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
   .panel h3 small { color: var(--muted); font-weight: 400; }
   .srow { grid-template-columns: 130px 1fr; }
   .srow .lab small { color: var(--dim); display: block; }
   .step-ruler { display: grid; grid-template-columns: 130px 1fr; gap: 8px; margin-bottom: 4px; }
-  .step-ruler-track { display: grid; grid-template-columns: repeat(16, 40px); gap: 4px; }
+  .step-ruler-track { display: grid; grid-template-columns: repeat(16, var(--cell)); gap: 4px; }
   .step-ruler-track span { color: var(--muted); font-size: 10px; text-align: center; }
   .rowwrap { position: relative; display: inline-block; justify-self: start; }
   .note { color: var(--muted); font-size: 11px; margin-top: 10px; }
@@ -31,6 +32,7 @@ if (__q.get('theme')) document.documentElement.dataset.theme = __q.get('theme');
 </script>
 <script>
 
+const width = Number(new URLSearchParams(location.search).get('w') || 1920);
 const P = BB.PAT, co = BB.co, cellPx = 40;
 const stepRuler = (count) => `
   <div class="step-ruler"><span></span><div class="step-ruler-track">${Array.from({ length: count }, (_, i) => `<span>${i + 1}</span>`).join('')}</div></div>`;
@@ -105,10 +107,10 @@ const paging = `
   </div>`;
 
 document.getElementById('root').innerHTML = `
-<div class="frame" style="width:1920px">
+<div class="frame" style="width:${width}px">
   <div class="sheet">${alone}${paging}${together16}${cycle}</div>
 </div>
-${BB.caption('03 Step editor scopes · 1920 wide', ['Alone with selected note, FX lane and Vibrato parameters', 'Together, window = tethered block', 'continues marker for a longer pattern', 'loop-restart markers for a shorter pattern', 'optional Cycle window (capped)', 'pages of 16 for a 32-step pattern'])}`;
+${BB.caption('03 Step editor scopes · ' + width + ' wide', ['Alone with selected note, FX lane and Vibrato parameters', 'Together, window = tethered block', 'continues marker for a longer pattern', 'loop-restart markers for a shorter pattern', 'optional Cycle window (capped)', 'pages of 16 for a 32-step pattern'])}`;
 </script>
 <script>
 BB.syncRanges();

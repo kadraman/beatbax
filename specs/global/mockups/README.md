@@ -63,7 +63,7 @@ Rules:
 
 Current mockups:
 
-- `01-sequence-page` — Sequence page (1920/1024 px); Pattern-only drawer, channel pattern lanes, step editor, and Song → section → role sequence context
+- `01-sequence-page` — Sequence page (1024/1280/1920 px); Pattern-only drawer, channel pattern lanes, step editor, and Song → section → role sequence context
 - `02-song-page` — Song page; editable metadata, compact Song Settings summary below metadata with an in-place editor, section/form overview with one sequence assigned per role, Sequence Bank, wrapper-only Pattern source, Edit sequence paths, and a separate classic-song empty state
 - `03-step-editor-scopes` — step editor: Alone / Together, pages of 16
 - `04-context-menu-drag` — context menu, bank drag, refused drop, keyboard path
@@ -76,6 +76,10 @@ Current mockups:
 - `11-instrument-page` — Visual Instrument editor with chip-specific fields, draft/apply, a docked piano or Trigger, software macro step previews, Game Boy waveform drawing and native subpattern editing, and an NES DMC example
 - `12-mixer-page` — Visual Mix: saved Song Volume separate from live Master Output, chip-dependent vertical channel faders, shared Mute/Solo, collapsible oscilloscopes, and WAV mixdown options
 - `13-transport-strip` — reconciled wide/compact transport: persistent playback controls at 1024 px, with Rewind, Apply, and position yielding space as needed
+- `14-visualizer-fullscreen` — fullscreen waveform visualizer opened from the Visualizer button in the app bar; per-channel traces in channel colours, playhead, Esc/close exit (1024/1280/1920 captures)
+- `15-visual-overlays` — Visual-mode panel routing: Help and Copilot as modal dialog overlays over the workspace (Code-mode docks are mockup 07; `?overlay=copilot` example)
+- `16-titlebar-menubar` — shell chrome above the app bar: 32 px title bar (drag region, window controls) hosting the in-app menu bar; base capture has the View menu open, `?menu=file|edit|help` examples
+- `17-pattern-page` — standalone Pattern page (spec 120): bank drawer as pattern picker + full-height step editor + knob bar, pattern identity (name · steps · Used ×N) and "Opened from Sequence" return breadcrumb; no lanes/grid. Examples: `?scope=together` (multi-channel rows), `?pat=bass_a` (32 steps wrap in pages of 16), `?w=1024&drawer=closed` (overlay drawer)
 - PNG captures in `png/` (both themes)
 
 FM-1 (hardware device) screen layout is specified in the FM-1 repository, not

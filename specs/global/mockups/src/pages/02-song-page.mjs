@@ -2,7 +2,7 @@
 export default {
   slug: '02-song-page',
   title: 'Desktop Mockup 02 - Song Page',
-  widths: ['1920'],
+  widths: ['1024', '1280', '1920'],
   variants: [
     { suffix: 'classic-empty', query: { view: 'classic' }, widths: ['1920'] },
     { suffix: 'metadata-edit', query: { metadata: 'edit' }, widths: ['1920'] },
@@ -55,6 +55,8 @@ export default {
   script: `
 const co = BB.co;
 const query = new URLSearchParams(location.search);
+const width = Number(query.get('w') || 1920);
+const height = ({ 1024: 700, 1280: 900, 1920: 1080 })[width] || 1080;
 const classic = query.get('view') === 'classic';
 const isNes = query.get('chip') === 'nes';
 const isSms = query.get('chip') === 'sms';
@@ -114,7 +116,7 @@ const roleCards = roles.map((r, i) => \`
   </article>\`).join('');
 
 document.getElementById('root').innerHTML = \`
-<div class="frame" style="width:1920px;height:1080px">
+<div class="frame" style="width:\${width}px;height:\${height}px">
   <div class="app">
     \${BB.topbar('Song', { chip, channels: isNes ? nesChannels : isSms ? smsChannels : undefined })}
     <div class="body">
@@ -217,7 +219,7 @@ document.getElementById('root').innerHTML = \`
     </div>
   </div>
 </div>
-\${BB.caption('02 Song page · 1920 × 1080', [
+\${BB.caption('02 Song page · ' + width + ' × ' + height, [
   'Sections select the arrangement shown below; classic songs have a separate empty state.',
   'Form shows the section order.',
   'Each role references one sequence.',

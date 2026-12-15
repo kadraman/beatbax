@@ -2,8 +2,9 @@
 export default {
   slug: "04-context-menu-drag",
   title: 'Desktop Mockup 04 - Context Menu and Drag States',
-  widths: ["1920"],
-  style: `  .sheet { width: 1920px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  widths: ['1024', '1280', '1920'],
+  style: `  .sheet { width: 100%; max-width: 1920px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1440px) { .sheet { grid-template-columns: 1fr; } }
   .panel { position: relative; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px 16px; min-height: 450px; }
   .panel h3 { margin: 0 0 10px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
   .panel h3 small { color: var(--muted); font-weight: 400; }
@@ -11,6 +12,7 @@ export default {
   .lane-body { --bar: 192px; }
 `,
   script: `
+const width = Number(new URLSearchParams(location.search).get('w') || 1920);
 const P = BB.PAT, co = BB.co, px = 12;
 const lane = (ch, n, name, blocks, cls = '', extra = '') => \`
   <div class="lane \${ch} \${cls}">\${BB.laneHead(ch, n, name)}
@@ -87,7 +89,7 @@ const pD = \`
   </div>\`;
 
 const pE = \`
-  <div class="panel" style="grid-column: span 2; min-height: 200px">
+  <div class="panel" style="grid-column: 1 / -1; min-height: 200px">
     <h3>\${co(5, 'position:static')} Keyboard-only equivalent <small>every drag has a pointer-only and a keyboard path (FR-006)</small></h3>
     <div style="display:flex;gap:28px;color:var(--muted);flex-wrap:wrap">
       <span><span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> select block</span>
@@ -104,7 +106,7 @@ const pE = \`
   </div>\`;
 
 document.getElementById('root').innerHTML = \`
-<div class="frame" style="width:1920px"><div class="sheet">\${pA}\${pB}\${pC}\${pD}\${pE}</div></div>
-\${BB.caption('04 Context menu and drag states · 1920 wide', ['context menu replaces block buttons', 'bank drag: insertion marker', 'copy drag: linked duplicate', 'refused drop with reason and Go to code', 'keyboard path for every drag'])}\`;
+<div class="frame" style="width:\${width}px"><div class="sheet">\${pA}\${pB}\${pC}\${pD}\${pE}</div></div>
+\${BB.caption('04 Context menu and drag states · ' + width + ' wide', ['context menu replaces block buttons', 'bank drag: insertion marker', 'copy drag: linked duplicate', 'refused drop with reason and Go to code', 'keyboard path for every drag'])}\`;
 `,
 };
