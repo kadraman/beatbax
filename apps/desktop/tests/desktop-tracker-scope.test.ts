@@ -140,7 +140,7 @@ describe('step editor edit scope (T032)', () => {
     expect(cell?.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
   });
 
-  it('spec 121 T031/T032: a pattern cut by the window shows the continues marker', async () => {
+  it('spec 121 QA round: no continues marker; matrix cells size to the zoom track', async () => {
     const longSong = [
       'chip gameboy',
       'inst lead type=pulse1',
@@ -157,8 +157,30 @@ describe('step editor edit scope (T032)', () => {
     });
     await act(async () => button('Together')!.click());
 
-    const marker = container.querySelector('.bb-stepcell__continues');
-    expect(marker?.textContent).toContain('continues 16 more');
+    // The `continues N more` marker was removed in QA (low value next to the page
+    // wrap): no marker span, no --cut cell.
+    expect(container.querySelector('.bb-stepcell__continues')).toBeNull();
+    expect(container.querySelector('.bb-tracker-slice__cell--cut')).toBeNull();
+
+    // Cells fill their grid track at every zoom: the matrix root carries the
+    // --bb-cell-w/--bb-cell-h vars from the zoom control (SM/MD/LG).
+    const matrix = container.querySelector<HTMLElement>('.bb-tracker-slice')!;
+    expect(matrix).not.toBeNull();
+    expect(matrix.style.getPropertyValue('--bb-cell-w')).toBe('42px'); // MD default
+    expect(matrix.style.getPropertyValue('--bb-cell-h')).toBe('38px');
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label="Cell size SM"]')!.click();
+    });
+    expect(matrix.style.getPropertyValue('--bb-cell-w')).toBe('34px');
+    expect(matrix.style.getPropertyValue('--bb-cell-h')).toBe('32px');
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label="Cell size LG"]')!.click();
+    });
+    expect(matrix.style.getPropertyValue('--bb-cell-w')).toBe('52px');
+    expect(matrix.style.getPropertyValue('--bb-cell-h')).toBe('46px');
+    // Grid tracks follow the same width.
+    const grid = container.querySelector<HTMLElement>('.bb-tracker-slice__grid')!;
+    expect(grid.style.gridTemplateColumns).toContain('52px');
   });
 
   it('Together caps a long window at 64 steps with a notice (FR-011)', async () => {

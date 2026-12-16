@@ -46,7 +46,7 @@ GATE: must pass before implementation. Re-check after design changes.
   cell render moves from inline styles to `bb-stepcell` classes; ruler, row
   label, FX lane, header restyle.
 - `apps/desktop/src/renderer/src/components/panels/DesktopSliceMatrix.tsx` —
-  adopts the same cell classes; restart/continues markers.
+  adopts the same cell classes; restart markers (continues marker removed in QA 2026-12-16).
 - `apps/desktop/src/renderer/src/styles.css` — new `bb-stepcell` / `bb-stepruler`
   / `bb-steprow` / `bb-fxlane` sections (dark + light), replacing the inline
   styles; `vocab.css` values are the reference, not copied pixels-for-pixel.
@@ -104,9 +104,11 @@ is not resolved by this spec).
 
 `DesktopSliceMatrix` renders its cells with the same classes, adding
 `--readonly` (desaturate), `--repeat` (hatch for ghost passes) and a
-`bb-steprow__restart` marker where `passIndex` changes, plus the existing
-`End` tail as `continues N more` when `row.endsEarly` and the pattern is cut
-by the window. Selection/editability logic is untouched.
+`bb-stepcell__restart` marker where `passIndex` changes. Cells fill their
+grid track at every zoom (`--bb-cell-w/--bb-cell-h` scoped on the matrix
+root, fixing SM/LG overlap and LG line overflow). The `End` tail stays for
+channels that stop; the `continues N more` cut marker was removed in QA
+2026-12-16. Selection/editability logic is untouched.
 
 ### Risks
 

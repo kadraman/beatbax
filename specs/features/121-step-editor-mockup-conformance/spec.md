@@ -52,7 +52,7 @@ step number and token stacked inside each cell. Compared with the mockups:
 | FX display | accent chip on the cell (short name) + **FX lane** under the editable row with full bodies (`vib 3,6`) | `FX` / `INS` corner buttons that open dialogs; no lane |
 | Row label | left column: channel chip + pattern name + sub-caption (`editable`, `32 steps, cut by window`) | none in Alone |
 | Header | channel chip + `lead_a · 16 steps · bar 4 on Pulse 1 · linked ×4`, scope segmented control | dropdown + chips + two buttons |
-| Together | other channels desaturated, `↻` loop-restart markers, `continues 16 more` marker | slice matrix with run-start border marks and `End` text — different vocabulary |
+| Together | other channels desaturated, `↻` loop-restart markers | slice matrix with run-start border marks and `End` text — different vocabulary |
 | Resize handle | pill on the top border, centred | full-width 5px strip |
 
 The gaps are visual and structural; every write path (105 setEffect, 118 knob
@@ -112,9 +112,10 @@ pattern's note effects as read-only chips.
 
 **Independent test**: switch to Together over a window with 16-, 32- and
 4-step patterns: other channels render desaturated with the same cell
-treatment, each repeat pass after the first is hatched with a `↻` restart
-marker where the row starts again, and a longer cut pattern shows the
-`continues` marker.
+treatment, and each repeat pass after the first is hatched with a `↻`
+restart marker where the row starts again. (QA 2026-12-16: the `continues
+N more` marker for window-cut patterns was removed — low value next to the
+16-step page wrap; the `End` tail stays for channels that stop.)
 
 **Acceptance scenarios**:
 
@@ -123,9 +124,9 @@ marker where the row starts again, and a longer cut pattern shows the
 2. **Given** a shorter pattern repeating inside the window, **When** rendered,
    **Then** repeat passes are hatched and a `↻` marker sits where each pass
    starts (the 113 window and repeat-pass rule from 117 FR-011 stays).
-3. **Given** a pattern longer than the window, **When** rendered, **Then** a
-   `continues` marker notes the cut; the `End` treatment stays for channels
-   that stop.
+3. **Given** a pattern longer than the window, **When** rendered, **Then** the
+   window simply wraps to the next 16-step page; no cut marker is shown, and
+   the `End` treatment stays for channels that stop.
 
 ## Requirements
 
@@ -148,8 +149,9 @@ marker where the row starts again, and a longer cut pattern shows the
   pattern name, muted summary (steps, placement, linked ×N) — and the scope
   control MUST be a segmented Alone | Together control.
 - **FR-005**: Together MUST reuse the same cell vocabulary for other channels,
-  desaturated, with `↻` restart markers on repeat passes and `continues`
-  markers for cut patterns; editing rules MUST stay exactly as 117 FR-011
+  desaturated, with `↻` restart markers on repeat passes; window-cut patterns
+  show no marker (removed in QA 2026-12-16 — the page wrap already shows the
+  continuation); editing rules MUST stay exactly as 117 FR-011
   (first pass of the selected pattern only).
 - **FR-006**: The resize handle MUST render as the mockup's centred pill on
   the top border, keeping the FR-010 height rules and keyboard resize.

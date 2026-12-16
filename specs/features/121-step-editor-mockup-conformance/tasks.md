@@ -33,8 +33,8 @@
 ## Phase 3: User Story 3 — Together vocabulary (P2)
 
 - [x] T030 [US3] Render `DesktopSliceMatrix.tsx` cells with the same class vocabulary; `--readonly` desaturation for other channels; keep every existing `aria-label`/`data-*` hook
-- [x] T031 [US3] `↻` restart markers where a repeat pass starts; hatch repeat passes; `continues N more` marker for patterns cut by the window (replacing the bare `End` where the row continues) (`DesktopSliceMatrix.tsx`, `styles.css`)
-- [x] T032 [US3] Tests in `apps/desktop/tests/desktop-tracker-scope.test.ts`: repeat hatch + restart marker positions, continues marker, read-only class
+- [x] T031 [US3] `↻` restart markers where a repeat pass starts; hatch repeat passes (`DesktopSliceMatrix.tsx`, `styles.css`). QA 2026-12-16: the `continues N more` cut marker was dropped (low value); slice cells now fill their zoom grid track via `--bb-cell-w/--bb-cell-h` on the matrix root
+- [x] T032 [US3] Tests in `apps/desktop/tests/desktop-tracker-scope.test.ts`: repeat hatch + restart marker positions, no-continues-marker + zoom sizing vars, read-only class
 
 **Checkpoint**: side-by-side with mockup 03's *Together* panel passes; `desktop-tracker-scope` suite green.
 

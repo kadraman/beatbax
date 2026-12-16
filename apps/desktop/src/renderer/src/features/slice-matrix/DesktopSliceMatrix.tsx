@@ -10,7 +10,7 @@ import type { SliceStepCell, SliceStepMatrix } from '@beatbax/app-core/editor/sl
 const STEP_PAGE = 16;
 
 export function DesktopSliceMatrix({
-  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, onPick, tokenAt, continuesAt,
+  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, cellHeight, onPick, tokenAt,
 }: {
   matrix: SliceStepMatrix;
   chip: string;
@@ -23,11 +23,11 @@ export function DesktopSliceMatrix({
    * `playhead`). Matching cells — including later linked / ghost passes — light up too.
    */
   patternPlayhead?: { patName: string; localStep: number } | null;
+  /** Grid track size from the zoom control; cells fill their track at every SM/MD/LG size. */
   cellWidth: number;
+  cellHeight: number;
   onPick: (cell: SliceStepCell) => void;
   tokenAt: (cell: SliceStepCell) => string;
-  /** Spec 121 FR-005: steps of the pattern still running past the window end, or null. */
-  continuesAt?: (cell: SliceStepCell) => number | null;
 }) {
   const songHeadByChannel = new Map<number, SliceStepCell>();
   if (playhead != null) {
@@ -46,7 +46,8 @@ export function DesktopSliceMatrix({
   }
 
   return (
-    <div className="bb-tracker-slice" role="region" aria-label="All Channels step matrix">
+    <div className="bb-tracker-slice" role="region" aria-label="All Channels step matrix"
+      style={{ '--bb-cell-w': `${cellWidth}px`, '--bb-cell-h': `${cellHeight}px` } as CSSProperties}>
       {stepPages.map((page, pageIndex) => (
       <div className="bb-tracker-slice__grid" key={pageIndex} data-step-page={pageIndex}
         style={{ gridTemplateColumns: `max-content repeat(${page.length}, ${cellWidth}px)` }}>
@@ -104,13 +105,11 @@ export function DesktopSliceMatrix({
               const playing = playingSong || playingLinked || playingPattern;
               // Spec 121 FR-005: same cell vocabulary as the Alone editor — kind from the
               // token, beat emphasis from the window start, desaturated read-only rows,
-              // hatched repeat passes with a restart marker, continues marker when the
-              // window cuts the pattern.
+              // hatched repeat passes with a restart marker. (The `continues N more`
+              // marker was removed in QA: low value next to the page wrap.)
               const token = tokenAt(cell);
               const kindClass = token === '.' ? 'rest' : token === '_' ? 'sustain' : 'note';
               const rowIsSelected = selected != null && selected.channelId === row.channelId;
-              const isLastWindowCell = pageIndex === stepPages.length - 1 && step === page[page.length - 1].step;
-              const continues = isLastWindowCell && continuesAt ? continuesAt(cell) : null;
               return (
                 <button key={key} type="button"
                   className={
@@ -120,7 +119,6 @@ export function DesktopSliceMatrix({
                     + (!rowIsSelected || cell.readOnlyReason ? ' bb-stepcell--readonly' : '')
                     + (cell.isGhostRepeat ? ' bb-stepcell--repeat' : '')
                     + (runStart ? ' bb-stepcell--runstart' : '')
-                    + (continues != null ? ' bb-tracker-slice__cell--cut' : '')
                   }
                   aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}`}
                   aria-pressed={isSelected} aria-current={playing ? 'step' : undefined}
@@ -137,9 +135,6 @@ export function DesktopSliceMatrix({
                     <span className="bb-stepcell__restart" aria-hidden="true">↻</span>
                   )}
                   {token}
-                  {continues != null && (
-                    <span className="bb-stepcell__continues" aria-hidden="true">▶ continues {continues} more</span>
-                  )}
                 </button>
               );
             }),

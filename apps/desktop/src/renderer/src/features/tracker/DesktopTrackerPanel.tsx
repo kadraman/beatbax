@@ -1137,15 +1137,8 @@ function DesktopTrackerPanelView({
             ? { patName: audition.patternName, localStep: audition.stepIndex }
             : null}
           cellWidth={minW}
+          cellHeight={minH}
           tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
-          continuesAt={(cell) => {
-            // Spec 121 FR-005: a pattern longer than the window shows how much is cut
-            // off; looping repeat passes are marked with ↻ instead.
-            const cellModel = sliceModels.get(cell.patName);
-            if (!cellModel || cell.isGhostRepeat) return null;
-            const remaining = cellModel.steps.length - (cell.localStep + 1);
-            return remaining > 0 ? remaining : null;
-          }}
           onPick={(cell) => {
             setConfirmClone(null);
             if (cell.isGhostRepeat) {

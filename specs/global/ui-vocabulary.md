@@ -67,7 +67,7 @@ Only the first pass of the selected pattern may be edited in Together scope. Sel
 
 ### Desktop rendering
 
-Desktop uses chunky graphical cells, wraps each group of 16 into rows, and shows a **2 CSS-pixel white selection outline** with an offset that does not cover the token. Silence uses a hatch in addition to reduced contrast. Text and controls must remain usable in light and dark themes. Step numbers sit on a ruler above each row of 16 (continuing across the wrap, e.g. 17…32 on the second row), each row carries a label column (channel chip, pattern name, state), and the editable row has an FX lane repeating note-effect bodies read-only. In Together scope, repeat passes are hatched with a `↻` restart marker and a pattern cut by the window ends with a `continues N more` marker (Desktop conformance: spec 121, mockups 01/03).
+Desktop uses chunky graphical cells, wraps each group of 16 into rows, and shows a **2 CSS-pixel white selection outline** with an offset that does not cover the token. Silence uses a hatch in addition to reduced contrast. Text and controls must remain usable in light and dark themes. Step numbers sit on a ruler above each row of 16 (continuing across the wrap, e.g. 17…32 on the second row), each row carries a label column (channel chip, pattern name, state), and the editable row has an FX lane repeating note-effect bodies read-only. In Together scope, repeat passes are hatched with a `↻` restart marker and long patterns wrap to the next 16-step page (Desktop conformance: spec 121, mockups 01/03).
 
 ### FM-1 rendering
 

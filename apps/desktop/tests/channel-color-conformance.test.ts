@@ -160,6 +160,7 @@ describe('FR-014 rendered colours match the token source', () => {
         playhead: null,
         patternPlayhead: null,
         cellWidth: 40,
+        cellHeight: 38,
         tokenAt: () => '—',
         onPick: () => undefined,
       }));

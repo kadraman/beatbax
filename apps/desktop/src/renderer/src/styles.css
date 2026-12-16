@@ -5325,6 +5325,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border: 1px solid var(--bb-tracker-border);
   cursor: pointer;
 }
+/* Slice-matrix cells fill their grid track (cellWidth from the zoom control via
+ * --bb-cell-w/--bb-cell-h on .bb-tracker-slice) instead of the Alone editor's
+ * fixed --bb-cell-w fallback, so cells never overlap or misalign at SM/LG. */
+.bb-tracker-slice__cell.bb-stepcell { width: 100%; height: var(--bb-cell-h, 28px); }
 .bb-tracker-slice__cell[data-ghost='true'] { border-style: dashed; color: var(--bb-tracker-muted); }
 .bb-tracker-slice__cell[data-muted='true'],
 .bb-tracker-slice__cell:disabled { opacity: 0.55; }
@@ -5675,6 +5679,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 40%, var(--bb-tracker-surface));
   border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 50%, var(--bb-tracker-border));
   color: transparent;
+  /* overflow visible so the ::after tie line bridges the grid gap into the
+   * previous cell, exactly like the Alone rows. */
+  overflow: visible;
 }
 
 .bb-tracker-slice__cell.bb-stepcell--rest { color: var(--bb-tracker-muted); }
@@ -5710,19 +5717,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   left: -4px;
   color: var(--bb-tracker-accent);
   font-size: 11px;
-  pointer-events: none;
-}
-
-.bb-tracker-slice__cell--cut { overflow: visible; }
-
-.bb-stepcell__continues {
-  position: absolute;
-  left: calc(100% + 4px);
-  top: 50%;
-  transform: translateY(-50%);
-  white-space: nowrap;
-  color: var(--bb-tracker-muted);
-  font-size: 10px;
   pointer-events: none;
 }
 
