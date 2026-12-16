@@ -5345,6 +5345,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   touch-action: none;
 }
 
+.bb-stepper {
+  display: grid;
+  gap: 6px; /* room for the cell FX/INS chips that poke 6px above the cells row */
+}
+
 .bb-steprow {
   display: grid;
   grid-template-columns: 110px max-content;
