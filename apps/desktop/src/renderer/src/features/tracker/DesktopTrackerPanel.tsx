@@ -769,7 +769,7 @@ function DesktopTrackerPanelView({
   if (patternContext.tethered && patternContext.stepWindow) {
     contextParts.push(`steps ${patternContext.stepWindow.start}–${patternContext.stepWindow.end}`);
   }
-  if (patternContext.instrument) contextParts.push(`inst ${patternContext.instrument}`);
+  // The instrument is shown as its own link tag in the header chips, not in the summary.
   const contextSummary = contextParts.join(' · ');
 
   const minW = CELL_MIN_WIDTH[cellZoom];
@@ -878,12 +878,16 @@ function DesktopTrackerPanelView({
             </select>
           </label>
           {activePattern && (
-            <span className="bb-tracker-panel__summary" data-testid="tracker-pattern-summary">
+            <span
+              className="bb-tracker-panel__summary"
+              data-testid="tracker-pattern-summary"
+              title={contextSummary
+                ? `${contextSummary} — ${patternContext.usageCount === 0
+                  ? 'not placed on any channel timeline yet'
+                  : `placed ${patternContext.usageCount}× across channel timelines`}`
+                : undefined}
+            >
               {`${model?.steps.length ?? 0} steps`}
-              {contextSummary ? ` · ${contextSummary}` : ''}
-              {songHasChannels
-                ? ` · ${patternContext.usageCount === 0 ? 'unused' : `linked ×${patternContext.usageCount}`}`
-                : ''}
             </span>
           )}
         </div>
@@ -898,9 +902,6 @@ function DesktopTrackerPanelView({
             title={canShowMatrix ? 'Show the aligned song channels' : 'Open a placed block or focus a section to see All Channels'}
             onClick={() => setScope('together')}>Together</button>
         </div>
-        {song && activePattern && patternContext.usageCount === 0 ? (
-          <span className="bb-tracker-panel__chip">Not yet placed on the timeline</span>
-        ) : null}
         {activePattern && activeSilence?.silence ? (
           <span
             className="bb-tracker-panel__chip bb-tracker-panel__chip--silence"
@@ -913,7 +914,7 @@ function DesktopTrackerPanelView({
         {windowCapped && (
           <span
             className="bb-tracker-panel__chip bb-tracker-panel__chip--warn"
-            title={`Showing the first ${MAX_WINDOW_STEPS} steps of the window; the Window buttons still play the whole block`}
+            title={`Showing the first ${MAX_WINDOW_STEPS} steps of the window; the All channels buttons still play the whole block`}
           >
             Window capped at {MAX_WINDOW_STEPS} steps (FR-011)
           </span>
@@ -983,7 +984,7 @@ function DesktopTrackerPanelView({
                 }}
               >
                 <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingOnce ? 'stop' : 'waveform') }} />
-                Window
+                All channels
               </button>
               <button
                 type="button"
@@ -1008,7 +1009,7 @@ function DesktopTrackerPanelView({
                 }}
               >
                 <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingLoop ? 'stop' : 'arrow-path') }} />
-                Window ⟳
+                All channels ⟳
               </button>
             </>
           )}
@@ -1035,8 +1036,18 @@ function DesktopTrackerPanelView({
           Hear on click
         </label>
 
-        {activePattern && (contextSummary || patternContext.modifiers.length > 0 || songHasChannels) && (
+        {activePattern && (contextSummary || patternContext.instrument || patternContext.modifiers.length > 0 || songHasChannels) && (
           <span className="bb-tracker-panel__chips" data-testid="tracker-pattern-context">
+            {patternContext.instrument && (
+              <button
+                type="button"
+                className="bb-tracker-panel__chip bb-tracker-panel__chip--link"
+                title={`Open inst ${patternContext.instrument} in the Instrument Editor`}
+                onClick={() => eventBus?.emit('instrument-editor:open', { name: patternContext.instrument! })}
+              >
+                inst {patternContext.instrument} ↗
+              </button>
+            )}
             {contextSummary && (
               <span
                 className={`bb-tracker-panel__chip${patternContext.tethered ? ' bb-tracker-panel__chip--tether' : ''}`}

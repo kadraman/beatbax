@@ -148,7 +148,7 @@ describe('DesktopTrackerPanel', () => {
     expect(applySource.mock.calls[0][0]).toContain('pat bass_pat = C3 G4');
     await act(async () => panel.selectPattern('spare'));
     expect(container.querySelector('[aria-label="All Channels step matrix"]')).toBeNull();
-    expect(container.textContent).toContain('Not yet placed on the timeline');
+    expect(container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent).toContain('Unused');
   });
 
   it('asks before unrolling a ghost repeat and clones just the chosen pass', async () => {
@@ -274,7 +274,10 @@ describe('DesktopTrackerPanel', () => {
     expect(title?.querySelector('.bb-chnum')?.textContent).toBe('1');
     const summary = container.querySelector('[data-testid="tracker-pattern-summary"]');
     expect(summary?.textContent).toContain('4 steps');
-    expect(summary?.textContent).toContain('linked ×2');
+    // Placement / linked counts live once, in the header tags — not repeated in the title line.
+    expect(summary?.textContent).not.toContain('linked');
+    expect(container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent).toContain('Used ×2');
+    expect(container.querySelector('.bb-tracker-panel__chip--link')?.textContent).toContain('inst lead');
     const seg = container.querySelector('.bb-tracker-panel__seg[aria-label="Edit scope"]');
     expect(seg).not.toBeNull();
     const alone = Array.from(seg!.querySelectorAll('button')).find((b) => b.textContent === 'Alone');
@@ -927,7 +930,8 @@ describe('DesktopTrackerPanel', () => {
 
     expect(onActivePatternChange).toHaveBeenLastCalledWith('bassline');
     const context = container.querySelector('[data-testid="tracker-pattern-context"]')?.textContent ?? '';
-    expect(context).toContain('Ch 2 · bass_seq · steps 1–4 · inst bass');
+    expect(context).toContain('Ch 2 · bass_seq · steps 1–4');
+    expect(context).toContain('inst bass'); // link tag to the Instrument Editor
     expect(context).toContain(':oct(-1)');
     expect(context).toContain('Used ×2');
 

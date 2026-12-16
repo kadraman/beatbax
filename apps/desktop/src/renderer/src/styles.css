@@ -4918,6 +4918,17 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   white-space: nowrap;
 }
 
+/* Header tag that navigates (e.g. inst … ↗ opens the Instrument Editor). */
+.bb-tracker-panel__chip--link {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.bb-tracker-panel__chip--link:hover {
+  border-color: var(--bb-tracker-accent);
+  color: var(--bb-tracker-accent);
+}
+
 .bb-tracker-panel__chip--tether {
   border-color: rgba(47, 111, 173, 0.55);
   background: rgba(19, 40, 61, 0.55);
