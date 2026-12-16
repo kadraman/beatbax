@@ -13396,7 +13396,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-radius: 4px;
   font-size: 12px;
 }
-.bb-knobbar__tab--action { margin-left: 6px; border-color: var(--bb-tracker-border); color: var(--bb-tracker-fg, #d4d4d4); text-transform: none; letter-spacing: 0; }
+
 
 /* Step editor layout (spec 118 T071): the panel never scrolls as a whole —
    only the step cells scroll, inside their own canvas, so the header and the

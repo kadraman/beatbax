@@ -116,7 +116,7 @@ export function DesktopKnobBar({
   );
 
   // Note-level and pattern-level knobs only; instrument sound is owned by the
-  // Instrument Editor (the "Edit instrument" action below opens it).
+  // Instrument Editor, reachable from the INST lane / header inst tag (spec 121).
   const pages = useMemo<KnobPage[]>(() => {
     if (!model) return [];
     if (!hasNote) return knobPagesForSelection('pattern', chip);
@@ -333,16 +333,6 @@ export function DesktopKnobBar({
             {p.id}
           </button>
         ))}
-        {instName && (
-          <button
-            type="button"
-            className="bb-knobbar__tab bb-knobbar__tab--action"
-            title={`Open ${instName} in the Instrument Editor (sound, sweep, envelope live there)`}
-            onClick={() => eventBus.emit('panel:toggled', { panel: 'instrument-editor', visible: true })}
-          >
-            Edit instrument →
-          </button>
-        )}
       </div>
       <div className="bb-knobbar__target-caption" data-testid="knob-target-caption">
         Writes to <strong>{targetCaption()}</strong>{targetDetail && ` (${targetDetail})`}

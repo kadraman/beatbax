@@ -44,7 +44,7 @@ Below the steps, the knob bar shows up to **four rotary knobs** per page with pa
 
 - **Note selection**: `NOTE` (pitch, length, pan — on Game Boy pan is the `gb:pan:L/C/R` hardware routing, on other chips the stereo `pan` effect), `VIB` (depth, rate), `ARP` (semitone offsets), `BEND` (semitones).
 - **No note selected**: the `PATTERN` page (pattern length, persistent instrument).
-- Instrument sound (duty, envelope, sweep, wave…) is **not** knobbed — the **Edit instrument →** action in the tab row opens the selected note's instrument in the Instrument Editor, where those controls live.
+- Instrument sound (duty, envelope, sweep, wave…) is **not** knobbed — assign or change the instrument from the step editor's **INST lane** (or the header's `inst … ↗` tag), which opens the Instrument Editor where those controls live.
 - **Length** detents at whole steps and sweeps 1–64 across the full turn of the knob (values past 64 clamp to the top). Growing pushes later cells right. Shrinking follows the **Shrink** option beside the knobs (same choice in Settings): **Rests** leaves the freed cells as rests, so the pattern keeps its length and stays aligned with the other channels; **Delete** removes them, so later cells shift left and the pattern gets shorter.
 - Drag a knob vertically (Shift = fine), scroll, or use arrow keys / PageUp / PageDown. Enumerated parameters step through detents. **One completed drag = one undo.**
 - The bar's head stacks the page tabs and a **Writes to this note (step 7, G5)** caption above the knobs — switching pages never shifts the knob row — and each knob shows its current value between label and target.
