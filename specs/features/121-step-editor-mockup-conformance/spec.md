@@ -7,7 +7,7 @@ authors:
   - "kadraman"
 created: 2026-12-12
 updated: 2026-12-16
-issue: "TBD — open a feature issue before implementation PRs"
+issue: "https://github.com/kadraman/beatbax/issues/306"
 area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
