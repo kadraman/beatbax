@@ -5509,8 +5509,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-stepcell--append .bb-stepcell__face { color: var(--bb-tracker-muted); }
 
-/* FX chip (warning amber, top-right) and INS chip (info blue, top-left) — kept
- * as the cell-corner dialog affordances; colours match their lanes. */
+/* FX chip (warning amber, top-right) and INS chip (success green, top-left) — kept
+ * as the cell-corner dialog affordances; colours match their lanes and stay
+ * distinct from the channel palette that fills note cells. */
 .bb-stepcell__fx,
 .bb-stepcell__inst {
   position: absolute;
@@ -5536,8 +5537,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-stepcell__inst {
   left: -4px;
   background: var(--bb-tracker-surface-2);
-  color: var(--bb-color-status-info);
-  border: 1px solid var(--bb-color-status-info);
+  color: var(--bb-color-status-success);
+  border: 1px solid var(--bb-color-status-success);
 }
 
 /* FX / INST lanes: bodies under the editable row, aligned with the cells.
@@ -5558,7 +5559,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-fxlane .bb-stepcell:hover { border-color: var(--bb-color-status-warning); }
-.bb-instlane .bb-stepcell:hover { border-color: var(--bb-color-status-info); }
+.bb-instlane .bb-stepcell:hover { border-color: var(--bb-color-status-success); }
 
 /* '+' placeholder on an empty lane cell — centred; click creates a new entry. */
 .bb-laneadd {
@@ -5593,10 +5594,12 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: var(--bb-color-status-warning);
 }
 
+/* INST uses the success (green) status colour — distinct from the channel blues
+ * of note cells and from the amber FX chips. */
 .bb-instchip {
-  background: var(--bb-color-status-info-subtle);
-  border: 1px solid var(--bb-color-status-info);
-  color: var(--bb-color-status-info);
+  background: var(--bb-color-status-success-subtle);
+  border: 1px solid var(--bb-color-status-success);
+  color: var(--bb-color-status-success);
 }
 
 /* FX lane continuation: one tie line per held effect, slotted at the top where
@@ -5623,7 +5626,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   padding: 0;
   border: 0;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--bb-color-status-info) 65%, transparent);
+  background: color-mix(in srgb, var(--bb-color-status-success) 65%, transparent);
   cursor: pointer;
 }
 

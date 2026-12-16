@@ -143,8 +143,10 @@ N more` marker for window-cut patterns was removed — low value next to the
   line and in the label's tooltip — not repeated in the row), an FX lane
   that lists the note effects of the pattern read-only (117 decision 9), and
   an INST lane that shows the instrument in force on each step (a temporary
-  `inst(name,N)` shows `name×N` on its head step and the name on held steps),
-  all aligned with the cells.
+  `inst(name,N)` shows `name×N` on its head step and a top-slotted tie line on
+  held steps), all aligned with the cells. Lane colours are semantic and
+  distinct from the channel palette: FX = status-warning (amber), INST =
+  status-success (green).
 - **FR-004**: The header MUST read as the mockup title line — channel chip,
   pattern name, muted summary (steps, placement, linked ×N) — and the scope
   control MUST be a segmented Alone | Together control.
