@@ -139,9 +139,11 @@ marker where the row starts again, and a longer cut pattern shows the
   with the cell columns; cells MUST NOT repeat the number inside them.
 - **FR-003**: The editable pattern's steps MUST carry a row label column
   with the channel chip (the pattern name and state stay in the header title
-  line and in the label's tooltip — not repeated in the row) and an FX lane
-  that lists the note effects of the pattern read-only (117 decision 9),
-  aligned with the cells.
+  line and in the label's tooltip — not repeated in the row), an FX lane
+  that lists the note effects of the pattern read-only (117 decision 9), and
+  an INST lane that shows the instrument in force on each step (a temporary
+  `inst(name,N)` shows `name×N` on its head step and the name on held steps),
+  all aligned with the cells.
 - **FR-004**: The header MUST read as the mockup title line — channel chip,
   pattern name, muted summary (steps, placement, linked ×N) — and the scope
   control MUST be a segmented Alone | Together control.

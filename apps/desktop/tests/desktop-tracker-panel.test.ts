@@ -261,6 +261,37 @@ describe('DesktopTrackerPanel', () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
+  it('spec 121: INST lane shows the covering instrument per step, temp-inst duration on the head', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=pulse2',
+      'pat p = C4 D4 E4 inst(bass,2) F4 G4 . .',
+      'channel 1 => inst lead seq p',
+      '',
+    ].join('\n'));
+    const chips = Array.from(container.querySelectorAll('.bb-instlane .bb-instchip'));
+    // Head step shows name + duration, the held continuation step just the name.
+    expect(chips.map((c) => c.textContent)).toEqual(['bass×2', 'bass']);
+    expect(chips[0].getAttribute('aria-label')).toBe('Instrument bass on step 4');
+    // Clicking a lane chip opens the instrument dialog for that step.
+    await act(async () => (chips[1] as HTMLElement).click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('spec 121: append cell stays in the cells row and all rows share the label column', async () => {
+    await open('pat melody = C4 D4 E4 .\n');
+    const page = container.querySelector('[data-step-page="0"]')!;
+    // 4 cells + append '+' all inside one cells grid row (no wrap to a second row).
+    const cellsRow = page.querySelector('.bb-steprow__cells')!;
+    expect(cellsRow.querySelectorAll(':scope > .bb-stepcell')).toHaveLength(5);
+    expect(cellsRow.querySelector('.bb-stepcell--append')).not.toBeNull();
+    // Ruler, cells, FX and INST rows share the same fixed label column template.
+    const templates = Array.from(page.querySelectorAll('.bb-steprow')).map((row) =>
+      (row as HTMLElement).style.gridTemplateColumns || getComputedStyle(row as HTMLElement).gridTemplateColumns);
+    expect(new Set(templates).size).toBe(1);
+  });
+
   it('spec 121 T020/T024: header title line with channel chip, summary and segmented scope', async () => {
     await open([
       'chip gameboy',

@@ -5363,9 +5363,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-steprow {
   display: grid;
-  /* Label column is just the channel chip; pattern name + state live in the
-   * header title line and this label's tooltip. */
-  grid-template-columns: max-content max-content;
+  /* Fixed label column so the ruler, cells, FX and INST rows of one page
+   * share the same cells x-offset. The label itself is just the channel
+   * chip; pattern name + state live in the header title line / tooltip. */
+  grid-template-columns: 28px max-content;
   gap: 8px;
   align-items: center;
   width: max-content;
@@ -5534,9 +5535,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border: 1px solid var(--bb-color-status-info);
 }
 
-/* FX lane: read-only full effect bodies under the editable row, aligned with the cells.
- * One chip per effect, stacked — a step with several effects shows all of them. */
-.bb-fxlane .bb-stepcell {
+/* FX / INST lanes: read-only bodies under the editable row, aligned with the cells.
+ * One chip per effect / per covering instrument, stacked. */
+.bb-fxlane .bb-stepcell,
+.bb-instlane .bb-stepcell {
   height: auto;
   min-height: 22px;
   display: flex;
@@ -5548,12 +5550,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-style: dashed;
 }
 
-.bb-fxchip {
+.bb-fxchip,
+.bb-instchip {
   display: block;
   border-radius: 3px;
-  background: var(--bb-color-accent-subtle);
-  border: 1px solid var(--bb-tracker-accent);
-  color: var(--bb-tracker-accent);
   font-size: 8px;
   font-family: ui-monospace, Consolas, monospace;
   line-height: 11px;
@@ -5563,6 +5563,20 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   text-overflow: ellipsis;
   cursor: pointer;
 }
+
+.bb-fxchip {
+  background: var(--bb-color-accent-subtle);
+  border: 1px solid var(--bb-tracker-accent);
+  color: var(--bb-tracker-accent);
+}
+
+.bb-instchip {
+  background: var(--bb-color-status-info-subtle);
+  border: 1px solid var(--bb-color-status-info);
+  color: var(--bb-color-status-info);
+}
+
+.bb-instchip--cont { opacity: 0.55; }
 
 /* Header title line + segmented scope control (spec 121 FR-004). */
 .bb-tracker-panel__title {

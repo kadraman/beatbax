@@ -1318,7 +1318,11 @@ function DesktopTrackerPanelView({
             } as CSSProperties}
             data-testid="tracker-step-pages"
           >
-            {stepPages.map((page, pageIndex) => (
+            {stepPages.map((page, pageIndex) => {
+            const showAppend = pageIndex === stepPages.length - 1 && !!model && !model.readOnly;
+            // The append '+' cell occupies a real grid column so it never wraps to a second row.
+            const cellCols = page.length + (showAppend ? 1 : 0);
+            return (
             <div key={pageIndex} data-step-page={pageIndex} className="bb-stepper">
               <div className="bb-steprow bb-steprow--ruler">
                 <div className="bb-steprow__label" />
@@ -1340,7 +1344,7 @@ function DesktopTrackerPanelView({
                 </div>
                 <div
                   className="bb-steprow__cells"
-                  style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
+                  style={{ gridTemplateColumns: `repeat(${cellCols}, var(--bb-cell-w))` }}
                 >
                 {page.map((step) => {
                   const isSelected = step.stepIndex === selectedStep;
@@ -1410,7 +1414,7 @@ function DesktopTrackerPanelView({
                     </div>
                   );
                 })}
-                {pageIndex === stepPages.length - 1 && !model.readOnly && (
+                {showAppend && (
                   <div className="bb-stepcell bb-stepcell--append">
                     <button
                       type="button"
@@ -1463,8 +1467,50 @@ function DesktopTrackerPanelView({
                   })}
                 </div>
               </div>
+              <div className="bb-steprow bb-instlane">
+                <div className="bb-steprow__label"><small>INST</small></div>
+                <div
+                  className="bb-steprow__cells"
+                  style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
+                >
+                  {page.map((step) => {
+                    const covering = instrumentMarkerCoveringStep(model, step.stepIndex);
+                    const isHead = !!covering && covering.stepIndex === step.stepIndex;
+                    const headTitle = covering
+                      ? (covering.kind === 'temp-inst' && covering.duration
+                        ? `inst(${covering.name},${covering.duration})`
+                        : `inst ${covering.name}`)
+                      : undefined;
+                    return (
+                      <div
+                        key={step.stepIndex}
+                        className="bb-stepcell"
+                        title={isHead ? headTitle : (covering ? `${headTitle} — held from step ${covering.stepIndex + 1}` : undefined)}
+                      >
+                        {covering && (
+                          <span
+                            className={`bb-instchip${isHead ? '' : ' bb-instchip--cont'}`}
+                            role="button"
+                            tabIndex={-1}
+                            aria-label={`Instrument ${covering.name} on step ${step.stepIndex + 1}`}
+                            onClick={() => {
+                              setSelectedStep(step.stepIndex);
+                              setInstrumentDialogStep(step.stepIndex);
+                            }}
+                          >
+                            {isHead && covering.kind === 'temp-inst' && covering.duration
+                              ? `${covering.name}×${covering.duration}`
+                              : covering.name}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-            ))}
+            );
+            })}
           </div>
 
           {!model.readOnly && (
