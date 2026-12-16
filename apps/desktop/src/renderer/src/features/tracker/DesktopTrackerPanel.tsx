@@ -1437,21 +1437,23 @@ function DesktopTrackerPanelView({
                   style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
                 >
                   {page.map((step) => {
-                    // Same ownership rule as the cell FX chip: only the note/hit head
-                    // (spanOffset 0) lists its effects; sustain continuations stay empty.
-                    const laneEffects = (step.kind === 'note' || step.kind === 'hit')
-                      && step.spanOffset === 0
-                      ? step.effects
-                      : [];
+                    // Same ownership rule as the cell FX chip: the note/hit head lists its
+                    // effects; sustain steps hold them — shown as a tie line, like INST.
+                    const owner = effectOwnerStep(model, step.stepIndex);
+                    const ownerEffects = owner != null ? (model.steps[owner]?.effects ?? []) : [];
+                    const isHead = owner === step.stepIndex;
+                    const laneEffects = isHead ? ownerEffects : [];
+                    const heldFx = !isHead && owner != null && ownerEffects.length > 0;
                     return (
                       <div
                         key={step.stepIndex}
                         className="bb-stepcell"
-                        title={laneEffects.length > 0 ? laneEffects.join(' ') : undefined}
+                        title={laneEffects.length > 0
+                          ? laneEffects.join(' ')
+                          : (heldFx ? `${ownerEffects.join(' ')} — held from step ${owner! + 1}` : undefined)}
                         onClick={() => {
                           // Clicking the cell (even empty) opens the Effects dialog on the
                           // owning note/hit, so a new effect can be created from the lane.
-                          const owner = effectOwnerStep(model, step.stepIndex);
                           if (owner != null) {
                             setSelectedStep(owner);
                             setEffectDialogStep(owner);
@@ -1478,7 +1480,22 @@ function DesktopTrackerPanelView({
                             {fx}
                           </span>
                         ))}
-                        {laneEffects.length === 0 && (
+                        {heldFx && (
+                          <span
+                            className="bb-fxline"
+                            role="button"
+                            tabIndex={-1}
+                            aria-label={`Effect ${ownerEffects.join(' ')} held from step ${owner! + 1}`}
+                            title={`${ownerEffects.join(' ')} — held from step ${owner! + 1}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedStep(owner!);
+                              setEffectDialogStep(owner!);
+                              setEffectDialogFocus(null);
+                            }}
+                          />
+                        )}
+                        {laneEffects.length === 0 && !heldFx && (
                           <span className="bb-laneadd" aria-hidden="true">+</span>
                         )}
                       </div>

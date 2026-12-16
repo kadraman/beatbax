@@ -5594,6 +5594,20 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: var(--bb-color-status-info);
 }
 
+/* FX lane continuation: an effect held through a note span shows an accent tie
+ * line (like the INST line), vertically centred. */
+.bb-fxline {
+  display: block;
+  height: 4px;
+  align-self: stretch;
+  margin: auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--bb-tracker-accent) 65%, transparent);
+  cursor: pointer;
+}
+
 /* INST lane continuation: a horizontal tie line (like a held note), vertically centred. */
 .bb-instchip--cont {
   display: block;
