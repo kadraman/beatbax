@@ -13425,26 +13425,48 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-tracker-panel__editor--right .bb-knobbar__knobs { flex-wrap: wrap; }
 
-/* Length knob: what a shorter note does with the cells it releases. */
-.bb-knobbar__shrink { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }
-.bb-knobbar__opts { display: flex; gap: 2px; }
-.bb-knobbar__opt {
+/* Length knob: what a shorter note does with the cells it releases. Footer row,
+   left-aligned, pinned to the bottom of the docked bar; options are a segmented
+   control matching the header's Alone|Together seg (spec 121). */
+.bb-knobbar__shrink {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--bb-tracker-border);
+}
+.bb-knobbar__shrink-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bb-tracker-muted);
+}
+.bb-knobbar__opts {
+  display: flex;
   border: 1px solid var(--bb-tracker-border);
-  border-radius: 3px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bb-knobbar__opt {
+  border: 0;
+  border-right: 1px solid var(--bb-tracker-border);
+  border-radius: 0;
   background: transparent;
   color: var(--bb-tracker-muted);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 2px 6px;
+  padding: 3px 10px;
   cursor: pointer;
-  text-transform: lowercase;
 }
+.bb-knobbar__opt:last-child { border-right: 0; }
 .bb-knobbar__opt:hover { color: var(--bb-tracker-fg, #d4d4d4); }
 .bb-knobbar__opt--active {
-  background: var(--bb-tracker-surface-2);
-  border-color: var(--bb-tracker-accent);
+  background: var(--bb-tracker-step-selected);
   color: var(--bb-tracker-fg, #d4d4d4);
+  box-shadow: inset 0 -2px 0 var(--bb-tracker-accent);
 }
 
 /* ─── Feature 122 (P2): global focus ring — outline:none elsewhere is always

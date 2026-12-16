@@ -192,6 +192,9 @@ describe('DesktopKnobBar (T041-T043)', () => {
 
     const toggle = container.querySelector('[data-testid="knob-length-shrink"]');
     expect(toggle).not.toBeNull();
+    // Footer row: left-aligned label + segmented Rests|Delete group (spec 121).
+    expect(toggle!.querySelector('.bb-knobbar__shrink-label')?.textContent).toBe('Shrink');
+    expect(toggle!.querySelector('.bb-knobbar__opts')?.getAttribute('role')).toBe('group');
     const opt = (label: string) => Array.from(toggle!.querySelectorAll('button'))
       .find((b) => b.textContent === label) as HTMLButtonElement;
     expect(opt('Rests').getAttribute('aria-pressed')).toBe('true');

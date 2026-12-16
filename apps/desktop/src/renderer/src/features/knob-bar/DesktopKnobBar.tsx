@@ -364,7 +364,7 @@ export function DesktopKnobBar({
       </div>
       {showShrinkToggle && (
         <div className="bb-knobbar__shrink" data-testid="knob-length-shrink">
-          <span className="bb-knobbar__label">Shrink</span>
+          <span className="bb-knobbar__shrink-label">Shrink</span>
           <div className="bb-knobbar__opts" role="group" aria-label="What a shorter note does with its freed cells">
             <button
               type="button"
