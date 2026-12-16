@@ -262,6 +262,7 @@ function DesktopTrackerPanelView({
   const [patternPreview, setPatternPreview] = useState<{ patternName: string; mode: 'once' | 'loop' } | null>(null);
   const [auditionOnClick, setAuditionOnClick] = useState(readAuditionOnClick);
   const [effectDialogStep, setEffectDialogStep] = useState<number | null>(null);
+  const [effectDialogFocus, setEffectDialogFocus] = useState<string | null>(null);
   const [instrumentDialogStep, setInstrumentDialogStep] = useState<number | null>(null);
   const [newPatternOpen, setNewPatternOpen] = useState(false);
   const knobLayoutSetting = useStoreValue(settingTrackerKnobLayout);
@@ -1406,6 +1407,7 @@ function DesktopTrackerPanelView({
                           onClick={() => {
                             setSelectedStep(step.stepIndex);
                             setEffectDialogStep(step.stepIndex);
+                            setEffectDialogFocus(null);
                           }}
                         >
                           FX
@@ -1446,6 +1448,18 @@ function DesktopTrackerPanelView({
                         key={step.stepIndex}
                         className="bb-stepcell"
                         title={laneEffects.length > 0 ? laneEffects.join(' ') : undefined}
+                        onClick={() => {
+                          // Clicking the cell (even empty) opens the Effects dialog on the
+                          // owning note/hit, so a new effect can be created from the lane.
+                          const owner = effectOwnerStep(model, step.stepIndex);
+                          if (owner != null) {
+                            setSelectedStep(owner);
+                            setEffectDialogStep(owner);
+                            setEffectDialogFocus(null);
+                          } else {
+                            setSelectedStep(step.stepIndex);
+                          }
+                        }}
                       >
                         {laneEffects.map((fx) => (
                           <span
@@ -1454,9 +1468,11 @@ function DesktopTrackerPanelView({
                             role="button"
                             tabIndex={-1}
                             aria-label={`Effect ${fx} on step ${step.stepIndex + 1}`}
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setSelectedStep(step.stepIndex);
                               setEffectDialogStep(step.stepIndex);
+                              setEffectDialogFocus(fx);
                             }}
                           >
                             {fx}
@@ -1486,6 +1502,12 @@ function DesktopTrackerPanelView({
                         key={step.stepIndex}
                         className="bb-stepcell"
                         title={isHead ? headTitle : (covering ? `${headTitle} — held from step ${covering.stepIndex + 1}` : undefined)}
+                        onClick={() => {
+                          // Clicking an empty INST cell opens the Instrument dialog so a new
+                          // instrument can be set from the lane (note/hit/rest steps only).
+                          setSelectedStep(step.stepIndex);
+                          if (step.kind !== 'sustain') setInstrumentDialogStep(step.stepIndex);
+                        }}
                       >
                         {covering && (
                           <span
@@ -1493,9 +1515,10 @@ function DesktopTrackerPanelView({
                             role="button"
                             tabIndex={-1}
                             aria-label={`Instrument ${covering.name} on step ${step.stepIndex + 1}`}
-                            onClick={() => {
-                              setSelectedStep(step.stepIndex);
-                              setInstrumentDialogStep(step.stepIndex);
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedStep(covering.stepIndex);
+                              setInstrumentDialogStep(covering.stepIndex);
                             }}
                           >
                             {isHead && covering.kind === 'temp-inst' && covering.duration
@@ -1593,6 +1616,7 @@ function DesktopTrackerPanelView({
                 onClick={() => {
                   if (!canEditEffects) return;
                   setEffectDialogStep(selectedStep);
+                  setEffectDialogFocus(null);
                 }}
                 style={{
                   minHeight: '28px',
@@ -1655,7 +1679,8 @@ function DesktopTrackerPanelView({
           stepNumber={effectDialogStep + 1}
           effects={effectsOnSelectedStep(model, effectDialogStep)}
           namedEffects={namedEffects}
-          onCancel={() => setEffectDialogStep(null)}
+          focusEffect={effectDialogFocus ?? undefined}
+          onCancel={() => { setEffectDialogStep(null); setEffectDialogFocus(null); }}
           onApply={({ effects, noteCount, named }) => {
             const step = effectDialogStep;
             const applyNamed = (
@@ -1673,7 +1698,7 @@ function DesktopTrackerPanelView({
             gateSharedEdit(res, (src, nextModel) => applyNamed(
               setEffectsOnNotes(src, nextModel, step, effects, noteCount),
             ));
-            if (res.ok) setEffectDialogStep(null);
+            if (res.ok) { setEffectDialogStep(null); setEffectDialogFocus(null); }
           }}
         />
       )}

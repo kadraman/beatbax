@@ -181,17 +181,23 @@ export function TrackerEffectDialog({
   stepNumber,
   effects,
   namedEffects,
+  focusEffect,
   onCancel,
   onApply,
 }: {
   stepNumber: number;
   effects: string[];
   namedEffects: Array<{ name: string; body: string }>;
+  /** Body of the effect chip that was clicked — opens the dialog on that row. */
+  focusEffect?: string;
   onCancel: () => void;
   onApply: (result: EffectDialogApply) => void;
 }) {
   const [rows, setRows] = useState<string[]>(effects.length > 0 ? effects : ['']);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => {
+    const index = focusEffect ? effects.indexOf(focusEffect) : -1;
+    return index >= 0 ? index : 0;
+  });
   const [noteCount, setNoteCount] = useState(1);
   const [presetName, setPresetName] = useState('');
   const [error, setError] = useState<string | null>(null);

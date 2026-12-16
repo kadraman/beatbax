@@ -279,6 +279,39 @@ describe('DesktopTrackerPanel', () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
+  it('spec 121: clicking an FX lane chip opens the dialog focused on that effect', async () => {
+    await open('pat melody = C4<vib:4,6><trem:5,6>:4 D4\n');
+    const chips = Array.from(container.querySelectorAll('.bb-fxlane .bb-fxchip')) as HTMLElement[];
+    expect(chips.map((c) => c.textContent)).toEqual(['vib:4,6', 'trem:5,6']);
+    await act(async () => chips[1].click()); // trem:5,6
+    const tags = Array.from(document.querySelectorAll('.bb-tracker-dialog__tag'));
+    const activeIndex = tags.findIndex((t) => t.classList.contains('bb-tracker-dialog__tag--active'));
+    expect(activeIndex).toBe(1);
+  });
+
+  it('spec 121: clicking an empty FX/INST lane cell opens the dialog to create one', async () => {
+    await open([
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat p = C4 . D4 .',
+      'channel 1 => inst lead seq p',
+      '',
+    ].join('\n'));
+    // Empty FX cell on a note step (step 3) opens the Effects dialog.
+    const fxCells = container.querySelectorAll('.bb-fxlane .bb-stepcell');
+    await act(async () => (fxCells[2] as HTMLElement).click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    await act(async () => (document.querySelector('[aria-label="Close"]') as HTMLElement | null)?.click()
+      ?? document.querySelectorAll('.bb-tracker-dialog__btn')[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    // Empty FX cell on a rest step (step 2) only selects — effects need a note/hit.
+    await act(async () => (fxCells[1] as HTMLElement).click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    // Empty INST cell opens the Instrument dialog.
+    const instCells = container.querySelectorAll('.bb-instlane .bb-stepcell');
+    await act(async () => (instCells[0] as HTMLElement).click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
   it('spec 121: append cell stays in the cells row and all rows share the label column', async () => {
     await open('pat melody = C4 D4 E4 .\n');
     const page = container.querySelector('[data-step-page="0"]')!;
