@@ -5509,7 +5509,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-stepcell--append .bb-stepcell__face { color: var(--bb-tracker-muted); }
 
-/* FX chip (accent, top-right) and INS chip (kept — the only instrument-dialog affordance). */
+/* FX chip (warning amber, top-right) and INS chip (info blue, top-left) — kept
+ * as the cell-corner dialog affordances; colours match their lanes. */
 .bb-stepcell__fx,
 .bb-stepcell__inst {
   position: absolute;
@@ -5528,8 +5529,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-stepcell__fx {
   right: -4px;
   background: var(--bb-tracker-surface-2);
-  color: var(--bb-tracker-accent);
-  border: 1px solid var(--bb-tracker-accent);
+  color: var(--bb-color-status-warning);
+  border: 1px solid var(--bb-color-status-warning);
 }
 
 .bb-stepcell__inst {
@@ -5556,10 +5557,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   cursor: pointer;
 }
 
-.bb-fxlane .bb-stepcell:hover,
-.bb-instlane .bb-stepcell:hover {
-  border-color: var(--bb-tracker-accent);
-}
+.bb-fxlane .bb-stepcell:hover { border-color: var(--bb-color-status-warning); }
+.bb-instlane .bb-stepcell:hover { border-color: var(--bb-color-status-info); }
 
 /* '+' placeholder on an empty lane cell — centred; click creates a new entry. */
 .bb-laneadd {
@@ -5586,10 +5585,12 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   cursor: pointer;
 }
 
+/* FX uses the warning (amber) status colour — deliberately distinct from the
+ * channel colour that fills note cells, so effects never read as notes. */
 .bb-fxchip {
-  background: var(--bb-color-accent-subtle);
-  border: 1px solid var(--bb-tracker-accent);
-  color: var(--bb-tracker-accent);
+  background: var(--bb-color-status-warning-subtle);
+  border: 1px solid var(--bb-color-status-warning);
+  color: var(--bb-color-status-warning);
 }
 
 .bb-instchip {
@@ -5598,26 +5599,27 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: var(--bb-color-status-info);
 }
 
-/* FX lane continuation: an effect held through a note span shows an accent tie
- * line (like the INST line), vertically centred. */
+/* FX lane continuation: one tie line per held effect, slotted at the top where
+ * the head cell's chips stack (margin-top 5px = chip slot centre), so held
+ * effects align with their chips instead of floating mid-cell. */
 .bb-fxline {
   display: block;
   height: 4px;
   align-self: stretch;
-  margin: auto 0;
+  margin: 5px 0 auto;
   padding: 0;
   border: 0;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--bb-tracker-accent) 65%, transparent);
+  background: color-mix(in srgb, var(--bb-color-status-warning) 65%, transparent);
   cursor: pointer;
 }
 
-/* INST lane continuation: a horizontal tie line (like a held note), vertically centred. */
+/* INST lane continuation: a horizontal tie line in the top chip slot, like a held note. */
 .bb-instchip--cont {
   display: block;
   height: 4px;
   align-self: stretch;
-  margin: auto 0;
+  margin: 5px 0 auto;
   padding: 0;
   border: 0;
   border-radius: 2px;

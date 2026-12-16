@@ -49,7 +49,7 @@ step number and token stacked inside each cell. Compared with the mockups:
 | Rest | centred `·` glyph, no number | `.` token text |
 | Beat emphasis | every 4th cell from the row start slightly lighter | none |
 | Step numbers | ruler above the first row (1…16, 17…32), aligned with cells | inside every cell |
-| FX display | accent chip on the cell (short name) + **FX lane** under the editable row with full bodies (`vib 3,6`) | `FX` / `INS` corner buttons that open dialogs; no lane |
+| FX display | warning-amber chip on the cell (short name, distinct from the channel colour) + **FX lane** under the editable row with full bodies (`vib 3,6`); held effects show one top-slotted tie line per effect | `FX` / `INS` corner buttons that open dialogs; no lane |
 | Row label | left column: channel chip + pattern name + sub-caption (`editable`, `32 steps, cut by window`) | none in Alone |
 | Header | channel chip + `lead_a · 16 steps · bar 4 on Pulse 1 · linked ×4`, scope segmented control | dropdown + chips + two buttons |
 | Together | other channels desaturated, `↻` loop-restart markers | slice matrix with run-start border marks and `End` text — different vocabulary |

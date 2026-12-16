@@ -1473,21 +1473,22 @@ function DesktopTrackerPanelView({
                             {fx}
                           </span>
                         ))}
-                        {heldFx && (
+                        {heldFx && ownerEffects.map((fx) => (
                           <span
+                            key={fx}
                             className="bb-fxline"
                             role="button"
                             tabIndex={-1}
-                            aria-label={`Effect ${ownerEffects.join(' ')} held from step ${owner! + 1}`}
-                            title={`${ownerEffects.join(' ')} — held from step ${owner! + 1}`}
+                            aria-label={`Effect ${fx} held from step ${owner! + 1}`}
+                            title={`${fx} — held from step ${owner! + 1}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedStep(owner!);
                               setEffectDialogStep(owner!);
-                              setEffectDialogFocus(null);
+                              setEffectDialogFocus(fx);
                             }}
                           />
-                        )}
+                        ))}
                         {laneEffects.length === 0 && !heldFx && (
                           <span className="bb-laneadd" aria-hidden="true">+</span>
                         )}

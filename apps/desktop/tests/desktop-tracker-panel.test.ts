@@ -256,8 +256,11 @@ describe('DesktopTrackerPanel', () => {
     // One lane chip per effect — every effect on the step stays visible.
     const laneChips = Array.from(container.querySelectorAll('.bb-fxlane .bb-fxchip'));
     expect(laneChips.map((c) => c.textContent)).toEqual(['vib:4,6', 'trem:5,6']);
-    // The :4 span holds the effects — sustain steps show a tie line, not repeated chips.
-    expect(container.querySelectorAll('.bb-fxlane .bb-fxline')).toHaveLength(3);
+    // The :4 span holds both effects — each sustain step shows one top-slotted tie
+    // line per held effect (3 steps × 2 effects), not repeated chips.
+    const fxLines = Array.from(container.querySelectorAll('.bb-fxlane .bb-fxline'));
+    expect(fxLines).toHaveLength(6);
+    expect(fxLines[0]?.getAttribute('aria-label')).toBe('Effect vib:4,6 held from step 1');
     // The plain D4 step stays an empty '+' cell.
     expect(container.querySelectorAll('.bb-fxlane .bb-laneadd')).toHaveLength(1);
     // The lane repeats the bodies read-only but clicking still opens the dialog.
