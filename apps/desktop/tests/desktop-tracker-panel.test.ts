@@ -270,12 +270,17 @@ describe('DesktopTrackerPanel', () => {
       'channel 1 => inst lead seq p',
       '',
     ].join('\n'));
-    const chips = Array.from(container.querySelectorAll('.bb-instlane .bb-instchip'));
-    // Head step shows name + duration, the held continuation step just the name.
-    expect(chips.map((c) => c.textContent)).toEqual(['bass×2', 'bass']);
-    expect(chips[0].getAttribute('aria-label')).toBe('Instrument bass on step 4');
-    // Clicking a lane chip opens the instrument dialog for that step.
-    await act(async () => (chips[1] as HTMLElement).click());
+    const head = container.querySelector('.bb-instlane .bb-instchip');
+    const cont = container.querySelector('.bb-instlane .bb-instchip--cont');
+    // Head step shows name + duration; the held step shows a tie line, not the name again.
+    expect(head?.textContent).toBe('bass×2');
+    expect(head?.getAttribute('aria-label')).toBe('Instrument bass on step 4');
+    expect(cont).not.toBeNull();
+    expect(cont?.textContent).toBe('');
+    // Empty lane cells show the '+' create affordance (8 steps, 3 covered: marker + 2 notes).
+    expect(container.querySelectorAll('.bb-instlane .bb-laneadd')).toHaveLength(5);
+    // Clicking the tie line opens the instrument dialog at the marker head.
+    await act(async () => (cont as HTMLElement).click());
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 

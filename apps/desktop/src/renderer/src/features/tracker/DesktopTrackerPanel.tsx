@@ -1478,6 +1478,9 @@ function DesktopTrackerPanelView({
                             {fx}
                           </span>
                         ))}
+                        {laneEffects.length === 0 && (
+                          <span className="bb-laneadd" aria-hidden="true">+</span>
+                        )}
                       </div>
                     );
                   })}
@@ -1509,22 +1512,42 @@ function DesktopTrackerPanelView({
                           if (step.kind !== 'sustain') setInstrumentDialogStep(step.stepIndex);
                         }}
                       >
-                        {covering && (
-                          <span
-                            className={`bb-instchip${isHead ? '' : ' bb-instchip--cont'}`}
-                            role="button"
-                            tabIndex={-1}
-                            aria-label={`Instrument ${covering.name} on step ${step.stepIndex + 1}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedStep(covering.stepIndex);
-                              setInstrumentDialogStep(covering.stepIndex);
-                            }}
-                          >
-                            {isHead && covering.kind === 'temp-inst' && covering.duration
-                              ? `${covering.name}×${covering.duration}`
-                              : covering.name}
-                          </span>
+                        {covering ? (
+                          isHead ? (
+                            <span
+                              className="bb-instchip"
+                              role="button"
+                              tabIndex={-1}
+                              aria-label={`Instrument ${covering.name} on step ${step.stepIndex + 1}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedStep(covering.stepIndex);
+                                setInstrumentDialogStep(covering.stepIndex);
+                              }}
+                            >
+                              {covering.kind === 'temp-inst' && covering.duration
+                                ? `${covering.name}×${covering.duration}`
+                                : covering.name}
+                            </span>
+                          ) : (
+                            // Held steps show a tie line (like a sustained note), not the name again.
+                            <span
+                              className="bb-instchip--cont"
+                              role="button"
+                              tabIndex={-1}
+                              aria-label={`Instrument ${covering.name} held from step ${covering.stepIndex + 1}`}
+                              title={`${covering.kind === 'temp-inst' && covering.duration
+                                ? `inst(${covering.name},${covering.duration})`
+                                : `inst ${covering.name}`} — held from step ${covering.stepIndex + 1}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedStep(covering.stepIndex);
+                                setInstrumentDialogStep(covering.stepIndex);
+                              }}
+                            />
+                          )
+                        ) : (
+                          <span className="bb-laneadd" aria-hidden="true">+</span>
                         )}
                       </div>
                     );
