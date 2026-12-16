@@ -1,9 +1,10 @@
 # Specification status index
 
-Assign the next feature id as **134** (one past the highest id below). Process: [README.md](README.md).
+Assign the next feature id as **135** (one past the highest id below). Process: [README.md](README.md).
 
 ## Active (`specs/features/`)
 
+- **134** `multi-cell-select-bulk-edit` (Desktop: multi-cell selection in the step editor via `VisualSelection` — click anchor, Shift+click range, Ctrl/Cmd+click toggle, drag range — rendered with `bb-stepcell--selected`, plus bulk Set rest / Set note / Clear through a new one-undo `setSteps` batch in app-core routed through the existing shared-edit gate; extends 121's write path, no language changes) — draft — desktop — issue: https://github.com/kadraman/beatbax/issues/308 — [specs/features/134-multi-cell-select-bulk-edit/](specs/features/134-multi-cell-select-bulk-edit/)
 - **132** `song-level-directive-settings` (Desktop: configure existing `bpm`, `stepsPerBar`, `scale`, and guarded chip/region settings on Song; put saved Song Volume on Mix, distinct from live Master Output) — draft — desktop — issue: TBD — [specs/features/132-song-level-directive-settings/](specs/features/132-song-level-directive-settings/)
 - **133** `song-page-mockup-conformance` (Desktop: restyle the Song page to mockup 02 — section/form overview with one sequence per role and an Edit sequence path, Sequence Bank drawer with wrapper-only Pattern source, metadata panel + compact Song Settings summary per 124/132, classic-song empty state; rendering only, no behavior change) — draft — desktop — issue: https://github.com/kadraman/beatbax/issues/304 — [specs/features/133-song-page-mockup-conformance/](specs/features/133-song-page-mockup-conformance/)
 - **131** `bank-drawer-instruments-effects` (Desktop: extend the bank drawer with Instruments and Effects banks — channel colour / type tag / used ×N / Unused tags, drag sources onto Pattern-page step cells (INS / `<effect>` suffix) and Sequence lanes, double-click opens the 128/129 editors; extends `bank-model` + write-back) — draft — desktop — issue: https://github.com/kadraman/beatbax/issues/302 — [specs/features/131-bank-drawer-instruments-effects/](specs/features/131-bank-drawer-instruments-effects/)
