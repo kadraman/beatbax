@@ -5479,6 +5479,13 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-stepcell--playing { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
 
+/* A playing note keeps its channel glow and gains the playhead ring. */
+.bb-stepcell.bb-stepcell--note.bb-stepcell--playing {
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 55%, transparent),
+    inset 0 0 0 2px var(--bb-tracker-play-ring);
+}
+
 .bb-stepcell.bb-stepcell--append {
   background: transparent;
   border-style: dashed;
@@ -5607,6 +5614,21 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-tracker-slice__cell.bb-stepcell--runstart { overflow: visible; }
+
+/* Playhead and selection must win over the kind fills above (specificity 0,3,0,
+ * declared last so the ring/outline is never overridden by the note glow or hatch). */
+.bb-tracker-slice__cell.bb-stepcell[aria-pressed='true'] {
+  outline: 2px solid var(--bb-color-selection-outline);
+  outline-offset: 1px;
+  z-index: 3;
+}
+
+.bb-tracker-slice__cell.bb-stepcell[data-playhead='true'] {
+  box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring);
+  outline: 2px solid var(--bb-tracker-play-ring);
+  outline-offset: 1px;
+  z-index: 2;
+}
 
 .bb-stepcell__restart {
   position: absolute;
