@@ -5557,8 +5557,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-color: var(--bb-tracker-accent);
 }
 
-/* '+' placeholder on an empty lane cell — click creates a new entry. */
+/* '+' placeholder on an empty lane cell — centred; click creates a new entry. */
 .bb-laneadd {
+  margin: auto;
+  align-self: center;
   color: var(--bb-tracker-muted);
   opacity: 0.55;
   font-size: 10px;
