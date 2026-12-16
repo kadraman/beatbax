@@ -286,7 +286,7 @@ describe('DesktopTrackerPanel', () => {
     expect(together?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('spec 121 T021: step row label column shows channel chip, pattern name and state', async () => {
+  it('spec 121 T021: step row label is the channel chip; name/state live in the header + tooltip', async () => {
     await open([
       'chip gameboy',
       'inst lead type=pulse1',
@@ -296,8 +296,10 @@ describe('DesktopTrackerPanel', () => {
     ].join('\n'));
     const label = container.querySelector('.bb-steprow:not(.bb-steprow--ruler):not(.bb-fxlane) .bb-steprow__label');
     expect(label?.querySelector('.bb-chnum')?.textContent).toBe('1');
-    expect(label?.querySelector('.bb-steprow__name')?.textContent).toBe('lead_pat');
-    expect(label?.textContent).toContain('editable');
+    // No repeated pattern name / 'editable' text in the row — header shows the name.
+    expect(label?.querySelector('.bb-steprow__name')).toBeNull();
+    expect(label?.getAttribute('title')).toContain('lead_pat');
+    expect(label?.getAttribute('title')).toContain('editable');
   });
 
   it('spec 121 T023: resize handle stays a keyboard-operable separator', async () => {

@@ -957,7 +957,7 @@ function DesktopTrackerPanelView({
             }}
           >
             <span dangerouslySetInnerHTML={{ __html: icon(playingLoop ? 'stop' : 'arrow-path') }} />
-            This pattern ⟳
+            This pattern
           </button>
           {onPlaySlice && (
             <>
@@ -1009,7 +1009,7 @@ function DesktopTrackerPanelView({
                 }}
               >
                 <span dangerouslySetInnerHTML={{ __html: icon(slicePlayingLoop ? 'stop' : 'arrow-path') }} />
-                All channels ⟳
+                All channels
               </button>
             </>
           )}
@@ -1332,10 +1332,11 @@ function DesktopTrackerPanelView({
                 </div>
               </div>
               <div className="bb-steprow">
-                <div className="bb-steprow__label" title={activePattern ?? undefined}>
+                <div
+                  className="bb-steprow__label"
+                  title={`${activePattern ?? ''} · Ch ${patternContext.channelId ?? '–'} · editable`}
+                >
                   <span className="bb-chnum">{patternContext.channelId ?? '–'}</span>
-                  <span className="bb-steprow__name">{activePattern}</span>
-                  <small>editable</small>
                 </div>
                 <div
                   className="bb-steprow__cells"

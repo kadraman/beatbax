@@ -5363,7 +5363,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-steprow {
   display: grid;
-  grid-template-columns: 110px max-content;
+  /* Label column is just the channel chip; pattern name + state live in the
+   * header title line and this label's tooltip. */
+  grid-template-columns: max-content max-content;
   gap: 8px;
   align-items: center;
   width: max-content;
@@ -5378,13 +5380,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   white-space: nowrap;
   font-size: 11px;
   color: var(--bb-tracker-muted);
-}
-
-.bb-steprow__label .bb-steprow__name {
-  color: var(--bb-tracker-fg);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .bb-steprow__label small { font-weight: 400; }

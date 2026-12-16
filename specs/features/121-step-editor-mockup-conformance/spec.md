@@ -100,7 +100,8 @@ pattern's note effects as read-only chips.
    the scope control is a segmented *Alone | Together* control (ghosts stay
    removed, 120 decision 1).
 2. **Given** the editable row, **When** rendered, **Then** a label column
-   shows the channel chip, the pattern name and its state (`editable`).
+   shows the channel chip; the pattern name and `editable` state appear once in
+   the header title line (and the label's tooltip), not repeated per row.
 3. **Given** a step with effects, **When** rendered, **Then** the cell shows
    the effect chip and the FX lane repeats the full bodies (`vib 3,6`)
    read-only; clicking either still opens the Effects dialog.
@@ -136,9 +137,11 @@ marker where the row starts again, and a longer cut pattern shows the
   colour source (FR-014), in dark and light themes.
 - **FR-002**: Step numbers MUST move to a ruler above the first row, aligned
   with the cell columns; cells MUST NOT repeat the number inside them.
-- **FR-003**: The editable pattern's steps MUST carry a row label (channel
-  chip, pattern name, state) and an FX lane that lists the note effects of
-  the pattern read-only (117 decision 9), aligned with the cells.
+- **FR-003**: The editable pattern's steps MUST carry a row label column
+  with the channel chip (the pattern name and state stay in the header title
+  line and in the label's tooltip — not repeated in the row) and an FX lane
+  that lists the note effects of the pattern read-only (117 decision 9),
+  aligned with the cells.
 - **FR-004**: The header MUST read as the mockup title line — channel chip,
   pattern name, muted summary (steps, placement, linked ×N) — and the scope
   control MUST be a segmented Alone | Together control.

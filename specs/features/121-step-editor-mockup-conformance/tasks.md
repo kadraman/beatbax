@@ -23,7 +23,7 @@
 ## Phase 2: User Story 2 — editor chrome (P1)
 
 - [x] T020 [US2] Header title line: channel chip + pattern name + muted summary (`N steps · placement · linked ×N`), existing controls restyled into it; segmented `Alone | Together` scope control (ghosts stay removed, 120 D1) (`DesktopTrackerPanel.tsx`, `styles.css`)
-- [x] T021 [US2] Row label column: channel chip, pattern name, state caption (`editable`) (`DesktopTrackerPanel.tsx`, `styles.css`)
+- [x] T021 [US2] Row label column: channel chip only (pattern name + `editable` state in the header title line and the label tooltip) (`DesktopTrackerPanel.tsx`, `styles.css`)
 - [x] T022 [US2] FX lane under the editable row: read-only full bodies per step, aligned with the cells, click opens the Effects dialog (`DesktopTrackerPanel.tsx`, `styles.css`)
 - [x] T023 [US2] Resize handle as the mockup's centred pill on the top border; FR-010 rules and keyboard resize unchanged (`DesktopTrackerPanel.tsx`, `styles.css`)
 - [x] T024 [US2] jsdom tests: header summary, segmented scope, row label, FX lane bodies and alignment hooks
