@@ -248,14 +248,16 @@ describe('DesktopTrackerPanel', () => {
   });
 
   it('spec 121 T012/T022: FX chip on the cell and full bodies in the FX lane', async () => {
-    await open('pat melody = C4<vib:4,6>:4 D4\n');
+    await open('pat melody = C4<vib:4,6><trem:5,6>:4 D4\n');
     const fxChip = container.querySelector('button.bb-stepcell__fx[aria-label="Effects on step 1"]');
     expect(fxChip?.textContent).toBe('FX');
     expect(fxChip?.getAttribute('title')).toContain('vib:4,6');
-    const laneChip = container.querySelector('.bb-fxlane .bb-fxchip') as HTMLElement | null;
-    expect(laneChip?.textContent).toContain('vib:4,6');
+    expect(fxChip?.getAttribute('title')).toContain('trem:5,6');
+    // One lane chip per effect — every effect on the step stays visible.
+    const laneChips = Array.from(container.querySelectorAll('.bb-fxlane .bb-fxchip'));
+    expect(laneChips.map((c) => c.textContent)).toEqual(['vib:4,6', 'trem:5,6']);
     // The lane repeats the bodies read-only but clicking still opens the dialog.
-    await act(async () => laneChip?.click());
+    await act(async () => (laneChips[1] as HTMLElement).click());
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 

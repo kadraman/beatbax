@@ -1419,27 +1419,33 @@ function DesktopTrackerPanelView({
                   style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
                 >
                   {page.map((step) => {
-                    const laneEffects = effectsOnSelectedStep(model, step.stepIndex);
+                    // Same ownership rule as the cell FX chip: only the note/hit head
+                    // (spanOffset 0) lists its effects; sustain continuations stay empty.
+                    const laneEffects = (step.kind === 'note' || step.kind === 'hit')
+                      && step.spanOffset === 0
+                      ? step.effects
+                      : [];
                     return (
                       <div
                         key={step.stepIndex}
                         className="bb-stepcell"
                         title={laneEffects.length > 0 ? laneEffects.join(' ') : undefined}
                       >
-                        {laneEffects.length > 0 && (
+                        {laneEffects.map((fx) => (
                           <span
+                            key={fx}
                             className="bb-fxchip"
                             role="button"
                             tabIndex={-1}
-                            aria-label={`Effects on step ${step.stepIndex + 1}`}
+                            aria-label={`Effect ${fx} on step ${step.stepIndex + 1}`}
                             onClick={() => {
                               setSelectedStep(step.stepIndex);
                               setEffectDialogStep(step.stepIndex);
                             }}
                           >
-                            {laneEffects.join(' ')}
+                            {fx}
                           </span>
-                        )}
+                        ))}
                       </div>
                     );
                   })}

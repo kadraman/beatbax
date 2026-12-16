@@ -163,7 +163,7 @@ pat rest_bar = . . . . . . . . . . . . . . . .
 # Lead patterns (Channel 1 — Pulse1)
 # =============================================================================
 
-pat lead_call     = . . . . E5:4 G5:2 A5:2 . . . .
+pat lead_call = . . . . E5:4 G5:2 A5:2 . . . . . C5 . . . E5 _ _ . . . . . . . .
 pat lead_response = . . . . C5:2 D5:2 E5<leadTrem>:4 . . . .
 pat lead_var      = E5:2 G5:2 A5:2 C6:2 A5:2 G5:2 E5<leadTrem>:2 D5:2
 pat lead_intro_ping = A4 . E5 . A4 . E5 . C5 . E5 . C5 . E5 .
@@ -216,6 +216,7 @@ pat drum_intro_snap  = kick . hat . snare . hat . kick . hat . snare . hat .
 pat drum_intro_fill  = kick . hat . snare . hat . kick . kick . snare hat hat .
 pat drum_build_lift  = kick . hat hat snare . hat . kick . kick . snare . hat .
 pat drum_build_fill  = kick . hat . snare . hat hat kick . kick snare hat snare hat hat
+pat bass_pat = C3<vib:4,74><arp:26><bend:32>:2 C3:2 C4:2 C3:2 C3:2 C3:2 C4:2 C3:2
 
 # =============================================================================
 # Sequences — grouped by song section
@@ -251,7 +252,7 @@ section build {
 
 section main {
   mel = lead_call lead_response lead_call lead_response_turn lead_call lead_response lead_call lead_response_peak
-  bass = bass_Am bass_F bass_C bass_G bass_Am bass_F bass_C bass_G
+  bass = bass_Am bass_F bass_pat bass_G bass_Am bass_F bass_C bass_G
   harm = arp_Am arp_F arp_C arp_G arp_Am arp_F arp_C arp_G
   perc = drum_full drum_full drum_full drum_full drum_full drum_full drum_full drum_full
 }
