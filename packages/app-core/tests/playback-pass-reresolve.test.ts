@@ -235,4 +235,34 @@ describe('PlaybackManager per-pass re-resolve (FR-012, spec 118)', () => {
     expect(provider).not.toHaveBeenCalled();
     expect(manager.isPlaying()).toBe(false);
   });
+
+  it('one-shot ephemeral range play stops at the window end even in a play repeat song', async () => {
+    // SLICE_V1 has `play auto repeat` — a one-shot slice ("All channels",
+    // non-loop) must still stop when its window ends, not restart the song.
+    await manager.play(SLICE_V1, {
+      ephemeral: true,
+      range: { startStep: 4, endStep: 8, loop: false, snap: 'step' },
+    });
+    expect(manager.getActiveRange()).toEqual({ startStep: 4, endStep: 8, loop: false });
+    const player = manager.getPlayer() as any;
+    const passesBefore = playASTSpy.mock.calls.length;
+
+    player.onComplete!();
+    await flush();
+
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore);
+    expect(manager.isPlaying()).toBe(false);
+  });
+
+  it('non-ephemeral range play in a play repeat song still continues as whole-song playback', async () => {
+    await manager.play(SLICE_V1, { range: { startStep: 4, endStep: 8, loop: false, snap: 'step' } });
+    const player = manager.getPlayer() as any;
+    const passesBefore = playASTSpy.mock.calls.length;
+
+    player.onComplete!();
+    await flush();
+
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore + 1);
+    expect(manager.isPlaying()).toBe(true);
+  });
 });

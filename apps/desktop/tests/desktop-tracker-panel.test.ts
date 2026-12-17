@@ -286,6 +286,10 @@ describe('DesktopTrackerPanel', () => {
     expect(cont?.textContent).toBe('');
     // Empty lane cells show the '+' create affordance (8 steps, 3 covered: marker + 2 notes).
     expect(container.querySelectorAll('.bb-instlane .bb-laneadd')).toHaveLength(5);
+    // The INS corner tag appears only on the head step, not on held cells.
+    const instTags = container.querySelectorAll('.bb-stepcell__inst');
+    expect(instTags).toHaveLength(1);
+    expect(instTags[0].getAttribute('aria-label')).toBe('Instrument on step 4');
     // Clicking the tie line opens the instrument dialog at the marker head.
     await act(async () => (cont as HTMLElement).click());
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();

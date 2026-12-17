@@ -1157,8 +1157,14 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     const showTracker = page === 'sequence' || page === 'pattern';
     // Grid and tracker are always shown on their Visual pages (no stored
     // visibility preference gates them any more).
-    patternGridContainer.style.display = showGrid && shouldShowPatternGrid(capabilities) ? '' : 'none';
+    const gridVisible = showGrid && shouldShowPatternGrid(capabilities);
+    patternGridContainer.style.display = gridVisible ? '' : 'none';
     trackerPanelContainer.style.display = showTracker ? '' : 'none';
+    // The resize divider only splits the step editor from the Pattern Grid
+    // above it (Sequence page, mockup 01). On the Pattern page the editor is
+    // the whole page (mockup 17): hide the divider and release any height pinned
+    // on the Sequence page so the panel fills the page.
+    trackerPanel?.setSplitterEnabled(gridVisible);
     songPageHost.style.display = page === 'song' ? '' : 'none';
     const presentation = visualInstrumentPresentation(currentEditingMode, page);
     instrumentPageHost.style.display = presentation === 'page' ? 'flex' : 'none';

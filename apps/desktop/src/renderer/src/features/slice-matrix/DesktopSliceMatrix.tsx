@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import {
@@ -10,7 +10,7 @@ import type { SliceStepCell, SliceStepMatrix } from '@beatbax/app-core/editor/sl
 const STEP_PAGE = 16;
 
 export function DesktopSliceMatrix({
-  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, cellHeight, onPick, tokenAt,
+  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, cellHeight, onPick, tokenAt, tagAt, editing,
 }: {
   matrix: SliceStepMatrix;
   chip: string;
@@ -28,6 +28,27 @@ export function DesktopSliceMatrix({
   cellHeight: number;
   onPick: (cell: SliceStepCell) => void;
   tokenAt: (cell: SliceStepCell) => string;
+  /**
+   * Corner tags per cell — same head-step rule as the Alone editor cells: FX chip
+   * where the cell's effects start, INS chip where the instrument marker
+   * starts (held steps carry no tag). Null when the cell has neither.
+   */
+  tagAt?: (cell: SliceStepCell) => { fx: string[] | null; inst: string | null } | null;
+  /**
+   * In-place editing (mockup 03 Together): the picked row is the editable row —
+   * its cells stay editable and the FX/INST lanes render directly beneath it,
+   * instead of duplicating the row in a separate editor below the matrix.
+   */
+  editing?: {
+    channelId: number;
+    selectedLocalStep: number | null;
+    /** Per local step of the edited pattern: owning step + effects (head chips vs held ties). */
+    fxLane: Array<{ owner: number | null; isHead: boolean; effects: string[] }>;
+    /** Per local step of the edited pattern: instrument head/held marker, or null. */
+    instLane: Array<{ owner: number; name: string; held: boolean; temp?: number } | null>;
+    onOpenEffects: (localStep: number, focus?: string | null) => void;
+    onOpenInstrument: (localStep: number) => void;
+  } | null;
 }) {
   const songHeadByChannel = new Map<number, SliceStepCell>();
   if (playhead != null) {
@@ -50,7 +71,7 @@ export function DesktopSliceMatrix({
       style={{ '--bb-cell-w': `${cellWidth}px`, '--bb-cell-h': `${cellHeight}px` } as CSSProperties}>
       {stepPages.map((page, pageIndex) => (
       <div className="bb-tracker-slice__grid" key={pageIndex} data-step-page={pageIndex}
-        style={{ gridTemplateColumns: `max-content repeat(${page.length}, ${cellWidth}px)` }}>
+        style={{ gridTemplateColumns: `var(--bb-rowlabel-w, 96px) repeat(${page.length}, ${cellWidth}px)` }}>
         <div className="bb-tracker-slice__label">
           {pageIndex === 0 ? 'Channel' : `Steps ${page[0].step + 1}–${page[page.length - 1].step + 1}`}
         </div>
@@ -65,9 +86,118 @@ export function DesktopSliceMatrix({
           const audible = isChannelAudible(channels, row.channelId);
           const color = getChannelColor(chip, row.channelId);
           const songHead = songHeadByChannel.get(row.channelId);
+          const rowIsSelected = selected != null && selected.channelId === row.channelId;
+          const isEditingRow = !!editing && editing.channelId === row.channelId;
+          // FX / INST lane items rendered directly beneath the editable row, as
+          // grid items of the same page so they align with the step columns.
+          const laneItems = (): ReactNode[] => {
+            if (!isEditingRow || !editing) return [];
+            const fxLabel = (
+              <div className="bb-tracker-slice__label bb-tracker-slice__lane-label--fx" key="fx-label"><small>Effects</small></div>
+            );
+            const fxCells = page.map(({ step }) => {
+              const local = byStep.get(step)?.localStep;
+              const entry = local != null ? editing.fxLane[local] : undefined;
+              const effects = entry?.effects ?? [];
+              const owner = entry?.owner ?? null;
+              const isHead = !!entry?.isHead;
+              return (
+                <div
+                  key={`fx-${step}`}
+                  className="bb-tracker-slice__cell bb-stepcell bb-fxlane-cell"
+                  title={effects.length > 0
+                    ? effects.join(' ')
+                    : undefined}
+                  onClick={() => { if (local != null) editing.onOpenEffects(owner ?? local); }}
+                >
+                  {isHead && effects.map((fx) => (
+                    <span
+                      key={fx}
+                      className="bb-fxchip"
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={`Effect ${fx} on step ${local! + 1}`}
+                      onClick={(e) => { e.stopPropagation(); editing.onOpenEffects(local!, fx); }}
+                    >
+                      {fx}
+                    </span>
+                  ))}
+                  {!isHead && owner != null && effects.map((fx) => (
+                    <span
+                      key={fx}
+                      className="bb-fxline"
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={`Effect ${fx} held from step ${owner + 1}`}
+                      title={`${fx} — held from step ${owner + 1}`}
+                      onClick={(e) => { e.stopPropagation(); editing.onOpenEffects(owner, fx); }}
+                    />
+                  ))}
+                  {effects.length === 0 && local != null && (
+                    <span className="bb-laneadd" aria-hidden="true">+</span>
+                  )}
+                </div>
+              );
+            });
+            const instLabel = (
+              <div className="bb-tracker-slice__label bb-tracker-slice__lane-label" key="inst-label"><small>Instrument</small></div>
+            );
+            const instCells = page.map(({ step }) => {
+              const local = byStep.get(step)?.localStep;
+              const entry = local != null ? editing.instLane[local] : undefined;
+              const headTitle = entry && !entry.held
+                ? (entry.temp ? `inst(${entry.name},${entry.temp})` : `inst ${entry.name}`)
+                : undefined;
+              return (
+                <div
+                  key={`inst-${step}`}
+                  className="bb-tracker-slice__cell bb-stepcell bb-instlane-cell"
+                  title={entry
+                    ? (entry.held ? `${headTitle} — held from step ${entry.owner + 1}` : headTitle)
+                    : undefined}
+                  onClick={() => { if (local != null) editing.onOpenInstrument(entry?.owner ?? local); }}
+                >
+                  {entry && !entry.held && (
+                    <span
+                      className="bb-instchip"
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={`Instrument ${entry.name} on step ${local! + 1}`}
+                      onClick={(e) => { e.stopPropagation(); editing.onOpenInstrument(entry.owner); }}
+                    >
+                      {entry.temp ? `${entry.name}×${entry.temp}` : entry.name}
+                    </span>
+                  )}
+                  {entry && entry.held && (
+                    <span
+                      className="bb-instchip--cont"
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={`Instrument ${entry.name} held from step ${entry.owner + 1}`}
+                      title={`${headTitle} — held from step ${entry.owner + 1}`}
+                      onClick={(e) => { e.stopPropagation(); editing.onOpenInstrument(entry.owner); }}
+                    />
+                  )}
+                  {!entry && local != null && (
+                    <span className="bb-laneadd" aria-hidden="true">+</span>
+                  )}
+                </div>
+              );
+            });
+            // INST lane first (the cell's INS tag is the primary marker), FX below it.
+            return [instLabel, ...instCells, fxLabel, ...fxCells];
+          };
           return [
-            <div className="bb-tracker-slice__label" key={`label-${row.channelId}`} style={{ '--bb-channel': color, borderInlineStart: `3px solid ${color}` } as CSSProperties}>
-              <span title={row.instrument ?? undefined}>Ch {row.channelId}</span>
+            <div
+              className={'bb-tracker-slice__label'
+                + (rowIsSelected
+                  ? ' bb-tracker-slice__label--selected'
+                  : (selected ? ' bb-tracker-slice__label--dimmed' : ''))}
+              key={`label-${row.channelId}`}
+              style={{ '--bb-channel': color, borderInlineStart: `3px solid ${color}` } as CSSProperties}
+              title={`Channel ${row.channelId}${rowIsSelected ? ' — editing this channel' : ''}${row.instrument ? ` · inst ${row.instrument}` : ''}`}
+            >
+              <span>Ch {row.channelId}</span>
               <button type="button" className="bb-tracker-panel__btn" aria-label={`Mute channel ${row.channelId} in tracker`}
                 aria-pressed={!!channels[row.channelId]?.muted} onClick={() => toggleChannelMuted(row.channelId)}>M</button>
               <button type="button" className="bb-tracker-panel__btn" aria-label={`Solo channel ${row.channelId} in tracker`}
@@ -108,8 +238,8 @@ export function DesktopSliceMatrix({
               // hatched repeat passes with a restart marker. (The `continues N more`
               // marker was removed in QA: low value next to the page wrap.)
               const token = tokenAt(cell);
+              const tag = tagAt?.(cell) ?? null;
               const kindClass = token === '.' ? 'rest' : token === '_' ? 'sustain' : 'note';
-              const rowIsSelected = selected != null && selected.channelId === row.channelId;
               return (
                 <button key={key} type="button"
                   className={
@@ -119,8 +249,9 @@ export function DesktopSliceMatrix({
                     + (!rowIsSelected || cell.readOnlyReason ? ' bb-stepcell--readonly' : '')
                     + (cell.isGhostRepeat ? ' bb-stepcell--repeat' : '')
                     + (runStart ? ' bb-stepcell--runstart' : '')
+                    + (isEditingRow && editing?.selectedLocalStep === cell.localStep ? ' bb-stepcell--selected' : '')
                   }
-                  aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}`}
+                  aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}${tag?.fx ? `, effects ${tag.fx.join(' ')}` : ''}${tag?.inst ? `, instrument ${tag.inst}` : ''}`}
                   aria-pressed={isSelected} aria-current={playing ? 'step' : undefined}
                   data-playhead={playing ? 'true' : undefined}
                   data-ghost={cell.isGhostRepeat ? 'true' : undefined}
@@ -134,10 +265,17 @@ export function DesktopSliceMatrix({
                   {runStart && cell.passIndex > 0 && (
                     <span className="bb-stepcell__restart" aria-hidden="true">↻</span>
                   )}
-                  {token}
+                  {tag?.inst && (
+                    <span className="bb-stepcell__inst" aria-hidden="true" title={`inst ${tag.inst}`}>INS</span>
+                  )}
+                  {tag?.fx && (
+                    <span className="bb-stepcell__fx" aria-hidden="true" title={tag.fx.join(' ')}>FX</span>
+                  )}
+                  <span className="bb-stepcell__token">{token}</span>
                 </button>
               );
             }),
+            ...laneItems(),
           ];
         })}
       </div>

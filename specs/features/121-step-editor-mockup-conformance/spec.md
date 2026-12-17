@@ -84,7 +84,10 @@ instead of inside cells.
 4. **Given** an all-rest pattern, **When** rendered, **Then** the cells keep
    the silence hatch treatment (118 T050) in the new vocabulary.
 5. **Given** the selected or playing cell, **When** rendered, **Then** the
-   white selection outline / playhead ring read at least as clearly as today.
+   white selection outline and the playing highlight (brightness lift + soft
+   glow in the cell's own channel colour, eased by a short transition) read at
+   least as clearly as before, and stay distinguishable when several channels
+   play at the same time.
 
 ### User Story 2 — Editor chrome matches the mockups (Priority: P1)
 
@@ -120,13 +123,27 @@ N more` marker for window-cut patterns was removed — low value next to the
 **Acceptance scenarios**:
 
 1. **Given** Together, **When** rendered, **Then** rows use the same cell
-   classes as Alone, desaturated for read-only channels.
+   classes as Alone, desaturated for read-only channels; the selected
+   (editing) row's label is washed in its channel colour at full strength while
+   the other row labels dim, and when the pattern is tethered to a Pattern Grid
+   block, that block's row is marked as selected even before a cell is picked.
 2. **Given** a shorter pattern repeating inside the window, **When** rendered,
    **Then** repeat passes are hatched and a `↻` marker sits where each pass
    starts (the 113 window and repeat-pass rule from 117 FR-011 stays).
 3. **Given** a pattern longer than the window, **When** rendered, **Then** the
    window simply wraps to the next 16-step page; no cut marker is shown, and
    the `End` treatment stays for channels that stop.
+4. **Given** Together with a picked cell, **When** the user clicks another
+   channel's row, **Then** that row becomes the editable row in place — the
+   FX and INST lanes render directly beneath it inside the matrix — and the
+   previously edited row collapses back to read-only; the step row is NOT
+   duplicated in a separate editor below the matrix (mockup 03: the selected
+   row carries the `selected · editable` treatment, other rows `click row to
+   edit`).
+5. **Given** Together over a pattern with effects and an instrument marker,
+   **When** rendered, **Then** matrix cells show the FX corner chip only on the
+   effect's head step and the INS corner chip only on the instrument marker's
+   head step — the same tags Alone cells carry — while held steps stay untagged.
 
 ## Requirements
 
@@ -154,9 +171,16 @@ N more` marker for window-cut patterns was removed — low value next to the
   desaturated, with `↻` restart markers on repeat passes; window-cut patterns
   show no marker (removed in QA 2026-12-16 — the page wrap already shows the
   continuation); editing rules MUST stay exactly as 117 FR-011
-  (first pass of the selected pattern only).
+  (first pass of the selected pattern only). Matrix cells MUST also carry the
+  same head-step corner tags as Alone cells: an FX chip on the step where the
+  cell's effects start and an INS chip on the step where the instrument marker
+  starts (held steps carry no tag — the editable row's lanes show the ties).
 - **FR-006**: The resize handle MUST render as the mockup's centred pill on
-  the top border, keeping the FR-010 height rules and keyboard resize.
+  the top border, keeping the FR-010 height rules and keyboard resize. The
+  dragged height MUST pin the mount host (`#bb-tracker-panel-host`, class
+  `bb-tracker-host--fixed`) rather than only the panel root — in Visual mode
+  the host is flex-sized (`flex: 1 1 45% !important`), so sizing the panel alone
+  would leave the visible separator unmoved.
 - **FR-007**: All behaviour (writes, undo, gating, prompts, looping,
   auto-follow, silence) MUST be unchanged; this feature MUST NOT touch the
   `.bax` write paths.

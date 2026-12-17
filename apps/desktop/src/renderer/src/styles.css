@@ -296,6 +296,16 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   min-height: 160px;
 }
 
+/* A user-set panel height (drag/keyboard on the divider) pins the host's top
+ * edge so the separator actually moves: with the base rule the host is sized
+ * by the flex algorithm and the panel inside just stretches to fill it, so a
+ * height set on the panel alone would be invisible. Higher specificity than
+ * the rule above, so the !important flex yields only while an explicit height
+ * exists (set together with host.style.height by the tracker panel). */
+.bb-mode-visual #bb-tracker-panel-host.bb-tracker-host--fixed {
+  flex: 0 0 auto !important;
+}
+
 /* Song, Instrument and Mix are not the step editor. A late tracker show()
    must not paint the pattern grid over those pages. */
 .bb-visual-page-song #bb-pattern-grid-host,
@@ -4764,13 +4774,14 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   --bb-tracker-step-selected: #1c2b3a;
   --bb-tracker-step-playing: #3a2f14;
   --bb-tracker-accent: #58a6ff;
-  --bb-tracker-play-ring: #f0b849;
 
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 12px;
+  /* Top padding clears the full-width resize divider bar (10px) so it never
+   * covers the header's hit area. */
+  padding: 12px 12px 8px;
   background: var(--bb-tracker-bg);
   border-top: 1px solid var(--bb-tracker-border);
   border-bottom: 1px solid var(--bb-tracker-border);
@@ -4779,24 +4790,67 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: none;
 }
 
-/* Spec 121 FR-006: the resize handle is the mockup's centred pill on the top border. */
+/* Together mode: step rows share the slice matrix's label-column width
+ * (--bb-rowlabel-w) so the editable row below lines up with the cells above. */
+.bb-tracker-panel--together {
+  --bb-rowlabel-w: 96px;
+}
+
+/* Spec 121 FR-006: the resize divider is the mockup's centred pill grip on the
+ * panel's top border. The element itself is a full-width, visible bar across
+ * the whole Sequences/Patterns boundary so it is unmissable and grabbable
+ * anywhere along the edge (the pill grip is drawn via ::after); it sits fully
+ * inside the panel (top: 0) because both #bb-tracker-panel-host and
+ * .bb-tracker-panel are overflow: hidden — a negative top would clip it. */
 .bb-tracker-panel__resize {
   position: absolute;
-  top: -4px;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: var(--bb-tracker-surface-2);
+  border: 0;
+  border-bottom: 1px solid var(--bb-tracker-border);
+  cursor: ns-resize;
+  touch-action: none;
+  z-index: 6;
+}
+
+.bb-tracker-panel__resize::after {
+  content: '';
+  position: absolute;
+  top: 1px;
   left: 50%;
   width: 60px;
   height: 7px;
   margin-left: -30px;
   border-radius: 4px;
-  background: var(--bb-tracker-surface-2);
+  background: var(--bb-tracker-bg);
   border: 1px solid var(--bb-tracker-border);
-  cursor: ns-resize;
-  z-index: 6;
+}
+
+.bb-tracker-panel__resize:hover,
+.bb-tracker-panel__resize:focus-visible {
+  background: var(--bb-tracker-step-selected);
+}
+
+.bb-tracker-panel__resize:hover::after,
+.bb-tracker-panel__resize:focus-visible::after {
+  border-color: var(--bb-tracker-accent);
 }
 
 .bb-tracker-panel__resize:focus-visible {
   outline: 2px solid var(--bb-tracker-accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+
+/* Pages without the Pattern Grid above the step editor (Pattern page, mockup
+   17): the resize divider is not rendered and the panel fills the whole page.
+   The 12px top padding and the top border only existed to clear the divider
+   bar, so collapse them back to the normal edge spacing. */
+.bb-tracker-panel--no-splitter {
+  border-top: 0;
+  padding-top: 8px;
 }
 
 .bb-tracker-panel__header {
@@ -4998,7 +5052,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   --bb-tracker-step-selected: #d7e8fa;
   --bb-tracker-step-playing: #f5e6b8;
   --bb-tracker-accent: #0969da;
-  --bb-tracker-play-ring: #9a6700;
 }
 
 [data-theme=light] .bb-tracker-panel select,
@@ -5286,7 +5339,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-tracker-slice__grid {
   display: grid;
-  gap: 3px;
+  /* Column gap matches .bb-steprow__cells (4px) so the matrix columns and the
+   * step-editor cells below share the same pitch in Together mode. The row gap
+   * leaves room for the corner chips, which overhang the cell's top edge by
+   * 6px by design (vocab `.cell .fx`, mockup rows use a 6px gap). */
+  gap: 7px 4px;
   align-items: stretch;
   width: max-content;
 }
@@ -5303,6 +5360,17 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   left: 0;
   z-index: 1;
   background: var(--bb-tracker-surface-2);
+  /* Fixed track width (--bb-rowlabel-w) shared with the step rows: never let
+   * label content (M/S buttons, transform chip) widen the column. */
+  overflow: hidden;
+}
+
+/* Together: the selected (editing) row's label gets a channel-colour wash and
+ * full strength; the other row labels dim — mockup `.srow.dimmed .lab`. */
+.bb-tracker-slice__label--dimmed { opacity: 0.55; }
+.bb-tracker-slice__label--selected {
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-accent)) 26%, var(--bb-tracker-surface-2));
+  font-weight: 600;
 }
 .bb-tracker-slice__step,
 .bb-tracker-slice__tail,
@@ -5319,7 +5387,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   min-height: 28px;
   min-width: 0;
   padding: 0;
-  overflow: hidden;
+  /* No overflow clipping here: the FX/INS corner chips overhang the cell's top
+   * edge by design (vocab `.cell .fx` is top:-6px, like the Alone editor's
+   * cells); overflow:hidden cut them in half. The token text stays clipped by
+   * its own .bb-stepcell__token span instead. */
+  overflow: visible;
   color: var(--bb-tracker-fg);
   background: var(--bb-tracker-surface);
   border: 1px solid var(--bb-tracker-border);
@@ -5329,12 +5401,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
  * --bb-cell-w/--bb-cell-h on .bb-tracker-slice) instead of the Alone editor's
  * fixed --bb-cell-w fallback, so cells never overlap or misalign at SM/LG. */
 .bb-tracker-slice__cell.bb-stepcell { width: 100%; height: var(--bb-cell-h, 28px); }
+/* The cell itself no longer clips (corner chips overhang), so the token text
+ * clips itself to the cell instead of spilling into neighbouring cells. */
+.bb-tracker-slice__cell .bb-stepcell__token {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .bb-tracker-slice__cell[data-ghost='true'] { border-style: dashed; color: var(--bb-tracker-muted); }
 .bb-tracker-slice__cell[data-muted='true'],
 .bb-tracker-slice__cell:disabled { opacity: 0.55; }
 .bb-tracker-slice__cell:disabled { cursor: not-allowed; }
 .bb-tracker-slice__cell[aria-pressed='true'] { border-color: var(--bb-tracker-accent); background: var(--bb-tracker-step-selected); }
-.bb-tracker-slice__cell[data-playhead='true'] { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
+.bb-tracker-slice__cell[data-playhead='true'] {
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-fg)) 65%, transparent);
+}
 .bb-tracker-slice__label button[aria-pressed='true'] { border-color: var(--bb-tracker-accent); }
 
 /* ── Step editor cell vocabulary (spec 121; reference specs/global/mockups/vocab.css) ──
@@ -5365,13 +5447,25 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   gap: 6px; /* room for the cell FX/INS chips that poke 6px above the cells row */
 }
 
+/* Lane order matches the cell corner tags: INST (top-left) above FX (top-right).
+ * The INST lane takes the extra space directly below the note row so a
+ * highlighted (selected/playing) cell's outline and glow don't overlap the
+ * lanes; __steps adds breathing room after the last lane. */
+.bb-stepper .bb-instlane { order: 1; margin-top: 6px; }
+.bb-stepper .bb-fxlane { order: 2; }
+.bb-tracker-panel__steps { padding-bottom: 10px; }
+
 .bb-steprow {
   display: grid;
   /* Fixed label column so the ruler, cells, FX and INST rows of one page
    * share the same cells x-offset. The label itself is just the channel
-   * chip; pattern name + state live in the header title line / tooltip. */
-  grid-template-columns: 28px max-content;
-  gap: 8px;
+   * chip; pattern name + state live in the header title line / tooltip.
+   * In Together mode --bb-rowlabel-w (set on .bb-tracker-panel--together)
+   * matches the slice matrix's label track and the 4px column gap matches its
+   * column gap, so the editable row's cells align exactly with the matrix
+   * columns above. */
+  grid-template-columns: var(--bb-rowlabel-w, 28px) max-content;
+  gap: 4px;
   align-items: center;
   width: max-content;
 }
@@ -5427,6 +5521,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-radius: 4px;
   background: var(--bb-cell-bg);
   border: 1px solid var(--bb-cell-edge);
+  transition: background-color 120ms ease-out, border-color 120ms ease-out,
+    box-shadow 120ms ease-out, filter 120ms ease-out;
 }
 
 /* Beat emphasis: every 4th cell from the row start is slightly lighter
@@ -5493,13 +5589,21 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   z-index: 2;
 }
 
-.bb-stepcell--playing { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
+/* Playing cell: no fixed-colour ring — a brightness lift plus a soft glow in the
+ * cell's own channel colour, so simultaneous channels stay distinguishable and the
+ * highlight never reads as the FX amber. The transition on .bb-stepcell eases it
+ * in and out between steps. */
+.bb-stepcell--playing {
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-fg)) 65%, transparent);
+}
 
-/* A playing note keeps its channel glow and gains the playhead ring. */
+/* A playing note keeps its inset shade and channel glow, brightened. */
 .bb-stepcell.bb-stepcell--note.bb-stepcell--playing {
+  filter: brightness(1.22) saturate(1.1);
   box-shadow:
-    0 0 10px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 55%, transparent),
-    inset 0 0 0 2px var(--bb-tracker-play-ring);
+    0 0 14px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 80%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, black 25%, transparent);
 }
 
 .bb-stepcell.bb-stepcell--append {
@@ -5543,23 +5647,49 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 /* FX / INST lanes: bodies under the editable row, aligned with the cells.
  * One chip per effect / instrument head, stacked from the top so multi-chip and
- * single-chip cells align; empty cells show a '+' affordance and are clickable. */
+ * single-chip cells align; empty cells show a '+' affordance and are clickable.
+ * The lane cells also render inside the Together matrix beneath the editable
+ * row (bb-fxlane-cell / bb-instlane-cell), so those classes are included here. */
 .bb-fxlane .bb-stepcell,
-.bb-instlane .bb-stepcell {
+.bb-instlane .bb-stepcell,
+.bb-stepcell.bb-fxlane-cell,
+.bb-stepcell.bb-instlane-cell {
   height: auto;
-  min-height: 22px;
+  min-height: 24px;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 1px;
-  padding: 2px 1px;
+  gap: 2px;
+  padding: 3px 1px;
   background: transparent;
   border-style: dashed;
   cursor: pointer;
 }
 
-.bb-fxlane .bb-stepcell:hover { border-color: var(--bb-color-status-warning); }
-.bb-instlane .bb-stepcell:hover { border-color: var(--bb-color-status-success); }
+.bb-fxlane .bb-stepcell:hover,
+.bb-stepcell.bb-fxlane-cell:hover { border-color: var(--bb-color-status-warning); }
+.bb-instlane .bb-stepcell:hover,
+.bb-stepcell.bb-instlane-cell:hover { border-color: var(--bb-color-status-success); }
+
+/* Inside the Together matrix, push the first lane (INST, directly under the
+ * editable row) further down so a highlighted (selected/playing) note cell's
+ * outline and glow don't overlap the lanes. */
+.bb-tracker-slice__lane-label,
+.bb-tracker-slice__grid .bb-instlane-cell {
+  margin-top: 8px;
+}
+
+/* Mirror that at the bottom of the last lane (FX): the next channel row's INS/FX
+ * corner chips overhang 6px above their cells, so the row after the lanes
+ * needs the same breathing room below the FX lane as the editable row has
+ * above the INST lane. */
+.bb-tracker-slice__lane-label--fx,
+.bb-tracker-slice__grid .bb-fxlane-cell {
+  margin-bottom: 8px;
+}
+.bb-tracker-slice__grid {
+  padding-bottom: 10px;
+}
 
 /* '+' placeholder on an empty lane cell — centred; click creates a new entry. */
 .bb-laneadd {
@@ -5578,8 +5708,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-radius: 3px;
   font-size: 8px;
   font-family: ui-monospace, Consolas, monospace;
-  line-height: 11px;
-  padding: 0 2px;
+  line-height: 12px;
+  padding: 0 3px;
+  /* Long instrument/effect names truncate with an ellipsis inside the lane
+   * cell; the title carries the full body (e.g. inst(name,N)). */
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -5702,17 +5834,18 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-tracker-slice__cell.bb-stepcell--runstart { overflow: visible; }
 
 /* Playhead and selection must win over the kind fills above (specificity 0,3,0,
- * declared last so the ring/outline is never overridden by the note glow or hatch). */
+ * declared last so the highlight/outline is never overridden by the note glow or hatch). */
 .bb-tracker-slice__cell.bb-stepcell[aria-pressed='true'] {
   outline: 2px solid var(--bb-color-selection-outline);
   outline-offset: 1px;
   z-index: 3;
 }
 
+/* Playing cell: brightness lift + channel-colour glow (no fixed ring), matching
+ * the Alone editor's .bb-stepcell--playing so both scopes read the same. */
 .bb-tracker-slice__cell.bb-stepcell[data-playhead='true'] {
-  box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring);
-  outline: 2px solid var(--bb-tracker-play-ring);
-  outline-offset: 1px;
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-fg)) 65%, transparent);
   z-index: 2;
 }
 

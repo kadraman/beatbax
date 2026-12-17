@@ -68,7 +68,7 @@ Classes, one per state, mirroring `vocab.css`:
 .bb-stepcell--sustain   40 % channel colour + ::before tie bar
 .bb-stepcell--rest      centred · glyph
 .bb-stepcell--selected  white outline (mockup --sel)
-.bb-stepcell--playing   playhead ring (existing treatment kept)
+.bb-stepcell--playing   brightness lift + channel-colour glow, eased by a 120ms transition (no fixed ring, so multi-channel playback stays readable)
 .bb-stepcell--silence   hatch (118 T050)
 .bb-stepcell__token     the note token (only content)
 .bb-stepcell__fx        accent chip, top-right (title = full body, click = Effects dialog)

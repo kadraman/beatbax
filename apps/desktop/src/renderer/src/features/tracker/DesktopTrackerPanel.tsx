@@ -79,6 +79,12 @@ export interface DesktopTrackerPanelHandle {
   setAllChannels: (on: boolean) => void;
   /** Set the edit scope (Alone / Together). */
   setScope: (scope: EditScope) => void;
+  /**
+   * Show or hide the top resize divider. Only meaningful with the Pattern Grid
+   * above the panel (Sequence page); on the Pattern page the editor is the
+   * whole page, so the divider is hidden and any pinned height is released.
+   */
+  setSplitterEnabled: (enabled: boolean) => void;
   dispose: () => void;
 }
 
@@ -162,7 +168,6 @@ const T = {
   stepSelected: 'var(--bb-tracker-step-selected)',
   stepPlaying: 'var(--bb-tracker-step-playing)',
   accent: 'var(--bb-tracker-accent)',
-  playRing: 'var(--bb-tracker-play-ring)',
 } as const;
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
@@ -271,14 +276,51 @@ function DesktopTrackerPanelView({
     const stored = readPanelHeight('alone');
     return stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(null));
   });
+  // False on pages without the Pattern Grid above (Pattern page, mockup 17):
+  // no divider, and a height pinned on the Sequence page is not applied.
+  const [splitterEnabled, setSplitterEnabled] = useState(true);
   const resizeGestureRef = useRef<{ cleanup: () => void } | null>(null);
 
   // Load the remembered height for the active edit scope (FR-010), clamped to
-  // the current workspace bounds.
+  // the current workspace bounds. When the scope changes but has no remembered
+  // height of its own — e.g. the scope auto-flipped to 'alone' because the newly
+  // selected pattern has no channel window — carry the current height over and
+  // remember it for the new scope instead of snapping back to the default layout.
   useEffect(() => {
+    const max = workspaceMaxHeight(rootRef.current);
     const stored = readPanelHeight(scope);
-    setPanelHeight(stored == null ? null : clampPanelHeight(stored, workspaceMaxHeight(rootRef.current)));
+    setPanelHeight((current) => {
+      if (stored != null) return clampPanelHeight(stored, max);
+      if (current == null) return null;
+      const carried = clampPanelHeight(current, max);
+      writePanelHeight(scope, carried);
+      return carried;
+    });
   }, [scope]);
+
+  // The visible separator is the mount host's top edge, not the panel root's:
+  // in Visual mode the host is flex-sized (flex: 1 1 45% !important), so the
+  // panel's own height style is stretched away and a drag would move nothing.
+  // Pin the host itself to the dragged height — bb-tracker-host--fixed makes
+  // the flex rule yield to the explicit height (styles.css). Cleared when no
+  // explicit height is set (default flex layout) or when the divider is disabled
+  // (Pattern page: nothing above to split, the panel fills the page instead).
+  // Falls back to the panel root alone when mounted outside the host (tests, overlays).
+  useEffect(() => {
+    const host = rootRef.current?.parentElement;
+    if (!host || host.id !== 'bb-tracker-panel-host') return;
+    if (panelHeight != null && splitterEnabled) {
+      host.classList.add('bb-tracker-host--fixed');
+      host.style.height = `${panelHeight}px`;
+    } else {
+      host.classList.remove('bb-tracker-host--fixed');
+      host.style.height = '';
+    }
+    return () => {
+      host.classList.remove('bb-tracker-host--fixed');
+      host.style.height = '';
+    };
+  }, [panelHeight, splitterEnabled]);
 
   // Re-clamp when the workspace shrinks: a height saved in a larger window must
   // not exceed the current bounds.
@@ -370,6 +412,52 @@ function DesktopTrackerPanelView({
     && row.cells.some((cell) => cell.songStep === slicePick.songStep && cell.patName === activePattern
       && !cell.readOnlyReason));
   const editingEnabled = scope !== 'together' || (!!slicePick && !!validSlicePick);
+
+  // Together in-place editing (mockup 03): the picked row becomes the editable
+  // row inside the matrix — no duplicated step row below. Lane data is derived
+  // from the active pattern model, indexed by local step.
+  const editingInMatrix = scope === 'together' && validSlicePick ? slicePick : null;
+  const editingLanes = useMemo(() => {
+    if (!editingInMatrix || !model) return null;
+    const fxLane = model.steps.map((_, i) => {
+      const owner = effectOwnerStep(model, i);
+      const effects = owner != null ? (model.steps[owner]?.effects ?? []) : [];
+      return { owner, isHead: owner === i, effects };
+    });
+    const instLane = model.steps.map((_, i) => {
+      const covering = instrumentMarkerCoveringStep(model, i);
+      if (!covering) return null;
+      return {
+        owner: covering.stepIndex,
+        name: covering.name,
+        held: covering.stepIndex !== i,
+        temp: covering.kind === 'temp-inst' ? covering.duration : undefined,
+      };
+    });
+    return { fxLane, instLane };
+  }, [editingInMatrix, model]);
+
+  // Corner tags for Together matrix cells — the same head-step rule as the
+  // Alone editor: a cell shows the FX chip only where its effects start, and
+  // the INS chip only where the instrument marker starts. Held steps show the
+  // lane tie lines on the editable row instead, not a tag on every cell.
+  const sliceCellTags = useMemo(() => {
+    const tags = new Map<string, { fx: string[] | null; inst: string | null }>();
+    if (!matrix) return tags;
+    for (const row of matrix.rows) {
+      for (const cell of row.cells) {
+        const patModel = sliceModels.get(cell.patName);
+        const step = patModel?.steps[cell.localStep];
+        if (!patModel || !step) continue;
+        const owner = effectOwnerStep(patModel, cell.localStep);
+        const fx = owner === cell.localStep && step.effects.length > 0 ? step.effects : null;
+        const covering = instrumentMarkerCoveringStep(patModel, cell.localStep);
+        const inst = covering && covering.stepIndex === cell.localStep ? covering.name : null;
+        if (fx || inst) tags.set(`${cell.channelId}:${cell.songStep}`, { fx, inst });
+      }
+    }
+    return tags;
+  }, [matrix, sliceModels]);
 
   // Desktop either wraps each group of 16 step cells into its own row (T033,
   // default) or keeps one row that scrolls sideways — the user's choice; the
@@ -476,6 +564,9 @@ function DesktopTrackerPanelView({
     },
     setScope(next) {
       setScope(next);
+    },
+    setSplitterEnabled(enabled) {
+      setSplitterEnabled(enabled);
     },
     dispose() {
       // handled by unmountReactRoot
@@ -786,9 +877,14 @@ function DesktopTrackerPanelView({
 
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
-    if (resizeGestureRef.current) return; // one active gesture at a time
+    // Recover from a gesture whose pointerup was never delivered (e.g. the pointer
+    // was released outside the window): a stuck ref would silently block every
+    // future drag. Capture the pointer so up/cancel are always delivered to us.
+    if (resizeGestureRef.current) resizeGestureRef.current.cleanup();
     const root = rootRef.current;
     const pointerId = event.pointerId;
+    const target = event.currentTarget;
+    try { target.setPointerCapture?.(pointerId); } catch { /* not supported / inactive pointer */ }
     const startY = event.clientY;
     const startHeight = currentPanelHeight();
     const maxHeight = workspaceMaxHeight(root);
@@ -806,6 +902,7 @@ function DesktopTrackerPanelView({
     const up = finish(true);
     const cancel = finish(false);
     const cleanup = () => {
+      try { target.releasePointerCapture?.(pointerId); } catch { /* already released */ }
       globalThis.removeEventListener('pointermove', move);
       globalThis.removeEventListener('pointerup', up);
       globalThis.removeEventListener('pointercancel', cancel);
@@ -833,19 +930,21 @@ function DesktopTrackerPanelView({
       onKeyDown={handleKeyDown}
       data-testid="desktop-tracker-panel"
       data-silence={activeSilence?.silence ? 'true' : undefined}
-      className={`bb-tracker-panel${activeSilence?.silence ? ' bb-tracker-panel--silence' : ''}`}
-      style={panelHeight != null ? { height: `${panelHeight}px`, maxHeight: '100%' } : undefined}
+      className={`bb-tracker-panel${activeSilence?.silence ? ' bb-tracker-panel--silence' : ''}${scope === 'together' ? ' bb-tracker-panel--together' : ''}${splitterEnabled ? '' : ' bb-tracker-panel--no-splitter'}`}
+      style={panelHeight != null && splitterEnabled ? { height: `${panelHeight}px`, maxHeight: '100%' } : undefined}
     >
-      <div
-        className="bb-tracker-panel__resize"
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Resize step editor height"
-        tabIndex={0}
-        title="Drag to resize · Arrow keys adjust"
-        onPointerDown={beginResize}
-        onKeyDown={handleResizeKey}
-      />
+      {splitterEnabled && (
+        <div
+          className="bb-tracker-panel__resize"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize step editor height"
+          tabIndex={0}
+          title="Drag to resize · Arrow keys adjust"
+          onPointerDown={beginResize}
+          onKeyDown={handleResizeKey}
+        />
+      )}
       <div className="bb-tracker-panel__header">
         <div className="bb-tracker-panel__title">
           <span
@@ -1131,7 +1230,13 @@ function DesktopTrackerPanelView({
         <DesktopSliceMatrix matrix={matrix}
           chip={(song as { chip?: string }).chip ?? ast?.chip ?? 'gameboy'}
           channels={channelInfo}
-          selected={validSlicePick ? slicePick : null}
+          // No cell picked in the matrix yet: fall back to the tethered grid
+          // block's row, so the channel we started from stays visibly marked.
+          selected={validSlicePick
+            ? slicePick
+            : (patternContext.tethered && blockAnchor && blockAnchor.patName === activePattern
+              ? { channelId: blockAnchor.channelId, songStep: blockAnchor.startStep }
+              : null)}
           playhead={songStep}
           patternPlayhead={audition && audition.mode !== 'song' && audition.stepIndex != null && audition.patternName
             ? { patName: audition.patternName, localStep: audition.stepIndex }
@@ -1139,6 +1244,7 @@ function DesktopTrackerPanelView({
           cellWidth={minW}
           cellHeight={minH}
           tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
+          tagAt={(cell) => sliceCellTags.get(`${cell.channelId}:${cell.songStep}`) ?? null}
           onPick={(cell) => {
             setConfirmClone(null);
             if (cell.isGhostRepeat) {
@@ -1148,7 +1254,22 @@ function DesktopTrackerPanelView({
               setGhostPick(null);
               activateSliceCell(cell);
             }
-          }} />
+          }}
+          editing={editingInMatrix && model && editingLanes ? {
+            channelId: editingInMatrix.channelId,
+            selectedLocalStep: selectedStep,
+            fxLane: editingLanes.fxLane,
+            instLane: editingLanes.instLane,
+            onOpenEffects: (local, focus) => {
+              setSelectedStep(local);
+              setEffectDialogStep(local);
+              setEffectDialogFocus(focus ?? null);
+            },
+            onOpenInstrument: (local) => {
+              setSelectedStep(local);
+              setInstrumentDialogStep(local);
+            },
+          } : null} />
       )}
       {matrix && ghostPick && (
         <div className="bb-tracker-slice__prompt" role="group" aria-label="Repeat editing options">
@@ -1303,6 +1424,9 @@ function DesktopTrackerPanelView({
       <div className="bb-tracker-panel__canvas">
       {model && editingEnabled && !ghostPick && !confirmClone ? (
         <>
+          {/* Together mode edits the picked row in place inside the matrix (with
+            * its FX/INST lanes) — the step rows are not duplicated below. */}
+          {!editingInMatrix && (
           <div
             className={`bb-tracker-panel__steps${activeSilence?.silence ? ' bb-tracker-panel__steps--silence' : ''}`}
             style={{
@@ -1347,6 +1471,10 @@ function DesktopTrackerPanelView({
                     && step.spanOffset === 0
                     && step.effects.length > 0;
                   const covering = instrumentMarkerCoveringStep(model, step.stepIndex);
+                  // The INS corner tag only marks the head step where the
+                  // instrument starts — held steps are shown by the INST lane
+                  // tie line, not by an INS tag on every cell.
+                  const isInstHead = !!covering && covering.stepIndex === step.stepIndex;
                   const kindClass = step.kind === 'sustain' ? 'sustain'
                     : step.kind === 'rest' ? 'rest' : 'note';
                   return (
@@ -1375,7 +1503,7 @@ function DesktopTrackerPanelView({
                       >
                         <span className="bb-stepcell__token">{step.kind === 'rest' ? '·' : step.token}</span>
                       </button>
-                      {covering && (
+                      {isInstHead && covering && (
                         <button
                           type="button"
                           className="bb-stepcell__inst"
@@ -1424,7 +1552,10 @@ function DesktopTrackerPanelView({
                 </div>
               </div>
               <div className="bb-steprow bb-fxlane">
-                <div className="bb-steprow__label"><small>FX</small></div>
+                {/* Full word where the label column is wide (Together shares the
+                  * matrix's 96px track); the Alone label column is chip-width, so
+                  * the short form stays there. */}
+                <div className="bb-steprow__label"><small>{scope === 'together' ? 'Effects' : 'FX'}</small></div>
                 <div
                   className="bb-steprow__cells"
                   style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
@@ -1498,7 +1629,7 @@ function DesktopTrackerPanelView({
                 </div>
               </div>
               <div className="bb-steprow bb-instlane">
-                <div className="bb-steprow__label"><small>INST</small></div>
+                <div className="bb-steprow__label"><small>{scope === 'together' ? 'Instrument' : 'INST'}</small></div>
                 <div
                   className="bb-steprow__cells"
                   style={{ gridTemplateColumns: `repeat(${page.length}, var(--bb-cell-w))` }}
@@ -1569,6 +1700,7 @@ function DesktopTrackerPanelView({
             );
             })}
           </div>
+          )}
 
           {!model.readOnly && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -1809,6 +1941,7 @@ export function createDesktopTrackerPanel(
   let queuedSongStep: number | null | undefined;
   let queuedAllChannels: boolean | undefined;
   let queuedScope: EditScope | undefined;
+  let queuedSplitterEnabled: boolean | undefined;
 
   const refCallback: RefCallback<DesktopTrackerPanelHandle> = (handle) => {
     currentHandle = handle;
@@ -1825,6 +1958,10 @@ export function createDesktopTrackerPanel(
     if (queuedScope !== undefined) {
       handle.setScope(queuedScope);
       queuedScope = undefined;
+    }
+    if (queuedSplitterEnabled !== undefined) {
+      handle.setSplitterEnabled(queuedSplitterEnabled);
+      queuedSplitterEnabled = undefined;
     }
     while (queuedParse.length > 0) {
       const next = queuedParse.shift()!;
@@ -1931,6 +2068,10 @@ export function createDesktopTrackerPanel(
     setScope(next) {
       if (currentHandle) currentHandle.setScope(next);
       else queuedScope = next;
+    },
+    setSplitterEnabled(enabled) {
+      if (currentHandle) currentHandle.setSplitterEnabled(enabled);
+      else queuedSplitterEnabled = enabled;
     },
     dispose() {
       unmountReactRoot(container, root);
