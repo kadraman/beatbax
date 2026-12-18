@@ -184,6 +184,59 @@ describe('height survives automatic scope flips (sequence view pattern selection
     container.remove();
   });
 
+  it('pins the pre-switch height when the first flip renders taller content (review finding)', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    let panel: DesktopTrackerPanelHandle;
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, { applySource: jest.fn() });
+    });
+    const ast = parse(SONG_TWO_PATS);
+    await act(async () => {
+      panel.setParseState(SONG_TWO_PATS, ast, ast as never);
+      panel.show();
+      panel.selectPattern('melody');
+      panel.setBlockAnchor({
+        channelId: 1,
+        patName: 'melody',
+        seqName: null,
+        startStep: 0,
+        endStep: 8,
+        channelItemIndex: 0,
+        repeatIndex: 0,
+      });
+    });
+    const root = container.querySelector<HTMLElement>('[data-testid="desktop-tracker-panel"]')!;
+    // Simulate real layout: the Alone view renders 200px tall.
+    let mockedHeight = 200;
+    const originalRect = root.getBoundingClientRect.bind(root);
+    root.getBoundingClientRect = () => ({ ...originalRect(), height: mockedHeight }) as DOMRect;
+    // A re-render records 200 as the last natural height.
+    await act(async () => {
+      panel.setSongStep(3);
+    });
+    expect(readPanelHeight()).toBeNull();
+    expect(root.style.height).toBe('');
+
+    // Flip to Together, whose matrix is naturally taller (400px)…
+    mockedHeight = 400;
+    await act(async () => {
+      panel.setScope('together');
+    });
+
+    // …but the pinned height is the pre-switch 200, not the post-switch 400.
+    expect(root.style.height).toBe('200px');
+    expect(readPanelHeight()).toBe(200);
+
+    await act(async () => {
+      panel.setScope('alone');
+    });
+    expect(root.style.height).toBe('200px');
+
+    await act(async () => panel.dispose());
+    container.remove();
+  });
+
   it('keeps the single stored height across scope flips (121 T027)', async () => {
     writePanelHeight(300);
     const { container, panel, root } = await mountPanel();

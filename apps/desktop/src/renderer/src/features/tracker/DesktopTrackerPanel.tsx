@@ -290,26 +290,34 @@ function DesktopTrackerPanelView({
   // scopes, so an Alone/Together flip (including the automatic flip to 'alone'
   // when the selected pattern has no channel window) never resizes the panel.
   // With a pinned height just re-clamp to the workspace bounds; with none yet,
-  // pin the current natural height on the first flip so the flip itself does
-  // not resize the panel (the Together matrix has more rows than Alone's).
+  // pin the last natural height on the first flip so the flip itself does not
+  // resize the panel (the Together matrix has more rows than Alone's).
   const prevScopeRef = useRef<EditScope | null>(null);
+  // Last rendered panel height, recorded after every commit. Declared after the
+  // scope effect on purpose: on a flip commit the scope effect still reads the
+  // PRE-switch height here, not the newly rendered (possibly taller) one.
+  const lastNaturalHeightRef = useRef(0);
   useEffect(() => {
     const max = workspaceMaxHeight(rootRef.current);
-    // Capture prev before scheduling: the updater runs at the next render,
-    // after the ref below has already moved on.
+    // Capture before scheduling: the updater runs at the next render, after the
+    // refs below have already moved on.
     const prev = prevScopeRef.current;
+    const preFlipNatural = lastNaturalHeightRef.current;
     prevScopeRef.current = scope;
     setPanelHeight((current) => {
       if (current != null) return clampPanelHeight(current, max);
       if (prev !== null && prev !== scope) {
-        const natural = rootRef.current?.getBoundingClientRect().height ?? 0;
-        const pinned = clampPanelHeight(Math.max(PANEL_MIN_HEIGHT, natural), max);
+        const pinned = clampPanelHeight(Math.max(PANEL_MIN_HEIGHT, preFlipNatural), max);
         writePanelHeight(pinned);
         return pinned;
       }
       return null;
     });
   }, [scope]);
+
+  useEffect(() => {
+    lastNaturalHeightRef.current = rootRef.current?.getBoundingClientRect().height ?? 0;
+  });
 
   // The visible separator is the mount host's top edge, not the panel root's:
   // in Visual mode the host is flex-sized (flex: 1 1 45% !important), so the

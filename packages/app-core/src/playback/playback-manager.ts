@@ -475,12 +475,20 @@ export class PlaybackManager {
           return;
         }
         if (this._loop || (!isEphemeral && this._range && songRepeats)) {
-          this._range = null;
+          // An ephemeral range preview (arrangement slice / "All channels" window)
+          // with the transport loop on repeats the preview window itself: keep the
+          // range and replay the sliced song, never continue as whole-song playback.
+          // (Loop ranges repeat inside the engine and never reach this callback,
+          // so a kept range here is always a non-loop window and needs no passOptions.)
+          const keepRange = isEphemeral && this._range != null;
+          if (!keepRange) this._range = null;
+          const replayAst = keepRange && sliced ? sliced.song : resolved;
           // Start the next iteration first so the Player can apply the effective
           // master volume (user override or AST volume) before we emit the UI message.
-          this.player!.playAST(resolved as any).then(() => {
+          this.player!.playAST(replayAst as any).then(() => {
             this._startPositionTimer(this.player!);
             this._emitElapsedPosition(this.player!);
+            if (this._range) this._emitRangeStartPositions();
             try {
               const gain = this.player!.getMasterGain();
               const resolvedVol = this._pendingMasterVolume !== null ? this._pendingMasterVolume : (gain ? (gain.gain.value ?? 1) : 1);
