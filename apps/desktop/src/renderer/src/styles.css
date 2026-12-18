@@ -296,6 +296,16 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   min-height: 160px;
 }
 
+/* A user-set panel height (drag/keyboard on the divider) pins the host's top
+ * edge so the separator actually moves: with the base rule the host is sized
+ * by the flex algorithm and the panel inside just stretches to fill it, so a
+ * height set on the panel alone would be invisible. Higher specificity than
+ * the rule above, so the !important flex yields only while an explicit height
+ * exists (set together with host.style.height by the tracker panel). */
+.bb-mode-visual #bb-tracker-panel-host.bb-tracker-host--fixed {
+  flex: 0 0 auto !important;
+}
+
 /* Song, Instrument and Mix are not the step editor. A late tracker show()
    must not paint the pattern grid over those pages. */
 .bb-visual-page-song #bb-pattern-grid-host,
@@ -4764,13 +4774,14 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   --bb-tracker-step-selected: #1c2b3a;
   --bb-tracker-step-playing: #3a2f14;
   --bb-tracker-accent: #58a6ff;
-  --bb-tracker-play-ring: #f0b849;
 
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px 12px;
+  /* Top padding clears the full-width resize divider bar (10px) so it never
+   * covers the header's hit area. */
+  padding: 12px 12px 8px;
   background: var(--bb-tracker-bg);
   border-top: 1px solid var(--bb-tracker-border);
   border-bottom: 1px solid var(--bb-tracker-border);
@@ -4779,32 +4790,109 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: none;
 }
 
+/* Together mode: step rows share the slice matrix's label-column width
+ * (--bb-rowlabel-w) so the editable row below lines up with the cells above. */
+.bb-tracker-panel--together {
+  --bb-rowlabel-w: 96px;
+}
+
+/* Spec 121 FR-006: the resize divider is the mockup's centred pill grip on the
+ * panel's top border. The element itself is a full-width, visible bar across
+ * the whole Sequences/Patterns boundary so it is unmissable and grabbable
+ * anywhere along the edge (the pill grip is drawn via ::after); it sits fully
+ * inside the panel (top: 0) because both #bb-tracker-panel-host and
+ * .bb-tracker-panel are overflow: hidden — a negative top would clip it. */
 .bb-tracker-panel__resize {
-  flex-shrink: 0;
-  height: 5px;
-  margin: -6px -6px 2px;
-  border-radius: 2px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
   background: var(--bb-tracker-surface-2);
-  border: 1px solid var(--bb-tracker-border);
+  border: 0;
+  border-bottom: 1px solid var(--bb-tracker-border);
   cursor: ns-resize;
+  touch-action: none;
+  z-index: 6;
+}
+
+.bb-tracker-panel__resize::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  width: 60px;
+  height: 7px;
+  margin-left: -30px;
+  border-radius: 4px;
+  background: var(--bb-tracker-bg);
+  border: 1px solid var(--bb-tracker-border);
+}
+
+.bb-tracker-panel__resize:hover,
+.bb-tracker-panel__resize:focus-visible {
+  background: var(--bb-tracker-step-selected);
+}
+
+.bb-tracker-panel__resize:hover::after,
+.bb-tracker-panel__resize:focus-visible::after {
+  border-color: var(--bb-tracker-accent);
 }
 
 .bb-tracker-panel__resize:focus-visible {
   outline: 2px solid var(--bb-tracker-accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+
+/* Pages without the Pattern Grid above the step editor (Pattern page, mockup
+   17): the resize divider is not rendered and the panel fills the whole page.
+   The 12px top padding and the top border only existed to clear the divider
+   bar, so collapse them back to the normal edge spacing. */
+.bb-tracker-panel--no-splitter {
+  border-top: 0;
+  padding-top: 8px;
 }
 
 .bb-tracker-panel__header {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
-  flex-wrap: wrap;
   flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--bb-tracker-bg);
   padding-bottom: 2px;
+}
+
+/* Two-row header (mockups 01/03/17 `se-head` + two-row topbar): the title row
+   carries identity/scope/status, the action row carries the buttons, so each
+   row stays readable instead of one cramped wrapped strip. */
+.bb-tracker-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bb-tracker-panel__row--actions {
+  gap: 8px;
+}
+
+/* Align the action row's first control (`+` New) under the pattern select:
+   past the 18px channel badge + the title row's 8px gap. */
+.bb-tracker-panel__row--actions > .bb-tracker-panel__actions:first-child {
+  margin-left: 26px;
+}
+
+/* Coherent header chrome: every control is one 24px outer height — standalone
+   buttons/select, chips, and the segmented frames (whose inner buttons fill the
+   frame) — so the two rows align. A hairline under the title row separates the
+   identity zone from the action zone. */
+.bb-tracker-panel__row--title {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--bb-tracker-border);
 }
 
 .bb-tracker-panel__pattern {
@@ -4815,14 +4903,14 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-tracker-panel__pattern-select {
-  max-width: 160px;
-  height: 18px;
-  padding: 0 6px;
+  max-width: 180px;
+  height: 24px;
+  padding: 0 8px;
   border: 1px solid var(--bb-tracker-border);
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--bb-tracker-surface);
   color: var(--bb-tracker-fg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   font-family: inherit;
 }
@@ -4830,22 +4918,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-tracker-panel__actions {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
 }
 
 .bb-tracker-panel__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 18px;
-  min-width: 18px;
-  padding: 0 6px;
+  gap: 6px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 2px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.06);
   color: rgba(255, 255, 255, 0.82);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
   font-family: inherit;
@@ -4864,14 +4952,14 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-tracker-panel__btn svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   display: block;
   flex-shrink: 0;
 }
 
 .bb-tracker-panel__btn--icon {
-  width: 18px;
+  width: 24px;
   padding: 0;
 }
 
@@ -4884,17 +4972,24 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-tracker-panel__check {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 6px;
+  font-size: 12px;
   color: var(--bb-tracker-muted);
   cursor: pointer;
   user-select: none;
 }
 
+.bb-tracker-panel__check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--bb-tracker-accent);
+}
+
 .bb-tracker-panel__chips {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -4902,15 +4997,26 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-tracker-panel__chip {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 2px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
   border: 1px solid var(--bb-tracker-border);
   background: var(--bb-tracker-surface-2);
   color: var(--bb-tracker-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   white-space: nowrap;
+}
+
+/* Header tag that navigates (e.g. inst … ↗ opens the Instrument Editor). */
+.bb-tracker-panel__chip--link {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.bb-tracker-panel__chip--link:hover {
+  border-color: var(--bb-tracker-accent);
+  color: var(--bb-tracker-accent);
 }
 
 .bb-tracker-panel__chip--tether {
@@ -4951,7 +5057,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: #b8b8b8;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .bb-tracker-panel__steps--silence {
@@ -4964,11 +5070,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .bb-tracker-panel__zoom-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--bb-tracker-muted);
 }
 
@@ -4982,7 +5088,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   --bb-tracker-step-selected: #d7e8fa;
   --bb-tracker-step-playing: #f5e6b8;
   --bb-tracker-accent: #0969da;
-  --bb-tracker-play-ring: #9a6700;
 }
 
 [data-theme=light] .bb-tracker-panel select,
@@ -5270,23 +5375,36 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-tracker-slice__grid {
   display: grid;
-  gap: 3px;
+  /* Column gap matches .bb-steprow__cells (4px) so the matrix columns and the
+   * step-editor cells below share the same pitch in Together mode. The row gap
+   * leaves room for the corner chips, which overhang the cell's top edge by
+   * 6px by design (vocab `.cell .fx`, mockup rows use a 6px gap). */
+  gap: 7px 4px;
   align-items: stretch;
   width: max-content;
 }
-.bb-tracker-slice__label,
-.bb-tracker-slice__prompt {
+.bb-tracker-slice__label {
   display: flex;
   align-items: center;
   gap: 4px;
   padding-inline: 5px;
 }
-.bb-tracker-slice__prompt { flex-wrap: wrap; }
 .bb-tracker-slice__label {
   position: sticky;
   left: 0;
   z-index: 1;
   background: var(--bb-tracker-surface-2);
+  /* Fixed track width (--bb-rowlabel-w) shared with the step rows: never let
+   * label content (M/S buttons, transform chip) widen the column. */
+  overflow: hidden;
+}
+
+/* Together: the selected (editing) row's label gets a channel-colour wash and
+ * full strength; the other row labels dim — mockup `.srow.dimmed .lab`. */
+.bb-tracker-slice__label--dimmed { opacity: 0.55; }
+.bb-tracker-slice__label--selected {
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-accent)) 26%, var(--bb-tracker-surface-2));
+  font-weight: 600;
 }
 .bb-tracker-slice__step,
 .bb-tracker-slice__tail,
@@ -5303,19 +5421,501 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   min-height: 28px;
   min-width: 0;
   padding: 0;
-  overflow: hidden;
+  /* No overflow clipping here: the FX/INS corner chips overhang the cell's top
+   * edge by design (vocab `.cell .fx` is top:-6px, like the Alone editor's
+   * cells); overflow:hidden cut them in half. The token text stays clipped by
+   * its own .bb-stepcell__token span instead. */
+  overflow: visible;
   color: var(--bb-tracker-fg);
   background: var(--bb-tracker-surface);
   border: 1px solid var(--bb-tracker-border);
   cursor: pointer;
+}
+/* Slice-matrix cells fill their grid track (cellWidth from the zoom control via
+ * --bb-cell-w/--bb-cell-h on .bb-tracker-slice) instead of the Alone editor's
+ * fixed --bb-cell-w fallback, so cells never overlap or misalign at SM/LG. */
+.bb-tracker-slice__cell.bb-stepcell { width: 100%; height: var(--bb-cell-h, 28px); }
+/* The cell itself no longer clips (corner chips overhang), so the token text
+ * clips itself to the cell instead of spilling into neighbouring cells. */
+.bb-tracker-slice__cell .bb-stepcell__token {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bb-tracker-slice__cell[data-ghost='true'] { border-style: dashed; color: var(--bb-tracker-muted); }
 .bb-tracker-slice__cell[data-muted='true'],
 .bb-tracker-slice__cell:disabled { opacity: 0.55; }
 .bb-tracker-slice__cell:disabled { cursor: not-allowed; }
 .bb-tracker-slice__cell[aria-pressed='true'] { border-color: var(--bb-tracker-accent); background: var(--bb-tracker-step-selected); }
-.bb-tracker-slice__cell[data-playhead='true'] { box-shadow: inset 0 0 0 2px var(--bb-tracker-play-ring); }
+.bb-tracker-slice__cell[data-playhead='true'] {
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-fg)) 65%, transparent);
+}
 .bb-tracker-slice__label button[aria-pressed='true'] { border-color: var(--bb-tracker-accent); }
+
+/* ── Step editor cell vocabulary (spec 121; reference specs/global/mockups/vocab.css) ──
+ * One class vocabulary for the Alone rows and the Together matrix. The channel
+ * colour arrives as --bb-channel (FR-014 source set in the component); cell
+ * size arrives as --bb-cell-w/--bb-cell-h from the zoom control, so the ruler,
+ * rows and FX lane stay aligned at every SM/MD/LG size and in scroll mode. */
+
+.bb-tracker-panel {
+  --bb-cell-bg: var(--bb-tracker-surface);
+  --bb-cell-bg-alt: var(--bb-tracker-surface-2);
+  --bb-cell-edge: var(--bb-tracker-border);
+  --bb-ink-on-channel: color-mix(in srgb, black 78%, transparent);
+  --bb-hatch: color-mix(in srgb, var(--bb-tracker-fg) 7%, transparent);
+}
+
+.bb-tracker-panel__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  touch-action: none;
+}
+
+.bb-stepper {
+  display: grid;
+  gap: 6px; /* room for the cell FX/INS chips that poke 6px above the cells row */
+}
+
+/* Lane order matches the cell corner tags: INST (top-left) above FX (top-right).
+ * The INST lane takes the extra space directly below the note row so a
+ * highlighted (selected/playing) cell's outline and glow don't overlap the
+ * lanes; __steps adds breathing room after the last lane. */
+.bb-stepper .bb-instlane { order: 1; margin-top: 6px; }
+.bb-stepper .bb-fxlane { order: 2; }
+.bb-tracker-panel__steps { padding-bottom: 10px; }
+
+.bb-steprow {
+  display: grid;
+  /* Fixed label column so the ruler, cells, FX and INST rows of one page
+   * share the same cells x-offset. The label itself is just the channel
+   * chip; pattern name + state live in the header title line / tooltip.
+   * In Together mode --bb-rowlabel-w (set on .bb-tracker-panel--together)
+   * matches the slice matrix's label track and the 4px column gap matches its
+   * column gap, so the editable row's cells align exactly with the matrix
+   * columns above. */
+  grid-template-columns: var(--bb-rowlabel-w, 28px) max-content;
+  gap: 4px;
+  align-items: center;
+  width: max-content;
+}
+
+.bb-steprow__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--bb-tracker-muted);
+}
+
+.bb-steprow__label small { font-weight: 400; }
+
+.bb-chnum {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background: var(--bb-channel, var(--bb-tracker-muted));
+  color: var(--bb-ink-on-channel);
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.bb-stepruler {
+  display: grid;
+  gap: 4px;
+}
+
+.bb-stepruler span {
+  font-size: 10px;
+  color: var(--bb-tracker-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-steprow__cells {
+  display: grid;
+  gap: 4px;
+  width: max-content;
+}
+
+.bb-stepcell {
+  position: relative;
+  width: var(--bb-cell-w, 42px);
+  height: var(--bb-cell-h, 38px);
+  border-radius: 4px;
+  background: var(--bb-cell-bg);
+  border: 1px solid var(--bb-cell-edge);
+  transition: background-color 120ms ease-out, border-color 120ms ease-out,
+    box-shadow 120ms ease-out, filter 120ms ease-out;
+}
+
+/* Beat emphasis: every 4th cell from the row start is slightly lighter
+ * (bb-stepcell--beat is set from the step index, so wrapped pages and the
+ * Together matrix stay bar-aligned). */
+.bb-stepcell.bb-stepcell--beat { background: var(--bb-cell-bg-alt); }
+
+.bb-stepcell__face {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--bb-tracker-fg);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bb-stepcell__token { pointer-events: none; }
+
+.bb-stepcell.bb-stepcell--note {
+  background: var(--bb-channel, var(--bb-tracker-muted));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 60%, white);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 55%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, black 25%, transparent);
+}
+
+.bb-stepcell--note .bb-stepcell__face { color: var(--bb-ink-on-channel); }
+
+.bb-stepcell.bb-stepcell--sustain {
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 40%, var(--bb-cell-bg));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 50%, var(--bb-cell-edge));
+}
+
+.bb-stepcell--sustain .bb-stepcell__face { color: transparent; }
+
+.bb-stepcell--sustain::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  right: 0;
+  top: 45%;
+  height: 4px;
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 75%, var(--bb-tracker-bg));
+}
+
+.bb-stepcell--rest .bb-stepcell__token { font-size: 14px; color: var(--bb-tracker-muted); }
+
+.bb-stepcell.bb-stepcell--silence {
+  background:
+    color-mix(in srgb, var(--bb-tracker-bg) 85%, var(--bb-tracker-surface-2))
+    repeating-linear-gradient(45deg, var(--bb-hatch) 0 4px, transparent 4px 8px);
+}
+
+.bb-stepcell--selected {
+  outline: 2px solid var(--bb-color-selection-outline);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+/* Playing cell: no fixed-colour ring — a brightness lift plus a soft glow in the
+ * cell's own channel colour, so simultaneous channels stay distinguishable and the
+ * highlight never reads as the FX amber. The transition on .bb-stepcell eases it
+ * in and out between steps. */
+.bb-stepcell--playing {
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-fg)) 65%, transparent);
+}
+
+/* A playing note keeps its inset shade and channel glow, brightened. */
+.bb-stepcell.bb-stepcell--note.bb-stepcell--playing {
+  filter: brightness(1.22) saturate(1.1);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 80%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, black 25%, transparent);
+}
+
+.bb-stepcell.bb-stepcell--append {
+  background: transparent;
+  border-style: dashed;
+}
+
+.bb-stepcell--append .bb-stepcell__face { color: var(--bb-tracker-muted); }
+
+/* FX chip (warning amber, top-right) and INS chip (success green, top-left) — kept
+ * as the cell-corner dialog affordances; colours match their lanes and stay
+ * distinct from the channel palette that fills note cells. */
+.bb-stepcell__fx,
+.bb-stepcell__inst {
+  position: absolute;
+  top: -6px;
+  z-index: 3;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.bb-stepcell__fx {
+  right: -4px;
+  background: var(--bb-tracker-surface-2);
+  color: var(--bb-color-status-warning);
+  border: 1px solid var(--bb-color-status-warning);
+}
+
+.bb-stepcell__inst {
+  left: -4px;
+  background: var(--bb-tracker-surface-2);
+  color: var(--bb-color-status-success);
+  border: 1px solid var(--bb-color-status-success);
+}
+
+/* FX / INST lanes: bodies under the editable row, aligned with the cells.
+ * One chip per effect / instrument head, stacked from the top so multi-chip and
+ * single-chip cells align; empty cells show a '+' affordance and are clickable.
+ * The lane cells also render inside the Together matrix beneath the editable
+ * row (bb-fxlane-cell / bb-instlane-cell), so those classes are included here. */
+.bb-fxlane .bb-stepcell,
+.bb-instlane .bb-stepcell,
+.bb-stepcell.bb-fxlane-cell,
+.bb-stepcell.bb-instlane-cell {
+  height: auto;
+  min-height: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 3px 1px;
+  background: transparent;
+  border-style: dashed;
+  cursor: pointer;
+}
+
+.bb-fxlane .bb-stepcell:hover,
+.bb-stepcell.bb-fxlane-cell:hover { border-color: var(--bb-color-status-warning); }
+.bb-instlane .bb-stepcell:hover,
+.bb-stepcell.bb-instlane-cell:hover { border-color: var(--bb-color-status-success); }
+
+/* Inside the Together matrix, push the first lane (INST, directly under the
+ * editable row) further down so a highlighted (selected/playing) note cell's
+ * outline and glow don't overlap the lanes. */
+.bb-tracker-slice__lane-label,
+.bb-tracker-slice__grid .bb-instlane-cell {
+  margin-top: 8px;
+}
+
+/* Mirror that at the bottom of the last lane (FX): the next channel row's INS/FX
+ * corner chips overhang 6px above their cells, so the row after the lanes
+ * needs the same breathing room below the FX lane as the editable row has
+ * above the INST lane. */
+.bb-tracker-slice__lane-label--fx,
+.bb-tracker-slice__grid .bb-fxlane-cell {
+  margin-bottom: 8px;
+}
+.bb-tracker-slice__grid {
+  padding-bottom: 10px;
+}
+
+/* '+' placeholder on an empty lane cell — centred; click creates a new entry. */
+.bb-laneadd {
+  margin: auto;
+  align-self: center;
+  color: var(--bb-tracker-muted);
+  opacity: 0.55;
+  font-size: 10px;
+  line-height: 11px;
+  pointer-events: none;
+}
+
+.bb-fxchip,
+.bb-instchip {
+  display: block;
+  border-radius: 3px;
+  font-size: 8px;
+  font-family: ui-monospace, Consolas, monospace;
+  line-height: 12px;
+  padding: 0 3px;
+  /* Long instrument/effect names truncate with an ellipsis inside the lane
+   * cell; the title carries the full body (e.g. inst(name,N)). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* FX uses the warning (amber) status colour — deliberately distinct from the
+ * channel colour that fills note cells, so effects never read as notes. */
+.bb-fxchip {
+  background: var(--bb-color-status-warning-subtle);
+  border: 1px solid var(--bb-color-status-warning);
+  color: var(--bb-color-status-warning);
+}
+
+/* INST uses the success (green) status colour — distinct from the channel blues
+ * of note cells and from the amber FX chips. */
+.bb-instchip {
+  background: var(--bb-color-status-success-subtle);
+  border: 1px solid var(--bb-color-status-success);
+  color: var(--bb-color-status-success);
+}
+
+/* FX lane continuation: one tie line per held effect, slotted at the top where
+ * the head cell's chips stack (margin-top 5px = chip slot centre), so held
+ * effects align with their chips instead of floating mid-cell. */
+.bb-fxline {
+  display: block;
+  height: 4px;
+  align-self: stretch;
+  margin: 5px 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--bb-color-status-warning) 65%, transparent);
+  cursor: pointer;
+}
+
+/* INST lane continuation: a horizontal tie line in the top chip slot, like a held note. */
+.bb-instchip--cont {
+  display: block;
+  height: 4px;
+  align-self: stretch;
+  margin: 5px 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--bb-color-status-success) 65%, transparent);
+  cursor: pointer;
+}
+
+/* Header title line + segmented scope control (spec 121 FR-004). */
+.bb-tracker-panel__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bb-tracker-panel__summary {
+  color: var(--bb-tracker-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-tracker-panel__seg {
+  display: inline-flex;
+  align-items: stretch;
+  height: 24px;
+  border: 1px solid var(--bb-tracker-border);
+  border-radius: 4px;
+  overflow: hidden;
+  /* Shared tint so segmented groups read as one control, matching the chips. */
+  background: var(--bb-tracker-surface-2);
+}
+
+.bb-tracker-panel__seg .bb-tracker-panel__btn {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-right: 1px solid var(--bb-tracker-border);
+  border-radius: 0;
+}
+
+.bb-tracker-panel__seg .bb-tracker-panel__btn:last-child { border-right: 0; }
+
+/* Label cell of an audition segmented group ("This pattern" / "All channels"):
+   the once/loop icon buttons follow it inside the same segmented frame. */
+.bb-tracker-panel__seg-label {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 8px;
+  border-right: 1px solid var(--bb-tracker-border);
+  background: transparent;
+  color: var(--bb-tracker-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+
+
+.bb-tracker-panel__seg .bb-tracker-panel__btn[aria-pressed='true'] {
+  background: var(--bb-tracker-step-selected);
+  color: var(--bb-tracker-fg);
+  box-shadow: inset 0 -2px 0 var(--bb-tracker-accent);
+}
+
+[data-theme=light] .bb-tracker-panel__seg .bb-tracker-panel__btn[aria-pressed='true'] {
+  background: var(--bb-tracker-step-selected);
+  color: var(--bb-tracker-fg);
+  box-shadow: inset 0 -2px 0 var(--bb-tracker-accent);
+}
+
+/* Together matrix: same cell vocabulary, desaturated for read-only channels (spec 121 FR-005). */
+.bb-tracker-slice__cell.bb-stepcell--note {
+  background: var(--bb-channel, var(--bb-tracker-surface));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 60%, white);
+  color: var(--bb-ink-on-channel);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 55%, transparent);
+}
+
+.bb-tracker-slice__cell.bb-stepcell--sustain {
+  background: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 40%, var(--bb-tracker-surface));
+  border-color: color-mix(in srgb, var(--bb-channel, var(--bb-tracker-muted)) 50%, var(--bb-tracker-border));
+  color: transparent;
+  /* overflow visible so the ::after tie line bridges the grid gap into the
+   * previous cell, exactly like the Alone rows. */
+  overflow: visible;
+}
+
+.bb-tracker-slice__cell.bb-stepcell--rest { color: var(--bb-tracker-muted); }
+
+.bb-tracker-slice__cell.bb-stepcell--readonly { filter: saturate(0.55) brightness(0.85); }
+
+.bb-tracker-slice__cell.bb-stepcell--repeat {
+  opacity: 0.35;
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bb-tracker-fg) 12%, transparent) 0 3px, transparent 3px 6px);
+  box-shadow: none;
+}
+
+.bb-tracker-slice__cell.bb-stepcell--runstart { overflow: visible; }
+
+/* Playhead and selection must win over the kind fills above (specificity 0,3,0,
+ * declared last so the highlight/outline is never overridden by the note glow or hatch). */
+.bb-tracker-slice__cell.bb-stepcell[aria-pressed='true'] {
+  outline: 2px solid var(--bb-color-selection-outline);
+  outline-offset: 1px;
+  z-index: 3;
+}
+
+/* Playing cell: brightness lift + channel-colour glow (no fixed ring), matching
+ * the Alone editor's .bb-stepcell--playing so both scopes read the same. */
+.bb-tracker-slice__cell.bb-stepcell[data-playhead='true'] {
+  filter: brightness(1.35);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--bb-channel, var(--bb-tracker-fg)) 65%, transparent);
+  z-index: 2;
+}
+
+.bb-stepcell__restart {
+  position: absolute;
+  top: -13px;
+  left: -4px;
+  color: var(--bb-tracker-accent);
+  font-size: 11px;
+  pointer-events: none;
+}
+
 .bb-pgrid__gutter {
   display: flex;
   flex-direction: column;
@@ -12986,7 +13586,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-radius: 4px;
   font-size: 12px;
 }
-.bb-knobbar__tab--action { margin-left: 6px; border-color: var(--bb-tracker-border); color: var(--bb-tracker-fg, #d4d4d4); text-transform: none; letter-spacing: 0; }
+
 
 /* Step editor layout (spec 118 T071): the panel never scrolls as a whole —
    only the step cells scroll, inside their own canvas, so the header and the
@@ -13015,26 +13615,48 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-tracker-panel__editor--right .bb-knobbar__knobs { flex-wrap: wrap; }
 
-/* Length knob: what a shorter note does with the cells it releases. */
-.bb-knobbar__shrink { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-left: auto; }
-.bb-knobbar__opts { display: flex; gap: 2px; }
-.bb-knobbar__opt {
+/* Length knob: what a shorter note does with the cells it releases. Footer row,
+   left-aligned, pinned to the bottom of the docked bar; options are a segmented
+   control matching the header's Alone|Together seg (spec 121). */
+.bb-knobbar__shrink {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--bb-tracker-border);
+}
+.bb-knobbar__shrink-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bb-tracker-muted);
+}
+.bb-knobbar__opts {
+  display: flex;
   border: 1px solid var(--bb-tracker-border);
-  border-radius: 3px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bb-knobbar__opt {
+  border: 0;
+  border-right: 1px solid var(--bb-tracker-border);
+  border-radius: 0;
   background: transparent;
   color: var(--bb-tracker-muted);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 2px 6px;
+  padding: 3px 10px;
   cursor: pointer;
-  text-transform: lowercase;
 }
+.bb-knobbar__opt:last-child { border-right: 0; }
 .bb-knobbar__opt:hover { color: var(--bb-tracker-fg, #d4d4d4); }
 .bb-knobbar__opt--active {
-  background: var(--bb-tracker-surface-2);
-  border-color: var(--bb-tracker-accent);
+  background: var(--bb-tracker-step-selected);
   color: var(--bb-tracker-fg, #d4d4d4);
+  box-shadow: inset 0 -2px 0 var(--bb-tracker-accent);
 }
 
 /* ─── Feature 122 (P2): global focus ring — outline:none elsewhere is always

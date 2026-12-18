@@ -33,8 +33,9 @@ test('clones one compact pass, edits it in All Channels, and undoes each change'
     await tracker.getByRole('button', { name: 'Together', exact: true }).click();
     const matrix = tracker.getByRole('region', { name: 'All Channels step matrix' });
     await matrix.getByRole('button', { name: /Channel 2, song step 3: bass_pat.*repeat/ }).click();
-    await tracker.getByRole('button', { name: 'Clone / Unroll' }).click();
-    await tracker.getByRole('button', { name: 'Expand', exact: true }).click();
+    // Repeat-pass / expand prompts render as modal dialogs portaled to document.body.
+    await page.getByRole('button', { name: 'Clone / Unroll' }).click();
+    await page.getByRole('button', { name: 'Expand', exact: true }).click();
     await expect.poll(readSource).toContain('channel 2 => inst bass seq bass_pat bass2_pat');
     await matrix.getByRole('button', { name: /Channel 2, song step 4: bass2_pat/ }).click();
     await page.keyboard.press('g');

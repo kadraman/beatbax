@@ -36,16 +36,21 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
-function DialogFrame({
+export function TrackerDialogFrame({
   title,
   children,
   footer,
   onCancel,
+  role = 'dialog',
+  testId,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
   onCancel: () => void;
+  /** 'alertdialog' for blocking prompts (e.g. make-unique); 'dialog' otherwise. */
+  role?: 'dialog' | 'alertdialog';
+  testId?: string;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -126,10 +131,11 @@ function DialogFrame({
       <div
         ref={dialogRef}
         className="bb-tracker-dialog"
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
+        {...(testId ? { 'data-testid': testId } : {})}
       >
         <div className="bb-tracker-dialog__header">
           <div className="bb-tracker-dialog__title">{title}</div>
@@ -181,17 +187,23 @@ export function TrackerEffectDialog({
   stepNumber,
   effects,
   namedEffects,
+  focusEffect,
   onCancel,
   onApply,
 }: {
   stepNumber: number;
   effects: string[];
   namedEffects: Array<{ name: string; body: string }>;
+  /** Body of the effect chip that was clicked — opens the dialog on that row. */
+  focusEffect?: string;
   onCancel: () => void;
   onApply: (result: EffectDialogApply) => void;
 }) {
   const [rows, setRows] = useState<string[]>(effects.length > 0 ? effects : ['']);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => {
+    const index = focusEffect ? effects.indexOf(focusEffect) : -1;
+    return index >= 0 ? index : 0;
+  });
   const [noteCount, setNoteCount] = useState(1);
   const [presetName, setPresetName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -272,7 +284,7 @@ export function TrackerEffectDialog({
   };
 
   return (
-    <DialogFrame
+    <TrackerDialogFrame
       title={`Effects on step ${stepNumber}`}
       onCancel={onCancel}
       footer={(
@@ -426,7 +438,7 @@ export function TrackerEffectDialog({
         </label>
       </div>
       {error && <div className="bb-tracker-dialog__error">{error}</div>}
-    </DialogFrame>
+    </TrackerDialogFrame>
   );
 }
 
@@ -448,7 +460,7 @@ export function TrackerInstrumentDialog({
   const [notes, setNotes] = useState(initial?.notes ?? 1);
 
   return (
-    <DialogFrame
+    <TrackerDialogFrame
       title={`Instrument on step ${stepNumber}`}
       onCancel={onCancel}
       footer={(
@@ -503,7 +515,7 @@ export function TrackerInstrumentDialog({
         </span>
       </div>
       <p className="bb-tracker-dialog__hint">Leave this off to keep the instrument from this step on. Turn it on to cover only the next notes.</p>
-    </DialogFrame>
+    </TrackerDialogFrame>
   );
 }
 
@@ -574,7 +586,7 @@ export function TrackerNewPatternDialog({
   const radioLabel = { display: 'inline-flex', gap: '6px', alignItems: 'center' } as const;
 
   return (
-    <DialogFrame title="New pattern" onCancel={onCancel}>
+    <TrackerDialogFrame title="New pattern" onCancel={onCancel}>
       {channels.length > 0 && (
         <label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
           <span>Channel</span>
@@ -686,6 +698,6 @@ export function TrackerNewPatternDialog({
           {error}
         </div>
       )}
-    </DialogFrame>
+    </TrackerDialogFrame>
   );
 }

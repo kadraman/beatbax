@@ -90,7 +90,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   it('shows note pages with note-level knobs only (no SOUND/SWEEP — those live in the Instrument Editor)', async () => {
     expect(knobBar()).not.toBeNull();
     const tabs = Array.from(container.querySelectorAll('.bb-knobbar__tab')).map((t) => t.textContent);
-    expect(tabs).toEqual(['NOTE', 'VIB', 'ARP', 'BEND', 'Edit instrument →']); // shared vocabulary page names (SC-005)
+    expect(tabs).toEqual(['NOTE', 'VIB', 'ARP', 'BEND']); // shared vocabulary page names (SC-005); no Edit-instrument action (spec 121: INST lane owns that)
     const knobs = Array.from(container.querySelectorAll('.bb-knobbar__knob')).map((k) => k.getAttribute('data-knob'));
     expect(knobs).toEqual(['note.pitch', 'note.length', 'note.pan']);
     const target = container.querySelector('[data-knob="note.pitch"] .bb-knobbar__target');
@@ -104,14 +104,11 @@ describe('DesktopKnobBar (T041-T043)', () => {
       .toEqual(['arp.offsets']);
   });
 
-  it('"Edit instrument →" opens the Instrument Editor for the selected note instrument', async () => {
-    const toggles: Array<{ panel: string; visible: boolean }> = [];
-    bus.on('panel:toggled', (p) => toggles.push(p));
-    const btn = Array.from(container.querySelectorAll('.bb-knobbar__tab--action'))
+  it('has no "Edit instrument" action in the tab row — the INST lane owns that (spec 121)', async () => {
+    const btn = Array.from(container.querySelectorAll('.bb-knobbar__tab'))
       .find((b) => b.textContent?.includes('Edit instrument'));
-    expect(btn).toBeDefined();
-    await act(async () => (btn as HTMLButtonElement).click());
-    expect(toggles).toContainEqual({ panel: 'instrument-editor', visible: true });
+    expect(btn).toBeUndefined();
+    expect(container.querySelector('.bb-knobbar__tab--action')).toBeNull();
   });
 
   it('Game Boy pan knob writes gb:pan L/C/R detents (not numeric pan=)', async () => {
@@ -151,7 +148,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
 
   it('T042: shared named effect knob asks "this note only / all ×N"', async () => {
     // Select the first wob hit step (step index 1).
-    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    const cell = (n: string) => container.querySelector(`[data-step="${parseInt(n, 10)}"]`) as HTMLButtonElement | null ?? undefined;
     await act(async () => cell('02')!.click()); // step index 1 = first wob hit
     await clickTab('VIB');
     const canvas = knobCanvas('vib.depth')!;
@@ -169,7 +166,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   });
 
   it('T042: "this note only" inlines the edited body on that step', async () => {
-    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    const cell = (n: string) => container.querySelector(`[data-step="${parseInt(n, 10)}"]`) as HTMLButtonElement | null ?? undefined;
     await act(async () => cell('02')!.click());
     await clickTab('VIB');
     await key(knobCanvas('vib.depth')!, 'ArrowUp');
@@ -195,6 +192,9 @@ describe('DesktopKnobBar (T041-T043)', () => {
 
     const toggle = container.querySelector('[data-testid="knob-length-shrink"]');
     expect(toggle).not.toBeNull();
+    // Footer row: left-aligned label + segmented Rests|Delete group (spec 121).
+    expect(toggle!.querySelector('.bb-knobbar__shrink-label')?.textContent).toBe('Shrink');
+    expect(toggle!.querySelector('.bb-knobbar__opts')?.getAttribute('role')).toBe('group');
     const opt = (label: string) => Array.from(toggle!.querySelectorAll('button'))
       .find((b) => b.textContent === label) as HTMLButtonElement;
     expect(opt('Rests').getAttribute('aria-pressed')).toBe('true');
@@ -267,7 +267,7 @@ describe('DesktopKnobBar (T041-T043)', () => {
   });
 
   it('drops a named-effect confirmation when the selection changes while it is open', async () => {
-    const cell = (n: string) => Array.from(container.querySelectorAll('button')).find((el) => el.textContent?.startsWith(n));
+    const cell = (n: string) => container.querySelector(`[data-step="${parseInt(n, 10)}"]`) as HTMLButtonElement | null ?? undefined;
     await act(async () => cell('02')!.click()); // step index 1, the wob hit
     await clickTab('VIB');
     await key(knobCanvas('vib.depth')!, 'ArrowUp');
