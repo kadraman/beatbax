@@ -166,7 +166,10 @@ N more` marker for window-cut patterns was removed — low value next to the
   status-success (green).
 - **FR-004**: The header MUST read as the mockup title line — channel chip,
   pattern name, muted summary (steps, placement, linked ×N) — and the scope
-  control MUST be a segmented Alone | Together control.
+  control MUST be a segmented Alone | Together control. The header is a
+  two-row strip at mockup control heights: a title row (identity, scope,
+  context/status chips) and an action row (new/play/audition/zoom), matching
+  the mockups' two-row topbar rather than one cramped wrapped row (T025).
 - **FR-005**: Together MUST reuse the same cell vocabulary for other channels,
   desaturated, with `↻` restart markers on repeat passes; window-cut patterns
   show no marker (removed in QA 2026-12-16 — the page wrap already shows the
@@ -176,7 +179,9 @@ N more` marker for window-cut patterns was removed — low value next to the
   cell's effects start and an INS chip on the step where the instrument marker
   starts (held steps carry no tag — the editable row's lanes show the ties).
 - **FR-006**: The resize handle MUST render as the mockup's centred pill on
-  the top border, keeping the FR-010 height rules and keyboard resize. The
+  the top border, keeping the FR-010 height rules (as amended by T027: one
+  height shared by both edit scopes, so scope flips never resize the panel)
+  and keyboard resize. The
   dragged height MUST pin the mount host (`#bb-tracker-panel-host`, class
   `bb-tracker-host--fixed`) rather than only the panel root — in Visual mode
   the host is flex-sized (`flex: 1 1 45% !important`), so sizing the panel alone
@@ -184,6 +189,11 @@ N more` marker for window-cut patterns was removed — low value next to the
 - **FR-007**: All behaviour (writes, undo, gating, prompts, looping,
   auto-follow, silence) MUST be unchanged; this feature MUST NOT touch the
   `.bax` write paths.
+- **FR-009**: Blocking prompts and status messages in the step editor (make-unique
+  vs edit-all, expand-repeated, repeat-pass options, status/error notices) MUST
+  render as modal dialogs on the shared `TrackerDialogFrame` portal (backdrop,
+  focus trap, Escape close — mockup 15 overlay convention), not as inline bars
+  inside the panel; all `aria-label`/`data-testid` hooks stay stable (T028).
 - **FR-008**: The step editor MUST keep exactly **16 columns per page at every
   width** (1024–1920 and beyond); the column count MUST NOT change with screen
   width — 16 steps = one bar at the default 4 steps/bar, wrapped rows stay

@@ -460,10 +460,12 @@ export class PlaybackManager {
       // (no re-parse) rather than stopping. The callback captures `resolved`
       // so the same AST object is reused on every iteration.
       // A play-from range that reaches the end continues as whole-song playback
-      // when the transport loop or the song's `play repeat` would have looped —
-      // but only for non-ephemeral plays (Pattern Grid seek). Ephemeral plays
-      // (arrangement slice / "All channels", previews) are one-shot: they stop at
-      // the end of their window even in a `play repeat` song.
+      // when the transport loop or the song's `play repeat` would have looped.
+      // The explicit transport loop applies to ephemeral plays too (a preview
+      // loops when the user enabled loop); only the implicit range/song-repeat
+      // continuation is limited to non-ephemeral plays (Pattern Grid seek), so
+      // ephemeral plays (arrangement slice / "All channels", previews) stay
+      // one-shot in a `play repeat` song unless transport loop is on.
       // Loop ranges repeat inside the engine and never complete.
       this.player.onComplete = () => {
         if (this._passSourceProvider && (this._loop || this._range?.loop === true || songRepeats)) {
@@ -472,7 +474,7 @@ export class PlaybackManager {
           void this._replayPassWithFreshSource();
           return;
         }
-        if (!isEphemeral && (this._loop || (this._range && songRepeats))) {
+        if (this._loop || (!isEphemeral && this._range && songRepeats)) {
           this._range = null;
           // Start the next iteration first so the Player can apply the effective
           // master volume (user override or AST volume) before we emit the UI message.

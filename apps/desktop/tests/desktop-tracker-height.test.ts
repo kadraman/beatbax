@@ -21,6 +21,7 @@ const SONG = [
 
 describe('step editor height resize (T030)', () => {
   afterEach(() => {
+    localStorage.removeItem('beatbax.tracker.height');
     localStorage.removeItem('beatbax.tracker.height.alone');
     localStorage.removeItem('beatbax.tracker.height.together');
   });
@@ -34,15 +35,14 @@ describe('step editor height resize (T030)', () => {
     expect(clampPanelHeight(1000, 100)).toBe(PANEL_MIN_HEIGHT);
   });
 
-  it('persists height per edit scope', () => {
-    expect(readPanelHeight('alone')).toBeNull();
-    writePanelHeight('alone', 321);
-    writePanelHeight('together', 200);
-    expect(readPanelHeight('alone')).toBe(321);
-    expect(readPanelHeight('together')).toBe(200);
-    localStorage.removeItem('beatbax.tracker.height.alone');
-    expect(readPanelHeight('alone')).toBeNull();
-    expect(readPanelHeight('together')).toBe(200);
+  it('persists one height shared by both edit scopes (121 T027)', () => {
+    expect(readPanelHeight()).toBeNull();
+    writePanelHeight(321);
+    expect(readPanelHeight()).toBe(321);
+    // A legacy per-scope key (pre-121) seeds the unified key until the first write.
+    localStorage.removeItem('beatbax.tracker.height');
+    localStorage.setItem('beatbax.tracker.height.alone', '250');
+    expect(readPanelHeight()).toBe(250);
   });
 
   it('resizes from the keyboard via the handle', async () => {
@@ -66,7 +66,7 @@ describe('step editor height resize (T030)', () => {
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     });
     expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT + 20}px`);
-    expect(readPanelHeight('alone')).toBe(PANEL_MIN_HEIGHT + 20);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 20);
 
     await act(async () => {
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
@@ -80,6 +80,7 @@ describe('step editor height resize (T030)', () => {
 
 describe('height survives automatic scope flips (sequence view pattern selection)', () => {
   afterEach(() => {
+    localStorage.removeItem('beatbax.tracker.height');
     localStorage.removeItem('beatbax.tracker.height.alone');
     localStorage.removeItem('beatbax.tracker.height.together');
   });
@@ -128,7 +129,7 @@ describe('height survives automatic scope flips (sequence view pattern selection
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     });
     expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT + 20}px`);
-    expect(readPanelHeight('together')).toBe(PANEL_MIN_HEIGHT + 20);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 20);
 
     // 'unused' is not placed on any channel timeline, so canShowMatrix goes
     // false and the scope auto-flips to 'alone' — the height must carry over.
@@ -136,7 +137,7 @@ describe('height survives automatic scope flips (sequence view pattern selection
       panel.selectPattern('unused');
     });
     expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT + 20}px`);
-    expect(readPanelHeight('alone')).toBe(PANEL_MIN_HEIGHT + 20);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 20);
 
     await act(async () => panel.dispose());
     container.remove();
@@ -154,19 +155,41 @@ describe('height survives automatic scope flips (sequence view pattern selection
       panel.setBlockAnchor(null);
     });
     expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT + 20}px`);
-    expect(readPanelHeight('alone')).toBe(PANEL_MIN_HEIGHT + 20);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 20);
 
     await act(async () => panel.dispose());
     container.remove();
   });
 
-  it('still restores each scope’s own stored height when both were resized', async () => {
-    writePanelHeight('alone', 300);
-    writePanelHeight('together', 220);
+  it('pins the natural height on the first scope flip when nothing was dragged yet (121 T027)', async () => {
     const { container, panel, root } = await mountPanel();
 
-    // mountPanel ends in 'together': its own remembered 220 applies.
-    expect(root.style.height).toBe('220px');
+    // mountPanel flips to 'together' once: with no stored height, that flip pins
+    // the current natural height (jsdom measures 0 → clamps to the minimum)
+    // instead of letting the scope's content resize the panel.
+    expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT}px`);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT);
+
+    await act(async () => {
+      panel.setScope('alone');
+    });
+    expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT}px`);
+
+    await act(async () => {
+      panel.setScope('together');
+    });
+    expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT}px`);
+
+    await act(async () => panel.dispose());
+    container.remove();
+  });
+
+  it('keeps the single stored height across scope flips (121 T027)', async () => {
+    writePanelHeight(300);
+    const { container, panel, root } = await mountPanel();
+
+    // mountPanel ends in 'together': the one remembered height applies.
+    expect(root.style.height).toBe('300px');
 
     await act(async () => {
       panel.setScope('alone');
@@ -176,7 +199,7 @@ describe('height survives automatic scope flips (sequence view pattern selection
     await act(async () => {
       panel.setScope('together');
     });
-    expect(root.style.height).toBe('220px');
+    expect(root.style.height).toBe('300px');
 
     await act(async () => panel.dispose());
     container.remove();
@@ -185,6 +208,7 @@ describe('height survives automatic scope flips (sequence view pattern selection
 
 describe('resize gesture cleanup (review #290 finding 6)', () => {
   afterEach(() => {
+    localStorage.removeItem('beatbax.tracker.height');
     localStorage.removeItem('beatbax.tracker.height.alone');
     localStorage.removeItem('beatbax.tracker.height.together');
   });
@@ -233,7 +257,7 @@ describe('resize gesture cleanup (review #290 finding 6)', () => {
       globalThis.dispatchEvent(pointerEvent('pointermove', 7, 0));
     });
     expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT + 20}px`);
-    expect(readPanelHeight('alone')).toBeNull(); // cancelled gestures are not saved
+    expect(readPanelHeight()).toBeNull(); // cancelled gestures are not saved
 
     // A second gesture can still start; unmounting mid-drag removes its listeners.
     await act(async () => {
@@ -283,7 +307,7 @@ describe('resize gesture cleanup (review #290 finding 6)', () => {
     await act(async () => {
       globalThis.dispatchEvent(pointerEvent('pointerup', 21, 60));
     });
-    expect(readPanelHeight('alone')).toBe(PANEL_MIN_HEIGHT + 40);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 40);
 
     await act(async () => panel.dispose());
     host.remove();
@@ -330,6 +354,7 @@ describe('resize gesture cleanup (review #290 finding 6)', () => {
 
 describe('splitter only where there is a pane above (Pattern page)', () => {
   afterEach(() => {
+    localStorage.removeItem('beatbax.tracker.height');
     localStorage.removeItem('beatbax.tracker.height.alone');
     localStorage.removeItem('beatbax.tracker.height.together');
   });
@@ -359,7 +384,7 @@ describe('splitter only where there is a pane above (Pattern page)', () => {
     expect(root.style.height).toBe(pinned);
     expect(host.classList.contains('bb-tracker-host--fixed')).toBe(true);
     expect(host.style.height).toBe(pinned);
-    expect(readPanelHeight('alone')).toBe(PANEL_MIN_HEIGHT + 20);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 20);
 
     // Pattern page: no grid above — divider hidden, pinned height released,
     // but the remembered height is kept.
@@ -371,7 +396,7 @@ describe('splitter only where there is a pane above (Pattern page)', () => {
     expect(root.style.height).toBe('');
     expect(host.classList.contains('bb-tracker-host--fixed')).toBe(false);
     expect(host.style.height).toBe('');
-    expect(readPanelHeight('alone')).toBe(PANEL_MIN_HEIGHT + 20);
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 20);
 
     // Back on the Sequence page: divider and pinned height come back.
     await act(async () => {

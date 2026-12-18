@@ -62,7 +62,8 @@ describe('DesktopTrackerPanel', () => {
   }
 
   function byLabel(label: string): HTMLButtonElement | null {
-    return container.querySelector(`button[aria-label="${label}"]`);
+    // Dialogs render through a portal on document.body, so query document-wide.
+    return document.querySelector(`button[aria-label="${label}"]`);
   }
 
   function cell(stepNumber: string): HTMLButtonElement | undefined {
@@ -397,7 +398,7 @@ describe('DesktopTrackerPanel', () => {
     await act(async () => cell('02')?.click());
     await act(async () => button('G')?.click());
 
-    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('C4 G4 E4 .');
   });
@@ -428,7 +429,7 @@ describe('DesktopTrackerPanel', () => {
     await act(async () => cell('02')?.click());
     await act(async () => button('G')?.click());
 
-    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('C4 G4 C4 E4');
   });
@@ -728,9 +729,9 @@ describe('DesktopTrackerPanel', () => {
       panel.show();
     });
     await act(async () => byLabel('Clone Unique')?.click());
-    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Cloned as/i);
+    expect(document.querySelector('[role="status"]')?.textContent).toMatch(/Cloned as/i);
     await act(async () => byLabel('Dismiss status')?.click());
-    expect(container.querySelector('[role="status"]')).toBeNull();
+    expect(document.querySelector('[role="status"]')).toBeNull();
     jest.useRealTimers();
   });
 
@@ -899,7 +900,7 @@ describe('DesktopTrackerPanel', () => {
     await act(async () => button('D')?.click());
 
     expect(applySource).not.toHaveBeenCalled();
-    expect(container.querySelector('[data-testid="tracker-make-unique-dialog"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="tracker-make-unique-dialog"]')).not.toBeNull();
 
     await act(async () => byLabel('Make unique for this block')?.click());
     expect(applySource).toHaveBeenCalledTimes(1);
@@ -949,7 +950,7 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => cell('01')?.click());
     await act(async () => button('D')?.click());
-    expect(container.querySelector('[data-testid="tracker-make-unique-dialog"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="tracker-make-unique-dialog"]')).not.toBeNull();
     await act(async () => byLabel('Edit all linked uses')?.click());
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('D4 E5 G5 C6');
@@ -961,7 +962,7 @@ describe('DesktopTrackerPanel', () => {
 
     await act(async () => cell('02')?.click());
     await act(async () => button('F')?.click());
-    expect(container.querySelector('[data-testid="tracker-make-unique-dialog"]')).toBeNull();
+    expect(document.querySelector('[data-testid="tracker-make-unique-dialog"]')).toBeNull();
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('D4 F4 G5 C6');
   });
