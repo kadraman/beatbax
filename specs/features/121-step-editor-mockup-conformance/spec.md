@@ -2,12 +2,12 @@
 title: "Step editor mockup conformance (Desktop)"
 id: 121
 slug: "step-editor-mockup-conformance"
-status: draft
+status: in-progress
 authors:
   - "kadraman"
 created: 2026-12-12
-updated: 2026-12-15
-issue: "TBD — open a feature issue before implementation PRs"
+updated: 2026-12-16
+issue: "https://github.com/kadraman/beatbax/issues/306"
 area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
@@ -19,7 +19,7 @@ related:
 
 # Feature Specification: Step editor mockup conformance (Desktop)
 
-> **Status: draft.** Opened after manual QA of 118 (2026-12-12): the Pattern
+> **Status: in-progress** (branch `feat/121-step-editor-mockup-conformance`). Opened after manual QA of 118 (2026-12-12): the Pattern
 > page step editor works but does not look like the shared Desktop mockups
 > that 117's SC-005 made the conformance reference. Desktop app only; FM-1
 > device layout is spec'd in the FM-1 repository. The knob bar head (tabs +
@@ -49,10 +49,10 @@ step number and token stacked inside each cell. Compared with the mockups:
 | Rest | centred `·` glyph, no number | `.` token text |
 | Beat emphasis | every 4th cell from the row start slightly lighter | none |
 | Step numbers | ruler above the first row (1…16, 17…32), aligned with cells | inside every cell |
-| FX display | accent chip on the cell (short name) + **FX lane** under the editable row with full bodies (`vib 3,6`) | `FX` / `INS` corner buttons that open dialogs; no lane |
+| FX display | warning-amber chip on the cell (short name, distinct from the channel colour) + **FX lane** under the editable row with full bodies (`vib 3,6`); held effects show one top-slotted tie line per effect | `FX` / `INS` corner buttons that open dialogs; no lane |
 | Row label | left column: channel chip + pattern name + sub-caption (`editable`, `32 steps, cut by window`) | none in Alone |
 | Header | channel chip + `lead_a · 16 steps · bar 4 on Pulse 1 · linked ×4`, scope segmented control | dropdown + chips + two buttons |
-| Together | other channels desaturated, `↻` loop-restart markers, `continues 16 more` marker | slice matrix with run-start border marks and `End` text — different vocabulary |
+| Together | other channels desaturated, `↻` loop-restart markers | slice matrix with run-start border marks and `End` text — different vocabulary |
 | Resize handle | pill on the top border, centred | full-width 5px strip |
 
 The gaps are visual and structural; every write path (105 setEffect, 118 knob
@@ -84,7 +84,10 @@ instead of inside cells.
 4. **Given** an all-rest pattern, **When** rendered, **Then** the cells keep
    the silence hatch treatment (118 T050) in the new vocabulary.
 5. **Given** the selected or playing cell, **When** rendered, **Then** the
-   white selection outline / playhead ring read at least as clearly as today.
+   white selection outline and the playing highlight (brightness lift + soft
+   glow in the cell's own channel colour, eased by a short transition) read at
+   least as clearly as before, and stay distinguishable when several channels
+   play at the same time.
 
 ### User Story 2 — Editor chrome matches the mockups (Priority: P1)
 
@@ -100,7 +103,8 @@ pattern's note effects as read-only chips.
    the scope control is a segmented *Alone | Together* control (ghosts stay
    removed, 120 decision 1).
 2. **Given** the editable row, **When** rendered, **Then** a label column
-   shows the channel chip, the pattern name and its state (`editable`).
+   shows the channel chip; the pattern name and `editable` state appear once in
+   the header title line (and the label's tooltip), not repeated per row.
 3. **Given** a step with effects, **When** rendered, **Then** the cell shows
    the effect chip and the FX lane repeats the full bodies (`vib 3,6`)
    read-only; clicking either still opens the Effects dialog.
@@ -111,20 +115,35 @@ pattern's note effects as read-only chips.
 
 **Independent test**: switch to Together over a window with 16-, 32- and
 4-step patterns: other channels render desaturated with the same cell
-treatment, each repeat pass after the first is hatched with a `↻` restart
-marker where the row starts again, and a longer cut pattern shows the
-`continues` marker.
+treatment, and each repeat pass after the first is hatched with a `↻`
+restart marker where the row starts again. (QA 2026-12-16: the `continues
+N more` marker for window-cut patterns was removed — low value next to the
+16-step page wrap; the `End` tail stays for channels that stop.)
 
 **Acceptance scenarios**:
 
 1. **Given** Together, **When** rendered, **Then** rows use the same cell
-   classes as Alone, desaturated for read-only channels.
+   classes as Alone, desaturated for read-only channels; the selected
+   (editing) row's label is washed in its channel colour at full strength while
+   the other row labels dim, and when the pattern is tethered to a Pattern Grid
+   block, that block's row is marked as selected even before a cell is picked.
 2. **Given** a shorter pattern repeating inside the window, **When** rendered,
    **Then** repeat passes are hatched and a `↻` marker sits where each pass
    starts (the 113 window and repeat-pass rule from 117 FR-011 stays).
-3. **Given** a pattern longer than the window, **When** rendered, **Then** a
-   `continues` marker notes the cut; the `End` treatment stays for channels
-   that stop.
+3. **Given** a pattern longer than the window, **When** rendered, **Then** the
+   window simply wraps to the next 16-step page; no cut marker is shown, and
+   the `End` treatment stays for channels that stop.
+4. **Given** Together with a picked cell, **When** the user clicks another
+   channel's row, **Then** that row becomes the editable row in place — the
+   FX and INST lanes render directly beneath it inside the matrix — and the
+   previously edited row collapses back to read-only; the step row is NOT
+   duplicated in a separate editor below the matrix (mockup 03: the selected
+   row carries the `selected · editable` treatment, other rows `click row to
+   edit`).
+5. **Given** Together over a pattern with effects and an instrument marker,
+   **When** rendered, **Then** matrix cells show the FX corner chip only on the
+   effect's head step and the INS corner chip only on the instrument marker's
+   head step — the same tags Alone cells carry — while held steps stay untagged.
 
 ## Requirements
 
@@ -136,21 +155,45 @@ marker where the row starts again, and a longer cut pattern shows the
   colour source (FR-014), in dark and light themes.
 - **FR-002**: Step numbers MUST move to a ruler above the first row, aligned
   with the cell columns; cells MUST NOT repeat the number inside them.
-- **FR-003**: The editable pattern's steps MUST carry a row label (channel
-  chip, pattern name, state) and an FX lane that lists the note effects of
-  the pattern read-only (117 decision 9), aligned with the cells.
+- **FR-003**: The editable pattern's steps MUST carry a row label column
+  with the channel chip (the pattern name and state stay in the header title
+  line and in the label's tooltip — not repeated in the row), an FX lane
+  that lists the note effects of the pattern read-only (117 decision 9), and
+  an INST lane that shows the instrument in force on each step (a temporary
+  `inst(name,N)` shows `name×N` on its head step and a top-slotted tie line on
+  held steps), all aligned with the cells. Lane colours are semantic and
+  distinct from the channel palette: FX = status-warning (amber), INST =
+  status-success (green).
 - **FR-004**: The header MUST read as the mockup title line — channel chip,
   pattern name, muted summary (steps, placement, linked ×N) — and the scope
-  control MUST be a segmented Alone | Together control.
+  control MUST be a segmented Alone | Together control. The header is a
+  two-row strip at mockup control heights: a title row (identity, scope,
+  context/status chips) and an action row (new/play/audition/zoom), matching
+  the mockups' two-row topbar rather than one cramped wrapped row (T025).
 - **FR-005**: Together MUST reuse the same cell vocabulary for other channels,
-  desaturated, with `↻` restart markers on repeat passes and `continues`
-  markers for cut patterns; editing rules MUST stay exactly as 117 FR-011
-  (first pass of the selected pattern only).
+  desaturated, with `↻` restart markers on repeat passes; window-cut patterns
+  show no marker (removed in QA 2026-12-16 — the page wrap already shows the
+  continuation); editing rules MUST stay exactly as 117 FR-011
+  (first pass of the selected pattern only). Matrix cells MUST also carry the
+  same head-step corner tags as Alone cells: an FX chip on the step where the
+  cell's effects start and an INS chip on the step where the instrument marker
+  starts (held steps carry no tag — the editable row's lanes show the ties).
 - **FR-006**: The resize handle MUST render as the mockup's centred pill on
-  the top border, keeping the FR-010 height rules and keyboard resize.
+  the top border, keeping the FR-010 height rules (as amended by T027: one
+  height shared by both edit scopes, so scope flips never resize the panel)
+  and keyboard resize. The
+  dragged height MUST pin the mount host (`#bb-tracker-panel-host`, class
+  `bb-tracker-host--fixed`) rather than only the panel root — in Visual mode
+  the host is flex-sized (`flex: 1 1 45% !important`), so sizing the panel alone
+  would leave the visible separator unmoved.
 - **FR-007**: All behaviour (writes, undo, gating, prompts, looping,
   auto-follow, silence) MUST be unchanged; this feature MUST NOT touch the
   `.bax` write paths.
+- **FR-009**: Blocking prompts and status messages in the step editor (make-unique
+  vs edit-all, expand-repeated, repeat-pass options, status/error notices) MUST
+  render as modal dialogs on the shared `TrackerDialogFrame` portal (backdrop,
+  focus trap, Escape close — mockup 15 overlay convention), not as inline bars
+  inside the panel; all `aria-label`/`data-testid` hooks stay stable (T028).
 - **FR-008**: The step editor MUST keep exactly **16 columns per page at every
   width** (1024–1920 and beyond); the column count MUST NOT change with screen
   width — 16 steps = one bar at the default 4 steps/bar, wrapped rows stay

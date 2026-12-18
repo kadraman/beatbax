@@ -45,6 +45,7 @@ const SURFACES = [
   'pattern-grid/DesktopPatternGrid.tsx',
   'song-page/DesktopSongPage.tsx',
   'slice-matrix/DesktopSliceMatrix.tsx',
+  'tracker/DesktopTrackerPanel.tsx',
   'mixer/DesktopChannelMixer.tsx',
   'visualizer/DesktopSongVisualizer.tsx',
 ];
@@ -159,6 +160,7 @@ describe('FR-014 rendered colours match the token source', () => {
         playhead: null,
         patternPlayhead: null,
         cellWidth: 40,
+        cellHeight: 38,
         tokenAt: () => '—',
         onPick: () => undefined,
       }));
@@ -169,6 +171,29 @@ describe('FR-014 rendered colours match the token source', () => {
     const expected = getChannelColor('gameboy', 1);
     const value = label!.style.borderInlineStart;
     expect(value.includes(expected) || value.includes(toRgb(expected))).toBe(true);
+    // Spec 121: matrix cells also carry --bb-channel for the bb-stepcell vocabulary.
+    const cell = container.querySelector<HTMLElement>('.bb-tracker-slice__cell');
+    expect(cell).not.toBeNull();
+    expect(cell!.style.getPropertyValue('--bb-channel')).toBe(expected);
     await act(async () => root.unmount());
+  });
+
+  it('step-editor Alone rows set --bb-channel from getChannelColor(chip, channel) (spec 121 T002)', async () => {
+    const { createDesktopTrackerPanel } = await import('../src/renderer/src/features/tracker/DesktopTrackerPanel');
+    let panel: Awaited<ReturnType<typeof createDesktopTrackerPanel>>;
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, { applySource: jest.fn() });
+      const ast = parse(SONG);
+      panel.setParseState(SONG, ast, resolveSong(ast));
+      panel.show();
+    });
+    const steps = container.querySelector<HTMLElement>('.bb-tracker-panel__steps');
+    expect(steps).not.toBeNull();
+    expect(steps!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+    // The header channel chip and row label consume the same custom property.
+    const chnum = container.querySelector<HTMLElement>('.bb-tracker-panel__title .bb-chnum');
+    expect(chnum).not.toBeNull();
+    expect(chnum!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+    await act(async () => panel!.dispose());
   });
 });

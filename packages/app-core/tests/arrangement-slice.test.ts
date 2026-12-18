@@ -1150,6 +1150,57 @@ describe('resolveSectionFocus', () => {
     expect(focus!.seqDefinitionLines).toEqual([25, 26, 27, 28]);
   });
 
+  it('clicked pat block inside a section keeps its own window (block tether, not the whole section)', () => {
+    const { song, ast } = dancefloorSongAst();
+    const timelines = buildChannelTimelines(DANCEFLOOR_SHAPED, song, ast);
+    const bassRow = timelines.find((row) => row.channelId === 2)!;
+    const bassMainSegs = bassRow.segments.filter((s) => s.seqName === 'bass_main');
+    const itemStart = bassMainSegs[0].startStep;
+    const itemEnd = bassMainSegs[bassMainSegs.length - 1].endStep;
+    const first = bassMainSegs[0];
+
+    // A block anchor (one pat occurrence inside the bass_main item) must not
+    // expand to the whole section item.
+    const window = resolveSliceWindow(timelines, {
+      channelId: 2,
+      startStep: first.startStep,
+      endStep: first.endStep,
+      seqName: 'bass_main',
+      patName: first.patName,
+      channelItemIndex: first.channelItemIndex,
+    });
+    expect(window).toEqual({ startStep: first.startStep, endStep: first.endStep });
+
+    const focus = resolveSectionFocus(DANCEFLOOR_SHAPED, song, ast, {
+      channelId: 2,
+      startStep: first.startStep,
+      endStep: first.endStep,
+      seqName: 'bass_main',
+      patName: first.patName,
+      channelItemIndex: first.channelItemIndex,
+    });
+    expect(focus!.blockTether).toBe(true);
+    expect(focus!.window).toEqual({ startStep: first.startStep, endStep: first.endStep });
+    // Highlight is bounded to the block window on every channel.
+    const matched = bassRow.segments.filter((seg) => segmentMatchesSectionFocus(seg, focus!));
+    expect(matched.map((seg) => seg.patName)).toEqual([first.patName]);
+
+    // A section-level anchor (the whole item span) still expands and highlights
+    // the whole item.
+    const sectionFocus = resolveSectionFocus(DANCEFLOOR_SHAPED, song, ast, {
+      channelId: 2,
+      startStep: itemStart,
+      endStep: itemEnd,
+      seqName: 'bass_main',
+      patName: first.patName,
+      channelItemIndex: 2,
+    });
+    expect(sectionFocus!.blockTether).toBe(false);
+    expect(sectionFocus!.window).toEqual({ startStep: itemStart, endStep: itemEnd });
+    const all = bassRow.segments.filter((seg) => segmentMatchesSectionFocus(seg, sectionFocus!));
+    expect(all.map((seg) => seg.patName)).toEqual(bassMainSegs.map((seg) => seg.patName));
+  });
+
   it('main groove expands contiguous seq block when ast channel metadata is missing', () => {
     const { song, ast } = dancefloorSongAst();
     const sections = listArrangementSections(DANCEFLOOR_SHAPED, song, ast);

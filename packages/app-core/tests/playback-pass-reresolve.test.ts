@@ -235,4 +235,84 @@ describe('PlaybackManager per-pass re-resolve (FR-012, spec 118)', () => {
     expect(provider).not.toHaveBeenCalled();
     expect(manager.isPlaying()).toBe(false);
   });
+
+  it('one-shot ephemeral range play stops at the window end even in a play repeat song', async () => {
+    // SLICE_V1 has `play auto repeat` — a one-shot slice ("All channels",
+    // non-loop) must still stop when its window ends, not restart the song.
+    await manager.play(SLICE_V1, {
+      ephemeral: true,
+      range: { startStep: 4, endStep: 8, loop: false, snap: 'step' },
+    });
+    expect(manager.getActiveRange()).toEqual({ startStep: 4, endStep: 8, loop: false });
+    const player = manager.getPlayer() as any;
+    const passesBefore = playASTSpy.mock.calls.length;
+
+    player.onComplete!();
+    await flush();
+
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore);
+    expect(manager.isPlaying()).toBe(false);
+  });
+
+  it('ephemeral play with transport loop on and no passSourceProvider still loops on completion', async () => {
+    // Regression: the ephemeral one-shot guard must not suppress the explicit
+    // transport loop — only the implicit range/song-repeat continuation is
+    // excluded for ephemeral plays. RANGE_SONG has no `play repeat`, so only
+    // `_loop` can drive the restart.
+    manager.setLoop(true);
+    await manager.play(RANGE_SONG, { ephemeral: true });
+    expect(manager.getLoop()).toBe(true);
+    const player = manager.getPlayer() as any;
+    const passesBefore = playASTSpy.mock.calls.length;
+
+    player.onComplete!();
+    await flush();
+
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore + 1);
+    expect(manager.isPlaying()).toBe(true);
+  });
+
+  it('ephemeral non-loop range with transport loop on repeats the preview window, not the whole song', async () => {
+    // Regression (review finding): with no passSourceProvider, an ephemeral range
+    // play + transport loop used to clear the range and restart the whole
+    // resolved song on every pass.
+    manager.setLoop(true);
+    await manager.play(RANGE_SONG, {
+      ephemeral: true,
+      range: { startStep: 4, endStep: 8, loop: false, snap: 'step' },
+    });
+    expect(manager.getActiveRange()).toEqual({ startStep: 4, endStep: 8, loop: false });
+    expect(playedAst.channels[0].events).toHaveLength(4); // sliced to the window
+
+    const player = manager.getPlayer() as any;
+    const passesBefore = playASTSpy.mock.calls.length;
+
+    player.onComplete!();
+    await flush();
+
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore + 1);
+    // The range is retained and the replay is still the sliced window…
+    expect(manager.getActiveRange()).toEqual({ startStep: 4, endStep: 8, loop: false });
+    expect(playedAst.channels[0].events).toHaveLength(4);
+    expect(manager.isPlaying()).toBe(true);
+
+    // …and again on the next pass.
+    player.onComplete!();
+    await flush();
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore + 2);
+    expect(manager.getActiveRange()).toEqual({ startStep: 4, endStep: 8, loop: false });
+    expect(playedAst.channels[0].events).toHaveLength(4);
+  });
+
+  it('non-ephemeral range play in a play repeat song still continues as whole-song playback', async () => {
+    await manager.play(SLICE_V1, { range: { startStep: 4, endStep: 8, loop: false, snap: 'step' } });
+    const player = manager.getPlayer() as any;
+    const passesBefore = playASTSpy.mock.calls.length;
+
+    player.onComplete!();
+    await flush();
+
+    expect(playASTSpy.mock.calls.length).toBe(passesBefore + 1);
+    expect(manager.isPlaying()).toBe(true);
+  });
 });

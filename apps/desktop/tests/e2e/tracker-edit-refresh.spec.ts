@@ -27,8 +27,9 @@ test('Pattern Tracker edits redraw promptly and quick edits are all kept', async
     await expect(step(1)).toHaveText('C5');
     await step(1).click();
     await page.keyboard.press('d');
-    // The starter `melody` is used ×4 in `seq main`, so a block edit asks first.
-    await panel.getByRole('button', { name: /^Edit all/ }).click();
+    // The starter `melody` is used ×4 in `seq main`, so a block edit asks first
+    // in a modal dialog portaled to document.body (outside the panel element).
+    await page.getByRole('button', { name: /^Edit all/ }).click();
     await step(1).click();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('f');

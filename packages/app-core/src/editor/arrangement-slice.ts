@@ -84,6 +84,12 @@ export interface SectionFocusInfo {
   channelItemIndex?: number | null;
   /** Pass of a top-level `name*N` (0-based). Omitted when focus covers every pass. */
   repeatIndex?: number | null;
+  /**
+   * True when the anchor is a single clicked block inside a larger channel item:
+   * the window is the block's own span (not the whole item), so focus
+   * highlighting is bounded to that window instead of the whole item.
+   */
+  blockTether?: boolean;
 }
 
 interface SliceChannelPick {
@@ -609,8 +615,10 @@ function seqRefForPasses(seqName: string, passes: number): string {
 }
 
 /**
- * Expand a clicked block to the containing top-level channel item's full span when
- * `seqName` is present; otherwise keep the single pattern block window.
+ * Resolve the slice window for an anchor. A clicked block keeps its own
+ * [startStep, endStep) when that lies inside the containing top-level channel
+ * item's span; section-lane / cursor anchors already carry the full item span,
+ * so the window expands to that item only when the anchor's own range does not.
  */
 export function resolveSliceWindow(
   timelines: ChannelTimeline[],
@@ -623,7 +631,17 @@ export function resolveSliceWindow(
 
   if (anchor.channelItemIndex != null) {
     const span = spanForChannelItem(row.segments, anchor.channelItemIndex, anchor.repeatIndex);
-    if (span) return span;
+    if (span) {
+      // A clicked block anchor carries its own [startStep, endStep) inside the
+      // containing item — keep that window (spec 113: All Channels covers the
+      // tethered block, not the whole section). Section-lane/cursor anchors
+      // already carry the full item span, so this only narrows block anchors.
+      const ownEnd = Math.max(anchor.startStep + 1, anchor.endStep);
+      if (anchor.startStep >= span.startStep && ownEnd <= span.endStep) {
+        return { startStep: anchor.startStep, endStep: ownEnd };
+      }
+      return span;
+    }
   }
 
   const mid = (anchor.startStep + anchor.endStep) / 2;
@@ -1096,6 +1114,21 @@ export function resolveSectionFocus(
   const window = resolveSliceWindow(timelines, anchor);
   if (window.endStep <= window.startStep) return null;
 
+  // A clicked block anchor carries its own span strictly inside the containing
+  // channel item — mark the focus as block-tethered so highlighting stays on
+  // that block instead of the whole section (spec 113 tethered window).
+  const anchorRow = anchor.channelItemIndex != null
+    ? timelines.find((t) => t.channelId === anchor.channelId)
+    : null;
+  const itemSpan = anchorRow && anchor.channelItemIndex != null
+    ? spanForChannelItem(anchorRow.segments, anchor.channelItemIndex, anchor.repeatIndex)
+    : null;
+  const anchorEnd = Math.max(anchor.startStep + 1, anchor.endStep);
+  const blockTether = !!itemSpan
+    && anchor.startStep >= itemSpan.startStep
+    && anchorEnd <= itemSpan.endStep
+    && (anchor.startStep > itemSpan.startStep || anchorEnd < itemSpan.endStep);
+
   const channelItemIndex = anchor.channelItemIndex ?? (() => {
     const row = timelines.find((t) => t.channelId === anchor.channelId);
     if (!row) return null;
@@ -1211,6 +1244,7 @@ export function resolveSectionFocus(
     primarySeqName,
     channelItemIndex,
     repeatIndex: anchor.repeatIndex,
+    blockTether,
   };
 }
 
@@ -1222,12 +1256,17 @@ export function segmentMatchesSectionFocus(
     startStep: number;
     endStep: number;
   },
-  focus: Pick<SectionFocusInfo, 'channelItemIndex' | 'repeatIndex' | 'window'>,
+  focus: Pick<SectionFocusInfo, 'channelItemIndex' | 'repeatIndex' | 'window' | 'blockTether'>,
 ): boolean {
   if (focus.channelItemIndex != null) {
     if (seg.channelItemIndex !== focus.channelItemIndex) return false;
-    if (focus.repeatIndex == null) return true;
-    return (seg.repeatIndex ?? 0) === focus.repeatIndex;
+    if (focus.repeatIndex != null && (seg.repeatIndex ?? 0) !== focus.repeatIndex) return false;
+    // A block-tethered focus (window = the clicked block) is bounded to the
+    // window; section focus keeps matching the whole item across channels.
+    if (focus.blockTether) {
+      return seg.startStep < focus.window.endStep && focus.window.startStep < seg.endStep;
+    }
+    return true;
   }
   return seg.startStep < focus.window.endStep && focus.window.startStep < seg.endStep;
 }
