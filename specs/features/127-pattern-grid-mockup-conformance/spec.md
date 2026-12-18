@@ -10,7 +10,7 @@ updated: "2026-12-14"
 issue: "https://github.com/kadraman/beatbax/issues/298"
 area: desktop
 related:
-  - "specs/features/121-step-editor-mockup-conformance/spec.md (non-goal: Pattern Grid)"
+  - "specs/complete/121-step-editor-mockup-conformance/spec.md (non-goal: Pattern Grid)"
   - "specs/features/126-sequence-page-mockup-conformance/spec.md"
   - "specs/complete/118-visual-groovebox-controls/ (FR-014 channel colours)"
   - "specs/global/mockups/01-sequence-page.html, vocab-layout.css"

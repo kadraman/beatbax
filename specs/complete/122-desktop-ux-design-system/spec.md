@@ -19,7 +19,7 @@ related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/complete/118-visual-groovebox-controls/spec.md"
   - "specs/features/120-pattern-view-relevance/spec.md"
-  - "specs/features/121-step-editor-mockup-conformance/spec.md"
+  - "specs/complete/121-step-editor-mockup-conformance/spec.md"
   - "packages/ui-tokens/"
 ---
 
