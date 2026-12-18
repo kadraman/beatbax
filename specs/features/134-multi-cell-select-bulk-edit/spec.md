@@ -2,7 +2,7 @@
 title: "Multi-cell select + bulk edit in the step editor (Desktop)"
 id: 134
 slug: "multi-cell-select-bulk-edit"
-status: draft
+status: in-progress
 authors:
   - "kadraman"
 created: 2026-12-16
@@ -10,7 +10,7 @@ updated: 2026-12-16
 issue: "https://github.com/kadraman/beatbax/issues/308"
 area: desktop
 related:
-  - "specs/features/121-step-editor-mockup-conformance/spec.md"
+  - "specs/complete/121-step-editor-mockup-conformance/spec.md"
   - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/global/ui-vocabulary.md"
   - "packages/app-core/src/editor/visual-selection.ts"
@@ -19,7 +19,7 @@ related:
 
 # Feature Specification: Multi-cell select + bulk edit in the step editor (Desktop)
 
-> **Status: draft.** Opened 2026-12-16 from manual QA of 121: "we don't seem to
+> **Status: in-progress** (branch `feat/134-multi-cell-select-bulk-edit`) Opened 2026-12-16 from manual QA of 121: "we don't seem to
 > be able to select multiple cells — if we were able to highlight multiple cells
 > we could either delete them or set them all to a note or more likely a rest."
 > Unlike 121 (rendering-only, FR-007), this feature extends the step editor's
@@ -202,7 +202,7 @@ become `·`, and one Ctrl+Z restores all four to their previous tokens.
 
 ## References
 
-- `specs/features/121-step-editor-mockup-conformance/spec.md` (cell vocabulary, `bb-stepcell--selected`, rendering-only scope this feature extends)
+- `specs/complete/121-step-editor-mockup-conformance/spec.md` (cell vocabulary, `bb-stepcell--selected`, rendering-only scope this feature extends)
 - `packages/app-core/src/editor/visual-selection.ts` (VisualSelection: anchor/extend/toggle/moveFocus)
 - `packages/app-core/src/editor/pattern-editor-model.ts` (`setStep`, `setStepSpanLength`, `PatternEditResult`)
 - `apps/desktop/src/renderer/src/features/tracker/DesktopTrackerPanel.tsx` (`selectedStep`, `handleSetStep`, `gateSharedEdit`, `commitEdit`)

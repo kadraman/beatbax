@@ -15,6 +15,7 @@ import {
   insertPatternDefinition,
   describeTrackerPatternContext,
   setStep,
+  setSteps,
   setStepSpanLength,
 } from '../src/editor/pattern-editor-model.js';
 import { insertNamedEffect } from '../src/editor/tracker-effect-catalog.js';
@@ -330,5 +331,128 @@ describe('pattern-editor-model', () => {
       endStep: 4,
       itemIndexInSeq: 0,
     }).tethered).toBe(false);
+  });
+
+  test('setSteps folds edits in ascending order and matches sequential setStep exactly', () => {
+    const src = 'pat lead = C4 D4 E4 F4 G4 A4';
+    const ast = parse(src);
+    const model = projectPatternModel(src, ast, 'lead');
+
+    // Deliberately unordered input: the batch sorts ascending internally.
+    const edits = [
+      { stepIndex: 4, input: { kind: 'rest' as const, value: '.' as const } },
+      { stepIndex: 1, input: { kind: 'note' as const, value: 'C5' } },
+      { stepIndex: 3, input: { kind: 'rest' as const, value: '.' as const } },
+    ];
+    const batch = setSteps(src, model, edits);
+    expect(batch.ok).toBe(true);
+
+    // Reference: sequential single edits as the app performs them, re-projecting
+    // the model from the new source between edits (the host reparses on success).
+    let seqSource = src;
+    for (const { stepIndex, input } of [...edits].sort((a, b) => a.stepIndex - b.stepIndex)) {
+      const seqModel = projectPatternModel(seqSource, parse(seqSource), 'lead');
+      const res = setStep(seqSource, seqModel, stepIndex, input);
+      expect(res.ok).toBe(true);
+      seqSource = res.nextSource;
+    }
+    expect(batch.nextSource).toBe(seqSource);
+    expect(batch.nextSource).toBe('pat lead = C4 C5 E4 . . A4');
+    expect(batch.model.steps.map((s) => s.token)).toEqual(['C4', 'C5', 'E4', '.', '.', 'A4']);
+    expect(batch.requiresFlattenConfirm).toBe(false);
+  });
+
+  test('setSteps on a compact pattern flags requiresFlattenConfirm once for the whole batch', () => {
+    const src = 'pat hook = (C4 E4)*2';
+    const model = projectPatternModel(src, parse(src), 'hook');
+    const edits: Array<{ stepIndex: number; input: { kind: 'rest' } }> = [
+      { stepIndex: 1, input: { kind: 'rest' } },
+      { stepIndex: 3, input: { kind: 'rest' } },
+    ];
+    const res = setSteps(src, model, edits);
+    expect(res.ok).toBe(true);
+    expect(res.requiresFlattenConfirm).toBe(true);
+
+    // Sequential reference with fresh projection between edits (as the app does).
+    let seqSource = src;
+    for (const { stepIndex, input } of edits) {
+      const seqModel = projectPatternModel(seqSource, parse(seqSource), 'hook');
+      seqSource = setStep(seqSource, seqModel, stepIndex, input).nextSource;
+    }
+    expect(res.nextSource).toBe(seqSource);
+    expect(res.nextSource).toBe('pat hook = C4 . C4 .');
+    expect(res.model.steps.map((s) => s.token)).toEqual(['C4', '.', 'C4', '.']);
+  });
+
+  test('setSteps rejects atomically on read-only models and out-of-range indices', () => {
+    const roSrc = 'pat bass:oct(-1) = C3 D3';
+    const roModel = projectPatternModel(roSrc, parse(roSrc), 'bass');
+    const roRes = setSteps(roSrc, roModel, [{ stepIndex: 0, input: { kind: 'rest' } }]);
+    expect(roRes.ok).toBe(false);
+    expect(roRes.nextSource).toBe(roSrc);
+
+    const src = 'pat lead = C4 D4 E4';
+    const model = projectPatternModel(src, parse(src), 'lead');
+    const bad = setSteps(src, model, [
+      { stepIndex: 1, input: { kind: 'rest' } },
+      { stepIndex: 9, input: { kind: 'rest' } },
+    ]);
+    expect(bad.ok).toBe(false);
+    expect(bad.nextSource).toBe(src);
+    expect(bad.model.steps.map((s) => s.token)).toEqual(['C4', 'D4', 'E4']);
+
+    const empty = setSteps(src, model, []);
+    expect(empty.ok).toBe(true);
+    expect(empty.nextSource).toBe(src);
+  });
+
+  test('setSteps serializes interior-sustain edits like single edits', () => {
+    const src = 'pat lead = C4:4 D4:2 E4 .';
+    const model = projectPatternModel(src, parse(src), 'lead');
+    expect(model.steps.map((s) => s.token)).toEqual(['C4', '_', '_', '_', 'D4', '_', 'E4', '.']);
+
+    // Interior note edit through the batch: same split as the single-edit path.
+    const interior = setSteps(src, model, [{ stepIndex: 2, input: { kind: 'note', value: 'G4' } }]);
+    expect(interior.nextSource).toBe(setStep(src, model, 2, { kind: 'note', value: 'G4' }).nextSource);
+    expect(interior.nextSource).toBe('pat lead = C4:2 G4 . D4:2 E4 .');
+
+    // Multi-edit batch over a plain flat pattern equals the sequential fold.
+    const flat = 'pat lead = C4 D4 E4 F4 G4 A4';
+    const flatModel = projectPatternModel(flat, parse(flat), 'lead');
+    const edits = [
+      { stepIndex: 4, input: { kind: 'note' as const, value: 'B4' } },
+      { stepIndex: 1, input: { kind: 'rest' as const } },
+      { stepIndex: 3, input: { kind: 'sustain' as const } },
+    ];
+    const batch = setSteps(flat, flatModel, edits);
+    let seqSource = flat;
+    for (const { stepIndex, input } of [...edits].sort((a, b) => a.stepIndex - b.stepIndex)) {
+      const seqModel = projectPatternModel(seqSource, parse(seqSource), 'lead');
+      seqSource = setStep(seqSource, seqModel, stepIndex, input).nextSource;
+    }
+    expect(batch.ok).toBe(true);
+    expect(batch.nextSource).toBe(seqSource);
+    expect(batch.nextSource).toBe('pat lead = C4 . E4 _ B4 A4');
+  });
+
+  test('setSteps re-resolves the pat span between edits — no source corruption on :N patterns', () => {
+    // Regression (manual QA of 134): folding edits whose serialized length differs
+    // from the original token (e.g. `.` -> `F#4`) left a stale statement span,
+    // producing `C5:2C5:2:2`-style garbage that fails to parse.
+    const src = 'pat open_a = C5:2 E5:2 G5:2 C6 . . . G5:2 E5:2 C5:2';
+    const model = projectPatternModel(src, parse(src), 'open_a');
+
+    const growing = setSteps(src, model, [7, 8, 9].map((i) => ({ stepIndex: i, input: { kind: 'note' as const, value: 'F#4' } })));
+    expect(growing.ok).toBe(true);
+    expect(growing.nextSource).toBe('pat open_a = C5:2 E5:2 G5:2 C6 F#4 F#4 F#4 G5:2 E5:2 C5:2');
+    expect(patternStepCount(parse(growing.nextSource).patternEvents?.open_a)).toBe(16);
+
+    const sustain = setSteps(src, model, [7, 8, 9].map((i) => ({ stepIndex: i, input: { kind: 'sustain' as const } })));
+    expect(sustain.nextSource).toBe('pat open_a = C5:2 E5:2 G5:2 C6 _ _ _ G5:2 E5:2 C5:2');
+
+    const shrinking = setSteps('pat p = C4 D4 E4 F4', projectPatternModel('pat p = C4 D4 E4 F4', parse('pat p = C4 D4 E4 F4'), 'p'),
+      [1, 2].map((i) => ({ stepIndex: i, input: { kind: 'rest' as const } })));
+    expect(shrinking.nextSource).toBe('pat p = C4 . . F4');
+    expect(patternStepCount(parse(shrinking.nextSource).patternEvents?.p)).toBe(4);
   });
 });

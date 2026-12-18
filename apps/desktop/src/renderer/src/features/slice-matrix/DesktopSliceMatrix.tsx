@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
 import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import {
@@ -10,7 +10,7 @@ import type { SliceStepCell, SliceStepMatrix } from '@beatbax/app-core/editor/sl
 const STEP_PAGE = 16;
 
 export function DesktopSliceMatrix({
-  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, cellHeight, onPick, tokenAt, tagAt, editing,
+  matrix, chip, channels, selected, playhead, patternPlayhead, cellWidth, cellHeight, onPick, onCellDrag, tokenAt, tagAt, editing,
 }: {
   matrix: SliceStepMatrix;
   chip: string;
@@ -26,7 +26,14 @@ export function DesktopSliceMatrix({
   /** Grid track size from the zoom control; cells fill their track at every SM/MD/LG size. */
   cellWidth: number;
   cellHeight: number;
-  onPick: (cell: SliceStepCell) => void;
+  onPick: (cell: SliceStepCell, event?: ReactMouseEvent<HTMLButtonElement>) => void;
+  /**
+   * Spec 134: drag-range selection on the editing row. Fired with the drag
+   * anchor and the cell currently under the pointer (null when off-grid).
+   * The parent decides whether the target joins the selection (same row, not
+   * ghost/read-only); cross-channel drag stays out of scope.
+   */
+  onCellDrag?: (anchor: SliceStepCell, target: SliceStepCell | null) => void;
   tokenAt: (cell: SliceStepCell) => string;
   /**
    * Corner tags per cell — same head-step rule as the Alone editor cells: FX chip
@@ -42,6 +49,8 @@ export function DesktopSliceMatrix({
   editing?: {
     channelId: number;
     selectedLocalStep: number | null;
+    /** Spec 134: multi-cell selection on the editing row (local step indices). */
+    isLocalSelected?: (localStep: number) => boolean;
     /** Per local step of the edited pattern: owning step + effects (head chips vs held ties). */
     fxLane: Array<{ owner: number | null; isHead: boolean; effects: string[] }>;
     /** Per local step of the edited pattern: instrument head/held marker, or null. */
@@ -57,6 +66,48 @@ export function DesktopSliceMatrix({
       if (cell) songHeadByChannel.set(row.channelId, cell);
     }
   }
+
+  // Spec 134: drag-range gesture over the matrix. Window-level pointermove +
+  // elementFromPoint, so implicit pointer capture on the pointerdown cell
+  // (touch) cannot starve the other cells.
+  const cellByKey = useMemo(() => {
+    const map = new Map<string, SliceStepCell>();
+    for (const row of matrix.rows) {
+      for (const cell of row.cells) map.set(`${row.channelId}:${cell.songStep}`, cell);
+    }
+    return map;
+  }, [matrix]);
+  const dragRef = useRef<{ cleanup: () => void } | null>(null);
+  useEffect(() => () => dragRef.current?.cleanup(), []);
+  const startCellDrag = (anchor: SliceStepCell, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!onCellDrag) return;
+    dragRef.current?.cleanup();
+    const pointerId = event.pointerId;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      if ((ev.buttons & 1) !== 1) { cleanup(); return; }
+      const el = document.elementFromPoint?.(ev.clientX, ev.clientY)
+        ?.closest('button[data-channel][data-song-step]') ?? null;
+      const target = el
+        ? cellByKey.get(`${el.getAttribute('data-channel')}:${el.getAttribute('data-song-step')}`) ?? null
+        : null;
+      onCellDrag(anchor, target);
+    };
+    const finish = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+    };
+    const cleanup = () => {
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', finish);
+      globalThis.removeEventListener('pointercancel', finish);
+      if (dragRef.current?.cleanup === cleanup) dragRef.current = null;
+    };
+    dragRef.current = { cleanup };
+    globalThis.addEventListener('pointermove', move);
+    globalThis.addEventListener('pointerup', finish);
+    globalThis.addEventListener('pointercancel', finish);
+  };
 
   // Wrap columns in pages of 16 like the step editor (117 mockup 03: "wrapped in
   // rows of 16"); each page header shows its song-step range so it is clear where
@@ -249,7 +300,10 @@ export function DesktopSliceMatrix({
                     + (!rowIsSelected || cell.readOnlyReason ? ' bb-stepcell--readonly' : '')
                     + (cell.isGhostRepeat ? ' bb-stepcell--repeat' : '')
                     + (runStart ? ' bb-stepcell--runstart' : '')
-                    + (isEditingRow && editing?.selectedLocalStep === cell.localStep ? ' bb-stepcell--selected' : '')
+                    + (isEditingRow
+                      && (editing?.selectedLocalStep === cell.localStep
+                        || editing?.isLocalSelected?.(cell.localStep))
+                      ? ' bb-stepcell--selected' : '')
                   }
                   aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}${tag?.fx ? `, effects ${tag.fx.join(' ')}` : ''}${tag?.inst ? `, instrument ${tag.inst}` : ''}`}
                   aria-pressed={isSelected} aria-current={playing ? 'step' : undefined}
@@ -257,10 +311,15 @@ export function DesktopSliceMatrix({
                   data-ghost={cell.isGhostRepeat ? 'true' : undefined}
                   data-run-start={runStart ? 'true' : undefined}
                   data-muted={audible ? undefined : 'true'}
+                  data-channel={row.channelId}
+                  data-song-step={step}
                   disabled={!!cell.readOnlyReason}
                   style={{ '--bb-channel': color } as CSSProperties}
                   title={cell.readOnlyReason ?? `${runStart ? 'Pattern starts here · ' : ''}${cell.patName} · step ${cell.localStep + 1}${cell.isGhostRepeat ? ` · repeat pass ${cell.passIndex + 1}` : ''}${cell.transforms.length ? ` · :${cell.transforms.join(':')} (raw tokens shown)` : ''}`}
-                  onClick={() => onPick(cell)}
+                  onPointerDown={(e) => {
+                    if (e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey) startCellDrag(cell, e);
+                  }}
+                  onClick={(e) => onPick(cell, e)}
                 >
                   {runStart && cell.passIndex > 0 && (
                     <span className="bb-stepcell__restart" aria-hidden="true">↻</span>

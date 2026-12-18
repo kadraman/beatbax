@@ -752,6 +752,50 @@ export function setStep(
   return rewritePatSource(source, model, nextSteps);
 }
 
+/**
+ * Batch edit (spec 134 FR-004): fold `setStep` over `edits` in ascending step
+ * order, re-projecting the model between edits, and return a single
+ * `PatternEditResult` — one source edit, one undo entry. All indices are
+ * validated up front, so a read-only model or an out-of-range index rejects the
+ * whole batch atomically with no partial write. Step indices refer to the model
+ * as passed in; note/rest/clear edits never change the pattern length, so they
+ * need no remapping.
+ */
+export function setSteps(
+  source: string,
+  model: PatternEditorModel,
+  edits: Array<{ stepIndex: number; input: StepInput }>,
+): PatternEditResult {
+  if (model.readOnly) return rejectEdit(model, source, model.readOnlyReason ?? 'Pattern is read-only.');
+  for (const { stepIndex } of edits) {
+    if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex > model.steps.length) {
+      return rejectEdit(model, source, `Step index ${stepIndex} out of range.`);
+    }
+  }
+  if (edits.length === 0) {
+    return { ok: true, model, nextSource: source, requiresFlattenConfirm: false, statementKey: model.statementKey };
+  }
+  const sorted = [...edits].sort((a, b) => a.stepIndex - b.stepIndex);
+  let curSource = source;
+  let curModel = model;
+  let requiresFlattenConfirm = false;
+  let last: PatternEditResult | null = null;
+  for (const { stepIndex, input } of sorted) {
+    const res = setStep(curSource, curModel, stepIndex, input);
+    if (!res.ok) return res;
+    last = res;
+    curSource = res.nextSource;
+    // Each edit rewrites the `pat` statement, so the statement's source span in
+    // the returned model is stale for the next fold step. Re-resolve it against
+    // the new source (same projection the host does on parse:success) before
+    // folding the next edit — otherwise the next rewrite slices the wrong range.
+    const span = findPatSpan(curSource, model.patternName) ?? res.model.span;
+    curModel = { ...res.model, span };
+    requiresFlattenConfirm = requiresFlattenConfirm || res.requiresFlattenConfirm;
+  }
+  return { ...last!, model: curModel, requiresFlattenConfirm };
+}
+
 export function setEffect(
   source: string,
   model: PatternEditorModel,

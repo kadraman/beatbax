@@ -13,7 +13,7 @@ related:
   - "specs/features/131-bank-drawer-instruments-effects/spec.md"
   - "specs/features/128-instrument-page-mockup-conformance/spec.md"
   - "specs/complete/033-effects-system/"
-  - "specs/features/121-step-editor-mockup-conformance/spec.md (FX lane)"
+  - "specs/complete/121-step-editor-mockup-conformance/spec.md (FX lane)"
   - "specs/global/mockups/11-instrument-page.html (effect tags)"
 ---
 

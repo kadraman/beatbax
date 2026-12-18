@@ -56,6 +56,10 @@ export interface DesktopKnobBarProps {
   source: string;
   model: PatternEditorModel | null;
   selectedStep: number;
+  /** Spec 134 FR-007: multi-selection with mixed cell values — knobs show indeterminate and block writes. */
+  indeterminate?: boolean;
+  /** Spec 134: how many cells the current selection spans (caption only). */
+  selectedCount?: number;
   eventBus: EventBus;
   /** Commit a pattern edit (previous-source gate + local state). */
   commitEdit: (res: PatternEditResult) => void;
@@ -98,6 +102,8 @@ export function DesktopKnobBar({
   source,
   model,
   selectedStep,
+  indeterminate = false,
+  selectedCount = 1,
   eventBus,
   commitEdit,
   gateSharedEdit,
@@ -148,7 +154,7 @@ export function DesktopKnobBar({
 
   const commitKnob = useCallback((knob: KnobParam, percent: number) => {
     const ctx = ctxRef.current;
-    if (!ctx) return;
+    if (!ctx || indeterminate) return; // mixed multi-selection: knobs are read-only indeterminate
     const target: PromptTarget = { source: ctx.source, stepIndex: ctx.stepIndex, pattern: ctx.model.patternName ?? null };
     const value = knobPercentToParam(knob, percent);
     // T042: named preset shared by ×N — ask once per gesture.
@@ -184,7 +190,7 @@ export function DesktopKnobBar({
       eventBus.emit('instrument-editor:patch', { patch: { [res.property]: res.value } });
     }
     // no-target / unsupported: knob just doesn't move the model
-  }, [commitEdit, gateSharedEdit, eventBus, shrink]);
+  }, [commitEdit, gateSharedEdit, eventBus, shrink, indeterminate]);
 
   // Widgets are created once per page and keep their own onChange closure, so
   // they must call through a ref to see the latest settings (e.g. the shrink
@@ -301,9 +307,9 @@ export function DesktopKnobBar({
   }, [page, commitKnob]);
 
   const onKnobPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.button ?? 0) !== 0) return;
+    if ((event.button ?? 0) !== 0 || indeterminate) return;
     draggingRef.current = true;
-  }, []);
+  }, [indeterminate]);
 
   if (!model || !page) return null;
 
@@ -311,14 +317,17 @@ export function DesktopKnobBar({
   const targetCaption = (): string => (hasNote ? 'this note' : 'pattern');
   // "Writes to this note (step 7, G5)" / "Writes to this pattern (melody · 16 steps)".
   const head = ctx ? effectOwnerHead(model, selectedStep) : null;
-  const targetDetail = hasNote
-    ? (head ? `step ${head.stepIndex + 1}, ${head.token}` : 'no note')
-    : `pattern ${model.patternName} · ${model.steps.length} steps`;
+  const targetDetail = indeterminate
+    ? `${selectedCount} steps selected (mixed)`
+    : hasNote
+      ? (head ? `step ${head.stepIndex + 1}, ${head.token}` : 'no note')
+      : `pattern ${model.patternName} · ${model.steps.length} steps`;
   // The length knob is the only knob a shrink choice applies to.
   const showShrinkToggle = page.knobs.some((k) => k.id === 'note.length');
 
   return (
-    <div className="bb-knobbar" data-testid="knob-bar" data-page={page.id}>
+    <div className="bb-knobbar" data-testid="knob-bar" data-page={page.id}
+      data-indeterminate={indeterminate ? 'true' : undefined}>
       <div className="bb-knobbar__head">
       <div className="bb-knobbar__tabs" role="tablist" aria-label="Knob pages">
         {pages.map((p) => (
@@ -356,7 +365,7 @@ export function DesktopKnobBar({
             />
             <span className="bb-knobbar__label">{knob.label}</span>
             <span className="bb-knobbar__value" data-testid={`knob-value-${knob.id}`}>
-              {ctx && !knob.unsupported ? displayKnobValue(ctx, knob) : '—'}
+              {ctx && !knob.unsupported && !indeterminate ? displayKnobValue(ctx, knob) : '—'}
             </span>
             <span className="bb-knobbar__target">{knob.unsupported ? 'unsupported' : targetCaption()}</span>
           </div>
