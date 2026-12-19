@@ -12,7 +12,7 @@ area: desktop
 related:
   - "specs/complete/091-desktop-devtools-and-diagnostics/spec.md"
   - "specs/complete/085-desktop-external-file-reload/spec.md"
-  - "specs/features/134-multi-cell-select-bulk-edit/spec.md"
+  - "specs/complete/134-multi-cell-select-bulk-edit/spec.md"
 ---
 
 # Feature Specification: Visual parse-error surfacing (Desktop)

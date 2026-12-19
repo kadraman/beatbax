@@ -34,4 +34,4 @@
 ## Polish
 
 - [x] T900 Update `docs/features/visual-composition-workspace.md` with multi-select + bulk edit for composers.
-- [ ] T901 Move this folder to `specs/complete/NNN-slug/` and update `specs/STATUS.md` when shipped.
+- [x] T901 Move this folder to `specs/complete/134-multi-cell-select-bulk-edit/` and update `specs/STATUS.md` when shipped.
