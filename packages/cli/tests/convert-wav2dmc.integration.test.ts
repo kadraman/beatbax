@@ -11,19 +11,18 @@ import { writeWAV } from '@beatbax/engine/export';
 const TEST_OUTPUT_DIR = join(__dirname, '..', '..', '..', 'tmp', 'wav2dmc');
 const CLI_PATH = join(__dirname, '..', 'dist', 'cli.js');
 
-/** Linux CI images often lack aplay/ffplay; Windows/macOS runners can play test WAVs. */
+/**
+ * Windows/macOS runners can play test WAVs. On Linux the CLI plays via
+ * node-speaker/mpg123, which output through ALSA and hard-abort when no
+ * sound card exists — even under WSL, where a WSLg PulseAudio socket and
+ * libpulse are present, mpg123 still opens the ALSA "default" device and
+ * crashes. So on Linux only run --play when a real ALSA card is present;
+ * headless CI images and WSL skip it.
+ */
 function canPlayAudioInThisEnvironment(): boolean {
   if (process.platform === 'darwin' || process.platform === 'win32') return true;
   if (process.platform !== 'linux') return false;
-  for (const cmd of ['aplay', 'ffplay', 'paplay']) {
-    try {
-      execSync(`command -v ${cmd}`, { stdio: 'ignore' });
-      return true;
-    } catch {
-      // try next player
-    }
-  }
-  return false;
+  return existsSync('/proc/asound/cards');
 }
 
 const itPlay = canPlayAudioInThisEnvironment() ? it : it.skip;
