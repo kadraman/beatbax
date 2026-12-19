@@ -2,11 +2,11 @@
 title: "Multi-cell select + bulk edit in the step editor (Desktop)"
 id: 134
 slug: "multi-cell-select-bulk-edit"
-status: in-progress
+status: complete
 authors:
   - "kadraman"
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 issue: "https://github.com/kadraman/beatbax/issues/308"
 area: desktop
 related:
@@ -19,7 +19,7 @@ related:
 
 # Feature Specification: Multi-cell select + bulk edit in the step editor (Desktop)
 
-> **Status: in-progress** (branch `feat/134-multi-cell-select-bulk-edit`) Opened 2026-12-16 from manual QA of 121: "we don't seem to
+> **Status: complete** (shipped in #310) (branch `feat/134-multi-cell-select-bulk-edit`). Opened 2026-12-16 from manual QA of 121: "we don't seem to
 > be able to select multiple cells — if we were able to highlight multiple cells
 > we could either delete them or set them all to a note or more likely a rest."
 > Unlike 121 (rendering-only, FR-007), this feature extends the step editor's

@@ -11,7 +11,7 @@ issue: TBD
 area: desktop
 related:
   - "specs/complete/116-visual-text-studio-modes/spec.md"
-  - "specs/features/134-multi-cell-select-bulk-edit/spec.md"
+  - "specs/complete/134-multi-cell-select-bulk-edit/spec.md"
 ---
 
 # Feature Specification: Undo/Redo availability (Desktop)
