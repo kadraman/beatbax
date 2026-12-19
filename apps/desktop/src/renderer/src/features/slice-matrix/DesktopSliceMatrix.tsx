@@ -48,7 +48,6 @@ export function DesktopSliceMatrix({
    */
   editing?: {
     channelId: number;
-    selectedLocalStep: number | null;
     /** Spec 134: multi-cell selection on the editing row (local step indices). */
     isLocalSelected?: (localStep: number) => boolean;
     /** Per local step of the edited pattern: owning step + effects (head chips vs held ties). */
@@ -300,9 +299,7 @@ export function DesktopSliceMatrix({
                     + (!rowIsSelected || cell.readOnlyReason ? ' bb-stepcell--readonly' : '')
                     + (cell.isGhostRepeat ? ' bb-stepcell--repeat' : '')
                     + (runStart ? ' bb-stepcell--runstart' : '')
-                    + (isEditingRow
-                      && (editing?.selectedLocalStep === cell.localStep
-                        || editing?.isLocalSelected?.(cell.localStep))
+                    + (isEditingRow && editing?.isLocalSelected?.(cell.localStep)
                       ? ' bb-stepcell--selected' : '')
                   }
                   aria-label={`Channel ${row.channelId}, song step ${step + 1}: ${cell.patName}, pattern step ${cell.localStep + 1}${cell.isGhostRepeat ? ', repeat' : ''}${cell.readOnlyReason ? ', read-only' : ''}${tag?.fx ? `, effects ${tag.fx.join(' ')}` : ''}${tag?.inst ? `, instrument ${tag.inst}` : ''}`}

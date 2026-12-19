@@ -536,6 +536,12 @@ function DesktopTrackerPanelView({
       selectionRef.current.clear();
       bumpSelection();
     }
+    // Keep the anchor cell in the selection when nothing else is selected
+    // (initial load, post-shrink collapse) so it still renders as selected.
+    if (selectionRef.current.size === 0) {
+      selectionRef.current.select(clamped);
+      bumpSelection();
+    }
   }, [model, selectedStep, bumpSelection]);
 
   // Remove any active drag-range gesture listeners on unmount.
@@ -544,11 +550,12 @@ function DesktopTrackerPanelView({
   }, []);
 
   /**
-   * Start a drag-range selection from `anchorStep`. Uses window-level
-   * pointermove + elementFromPoint (not pointerenter) so the gesture survives
-   * implicit pointer capture on the cell where pointerdown landed.
+   * Start a drag-range selection from the current anchor (the cell selected on
+   * pointerdown). Uses window-level pointermove + elementFromPoint (not
+   * pointerenter) so the gesture survives implicit pointer capture on the cell
+   * where pointerdown landed.
    */
-  const beginCellDrag = useCallback((anchorStep: number, event: ReactPointerEvent<HTMLButtonElement>) => {
+  const beginCellDrag = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
     dragGestureRef.current?.cleanup();
     const pointerId = event.pointerId;
     const move = (ev: PointerEvent) => {
@@ -557,7 +564,9 @@ function DesktopTrackerPanelView({
       const face = document.elementFromPoint?.(ev.clientX, ev.clientY)?.closest('[data-step]') ?? null;
       if (!face) return;
       const stepIndex = Number(face.getAttribute('data-step')) - 1;
-      if (Number.isInteger(stepIndex) && stepIndex >= 0 && stepIndex !== anchorStep) {
+      // Dragging back onto the anchor collapses the range to just that cell:
+      // extend(anchor) selects only the anchor.
+      if (Number.isInteger(stepIndex) && stepIndex >= 0) {
         selectionRef.current.extend(stepIndex);
         bumpSelection();
       }
@@ -1455,7 +1464,6 @@ function DesktopTrackerPanelView({
           }}
           editing={editingInMatrix && model && editingLanes ? {
             channelId: editingInMatrix.channelId,
-            selectedLocalStep: selectedStep,
             isLocalSelected: (local) => selectionRef.current.has(local),
             fxLane: editingLanes.fxLane,
             instLane: editingLanes.instLane,
@@ -1669,9 +1677,10 @@ function DesktopTrackerPanelView({
                 >
                 {page.map((step) => {
                   // Spec 134 FR-002: every selected cell carries the selected
-                  // class; the anchor additionally keeps selectedStep/playhead.
-                  const isSelected = step.stepIndex === selectedStep
-                    || selectionRef.current.has(step.stepIndex);
+                  // class. The highlight comes only from the selection set, so
+                  // a Ctrl/Cmd-deselected anchor cell loses it (bulk actions
+                  // follow the same set).
+                  const isSelected = selectionRef.current.has(step.stepIndex);
                   const isPlaying = step.stepIndex === playingStep;
                   const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
                     && step.spanOffset === 0
@@ -1711,7 +1720,7 @@ function DesktopTrackerPanelView({
                           selectionRef.current.select(step.stepIndex);
                           setSelectedStep(step.stepIndex);
                           bumpSelection();
-                          beginCellDrag(step.stepIndex, e);
+                          beginCellDrag(e);
                         }}
                         onContextMenu={(e) => {
                           if (!editingEnabled || model.readOnly) return;

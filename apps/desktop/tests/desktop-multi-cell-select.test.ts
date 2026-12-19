@@ -193,6 +193,59 @@ describe('DesktopTrackerPanel multi-cell select + bulk edit (spec 134)', () => {
     doc.elementFromPoint = origEfp;
   });
 
+  it('dragging back to the anchor cell collapses the selection to just that cell', async () => {
+    await open(SONG);
+
+    const doc = document as Document & { elementFromPoint?: (x: number, y: number) => Element | null };
+    const origEfp = doc.elementFromPoint;
+    await pointerDown(cell(2));
+    await click(cell(2));
+
+    doc.elementFromPoint = () => cell(4);
+    await act(async () => {
+      globalThis.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 }));
+    });
+    doc.elementFromPoint = () => cell(6);
+    await act(async () => {
+      globalThis.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 }));
+    });
+    expect(selectedSteps()).toEqual([2, 3, 4, 5, 6]);
+
+    // Drag back onto the anchor: the range collapses to the anchor alone.
+    doc.elementFromPoint = () => cell(2);
+    await act(async () => {
+      globalThis.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 }));
+    });
+    expect(selectedSteps()).toEqual([2]);
+
+    await act(async () => {
+      globalThis.dispatchEvent(new MouseEvent('pointerup'));
+    });
+    doc.elementFromPoint = origEfp;
+
+    // A bulk edit now modifies only the anchor cell.
+    await key('Delete');
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('pat melody = C4 . E4 F4 G4 A4 B4 C5');
+  });
+
+  it('Ctrl+click on the anchor cell removes its highlight; highlights match the bulk edit (US1 3)', async () => {
+    await open(SONG);
+
+    await click(cell(2));
+    await pointerDown(cell(5), { shiftKey: true });
+    await click(cell(5), { shiftKey: true });
+    expect(selectedSteps()).toEqual([2, 3, 4, 5]);
+
+    // Ctrl+click the selectedStep cell (5): deselected, so no longer highlighted.
+    await click(cell(5), { ctrlKey: true });
+    expect(selectedSteps()).toEqual([2, 3, 4]);
+
+    await key('Delete');
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('pat melody = C4 . . . G4 A4 B4 C5');
+  });
+
   it('Escape collapses a multi-selection back to the anchor cell (US1 5)', async () => {
     await open(SONG);
 
