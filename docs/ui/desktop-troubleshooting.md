@@ -76,6 +76,13 @@ Settings → Advanced shows "Enabled for this session by the --devtools launch f
 
 `npm run desktop:dev` always allows developer tools, opens them on startup, and keeps F12 as a shortcut. The Settings toggle is shown as on and cannot be changed.
 
+## No sound during playback
+
+Playback can look healthy while the OS stays silent. Turn on the debug overlay (**Settings → Advanced → Show debug overlay**) and press play:
+
+- If `AudioContext` shows `running`, `Current time` advances, `Gain` is 1.00, and the channel meters show signal, the app is rendering correctly and the problem is outside the app: check your system volume, that the correct output device is selected, and that the BeatBax/Electron entry in the OS volume mixer is not muted.
+- On Linux/WSL specifically, audio is forwarded to Windows through WSLg's PulseAudio socket. If the distro is missing the PulseAudio client library (`libpulse0`), Chromium silently falls back to ALSA and you hear nothing; install `libpulse0 pulseaudio-utils` and restart the app. See [Development environment setup](../contributing/dev-environment.md#no-sound-from-the-desktop-app-under-wsl).
+
 ## Startup error screen
 
 If the app's window fails to start, BeatBax shows the error message, an **Open logs folder** button, and, when developer tools are allowed, an **Open developer tools** button. Otherwise it explains how to restart with `--devtools`. The error and its stack trace are written to the log.

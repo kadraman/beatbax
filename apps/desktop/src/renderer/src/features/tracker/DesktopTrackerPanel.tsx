@@ -22,12 +22,15 @@ import {
   setEffectsOnNotes,
   setInstrumentAtStep,
   setStep,
+  setSteps,
   type PatternEditResult,
   type PatternEditorModel,
   type StepInput,
   type TrackerBlockAnchor,
   type TrackerCellAudition,
 } from '@beatbax/app-core/editor/pattern-editor-model';
+
+import { VisualSelection } from '@beatbax/app-core/editor/visual-selection';
 import { insertNamedEffect } from '@beatbax/app-core/editor/tracker-effect-catalog';
 
 import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
@@ -252,6 +255,23 @@ function DesktopTrackerPanelView({
   const [song, setSong] = useState<unknown>(null);
   const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
   const [selectedStep, setSelectedStep] = useState<number>(0);
+  // Spec 134: multi-cell selection (anchor lives in `selectedStep`). The model is
+  // mutable, so a version counter drives re-renders after each mutation.
+  const selectionRef = useRef<VisualSelection>(new VisualSelection());
+  const [selectionVersion, setSelectionVersion] = useState(0);
+  const bumpSelection = useCallback(() => setSelectionVersion((v) => v + 1), []);
+  /** Plain selection move: anchor + `selectedStep` stay in sync (FR-001). */
+  const selectStep = useCallback((index: number) => {
+    selectionRef.current.select(index);
+    setSelectedStep(index);
+    bumpSelection();
+  }, [bumpSelection]);
+  /** Active cell drag-range gesture (window-level, so pointer capture on the
+   *  pointerdown cell — implicit on touch — cannot starve the other cells). */
+  const dragGestureRef = useRef<{ cleanup: () => void } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  /** Last entered pitch class, for the context menu's Set note (FR-003). */
+  const [lastPitchClass, setLastPitchClass] = useState('C');
   const [octave, setOctave] = useState<number>(4);
   const [cellZoom, setCellZoom] = useState<CellZoom>('md');
   const [pendingSharedEdit, setPendingSharedEdit] = useState<PendingSharedEdit | null>(null);
@@ -511,7 +531,61 @@ function DesktopTrackerPanelView({
     }
     const clamped = Math.max(0, Math.min(selectedStep, model.steps.length - 1));
     if (clamped !== selectedStep) setSelectedStep(clamped);
-  }, [model, selectedStep]);
+    // Spec 134: drop selection indices that no longer exist (pattern shrank).
+    if (selectionRef.current.indices().some((i) => i >= model.steps.length)) {
+      selectionRef.current.clear();
+      bumpSelection();
+    }
+    // Keep the anchor cell in the selection when nothing else is selected
+    // (initial load, post-shrink collapse) so it still renders as selected.
+    if (selectionRef.current.size === 0) {
+      selectionRef.current.select(clamped);
+      bumpSelection();
+    }
+  }, [model, selectedStep, bumpSelection]);
+
+  // Remove any active drag-range gesture listeners on unmount.
+  useEffect(() => () => {
+    dragGestureRef.current?.cleanup();
+  }, []);
+
+  /**
+   * Start a drag-range selection from the current anchor (the cell selected on
+   * pointerdown). Uses window-level pointermove + elementFromPoint (not
+   * pointerenter) so the gesture survives implicit pointer capture on the cell
+   * where pointerdown landed.
+   */
+  const beginCellDrag = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    dragGestureRef.current?.cleanup();
+    const pointerId = event.pointerId;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      if ((ev.buttons & 1) !== 1) { cleanup(); return; }
+      const face = document.elementFromPoint?.(ev.clientX, ev.clientY)?.closest('[data-step]') ?? null;
+      if (!face) return;
+      const stepIndex = Number(face.getAttribute('data-step')) - 1;
+      // Dragging back onto the anchor collapses the range to just that cell:
+      // extend(anchor) selects only the anchor.
+      if (Number.isInteger(stepIndex) && stepIndex >= 0) {
+        selectionRef.current.extend(stepIndex);
+        bumpSelection();
+      }
+    };
+    const finish = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+    };
+    const cleanup = () => {
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', finish);
+      globalThis.removeEventListener('pointercancel', finish);
+      if (dragGestureRef.current?.cleanup === cleanup) dragGestureRef.current = null;
+    };
+    dragGestureRef.current = { cleanup };
+    globalThis.addEventListener('pointermove', move);
+    globalThis.addEventListener('pointerup', finish);
+    globalThis.addEventListener('pointercancel', finish);
+  }, [bumpSelection]);
 
   useEffect(() => {
     if (!visible || (playhead?.stepIndex == null && songStep == null)) return;
@@ -542,11 +616,14 @@ function DesktopTrackerPanelView({
     selectPattern(patternName) {
       if (patternName) {
         setSelectedPattern(patternName);
+        selectionRef.current.select(0);
         setSelectedStep(0);
         setSlicePick(null);
         setGhostPick(null);
         setPendingSharedEdit(null);
         setConfirmClone(null);
+        setContextMenu(null);
+        bumpSelection();
       }
     },
     getSelectedPattern() {
@@ -592,7 +669,7 @@ function DesktopTrackerPanelView({
     dispose() {
       // handled by unmountReactRoot
     },
-  }), [updateVisibility, visible, activePattern, source]);
+  }), [updateVisibility, visible, activePattern, source, bumpSelection]);
 
   const retargetAfterClone = useCallback((newPatternName: string, anchor: TrackerBlockAnchor) => {
     const nextAnchor = { ...anchor, patName: newPatternName };
@@ -716,14 +793,18 @@ function DesktopTrackerPanelView({
     return true;
   }, [source, ast, song, activePattern, blockAnchor, applySource, commitEdit, retargetAfterClone]);
 
-  const activateSliceCell = (cell: SliceStepCell, shared = false) => {
+  const activateSliceCell = (cell: SliceStepCell, shared = false, keepSelection = false) => {
     const cellModel = sliceModels.get(cell.patName);
     if (!ast || !cellModel || cell.readOnlyReason) return null;
     const anchor = timelineBlocks?.get(cell.channelId)?.find((block) =>
       block.patName === cell.patName && block.startStep <= cell.songStep && cell.songStep < block.endStep) ?? null;
     setSlicePick(cell);
     setSelectedPattern(cell.patName);
-    setSelectedStep(cell.localStep);
+    if (!keepSelection) {
+      selectionRef.current.select(cell.localStep);
+      setSelectedStep(cell.localStep);
+      bumpSelection();
+    }
     setBlockAnchor(anchor);
     setPendingSharedEdit(null);
     setStatusMessage(null);
@@ -764,6 +845,19 @@ function DesktopTrackerPanelView({
     gateSharedEdit(res, (src, nextModel) => setStep(src, nextModel, stepIndex, input));
   }, [model, source, gateSharedEdit]);
 
+  // Spec 134 FR-004/FR-005: one batch write over the whole selection — a single
+  // source edit, one undo entry, one shared-edit prompt — through the same
+  // gateSharedEdit/commitEdit path as a single-cell edit.
+  const handleBulkEdit = useCallback((input: StepInput) => {
+    if (!model || !source || model.readOnly) return;
+    const edits = selectionRef.current.indices()
+      .filter((i) => i < model.steps.length)
+      .map((stepIndex) => ({ stepIndex, input }));
+    if (edits.length === 0) return;
+    const res = setSteps(source, model, edits);
+    gateSharedEdit(res, (src, nextModel) => setSteps(src, nextModel, edits));
+  }, [model, source, gateSharedEdit]);
+
   const namedEffects = useMemo(() => {
     const table = (ast as { effects?: Record<string, string> } | null)?.effects ?? {};
     return Object.entries(table).map(([name, body]) => ({ name, body }));
@@ -785,9 +879,15 @@ function DesktopTrackerPanelView({
   const enterNoteAtSelected = useCallback((pitchClass: string) => {
     if (!model || !editingEnabled || ghostPick || confirmClone) return;
     const value = `${pitchClass}${octave}`;
-    handleSetStep(selectedStep, { kind: 'note', value });
+    setLastPitchClass(pitchClass);
+    // With a multi-selection, keyboard note entry is a bulk Set note (US2).
+    if (selectionRef.current.size > 1) {
+      handleBulkEdit({ kind: 'note', value });
+    } else {
+      handleSetStep(selectedStep, { kind: 'note', value });
+    }
     auditionEnteredNote(value, selectedStep);
-  }, [model, octave, selectedStep, handleSetStep, auditionEnteredNote]);
+  }, [model, octave, selectedStep, handleSetStep, handleBulkEdit, auditionEnteredNote]);
 
   const handleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -797,14 +897,28 @@ function DesktopTrackerPanelView({
     if (!rootRef.current?.contains(document.activeElement)) return;
     if (!model) return;
 
+    if (e.key === 'Escape') {
+      // Close the bulk-action context menu first; otherwise collapse a
+      // multi-selection back to the single anchor cell (US1 scenario 5).
+      if (contextMenu) {
+        setContextMenu(null);
+        return;
+      }
+      if (selectionRef.current.size > 1) {
+        e.preventDefault();
+        selectionRef.current.select(selectedStep);
+        bumpSelection();
+      }
+      return;
+    }
     if (e.key === 'ArrowRight') {
       e.preventDefault();
-      setSelectedStep((s) => Math.min(Math.max(0, model.steps.length - 1), s + 1));
+      selectStep(Math.min(Math.max(0, model.steps.length - 1), selectedStep + 1));
       return;
     }
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      setSelectedStep((s) => Math.max(0, s - 1));
+      selectStep(Math.max(0, selectedStep - 1));
       return;
     }
     if (e.key === 'ArrowUp') {
@@ -839,12 +953,22 @@ function DesktopTrackerPanelView({
     }
     if (e.key === '.' || e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      handleSetStep(selectedStep, { kind: 'rest', value: '.' });
+      // Delete/Backspace with a multi-selection is a bulk Set rest (US2); the
+      // single-cell path is unchanged.
+      if (selectionRef.current.size > 1) {
+        handleBulkEdit({ kind: 'rest', value: '.' });
+      } else {
+        handleSetStep(selectedStep, { kind: 'rest', value: '.' });
+      }
       return;
     }
     if (e.key === '_') {
       e.preventDefault();
-      handleSetStep(selectedStep, { kind: 'sustain' });
+      if (selectionRef.current.size > 1) {
+        handleBulkEdit({ kind: 'sustain' });
+      } else {
+        handleSetStep(selectedStep, { kind: 'sustain' });
+      }
       return;
     }
     const upper = e.key.toUpperCase();
@@ -854,7 +978,30 @@ function DesktopTrackerPanelView({
       const sharp = e.shiftKey && upper !== 'E' && upper !== 'B';
       enterNoteAtSelected(`${upper}${sharp ? '#' : ''}`);
     }
-  }, [model, editingEnabled, ghostPick, confirmClone, selectedStep, handleSetStep, enterNoteAtSelected, auditionEnteredNote]);
+  }, [model, editingEnabled, ghostPick, confirmClone, selectedStep, handleSetStep, handleBulkEdit, enterNoteAtSelected, auditionEnteredNote, selectStep, contextMenu, bumpSelection]);
+
+  // Spec 134: selected step indices (recomputed when the selection version bumps).
+  const selectionIndices = useMemo(() => selectionRef.current.indices(), [selectionVersion]);
+  const multiSelect = selectionIndices.length > 1;
+  // FR-007: a homogeneous multi-selection shares one token, so the knob bar can
+  // edit it through the anchor; a heterogeneous one must not show one cell's value.
+  const anchorStep = model?.steps[selectedStep];
+  const selectionHeterogeneous = multiSelect && selectionIndices.some((i) => {
+    const s = model?.steps[i];
+    return !s || !anchorStep || s.kind !== anchorStep.kind || s.token !== anchorStep.token;
+  });
+  const bulkActionsDisabled = !model || model.readOnly || selectionIndices.length === 0;
+
+  // Close the bulk-action context menu on any pointerdown outside it.
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onDown = (ev: PointerEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (!el?.closest('.bb-tracker-contextmenu')) setContextMenu(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [contextMenu]);
 
   if (!visible) return null;
 
@@ -1275,19 +1422,49 @@ function DesktopTrackerPanelView({
           cellHeight={minH}
           tokenAt={(cell) => sliceModels.get(cell.patName)?.steps[cell.localStep]?.token ?? '—'}
           tagAt={(cell) => sliceCellTags.get(`${cell.channelId}:${cell.songStep}`) ?? null}
-          onPick={(cell) => {
+          onCellDrag={(anchor, target) => {
+            // Spec 134: drag-range on the editing row only; cross-channel and
+            // ghost/read-only targets stay out of scope.
+            if (!editingInMatrix || anchor.channelId !== editingInMatrix.channelId) return;
+            if (target && (target.channelId !== anchor.channelId || target.isGhostRepeat || target.readOnlyReason)) return;
+            const sel = selectionRef.current;
+            if (!sel.has(anchor.localStep)) {
+              sel.select(anchor.localStep);
+              setSelectedStep(anchor.localStep);
+              bumpSelection();
+            }
+            if (target) {
+              sel.extend(target.localStep);
+              bumpSelection();
+            }
+          }}
+          onPick={(cell, ev) => {
             setConfirmClone(null);
             if (cell.isGhostRepeat) {
               setPendingSharedEdit(null);
               setGhostPick(cell);
-            } else {
-              setGhostPick(null);
-              activateSliceCell(cell);
+              return;
+            }
+            setGhostPick(null);
+            // Spec 134: modifier clicks on the editing row extend/toggle the
+            // local-step selection (cross-channel selection stays out of scope).
+            // activateSliceCell must not re-anchor the selection first, or
+            // Shift+click would collapse to the clicked cell.
+            const extend = Boolean(ev?.shiftKey);
+            const toggle = !extend && Boolean(ev?.ctrlKey || ev?.metaKey);
+            activateSliceCell(cell, false, extend || toggle);
+            if (extend) {
+              selectionRef.current.extend(cell.localStep);
+              setSelectedStep(cell.localStep);
+              bumpSelection();
+            } else if (toggle) {
+              selectionRef.current.toggle(cell.localStep);
+              bumpSelection();
             }
           }}
           editing={editingInMatrix && model && editingLanes ? {
             channelId: editingInMatrix.channelId,
-            selectedLocalStep: selectedStep,
+            isLocalSelected: (local) => selectionRef.current.has(local),
             fxLane: editingLanes.fxLane,
             instLane: editingLanes.instLane,
             onOpenEffects: (local, focus) => {
@@ -1408,6 +1585,48 @@ function DesktopTrackerPanelView({
         </TrackerDialogFrame>
       )}
 
+      {contextMenu && model && (
+        <div
+          className="bb-tracker-contextmenu"
+          role="menu"
+          aria-label="Bulk edit selection"
+          data-testid="tracker-bulk-menu"
+          style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
+        >
+          <div className="bb-tracker-contextmenu__title">
+            {selectionIndices.length} step{selectionIndices.length === 1 ? '' : 's'} selected
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            className="bb-tracker-contextmenu__item"
+            disabled={bulkActionsDisabled}
+            onClick={() => { setContextMenu(null); handleBulkEdit({ kind: 'rest', value: '.' }); }}
+          >
+            Set rest <span className="bb-tracker-contextmenu__key">Del</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="bb-tracker-contextmenu__item"
+            disabled={bulkActionsDisabled}
+            title={`Set every selected cell to ${lastPitchClass}${octave}`}
+            onClick={() => { setContextMenu(null); handleBulkEdit({ kind: 'note', value: `${lastPitchClass}${octave}` }); }}
+          >
+            Set note {lastPitchClass}{octave}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="bb-tracker-contextmenu__item"
+            disabled={bulkActionsDisabled}
+            onClick={() => { setContextMenu(null); handleBulkEdit({ kind: 'sustain' }); }}
+          >
+            Clear (sustain _) <span className="bb-tracker-contextmenu__key">_</span>
+          </button>
+        </div>
+      )}
+
       <div
         className={`bb-tracker-panel__editor bb-tracker-panel__editor--${knobLayoutSetting}`}
         data-knob-layout={knobLayoutSetting}
@@ -1457,7 +1676,11 @@ function DesktopTrackerPanelView({
                   style={{ gridTemplateColumns: `repeat(${cellCols}, var(--bb-cell-w))` }}
                 >
                 {page.map((step) => {
-                  const isSelected = step.stepIndex === selectedStep;
+                  // Spec 134 FR-002: every selected cell carries the selected
+                  // class. The highlight comes only from the selection set, so
+                  // a Ctrl/Cmd-deselected anchor cell loses it (bulk actions
+                  // follow the same set).
+                  const isSelected = selectionRef.current.has(step.stepIndex);
                   const isPlaying = step.stepIndex === playingStep;
                   const ownsEffects = (step.kind === 'note' || step.kind === 'hit')
                     && step.spanOffset === 0
@@ -1485,9 +1708,42 @@ function DesktopTrackerPanelView({
                         data-step={step.stepIndex + 1}
                         data-playhead={isPlaying ? 'true' : undefined}
                         aria-current={isPlaying ? 'step' : undefined}
-                        onPointerDown={() => setSelectedStep(step.stepIndex)}
-                        onClick={() => {
+                        onPointerDown={(e) => {
+                          if (e.button !== 0) return;
+                          if (e.shiftKey) {
+                            selectionRef.current.extend(step.stepIndex);
+                            setSelectedStep(step.stepIndex);
+                            bumpSelection();
+                            return;
+                          }
+                          if (e.ctrlKey || e.metaKey) return; // toggle happens on click
+                          selectionRef.current.select(step.stepIndex);
                           setSelectedStep(step.stepIndex);
+                          bumpSelection();
+                          beginCellDrag(e);
+                        }}
+                        onContextMenu={(e) => {
+                          if (!editingEnabled || model.readOnly) return;
+                          e.preventDefault();
+                          if (!selectionRef.current.has(step.stepIndex)) {
+                            selectionRef.current.select(step.stepIndex);
+                            setSelectedStep(step.stepIndex);
+                            bumpSelection();
+                          }
+                          setContextMenu({ x: e.clientX, y: e.clientY });
+                        }}
+                        onClick={(e) => {
+                          if (e.ctrlKey || e.metaKey) {
+                            // Toggle in/out without moving the focus anchor, so a
+                            // removed cell loses its highlight immediately.
+                            selectionRef.current.toggle(step.stepIndex);
+                            bumpSelection();
+                            return;
+                          }
+                          if (e.shiftKey) return; // range handled on pointerdown
+                          selectionRef.current.select(step.stepIndex);
+                          setSelectedStep(step.stepIndex);
+                          bumpSelection();
                           if (!auditionOnClick || !model || !ast) return;
                           const audition = resolveTrackerCellAudition(model, step.stepIndex, ast);
                           if (audition) onAuditionCell?.(audition);
@@ -1825,6 +2081,8 @@ function DesktopTrackerPanelView({
           source={source}
           model={model}
           selectedStep={selectedStep}
+          indeterminate={selectionHeterogeneous}
+          selectedCount={selectionIndices.length}
           eventBus={eventBus}
           commitEdit={commitEdit}
           gateSharedEdit={gateSharedEdit}

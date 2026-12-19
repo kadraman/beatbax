@@ -37,7 +37,7 @@ Package map:
 
 After changing `packages/engine/src/`, rebuild with `npm run engine:build`. For web-ui, restart the Vite server (or `npm run web-ui:dev` with a clean cache if deps look stale). For CLI outside `cli:dev`, link the built engine with `node scripts/link-local-engine.cjs`.
 
-Maintainer pitfalls and deeper wiring notes live in [DEVNOTES.md](DEVNOTES.md). Site toolchain docs: [Development overview](https://beatbax.com/docs/development/overview).
+Maintainer pitfalls and deeper wiring notes live in [DEVNOTES.md](DEVNOTES.md). Fresh-machine gotchas (missing Electron binary, Playwright browser for parity tests, no sound under WSL, git email privacy) are in [docs/contributing/dev-environment.md](docs/contributing/dev-environment.md). Site toolchain docs: [Development overview](https://beatbax.com/docs/development/overview).
 
 ## Spec-driven development
 
@@ -60,7 +60,7 @@ User-facing composer docs stay in [`docs/`](docs/) and on beatbax.com. Do not ad
 
 - Add unit tests for parser/expansion behaviour when those areas change.
 - Package tests live under `packages/*/tests/` and `apps/*/tests/` (Jest + `ts-jest`).
-- Run `npm test` before opening a PR. For quick CLI loops, prefer `npm run cli:dev`.
+- Run `npm test` before opening a PR. For quick CLI loops, prefer `npm run cli:dev`. The engine parity tests need a Playwright browser (`npx playwright install chromium`) — see [docs/contributing/dev-environment.md](docs/contributing/dev-environment.md).
 
 ## Releasing
 
