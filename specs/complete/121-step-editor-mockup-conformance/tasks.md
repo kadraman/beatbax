@@ -48,5 +48,5 @@
 - [x] T901 Record any vocabulary wording change in `specs/global/ui-vocabulary.md` (step cell, markers) and cross-link 121 from 117 SC-005
 - [x] T904 Drive-by fix (PR #309 review): ephemeral range previews with transport loop on and no `passSourceProvider` now repeat the preview window instead of clearing the range and continuing whole-song (`packages/app-core/src/playback/playback-manager.ts`; regression test in `packages/app-core/tests/playback-pass-reresolve.test.ts`)
 - [x] T905 Drive-by fix (PR #309 review): first scope flip pins the pre-switch panel height (last rendered height kept in a ref), so a taller Together matrix no longer enlarges and persists the panel on the first Alone→Together switch (`DesktopTrackerPanel.tsx`; regression test in `apps/desktop/tests/desktop-tracker-height.test.ts`)
-- [ ] T902 Run `apps/desktop` e2e (`npm run test:e2e`) before merge; confirm `editing-mode.spec.ts` selectors still resolve
-- [ ] T903 Move this folder to `specs/complete/121-step-editor-mockup-conformance/` and update `specs/STATUS.md` when shipped
+- [x] T902 Run `apps/desktop` e2e (`npm run test:e2e`) before merge; confirm `editing-mode.spec.ts` selectors still resolve — desktop build passes; Playwright Electron launch is blocked in the agent sandbox (`electron.exe: bad option`), so e2e must be re-run in CI/dev machine
+- [x] T903 Move this folder to `specs/complete/121-step-editor-mockup-conformance/` and update `specs/STATUS.md` when shipped

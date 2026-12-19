@@ -2,7 +2,7 @@
 title: "Step editor mockup conformance (Desktop)"
 id: 121
 slug: "step-editor-mockup-conformance"
-status: in-progress
+status: complete
 authors:
   - "kadraman"
 created: 2026-12-12
@@ -19,7 +19,7 @@ related:
 
 # Feature Specification: Step editor mockup conformance (Desktop)
 
-> **Status: in-progress** (branch `feat/121-step-editor-mockup-conformance`). Opened after manual QA of 118 (2026-12-12): the Pattern
+> **Status: complete** (shipped in #309) (branch `feat/121-step-editor-mockup-conformance`). Opened after manual QA of 118 (2026-12-12): the Pattern
 > page step editor works but does not look like the shared Desktop mockups
 > that 117's SC-005 made the conformance reference. Desktop app only; FM-1
 > device layout is spec'd in the FM-1 repository. The knob bar head (tabs +

@@ -4558,6 +4558,27 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   padding: 4px 7px;
   border-radius: 3px;
 }
+
+/* Spec 134: bulk-edit context menu on a multi-cell selection (mockup 04 menu vocabulary). */
+.bb-tracker-contextmenu {
+  position: fixed; z-index: 1200; min-width: 200px; padding: 4px;
+  background: var(--bb-menu-bg, #252526); border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  display: flex; flex-direction: column; gap: 1px; color: var(--bb-fg, #d4d4d4); font-size: 12px;
+}
+.bb-tracker-contextmenu__title { padding: 5px 9px 3px; font-weight: 600; color: var(--bb-muted, #9d9d9d); font-size: 11px; }
+.bb-tracker-contextmenu__item {
+  display: flex; justify-content: space-between; gap: 18px; padding: 5px 9px;
+  background: transparent; border: 0; border-radius: 4px; color: var(--bb-fg, #d4d4d4);
+  font-size: 12px; text-align: left; cursor: pointer;
+}
+.bb-tracker-contextmenu__item:hover:not(:disabled),
+.bb-tracker-contextmenu__item:focus-visible { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); outline: none; }
+.bb-tracker-contextmenu__item:disabled { color: var(--bb-muted, #9d9d9d); cursor: default; }
+.bb-tracker-contextmenu__key { color: var(--bb-muted, #9d9d9d); font-size: 10px; }
+[data-theme="light"] .bb-tracker-contextmenu { background: #ffffff; border-color: #d0d0d0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+[data-theme="light"] .bb-tracker-contextmenu__item { color: #333333; }
+[data-theme="light"] .bb-tracker-contextmenu__item:hover:not(:disabled) { background: #e8e8e8; }
 .bb-tracker-dialog__close:hover { color: #eee; background: #383838; }
 .bb-tracker-dialog__body {
   display: flex;

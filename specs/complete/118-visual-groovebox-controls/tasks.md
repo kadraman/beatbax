@@ -34,7 +34,7 @@ Continuation of 117 — slice 3 of [#287](https://github.com/kadraman/beatbax/is
 
 ## Completion note (2026-12-12)
 
-118's success criteria are met: `npm test` green per phase and at ship, desktop typecheck clean, QA checklist written (`docs/qa/visual-composition-workspace.md`), regression suites (117 SC-006) unchanged and passing. The one 117 SC-005 item that manual QA found not yet true — the step-editor canvas matching the shared mockups cell-for-cell — is tracked as [121](../../features/121-step-editor-mockup-conformance/) and deliberately not part of this slice.
+118's success criteria are met: `npm test` green per phase and at ship, desktop typecheck clean, QA checklist written (`docs/qa/visual-composition-workspace.md`), regression suites (117 SC-006) unchanged and passing. The one 117 SC-005 item that manual QA found not yet true — the step-editor canvas matching the shared mockups cell-for-cell — is tracked as [121](../../complete/121-step-editor-mockup-conformance/) and deliberately not part of this slice.
 
 ## Post-ship follow-ups
 
