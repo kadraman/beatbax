@@ -386,6 +386,12 @@ export class MenuBar {
     this.setItemChecked('auto-save', checked);
   }
 
+  /** Mirror the document undo/redo stack state on Edit → Undo/Redo. */
+  setUndoRedoEnabled(canUndo: boolean, canRedo: boolean): void {
+    this.setItemEnabled('undo', canUndo);
+    this.setItemEnabled('redo', canRedo);
+  }
+
   triggerNew(): void { this.opts.onNew?.(); }
   triggerOpen(): void { this.opts.onOpen?.(); }
   triggerSave(): void { this.opts.onSave?.(); }
@@ -661,12 +667,14 @@ export class MenuBar {
     return [
       {
         type: 'item',
+        id: 'undo',
         label: 'Undo',
         shortcut: menuShortcut('edit.undo'),
         action: () => this.opts.onUndo?.(),
       },
       {
         type: 'item',
+        id: 'redo',
         label: 'Redo',
         shortcut: menuShortcut('edit.redo'),
         action: () => this.opts.onRedo?.(),

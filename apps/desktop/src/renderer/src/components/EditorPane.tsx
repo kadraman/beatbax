@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createEditor, configureMonaco, currentBeatBaxEditorTheme, registerBeatBaxLanguage, registerNoteEditCommands } from '@beatbax/app-core/editor';
+import { createEditor, configureMonaco, currentBeatBaxEditorTheme, registerBeatBaxLanguage, registerNoteEditCommands, trackUndoAvailability } from '@beatbax/app-core/editor';
 import type { BeatBaxEditor } from '@beatbax/app-core/editor';
 import { getEffectiveAutoSaveDelay, settingAutoSave, settingAutoSaveDelay } from '@beatbax/app-core/stores/settings.store';
 
@@ -39,6 +39,7 @@ export function EditorPane({ host, initialValue, onReady }: EditorPaneProps): Re
       });
 
       registerNoteEditCommands(editor.editor);
+      const stopUndoAvailabilityTracking = trackUndoAvailability(editor.editor);
       onReadyRef.current(editor);
 
       const applyAutoSaveDelay = (): void => {
@@ -51,6 +52,7 @@ export function EditorPane({ host, initialValue, onReady }: EditorPaneProps): Re
       return () => {
         unsubAutoSave();
         unsubAutoSaveDelay();
+        stopUndoAvailabilityTracking();
         editor.dispose();
       };
     } catch (error) {

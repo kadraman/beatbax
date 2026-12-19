@@ -50,6 +50,21 @@ export const documentSaveState = atom<DocumentSaveState>('idle');
 /** Filename of the currently open document (empty string = untitled). */
 export const editorFilename = atom<string>('');
 
+// ── Undo/redo availability ────────────────────────────────────────────────────
+
+/** Whether the shared document undo/redo stacks can act right now. */
+export interface UndoAvailability {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+/**
+ * Availability of Undo/Redo for the shared document stack (Monaco's undo stack
+ * on the single editor model, shared by Visual and Code mode). Maintained by
+ * `trackUndoAvailability` (packages/app-core/src/editor/undo-availability.ts).
+ */
+export const undoAvailability = atom<UndoAvailability>({ canUndo: false, canRedo: false });
+
 /** Persist content to localStorage on every change. */
 editorContent.subscribe((content) => {
   if (content === '') return; // Don't persist empty content (e.g., on initialization)

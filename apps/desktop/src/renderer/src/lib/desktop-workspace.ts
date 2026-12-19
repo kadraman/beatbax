@@ -10,7 +10,7 @@ import { sanitizeFilename } from '@beatbax/app-core/export/download-helper';
 import { TransportControls } from '@beatbax/app-core/playback/transport-controls';
 import { playNewSongWizardPreview } from '@beatbax/app-core/playback/new-song-wizard-preview';
 import { ensureChannels } from '@beatbax/app-core/stores/channel.store';
-import { parseStatus } from '@beatbax/app-core/stores/editor.store';
+import { parseStatus, undoAvailability, type UndoAvailability } from '@beatbax/app-core/stores/editor.store';
 import { songStepCount } from '@beatbax/app-core/playback/playback-range';
 import {
   clampPlaybackRangeToSong,
@@ -1310,6 +1310,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       void refreshRecentFiles();
     }
   }
+
+  // Undo/Redo availability mirrors the shared document undo stack (spec 136).
+  const applyUndoAvailability = ({ canUndo, canRedo }: UndoAvailability): void => {
+    toolbar.setUndoEnabled(canUndo);
+    toolbar.setRedoEnabled(canRedo);
+    menuBar?.setUndoRedoEnabled(canUndo, canRedo);
+  };
+  applyUndoAvailability(undoAvailability.get());
+  cleanups.push(undoAvailability.subscribe(applyUndoAvailability));
 
   statusBarHost.innerHTML = '';
   statusBar = new StatusBar({
