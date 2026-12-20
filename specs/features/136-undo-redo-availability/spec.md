@@ -7,7 +7,7 @@ authors:
   - "kadraman"
 created: "2026-12-17"
 updated: "2026-12-17"
-issue: TBD
+issue: "https://github.com/kadraman/beatbax/issues/267"
 area: desktop
 related:
   - "specs/complete/116-visual-text-studio-modes/spec.md"

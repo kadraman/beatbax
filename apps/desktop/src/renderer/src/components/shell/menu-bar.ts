@@ -379,11 +379,16 @@ export class MenuBar {
   setEditingModeChecked(mode: 'visual' | 'code'): void {
     this.setItemChecked('editing-mode-visual', mode === 'visual');
     this.setItemChecked('editing-mode-code', mode === 'code');
-    const visual = mode === 'visual';
   }
 
   setAutoSaveChecked(checked: boolean): void {
     this.setItemChecked('auto-save', checked);
+  }
+
+  /** Mirror the document undo/redo stack state on Edit → Undo/Redo. */
+  setUndoRedoEnabled(canUndo: boolean, canRedo: boolean): void {
+    this.setItemEnabled('undo', canUndo);
+    this.setItemEnabled('redo', canRedo);
   }
 
   triggerNew(): void { this.opts.onNew?.(); }
@@ -661,12 +666,14 @@ export class MenuBar {
     return [
       {
         type: 'item',
+        id: 'undo',
         label: 'Undo',
         shortcut: menuShortcut('edit.undo'),
         action: () => this.opts.onUndo?.(),
       },
       {
         type: 'item',
+        id: 'redo',
         label: 'Redo',
         shortcut: menuShortcut('edit.redo'),
         action: () => this.opts.onRedo?.(),
@@ -730,14 +737,6 @@ export class MenuBar {
     const menuId = PANEL_CHECK_IDS[panel];
     if (menuId) this.setItemChecked(menuId, this.isPanelEffectivelyVisible(panel));
     this.opts.eventBus.emit('panel:toggled', { panel, visible: next });
-  }
-
-  /** Show a tab panel (always emits visible:true). */
-  private emitPanelShow(panel: string): void {
-    this.panelVisible.set(panel, true);
-    const menuId = PANEL_CHECK_IDS[panel];
-    if (menuId) this.setItemChecked(menuId, this.isPanelEffectivelyVisible(panel));
-    this.opts.eventBus.emit('panel:toggled', { panel, visible: true });
   }
 
   private viewItems(): MenuItemDef[] {

@@ -37,6 +37,8 @@ export interface DesktopToolbarHandle {
   setEditingMode: (mode: EditingMode) => void;
   setFullscreenVisualizerActive: (active: boolean) => void;
   setStatus: (message: string, type?: 'info' | 'success' | 'error' | '') => void;
+  setUndoEnabled: (enabled: boolean) => void;
+  setRedoEnabled: (enabled: boolean) => void;
 }
 
 export interface DesktopToolbarOptions {
@@ -129,6 +131,8 @@ function DesktopToolbar({
   const [foldActive, setFoldActive] = useState(false);
   const [editingMode, setEditingModeState] = useState<EditingMode>(() => settingEditingMode.get());
   const [fullscreenVizActive, setFullscreenVizActive] = useState(false);
+  const [undoEnabled, setUndoEnabled] = useState(false);
+  const [redoEnabled, setRedoEnabled] = useState(false);
   const [status, setStatusState] = useState<{ message: string; type: 'info' | 'success' | 'error' | '' }>({
     message: '',
     type: '',
@@ -194,6 +198,8 @@ function DesktopToolbar({
     setEditingMode: setEditingModeState,
     setFullscreenVisualizerActive: setFullscreenVizActive,
     setStatus,
+    setUndoEnabled,
+    setRedoEnabled,
   }), [setStatus]);
 
   useEffect(() => {
@@ -288,11 +294,11 @@ function DesktopToolbar({
       <div className="bb-toolbar__separator bb-toolbar__sep--edit" aria-hidden="true" />
 
       <div className="bb-toolbar__group bb-toolbar__group--edit">
-        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-undo" onClick={onUndo} title={`Undo (${toolbarShortcut('edit.undo')})`} type="button">
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-undo" onClick={onUndo} disabled={!undoEnabled} title={undoEnabled ? `Undo (${toolbarShortcut('edit.undo')})` : 'Nothing to undo'} type="button">
           <ToolbarIcon name="arrow-uturn-left" />
           <span className="bb-toolbar__btn-label">Undo</span>
         </ToolbarButton>
-        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-redo" onClick={onRedo} title={`Redo (${toolbarShortcut('edit.redo')})`} type="button">
+        <ToolbarButton className="bb-toolbar__btn bb-toolbar__btn--icon" id="tb-redo" onClick={onRedo} disabled={!redoEnabled} title={redoEnabled ? `Redo (${toolbarShortcut('edit.redo')})` : 'Nothing to redo'} type="button">
           <ToolbarIcon name="arrow-uturn-right" />
           <span className="bb-toolbar__btn-label">Redo</span>
         </ToolbarButton>
@@ -524,5 +530,7 @@ export function createDesktopToolbar(container: HTMLElement, options: DesktopToo
     setEditingMode: (mode) => call((handle) => handle.setEditingMode(mode)),
     setFullscreenVisualizerActive: (active) => call((handle) => handle.setFullscreenVisualizerActive(active)),
     setStatus: (message, type) => call((handle) => handle.setStatus(message, type)),
+    setUndoEnabled: (enabled) => call((handle) => handle.setUndoEnabled(enabled)),
+    setRedoEnabled: (enabled) => call((handle) => handle.setRedoEnabled(enabled)),
   };
 }
