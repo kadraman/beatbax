@@ -147,6 +147,24 @@ describe('trackUndoAvailability (spec 136)', () => {
     dispose();
   });
 
+  it('resets the shared store when a new tracker starts with empty history', () => {
+    // First editor accumulates undo history and is then unmounted without
+    // resetting the shared store (dispose only detaches the listener).
+    const first = createMockEditor(1);
+    const disposeFirst = trackUndoAvailability(first.editor);
+    first.edit(); // altId 2
+    expect(undoAvailability.get()).toEqual({ canUndo: true, canRedo: false });
+    disposeFirst();
+    expect(undoAvailability.get()).toEqual({ canUndo: true, canRedo: false });
+
+    // A newly mounted editor starts tracking with an empty stack: availability
+    // must be reset immediately, without waiting for a content change.
+    const second = createMockEditor(1);
+    const disposeSecond = trackUndoAvailability(second.editor);
+    expect(undoAvailability.get()).toEqual({ canUndo: false, canRedo: false });
+    disposeSecond();
+  });
+
   it('stops updating after dispose', () => {
     const mock = createMockEditor(1);
     const dispose = trackUndoAvailability(mock.editor);

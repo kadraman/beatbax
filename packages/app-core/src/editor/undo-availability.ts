@@ -47,7 +47,11 @@ export function trackUndoAvailability(
   };
 
   snapshotBase();
-  publish({ canUndo: false, canRedo: false });
+  // Publish unconditionally: a previous tracker may have left the shared
+  // store with history available, and the local-state dedupe in `publish`
+  // would otherwise keep that stale value for a freshly mounted editor.
+  state = { canUndo: false, canRedo: false };
+  undoAvailability.set(state);
 
   const listener = editor.onDidChangeModelContent((e) => {
     const model = editor.getModel();
