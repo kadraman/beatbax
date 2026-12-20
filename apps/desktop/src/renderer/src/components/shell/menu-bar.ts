@@ -379,7 +379,6 @@ export class MenuBar {
   setEditingModeChecked(mode: 'visual' | 'code'): void {
     this.setItemChecked('editing-mode-visual', mode === 'visual');
     this.setItemChecked('editing-mode-code', mode === 'code');
-    const visual = mode === 'visual';
   }
 
   setAutoSaveChecked(checked: boolean): void {
@@ -738,14 +737,6 @@ export class MenuBar {
     const menuId = PANEL_CHECK_IDS[panel];
     if (menuId) this.setItemChecked(menuId, this.isPanelEffectivelyVisible(panel));
     this.opts.eventBus.emit('panel:toggled', { panel, visible: next });
-  }
-
-  /** Show a tab panel (always emits visible:true). */
-  private emitPanelShow(panel: string): void {
-    this.panelVisible.set(panel, true);
-    const menuId = PANEL_CHECK_IDS[panel];
-    if (menuId) this.setItemChecked(menuId, this.isPanelEffectivelyVisible(panel));
-    this.opts.eventBus.emit('panel:toggled', { panel, visible: true });
   }
 
   private viewItems(): MenuItemDef[] {
