@@ -6,8 +6,8 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-15"
-updated: "2026-12-15"
-issue: "TBD"
+updated: "2026-12-20"
+issue: "https://github.com/kadraman/beatbax/issues/313"
 area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
@@ -22,6 +22,22 @@ related:
 > **Status: draft.** The accompanying mockups and this spec define the Desktop
 > UX. No `.bax` syntax, engine semantics, or live application code changes are
 > part of this design pass.
+>
+> **Ordering: implement spec 125 (transport-strip-redesign) before this spec.**
+> The current transport only has ±1 runtime BPM nudge buttons; the real tempo
+> editor (BPM button) arrives with 125, and this spec's tempo path depends on it.
+>
+> **Pending decisions** (2026-12-20, revisit before implementation):
+> 1. **Editor placement (with spec 124)**: in-place form on the Song page
+>    (current FR-001, mockup 02) vs a dialog modal. Decide one pattern for both
+>    Song Metadata (124) and Song Settings (132).
+> 2. **Tempo (FR-002)**: current text routes tempo edits to the Transport BPM
+>    editor, which only becomes a real editor via 125. Pending whether Song
+>    Settings also gets its own `bpm` field writing the saved `bpm` directive
+>    in the same one-edit save.
+> 3. **Song Volume on Mix (US3 / FR-006 / FR-007)**: the benefit is unclear and
+>    the Mix page is redesigned by spec 130. Pending revisit: keep on Mix,
+>    move into Song Settings, or fold into 130.
 
 ## Summary
 
@@ -79,7 +95,7 @@ identified; only NES/SMS summarize a region and offer NTSC and PAL when editing.
    **Then** a region selector offers only NTSC and PAL and edits the existing
    `chip` directive without changing the chip identity.
 
-### User Story 3 — Keep saved song gain distinct from monitoring (Priority: P1)
+### User Story 3 — Keep saved song gain distinct from monitoring (Priority: P1) — *pending revisit, see pending decision 3*
 
 **Independent test**: On Mix, change Song Volume and Master Output independently.
 The former updates the saved `volume` directive; the latter affects live
@@ -105,9 +121,12 @@ for an offline render.
 - **FR-001**: The Visual Song page MUST show a compact Song Settings summary
   directly below Song Metadata. **Edit settings** MUST reveal the controls
   in place. Save updates the summary; Cancel discards the draft. Both return
-  to the summary and restore focus to **Edit settings**.
+  to the summary and restore focus to **Edit settings**. *(In-place vs dialog is
+  pending decision 1.)*
 - **FR-002**: Song Settings MUST display the saved BPM and direct tempo edits
   to the existing Transport BPM editor; it MUST NOT duplicate tempo editing.
+  *(Pending decision 2: blocked on spec 125's tempo editor; possible own `bpm`
+  field.)*
 - **FR-003**: Song Settings MUST edit `stepsPerBar` through its existing source
   directive in one undoable change and explain that it controls bar grouping
   and numbering, not note duration. The UI MUST use existing parser
@@ -122,8 +141,10 @@ for an offline render.
 - **FR-006**: The Mix page MUST expose the saved Song Volume setting backed by
   the existing top-level `volume` directive. It MUST be visually distinct from
   Master Output, which is live monitoring gain and MUST NOT write to `.bax`.
+  *(Pending decision 3: placement and value of Song Volume on Mix are under
+  revisit with spec 130.)*
 - **FR-007**: WAV mixdown's use-Master-Output option MUST remain independent of
-  Song Volume and live monitoring state.
+  Song Volume and live monitoring state. *(Pending decision 3.)*
 - **FR-008**: The Song Settings panel MUST NOT expose deprecated `time` or
   ignored `ticksPerStep`, imports, playback commands, or export directives.
 - **FR-009**: Saving Song Settings MUST apply only the changed directives in
