@@ -118,15 +118,21 @@ through the UI to the source and back.
 
 ## Pending decisions
 
-1. **Editor placement (decide together with spec 132)**: in-place form on the
-   Song page (current FR-006, mockup 02) vs a dialog modal. The Song page should
-   use one consistent pattern for both the metadata editor (124) and Song
-   Settings (132). Revisit before implementing either; mockup 02 currently
-   shows in-place.
+*(None — decision 1 resolved 2026-12-20, see below.)*
 
 ## Resolved decisions
 
 1. Tags use a comma-separated text field, matching the New Song Wizard.
+2. **Editor placement (with spec 132), resolved 2026-12-20**: **in-place form
+   on the Song page**, not a dialog modal. Mockup 02 draws both the metadata
+   panel and the Song Settings panel as read-only summary + in-place form
+   toggle; 132 FR-001 mandates in-place for Song Settings; 133 FR-004 requires
+   both panels to render per mockup 02. One consistent pattern for 124 and
+   132 keeps the Song view uncluttered; a modal would hide the arrangement
+   context. FR-006's in-place wording stands. FR-004 scope: window title bar
+   + app-bar file chip prefer `song name`; status bar stays file-based.
+   Ordering: 124 lands after 133 (Song page restyle). See
+   [plan.md](plan.md).*
 
 ## References
 
