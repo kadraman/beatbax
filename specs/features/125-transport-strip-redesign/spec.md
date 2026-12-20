@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-20"
 issue: "https://github.com/kadraman/beatbax/issues/296"
 area: desktop
 related:
@@ -21,6 +21,9 @@ related:
 > **Status: draft.** Opened 2026-12-14. The app-bar shell shipped in 122 (P4c)
 > but kept the **full legacy transport** inside the transport row; this feature
 > replaces it with the reconciled strip shown in mockup 13.
+>
+> **Ordering: implement this spec before 132 (song-level-directive-settings).**
+> The strip's BPM button opens the tempo editor that 132's tempo path routes to.
 
 ## Summary
 

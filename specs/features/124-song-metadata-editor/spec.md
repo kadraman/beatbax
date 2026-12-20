@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-15"
+updated: "2026-12-20"
 issue: "https://github.com/kadraman/beatbax/issues/295"
 area: desktop
 related:
@@ -87,7 +87,8 @@ through the UI to the source and back.
 - **FR-006**: The Song page MUST have a visible **Edit metadata** action that
   opens the four fields in place. The form MUST provide **Save changes** and
   **Cancel**; save commits each changed field with one undo step, while Cancel
-  discards pending edits.
+  discards pending edits. *(Placement — in-place vs dialog modal — is a pending
+  decision, see below; the Save/Cancel contract holds either way.)*
 - **FR-007**: Tags MUST use a comma-separated text field, matching the New Song
   Wizard's existing input and normalization.
 - **FR-008**: The `description` field MUST use a multiline, vertically resizable
@@ -115,12 +116,17 @@ through the UI to the source and back.
 - Write-back reuses the bank-definition write-back helpers' pattern
   (`apps/desktop` source editing), not a new mechanism.
 
+## Pending decisions
+
+1. **Editor placement (decide together with spec 132)**: in-place form on the
+   Song page (current FR-006, mockup 02) vs a dialog modal. The Song page should
+   use one consistent pattern for both the metadata editor (124) and Song
+   Settings (132). Revisit before implementing either; mockup 02 currently
+   shows in-place.
+
 ## Resolved decisions
 
-1. Metadata is edited in place on the Song page using a visible **Edit
-   metadata** action and **Save changes** / **Cancel** controls; no toolbar
-   popover.
-2. Tags use a comma-separated text field, matching the New Song Wizard.
+1. Tags use a comma-separated text field, matching the New Song Wizard.
 
 ## References
 
