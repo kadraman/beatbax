@@ -241,8 +241,16 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
 
   // ─── Tempo editor (spec 125): the strip's BPM button opens the popover; commit
   // writes the `bpm` directive in one undoable edit via the shared edit path.
+  let closeTempoEditor: (() => void) | null = null;
   transportBar.bpmButton.addEventListener('click', () => {
-    openTempoEditorPopover({
+    // Toggle: a popover that self-closed (Escape/Save/outside) is detached from
+    // the body, so a body query is the reliable "currently open" signal.
+    if (document.querySelector('body > .bb-tempo-popover')) {
+      closeTempoEditor?.();
+      closeTempoEditor = null;
+      return;
+    }
+    closeTempoEditor = openTempoEditorPopover({
       anchor: transportBar.bpmButton,
       currentBpm,
       getSource,
@@ -252,6 +260,10 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
         applyUndoableReplace(monacoEditor, 'transport-tempo', nextSource);
       },
     });
+  });
+  cleanups.push(() => {
+    closeTempoEditor?.();
+    closeTempoEditor = null;
   });
 
   // ─── Parse / song-load sync ─────────────────────────────────────────────────
