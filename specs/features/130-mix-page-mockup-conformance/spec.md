@@ -10,7 +10,7 @@ updated: "2026-12-14"
 issue: "https://github.com/kadraman/beatbax/issues/301"
 area: desktop
 related:
-  - "specs/features/125-transport-strip-redesign/spec.md (volume moves here)"
+  - "specs/complete/125-transport-strip-redesign/spec.md (volume moves here)"
   - "specs/features/132-song-level-directive-settings/spec.md (Song Settings placement)"
   - "specs/complete/004-daw-channel-mixer/"
   - "specs/complete/055-per-channel-analyser/"

@@ -41,4 +41,4 @@
 
 ## Polish
 
-- [ ] T900 Move this folder to `specs/complete/125-transport-strip-redesign/` and update `specs/STATUS.md` (mark shipped; unblocks 132's tempo path) when shipped.
+- [x] T900 Move this folder to `specs/complete/125-transport-strip-redesign/` and update `specs/STATUS.md` (mark shipped; unblocks 132's tempo path) when shipped. — shipped in #314; the T023 e2e caveat closed with CI: "Validate desktop shell" (46 specs) and all three OS jobs green on the final head.
