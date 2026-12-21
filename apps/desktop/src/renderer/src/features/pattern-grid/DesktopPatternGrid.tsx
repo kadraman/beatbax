@@ -1136,15 +1136,18 @@ function DesktopPatternGrid({
     const canEdit = !!target && !target.reason;
     const idx = block.itemIndexInSeq;
     const last = target?.model.items.length ?? 0;
+    // Labels + shortcut column per mockup 04 .menu; entries without an
+    // existing action ("Swap with next", "Group into sequence") stay out
+    // (spec 126 decision 10 — QA gap notes, not new actions).
     return [
-      { id: 'edit', label: 'Edit', shortcut: 'Enter', enabled: () => !!onOpenInTracker, run: () => onOpenInTracker?.(block) },
+      { id: 'edit', label: 'Edit pattern', shortcut: 'Enter', enabled: () => !!onOpenInTracker, run: () => onOpenInTracker?.(block) },
       { id: 'goto', label: 'Go to code', shortcut: 'F12', enabled: () => !!target?.reason && target.line != null, run: () => onJumpToLine?.(target!.line!) },
-      { id: 'left', label: 'Move left', shortcut: '←', enabled: () => canEdit && idx != null && idx > 0, run: () => runArrange('left', block) },
-      { id: 'right', label: 'Move right', shortcut: '→', enabled: () => canEdit && idx != null && idx < last - 1, run: () => runArrange('right', block) },
-      { id: 'dup', label: 'Duplicate', shortcut: 'Ctrl+D', enabled: () => canEdit && idx != null && target?.kind !== 'section', run: () => runArrange('dup', block) },
-      { id: 'clone', label: 'Clone Unique', enabled: () => canEdit && idx != null, run: () => runArrange('clone', block) },
-      { id: 'swap', label: 'Swap pattern…', enabled: () => canEdit && idx != null, run: () => setChooser('swap') },
-      { id: 'insert', label: 'Insert pattern…', enabled: () => canEdit, run: () => setChooser('insert') },
+      { id: 'left', label: 'Move left', shortcut: 'Alt+←', enabled: () => canEdit && idx != null && idx > 0, run: () => runArrange('left', block) },
+      { id: 'right', label: 'Move right', shortcut: 'Alt+→', enabled: () => canEdit && idx != null && idx < last - 1, run: () => runArrange('right', block) },
+      { id: 'dup', label: 'Duplicate (linked)', shortcut: 'Ctrl+D', enabled: () => canEdit && idx != null && target?.kind !== 'section', run: () => runArrange('dup', block) },
+      { id: 'clone', label: 'Clone unique', shortcut: 'Ctrl+Shift+D', enabled: () => canEdit && idx != null, run: () => runArrange('clone', block) },
+      { id: 'insert', label: 'Insert pattern after…', shortcut: 'Ins', enabled: () => canEdit, run: () => setChooser('insert') },
+      { id: 'swap', label: 'Replace with…', shortcut: '▸', enabled: () => canEdit && idx != null, run: () => setChooser('swap') },
       { id: 'copy', label: 'Copy', shortcut: 'Ctrl+C', enabled: () => true, run: () => { clipboardRef.current = block; showArrangeStatus(`Copied ${block.patName}`, true); } },
       { id: 'paste', label: 'Paste after', shortcut: 'Ctrl+V', enabled: () => canEdit && clipboardRef.current != null, run: () => { if (clipboardRef.current) runArrange('insert', block, clipboardRef.current.patName); } },
       { id: 'del', label: 'Delete', shortcut: 'Del', enabled: () => canEdit && idx != null, run: () => runArrange('del', block) },

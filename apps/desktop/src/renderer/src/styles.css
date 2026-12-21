@@ -6457,7 +6457,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 13px;
   font-family: inherit;
 }
-.bb-pgrid__context-menu-item:hover:not(:disabled) { background: var(--bb-color-surface-hover, #2a2d2e); }
+.bb-pgrid__context-menu-item:hover:not(:disabled) { background: var(--bb-color-surface-active, #37373d); }
 .bb-pgrid__context-menu-item:disabled { color: var(--bb-color-text-disabled, #5a5a5a); cursor: default; }
 .bb-pgrid__context-menu-shortcut { color: var(--bb-color-text-secondary, #8f8f8f); font-size: 10px; }
 

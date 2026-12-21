@@ -121,7 +121,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   it('asks before swapping a compact pass, preserves modifiers, and inserts after that slot', async () => {
     await load(SONG.replace('melody melody fill', 'melody:oct(-1)*2 fill'));
     await rightClick('[data-label="melody"][data-start-step="4"]');
-    await menuItem('Swap pattern');
+    await menuItem('Replace with');
     await choose('Swap pattern', 'fill');
     expect(onApplySource).not.toHaveBeenCalled();
     await clickText('Expand');
@@ -156,7 +156,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(cloned).toContain('section theme_copy {');
     expect(cloned).toContain('form main = theme_copy > intro # keep this');
     await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
-    await menuItem('Swap pattern');
+    await menuItem('Replace with');
     await choose('Swap pattern', 'melody');
     const swapped = await applyAndReload();
     expect(swapped).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody/);
@@ -299,7 +299,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       melodyBlocks[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
     await rightClick('[data-label="melody"][data-start-step="4"]');
-    await menuItem('Clone Unique');
+    await menuItem('Clone unique');
 
     expect(onApplySource).toHaveBeenCalledTimes(1);
     const next = onApplySource.mock.calls[0][0] as string;
