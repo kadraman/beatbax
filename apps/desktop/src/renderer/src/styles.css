@@ -6738,19 +6738,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   color: var(--bb-color-status-warning, #cca700);
 }
 .bb-bank-drawer__item-meta { margin-left: auto; color: var(--bb-muted, #9d9d9d); font-size: 10px; white-space: nowrap; }
+/* Pitch-contour mini-strip (amended vocabulary, decision 2026-12): per-step
+ * bars whose height encodes the note's pitch normalized within the pattern's
+ * own range; rests collapse to height 0 (gaps); drum tokens sit mid-height.
+ * Same contract as the Song-page roll (song-page-model.ts) and mockup .mini. */
 .bb-bank-drawer__mini {
   display: flex;
   gap: 1px;
   height: 8px;
+  align-items: flex-end;
 }
 .bb-bank-drawer__mini i {
   flex: 1;
-  background: var(--bb-cell-bg, rgba(255,255,255,0.06));
-  border-radius: 1px;
   min-width: 2px;
+  background: var(--bb-channel, var(--bb-muted, #9d9d9d));
+  border-radius: 1px 1px 0 0;
 }
-.bb-bank-drawer__mini i.on { background: var(--bb-channel, var(--bb-muted, #9d9d9d)); }
-.bb-bank-drawer__mini i.sus { background: color-mix(in srgb, var(--bb-channel, var(--bb-muted, #9d9d9d)) 45%, var(--bb-cell-bg, rgba(255,255,255,0.06))); }
 .bb-bank-drawer__hint-text { color: var(--bb-muted, #9d9d9d); font-size: 10px; line-height: 1.4; }
 
 /* Light theme overrides for the new page-chrome section */

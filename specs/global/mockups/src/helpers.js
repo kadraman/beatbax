@@ -3,6 +3,37 @@ const BB = (() => {
   const toks = (s) => s.trim().split(/\s+/);
   const kind = (t) => (t === '.' ? 'rest' : t === '_' ? 'sus' : 'on');
 
+  // Pitch contour (user decision 2026-12: "pitch contour everywhere", recorded
+  // in specs 126/127). Same semantics as the app's Song-page roll
+  // (packages/app-core/src/editor/song-page-model.ts): note tokens map to MIDI
+  // pitch normalized 0-1 within the strip's own range; unpitched hits (drum
+  // instrument tokens) sit at a fixed mid height (0.5); rests and sustains
+  // are gaps (-1); a strip with no pitched notes renders flat 0.45 bars.
+  const NOTE_RE = /^([A-Ga-g])([#b]?)(-?\d+)$/;
+  const PITCH = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+  function noteMidi(t) {
+    const m = NOTE_RE.exec(t);
+    if (!m) return null;
+    let semi = PITCH[m[1].toLowerCase()] ?? 0;
+    if (m[2] === '#') semi += 1;
+    if (m[2] === 'b') semi -= 1;
+    return semi + (Number(m[3]) + 1) * 12;
+  }
+  function contour(tokens) {
+    const raw = tokens.map((t) => {
+      if (t === '.' || t === '_' || t === '-') return -1;
+      const midi = noteMidi(t);
+      return midi == null ? 0.5 : midi;
+    });
+    const notes = raw.filter((n) => n > 1);
+    if (notes.length === 0) return raw.map((n) => (n < 0 ? -1 : 0.45));
+    const min = Math.min(...notes);
+    const max = Math.max(...notes);
+    const span = Math.max(1, max - min);
+    return raw.map((n) => (n < 0 ? -1 : n <= 1 ? n : (n - min) / span));
+  }
+  const bar = (s) => `height:${s < 0 ? 0 : Math.max(15, Math.round(s * 100))}%`;
+
   const PAT = {
     lead_a: toks('C5 _ . E5 . . G5 _ _ . C6 . G5 . E5 .'),
     lead_b: toks('D5 _ . F5 . . A5 _ _ . D6 . A5 . F5 .'),
@@ -61,7 +92,7 @@ const BB = (() => {
   }
 
   function mini(tokens, n = 16) {
-    return `<div class="mini">${tokens.slice(0, n).map((t) => `<i class="${kind(t)}"></i>`).join('')}</div>`;
+    return `<div class="mini">${contour(tokens.slice(0, n)).map((s) => `<i style="${bar(s)}"></i>`).join('')}</div>`;
   }
 
   function valueField(label, { value, min, max, step = 1, unit = '' }) {
@@ -143,7 +174,7 @@ const BB = (() => {
 
   function block(b, stepPx) {
     const notes = b.tokens && !b.silence
-      ? `<div class="notes">${b.tokens.slice(0, 16).map((t) => `<i style="height:${kind(t) === 'on' ? 100 : kind(t) === 'sus' ? 45 : 0}%"></i>`).join('')}</div>`
+      ? `<div class="notes">${contour(b.tokens.slice(0, 16)).map((s) => `<i style="${bar(s)}"></i>`).join('')}</div>`
       : '';
     const cls = ['block', b.cls || ''];
     if (b.silence) cls.push('silence');

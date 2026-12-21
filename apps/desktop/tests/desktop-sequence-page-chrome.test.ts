@@ -303,7 +303,7 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
     expect(context?.textContent).toMatch(/^Patterns · \d+$/);
   });
 
-  it('renders note mini-strips per pattern from the parsed AST', () => {
+  it('renders pitch-contour mini-strips per pattern from the parsed AST', () => {
     const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
     const melodyItem = items.find((item) =>
       item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'melody');
@@ -311,14 +311,16 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
 
     const mini = melodyItem!.querySelector('.bb-bank-drawer__mini');
     expect(mini).not.toBeNull();
-    const cells = Array.from(mini!.querySelectorAll('i'));
-    expect(cells.length).toBeGreaterThanOrEqual(4); // C4 D4 E4 F4 → 4 steps
-    expect(cells.filter((c) => c.classList.contains('on')).length).toBe(4);
+    const bars = Array.from(mini!.querySelectorAll('i'));
+    expect(bars.length).toBe(4); // C4 D4 E4 F4 → 4 steps
+    // Pitch contour (decision 2026-12): heights normalized within the pattern's
+    // own range — C4 lowest (floor 15%), D4 40%, E4 80%, F4 100%.
+    expect(bars.map((b) => b.style.height)).toEqual(['15%', '40%', '80%', '100%']);
   });
 
-  it('lights up noise-drum instrument tokens (kick/hat/snare) in mini-strips', () => {
+  it('renders noise-drum instrument tokens as mid-height contour bars', () => {
     // Regression: bare instrument tokens parse as kind 'token', not 'note' —
-    // they must still render as hits (mockup kind(): not . or _ = on).
+    // they have no pitch, so they sit at the fixed mid height (0.5).
     const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
     const drumsItem = items.find((item) =>
       item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'drums_a');
@@ -326,11 +328,12 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
 
     const mini = drumsItem!.querySelector('.bb-bank-drawer__mini');
     expect(mini).not.toBeNull();
-    const cells = Array.from(mini!.querySelectorAll('i'));
-    expect(cells.length).toBe(16);
-    // kick . hat . snare . hat . . . hat . snare . hat . → 7 hits, 9 rests
-    expect(cells.filter((c) => c.classList.contains('on')).length).toBe(7);
-    expect(cells.filter((c) => !c.classList.contains('on') && !c.classList.contains('sus')).length).toBe(9);
+    const bars = Array.from(mini!.querySelectorAll('i'));
+    expect(bars.length).toBe(16);
+    // kick . hat . snare . hat . . . hat . snare . hat . → 7 hits at the flat
+    // mid height (rawContour's no-pitched-notes branch → 0.45), 9 rest gaps.
+    expect(bars.filter((b) => b.style.height === '45%').length).toBe(7);
+    expect(bars.filter((b) => b.style.height === '0%').length).toBe(9);
   });
 
   it('colors the mini-strip and item border via --bb-channel from the first consumer channel', () => {

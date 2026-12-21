@@ -42,7 +42,7 @@ When the Sequence page is opened from a Song role (via the workspace `openSequen
 
 ## Bank drawer
 
-The **Banks** button opens the drawer with all `pat`s and `seq`s: usage counts (`Used ×N`), `Unused` and `silence` tags, note mini-strips (a compact visual preview of each pattern's steps), click-to-edit, and **drag a bank item onto a lane** to insert it. The **+** button appends to the selected lane. At narrow widths (below 1280px) the drawer overlays the workspace with a scrim and closes after a drop; at wider widths it is pinned. (Spec 126 T012 restyled the presentation per mockup 01; the class names are the shared contract for specs 131/133.)
+The **Banks** button opens the drawer with all `pat`s and `seq`s: usage counts (`Used ×N`), `Unused` and `silence` tags, pitch-contour mini-strips (a compact piano-roll preview — bar height shows each note's pitch relative to the pattern's own range, drum hits sit mid-height, rests are gaps), click-to-edit, and **drag a bank item onto a lane** to insert it. The **+** button appends to the selected lane. At narrow widths (below 1280px) the drawer overlays the workspace with a scrim and closes after a drop; at wider widths it is pinned. (Spec 126 T012 restyled the presentation per mockup 01; the class names are the shared contract for specs 131/133.)
 
 ## Step editor (Pattern Tracker)
 

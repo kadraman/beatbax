@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import { appendPattern } from '@beatbax/app-core/editor/pattern-editor-model';
 import { buildBankModel, resolveBankAst, type BankModel } from '@beatbax/app-core/editor/bank-model';
+import { downsample, rawContour } from '@beatbax/app-core/editor/song-page-model';
 import { bankFocusForPage, type BankDrawerFocus, type VisualPage } from '@beatbax/app-core/utils/visual-page';
 import {
   duplicateDefinition,
@@ -123,50 +124,42 @@ function firstConsumerByPattern(ast: unknown): Map<string, number> {
 }
 
 /**
- * Spec 126 T012: note mini-strip per mockup 01 — a compact visual preview of a
- * pattern's steps (note / rest / sustain) rendered as small bars in the
- * consuming channel's colour. Presentation only; reads the already-parsed
- * AST, no model change.
+ * Spec 126 T012: pitch-contour mini-strip per mockup 01 (amended vocabulary,
+ * decision 2026-12 "pitch contour everywhere"): a compact piano-roll preview
+ * of a pattern — bar height encodes the note's pitch normalized within the
+ * pattern's own range, drum/instrument tokens sit mid-height, rests are gaps.
+ * Same contour contract as the Song-page clips (song-page-model.ts).
+ * Presentation only; reads the already-parsed AST, no model change.
  */
 function MiniStrip({
   ast,
   patternName,
-  steps,
 }: {
   ast: unknown;
   patternName: string;
-  steps: number;
 }): React.JSX.Element | null {
-  const cells = useMemo(() => {
+  const samples = useMemo(() => {
     try {
       const events = (ast as { patternEvents?: Record<string, Array<Record<string, unknown>>> } | null)
         ?.patternEvents?.[patternName];
       if (!events || !Array.isArray(events)) return null;
-      const result: Array<'on' | 'sus' | 'off'> = [];
-      for (const ev of events) {
-        const kind = String(ev.kind ?? '');
-        if (kind === 'inline-inst' || kind === 'temp-inst') continue;
-        const duration = Math.max(1, Math.floor(Number(ev.duration ?? 1) || 1));
-        // Mockup vocab.js kind(): anything that is not a rest (.) or a
-        // sustain (_) is a hit. Bare instrument tokens (`kick . hat . snare`
-        // noise-drum patterns) parse as kind 'token' and must light up.
-        let state: 'on' | 'sus' | 'off' = 'off';
-        if (kind === 'note' || kind === 'token') state = 'on';
-        else if (kind === 'rest') state = ev.value === '_' || ev.value === '-' ? 'sus' : 'off';
-        for (let i = 0; i < duration && result.length < 64; i++) result.push(state);
-      }
-      if (result.length === 0 && steps > 0) return null;
-      return result.slice(0, Math.max(steps, 1));
+      const contour = downsample(rawContour(events as never), 36);
+      // An all-rest (silence) pattern has no visible bars; the item's silence
+      // hatch + tag carry the state instead.
+      return contour.some((s) => s >= 0) ? contour : null;
     } catch {
       return null;
     }
-  }, [ast, patternName, steps]);
+  }, [ast, patternName]);
 
-  if (!cells || cells.length === 0) return null;
+  if (!samples || samples.length === 0) return null;
   return (
     <div className="bb-bank-drawer__mini" aria-hidden="true">
-      {cells.map((state, i) => (
-        <i key={i} className={state === 'on' ? 'on' : state === 'sus' ? 'sus' : ''} />
+      {samples.map((sample, i) => (
+        <i
+          key={i}
+          style={{ height: `${sample < 0 ? 0 : Math.max(15, Math.round(sample * 100))}%` }}
+        />
       ))}
     </div>
   );
@@ -440,7 +433,7 @@ function DesktopBankDrawer({
                     </div>
                   </div>
                   {entry.kind === 'pattern' && entry.lengthSteps > 0 ? (
-                    <MiniStrip ast={authoredAst()} patternName={name} steps={entry.lengthSteps} />
+                    <MiniStrip ast={authoredAst()} patternName={name} />
                   ) : null}
                 </>
               )}
