@@ -77,7 +77,7 @@ side-by-side with `png/02-song-page-*.png` passes.
 
 **Independent test**: from a role card choose **Edit sequence** → the
 Sequence page opens with section/role/sequence context and a return action
-(126 US1.5); returning lands back on the Song page with the same selection.
+(126 US1 scenario 5); returning lands back on the Song page with the same selection.
 
 ## Requirements
 

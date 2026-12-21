@@ -2,11 +2,11 @@
 title: "Sequence view editing (Desktop): disassemble Sequence-vs-Pattern value, make long sequences usable"
 id: 119
 slug: "sequence-view-editing"
-status: draft
+status: superseded
 authors:
   - "kadraman"
 created: "2026-12-11"
-updated: "2026-12-11"
+updated: "2026-12-21"
 issue: "TBD — open a feature issue before implementation PRs"
 area: desktop
 related:
@@ -20,7 +20,14 @@ related:
 
 # Feature Specification: Sequence view editing (Desktop)
 
-> **Status: draft.** Opened after manual QA of 117/118 (2026-12-11): selecting a
+> **Superseded 2026-12-21 — absorbed into
+> [126](../../features/126-sequence-page-mockup-conformance/spec.md)
+> (`sequence-page-mockup-conformance`).** 119's editing contract (one undo per
+> block action, bounded step-editor window, auto-focus tether, no new editing
+> actions) and its open questions were resolved there; this document is
+> historical only. Original status note below.
+>
+> **Status: draft (at archival).** Opened after manual QA of 117/118 (2026-12-11): selecting a
 > long sequence in Visual Mode floods the step editor, and the Sequence page's
 > job versus the Pattern page is unclear. Desktop app only — FM-1 device layout
 > is spec'd in the FM-1 repository.

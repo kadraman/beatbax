@@ -12,7 +12,7 @@ area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/features/118-visual-groovebox-controls/spec.md"
-  - "specs/features/119-sequence-view-editing/spec.md"
+  - "specs/archive/119-sequence-view-editing/spec.md (superseded; absorbed into 126)"
   - "specs/global/ui-vocabulary.md"
   - "specs/global/mockups/"
 ---
