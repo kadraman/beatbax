@@ -49,10 +49,15 @@ const DRAWER_SONG = [
   'chip gameboy',
   'bpm 120',
   'inst lead type=pulse1 duty=50 env=12,down',
+  'inst kick type=noise env=14,down',
+  'inst hat type=noise env=8,down',
   'pat melody = C4 D4 E4 F4',
   'pat unused_pat = C4 C4 C4 C4',
+  'pat drums_a = kick . hat . snare . hat . . . hat . snare . hat .',
   'seq main = melody melody',
+  'seq drums = drums_a drums_a',
   'channel 1 => inst lead seq main',
+  'channel 4 => inst kick seq drums',
   'play',
   '',
 ].join('\n');
@@ -309,6 +314,23 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
     const cells = Array.from(mini!.querySelectorAll('i'));
     expect(cells.length).toBeGreaterThanOrEqual(4); // C4 D4 E4 F4 → 4 steps
     expect(cells.filter((c) => c.classList.contains('on')).length).toBe(4);
+  });
+
+  it('lights up noise-drum instrument tokens (kick/hat/snare) in mini-strips', () => {
+    // Regression: bare instrument tokens parse as kind 'token', not 'note' —
+    // they must still render as hits (mockup kind(): not . or _ = on).
+    const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
+    const drumsItem = items.find((item) =>
+      item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'drums_a');
+    expect(drumsItem).toBeDefined();
+
+    const mini = drumsItem!.querySelector('.bb-bank-drawer__mini');
+    expect(mini).not.toBeNull();
+    const cells = Array.from(mini!.querySelectorAll('i'));
+    expect(cells.length).toBe(16);
+    // kick . hat . snare . hat . . . hat . snare . hat . → 7 hits, 9 rests
+    expect(cells.filter((c) => c.classList.contains('on')).length).toBe(7);
+    expect(cells.filter((c) => !c.classList.contains('on') && !c.classList.contains('sus')).length).toBe(9);
   });
 
   it('colors the mini-strip and item border via --bb-channel from the first consumer channel', () => {

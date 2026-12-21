@@ -147,8 +147,11 @@ function MiniStrip({
         const kind = String(ev.kind ?? '');
         if (kind === 'inline-inst' || kind === 'temp-inst') continue;
         const duration = Math.max(1, Math.floor(Number(ev.duration ?? 1) || 1));
+        // Mockup vocab.js kind(): anything that is not a rest (.) or a
+        // sustain (_) is a hit. Bare instrument tokens (`kick . hat . snare`
+        // noise-drum patterns) parse as kind 'token' and must light up.
         let state: 'on' | 'sus' | 'off' = 'off';
-        if (kind === 'note') state = 'on';
+        if (kind === 'note' || kind === 'token') state = 'on';
         else if (kind === 'rest') state = ev.value === '_' || ev.value === '-' ? 'sus' : 'off';
         for (let i = 0; i < duration && result.length < 64; i++) result.push(state);
       }
