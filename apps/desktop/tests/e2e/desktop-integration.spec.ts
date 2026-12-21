@@ -141,7 +141,7 @@ test('plays the starter song without console errors', async () => {
   test.setTimeout(60_000);
   const { electronApp, page, consoleErrors } = await launchDesktopApp();
 
-  await page.getByRole('button', { name: /Play current song/i }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: /Stop playback/i }).click();
 
@@ -165,7 +165,7 @@ test('transport loop and live controls are wired', async () => {
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1920);
 
   const loopButton = page.getByRole('button', { name: /Toggle loop playback/i });
-  const liveButton = page.getByRole('button', { name: /Toggle live-play mode/i });
+  const liveButton = page.locator('[data-button="live"]');
   const rewindButton = page.getByRole('button', { name: /Rewind to start/i });
 
   await expect(loopButton).toBeVisible();
@@ -330,7 +330,7 @@ test('DMC playback loads allowlisted remote samples through main and reports blo
     });
     await expect(page.locator('.status-document-name')).toHaveText('dmc-remote.bax', { timeout: 15_000 });
 
-    await page.getByRole('button', { name: /Play current song/i }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     const blockedWarning = page.locator('.output-message.output-warning', {
       hasText: "NES DMC: failed to load sample 'https://example.com/blocked-snare.dmc'",
     });
@@ -414,7 +414,7 @@ test('remote instrument imports resolve through main-process IPC without CSP vio
     });
     expect(cspProbe).toContain("connect-src 'self'");
 
-    await page.getByRole('button', { name: /Play current song/i }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.getByRole('button', { name: /Stop playback/i })).toBeEnabled({
       timeout: 15_000,
     });
@@ -448,7 +448,7 @@ test('remote instrument import from a non-allowlisted host shows the allowlist m
     await expect(allowlistMessage).toBeAttached({ timeout: 15_000 });
     await page.locator('.bb-bottom-tab', { hasText: 'Problems' }).click();
     await expect(allowlistMessage).toBeVisible();
-    await expect(page.getByRole('button', { name: /Play current song/i })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
   } finally {
     await electronApp.close();
   }
@@ -1010,7 +1010,7 @@ test('diagnostics log records playback warnings and renderer errors without song
     await expect(page.locator('.status-document-name')).toHaveText('dmc-log.bax', { timeout: 15_000 });
     await expect.poll(readLog).toMatch(/\[info\] \[startup\] BeatBax \S+ \(Electron /);
 
-    await page.getByRole('button', { name: /Play current song/i }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect.poll(readLog, { timeout: 15_000 })
       .toContain("[warn] [playback] NES DMC: failed to load sample 'https://example.com/blocked-snare.dmc'");
     await page.getByRole('button', { name: /Stop playback/i }).click();

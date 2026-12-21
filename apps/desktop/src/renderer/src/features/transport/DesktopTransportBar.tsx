@@ -79,7 +79,7 @@ function DesktopTransportBar(): React.JSX.Element {
         <Button aria-label="Toggle loop playback" aria-pressed="false" className="bb-transport__btn transport-loop bb-loop-btn" data-button="loop" title="Toggle loop playback" type="button" size="sm"><Icon name="arrow-path" className="w-4 h-4" /></Button>
         <span className="transport-position" aria-label="Position, bar 1 beat 1">001:1</span>
         <Button aria-label="Tempo: 120 BPM. Open tempo editor" className="bb-transport__btn transport-bpm" data-button="bpm" title="Open tempo editor" type="button" size="sm">120 BPM</Button>
-        <Button aria-label="Toggle live-play mode" aria-pressed="false" className="bb-transport__btn transport-live bb-live-btn" data-button="live" title="Toggle live-play mode" type="button" size="sm"><Icon name="bolt" className="w-4 h-4" /><span className="transport-live-label">Live off</span></Button>
+        <Button aria-pressed="false" className="bb-transport__btn transport-live bb-live-btn" data-button="live" title="Toggle live-play mode" type="button" size="sm"><Icon name="bolt" className="w-4 h-4" /><span className="transport-live-label">Live off</span></Button>
       </div>
     </div>
   );
