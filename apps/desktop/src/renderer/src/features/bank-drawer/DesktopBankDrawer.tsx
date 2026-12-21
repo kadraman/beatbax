@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import { appendPattern } from '@beatbax/app-core/editor/pattern-editor-model';
@@ -72,6 +72,54 @@ function freeName(base: string, taken: Set<string>): string {
     if (!taken.has(candidate)) return candidate;
   }
   return `${base}_copy`;
+}
+
+/**
+ * Spec 126 T012: note mini-strip per mockup 01 — a compact visual preview of a
+ * pattern's steps (note / rest / sustain) rendered as small bars. Presentation
+ * only; reads the already-parsed AST, no model change.
+ */
+function MiniStrip({
+  source,
+  ast,
+  patternName,
+  steps,
+}: {
+  source: string;
+  ast: unknown;
+  patternName: string;
+  steps: number;
+}): React.JSX.Element | null {
+  const cells = useMemo(() => {
+    try {
+      const parsed = resolveBankAst(source, ast);
+      if (!parsed) return null;
+      const events = (parsed as { patternEvents?: Record<string, unknown> }).patternEvents?.[patternName];
+      if (!events || typeof events !== 'object') return null;
+      // patternEvents entries are arrays of step events; classify each step.
+      const list = Array.isArray(events) ? events : Object.values(events);
+      const result: Array<'on' | 'sus' | 'off'> = [];
+      for (let i = 0; i < Math.min(steps, 64); i++) {
+        const ev = list[i] as { type?: string; note?: unknown } | undefined;
+        if (!ev) { result.push('off'); continue; }
+        if (ev.type === 'sustain' || ev.type === 'sus') { result.push('sus'); continue; }
+        if (ev.note != null || ev.type === 'note') { result.push('on'); continue; }
+        result.push('off');
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }, [source, ast, patternName, steps]);
+
+  if (!cells || cells.length === 0) return null;
+  return (
+    <div className="bb-bank-drawer__mini" aria-hidden="true">
+      {cells.map((state, i) => (
+        <i key={i} className={state === 'on' ? 'on' : state === 'sus' ? 'sus' : ''} />
+      ))}
+    </div>
+  );
 }
 
 function DesktopBankDrawer({
@@ -213,7 +261,7 @@ function DesktopBankDrawer({
         <div className="bb-bank-drawer__scrim" aria-hidden="true" onClick={() => setOpen(false)} />
       ) : null}
       {open ? (
-      <div className="bb-bank-drawer" role="complementary" aria-label="Banks">
+      <div className={`bb-bank-drawer${overlay ? ' bb-bank-drawer--overlay' : ''}`} role="complementary" aria-label="Banks">
       <div className="bb-bank-drawer__head">
         <span className="bb-bank-drawer__title">Banks</span>
         <button
@@ -234,7 +282,7 @@ function DesktopBankDrawer({
             <div className="bb-bank-drawer__search-row">
               <input
                 type="search"
-                placeholder="Search…"
+                placeholder={focus === 'patterns' ? 'Search patterns…' : 'Search…'}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 aria-label={focus === 'patterns' ? 'Search patterns' : 'Search the song bank'}
@@ -242,6 +290,9 @@ function DesktopBankDrawer({
               {focus === 'patterns' ? (
                 <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
               ) : null}
+            </div>
+            <div className="bb-bank-drawer__hint-text">
+              {overlay ? 'Drop inserts between blocks. Escape or Close returns focus to Banks.' : 'Pinned — drag a pattern onto a lane.'}
             </div>
           </>
         )}
@@ -298,15 +349,23 @@ function DesktopBankDrawer({
                 </div>
               ) : (
                 <>
-                  <div className="bb-bank-drawer__item-main">
+                  <div className="bb-bank-drawer__item-row">
                     <span className="bb-bank-drawer__item-name">{name}</span>
                     {focus === 'sequences' ? (
-                      <span className="bb-bank-drawer__kind">{entry.kind === 'pattern' ? 'pat' : 'seq'}</span>
+                      <span className="bb-bank-drawer__item-tag">{entry.kind === 'pattern' ? 'pat' : 'seq'}</span>
                     ) : null}
-                    {silence ? <span className="bb-bank-drawer__silence">silence</span> : null}
-                    {generated ? <span className="bb-bank-drawer__generated">generated</span> : null}
-                    <span className="bb-bank-drawer__usage">{entry.usageCount > 0 ? `×${entry.usageCount}` : 'Unused'}</span>
+                    {silence ? <span className="bb-bank-drawer__item-tag">silence</span> : null}
+                    {generated ? <span className="bb-bank-drawer__item-tag">generated</span> : null}
+                    {entry.usageCount === 0 ? (
+                      <span className="bb-bank-drawer__item-tag bb-bank-drawer__item-tag--unused">Unused</span>
+                    ) : null}
+                    <span className="bb-bank-drawer__item-meta">
+                      {entry.kind === 'pattern' ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
+                    </span>
                   </div>
+                  {entry.kind === 'pattern' && entry.lengthSteps > 0 ? (
+                    <MiniStrip source={getSource()} ast={authoredAst()} patternName={name} steps={entry.lengthSteps} />
+                  ) : null}
                   <div className="bb-bank-drawer__item-actions">
                     <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
                     {generated ? null : (

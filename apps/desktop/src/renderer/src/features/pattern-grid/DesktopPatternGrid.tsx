@@ -125,6 +125,13 @@ export interface SelectedPatternBlock {
   itemIndexInSeq: number;
 }
 
+/** Context shown in the "Opened from Song" bar (spec 126 FR-007, decision 9). */
+export interface SequenceContextInfo {
+  section: string;
+  role: string;
+  sequence: string;
+}
+
 interface DesktopPatternGridProps {
   gridRef: RefCallback<DesktopPatternGridHandle>;
   /** Pattern selection changed: name to highlight in the editor, or `null` when cleared. */
@@ -143,6 +150,10 @@ interface DesktopPatternGridProps {
   onJumpToLine?: (line: number) => void;
   /** A drag-and-drop gesture just committed an arrangement edit (spec 117 T012/T013). */
   onArrangeDrop?: () => void;
+  /** Toggle the bank drawer (spec 126 FR-008: grid-tools row Banks chip). */
+  onToggleBankDrawer?: () => void;
+  /** Return to the Song page from the "Opened from Song" context bar (spec 126 FR-007). */
+  onReturnToSong?: () => void;
 }
 
 export interface DesktopPatternGridHandle {
@@ -168,6 +179,8 @@ export interface DesktopPatternGridHandle {
   clearPatternSelection: () => void;
   /** Sync Pattern Tracker open state and active pattern for grid tether indicators. */
   setTrackerState: (state: { open: boolean; patName: string | null }) => void;
+  /** Set the "Opened from Song" context bar info, or null to hide it (spec 126 FR-007). */
+  setSequenceContext: (info: SequenceContextInfo | null) => void;
   dispose: () => void;
 }
 
@@ -322,6 +335,8 @@ function DesktopPatternGrid({
   onApplySource,
   onJumpToLine,
   onArrangeDrop,
+  onToggleBankDrawer,
+  onReturnToSong,
 }: DesktopPatternGridProps): React.JSX.Element {
   const [rows, setRows] = useState<PatternGridRow[]>([]);
   const [sectionBlocks, setSectionBlocks] = useState<ArrangementSectionBlock[]>([]);
@@ -396,7 +411,10 @@ function DesktopPatternGrid({
   const [bpm, setBpm] = useState(playbackBpm.get());
   const [dragPreview, setDragPreview] = useState<{ start?: number; loop?: LoopRange | null } | null>(null);
   const [dropTarget, setDropTarget] = useState<{ channelId: number; insertAt: number } | null>(null);
+  const [dragRefuse, setDragRefuse] = useState<{ channelId: number; reason: string; line: number | null } | null>(null);
+  const [dragCopyHint, setDragCopyHint] = useState<{ x: number; y: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; block: SelectedPatternBlock } | null>(null);
+  const [sequenceContext, setSequenceContext] = useState<SequenceContextInfo | null>(null);
   const clipboardRef = useRef<SelectedPatternBlock | null>(null);
   const [rangeOverlay, setRangeOverlay] = useState<{
     loopRect: { left: string; width: string } | null;
@@ -920,6 +938,9 @@ function DesktopPatternGrid({
     setTrackerState: (next) => {
       setTrackerState(next);
     },
+    setSequenceContext: (info) => {
+      setSequenceContext(info);
+    },
     setSectionFocus: (info) => {
       const prevWindow = sectionFocusRef.current?.window;
       sectionFocusRef.current = info;
@@ -1117,14 +1138,16 @@ function DesktopPatternGrid({
     const last = target?.model.items.length ?? 0;
     return [
       { id: 'edit', label: 'Edit', shortcut: 'Enter', enabled: () => !!onOpenInTracker, run: () => onOpenInTracker?.(block) },
+      { id: 'goto', label: 'Go to code', shortcut: 'F12', enabled: () => !!target?.reason && target.line != null, run: () => onJumpToLine?.(target!.line!) },
       { id: 'left', label: 'Move left', shortcut: '←', enabled: () => canEdit && idx != null && idx > 0, run: () => runArrange('left', block) },
       { id: 'right', label: 'Move right', shortcut: '→', enabled: () => canEdit && idx != null && idx < last - 1, run: () => runArrange('right', block) },
       { id: 'dup', label: 'Duplicate', shortcut: 'Ctrl+D', enabled: () => canEdit && idx != null && target?.kind !== 'section', run: () => runArrange('dup', block) },
-      { id: 'del', label: 'Delete', shortcut: 'Del', enabled: () => canEdit && idx != null, run: () => runArrange('del', block) },
       { id: 'clone', label: 'Clone Unique', enabled: () => canEdit && idx != null, run: () => runArrange('clone', block) },
       { id: 'swap', label: 'Swap pattern…', enabled: () => canEdit && idx != null, run: () => setChooser('swap') },
       { id: 'insert', label: 'Insert pattern…', enabled: () => canEdit, run: () => setChooser('insert') },
-      { id: 'goto', label: 'Go to code', shortcut: 'F12', enabled: () => !!target?.reason && target.line != null, run: () => onJumpToLine?.(target!.line!) },
+      { id: 'copy', label: 'Copy', shortcut: 'Ctrl+C', enabled: () => true, run: () => { clipboardRef.current = block; showArrangeStatus(`Copied ${block.patName}`, true); } },
+      { id: 'paste', label: 'Paste after', shortcut: 'Ctrl+V', enabled: () => canEdit && clipboardRef.current != null, run: () => { if (clipboardRef.current) runArrange('insert', block, clipboardRef.current.patName); } },
+      { id: 'del', label: 'Delete', shortcut: 'Del', enabled: () => canEdit && idx != null, run: () => runArrange('del', block) },
     ];
   };
 
@@ -1226,8 +1249,31 @@ function DesktopPatternGrid({
     if (!payload) return;
     event.preventDefault();
     event.stopPropagation();
-    event.dataTransfer.dropEffect = payload.kind === 'bank' || isCopyModifier(event) ? 'copy' : 'move';
+
+    // Spec 126 FR-002: refused drops on read-only (cat()/alias/nested-seq) lanes
+    // show a refuse outline plus the reason tooltip with a Go to code action.
+    if (ast && source) {
+      const refBlock = row.segs[0];
+      if (refBlock) {
+        const target = inspectArrangementTarget(source, ast, refBlock);
+        if (target.reason || target.kind === 'section') {
+          event.dataTransfer.dropEffect = 'none';
+          setDropTarget(null);
+          setDragRefuse({
+            channelId: row.channelId,
+            reason: target.reason ?? 'Arrange section roles on the Song page.',
+            line: target.line ?? null,
+          });
+          return;
+        }
+      }
+    }
+    setDragRefuse(null);
+
+    const copyMod = isCopyModifier(event);
+    event.dataTransfer.dropEffect = payload.kind === 'bank' || copyMod ? 'copy' : 'move';
     setDropTarget({ channelId: row.channelId, insertAt: dropInsertIndex(row, event) });
+    setDragCopyHint(copyMod && payload.kind === 'block' ? { x: event.clientX, y: event.clientY } : null);
     const scroller = scrollerRef.current;
     if (scroller) {
       const delta = edgeAutoscrollDelta(event.clientX, scroller.getBoundingClientRect());
@@ -1236,12 +1282,18 @@ function DesktopPatternGrid({
   };
 
   const handleTrackDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDropTarget(null);
+      setDragRefuse(null);
+      setDragCopyHint(null);
+    }
   };
 
   const handleTrackDrop = (row: PatternGridRow) => (event: ReactDragEvent<HTMLDivElement>) => {
     const payload = readArrangeDrag(event);
     setDropTarget(null);
+    setDragRefuse(null);
+    setDragCopyHint(null);
     if (!payload) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1298,7 +1350,11 @@ function DesktopPatternGrid({
   };
 
   useEffect(() => {
-    const onDragEnd = () => setDropTarget(null);
+    const onDragEnd = () => {
+      setDropTarget(null);
+      setDragRefuse(null);
+      setDragCopyHint(null);
+    };
     window.addEventListener('dragend', onDragEnd);
     return () => window.removeEventListener('dragend', onDragEnd);
   }, []);
@@ -1440,6 +1496,91 @@ function DesktopPatternGrid({
       ) : null}
       {empty ? null : (
         <>
+          {sequenceContext ? (
+            <div className="bb-pgrid__context-bar" role="navigation" aria-label="Sequence context">
+              <span className="bb-pgrid__context-bar-tag">Opened from Song</span>
+              <span className="bb-pgrid__context-bar-trail">{sequenceContext.section} › {sequenceContext.role} ›</span>
+              <span className="bb-pgrid__context-bar-name">{sequenceContext.sequence}</span>
+              <span className="bb-pgrid__tools-spacer" />
+              {onReturnToSong ? (
+                <button
+                  type="button"
+                  className="bb-pgrid__context-bar-return"
+                  onClick={() => onReturnToSong()}
+                  title="Return to the Song page"
+                >
+                  ← Song
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="bb-pgrid__tools-row" role="toolbar" aria-label="Pattern grid tools">
+            {onToggleBankDrawer ? (
+              <button
+                type="button"
+                className="bb-pgrid__chip"
+                onClick={() => onToggleBankDrawer()}
+                title="Toggle the bank drawer (Ctrl/Cmd+B)"
+                aria-label="Toggle bank drawer"
+              >
+                ☰ Banks
+              </button>
+            ) : null}
+            <span className="bb-pgrid__tools-label">Patterns within the selected sequence</span>
+            <span className="bb-pgrid__tools-spacer" />
+            <button
+              type="button"
+              className={`bb-pgrid__chip${autoFollow ? ' bb-pgrid__chip--lit' : ''}`}
+              onClick={() => settingPatternGridAutoFollow.set(!autoFollow)}
+              aria-pressed={autoFollow}
+              title="Auto-follow: scroll newly added, duplicated or moved blocks into view. Scroll only — never changes zoom (FR-008)."
+            >
+              Follow: {autoFollow ? 'on' : 'off'}
+            </button>
+            <span className="bb-pgrid__chip bb-pgrid__chip--static" title="Zoom mode">
+              Zoom: {zoomMode === 'auto' ? 'Auto' : zoomMode === 'fit' ? 'Fit' : 'Manual'}
+            </span>
+            <div className="bb-pgrid__zoom-actions" role="toolbar" aria-label="Pattern grid zoom">
+              <button
+                aria-label="Zoom out"
+                className="bb-pgrid__btn bb-pgrid__btn--zoom"
+                onClick={() => applyZoom('manual', steppedPxPerStep(pxPerStep, 'out'))}
+                title="Zoom out"
+                type="button"
+              >
+                −
+              </button>
+              <button
+                aria-label="Auto zoom — readable scale from panel width; scrolls when the song is longer"
+                aria-pressed={zoomMode === 'auto'}
+                className={`bb-pgrid__btn bb-pgrid__btn--zoom${zoomMode === 'auto' ? ' bb-pgrid__btn--active' : ''}`}
+                onClick={() => applyZoom('auto')}
+                title={"Auto — keep a readable block size based on panel width.\nLonger songs scroll horizontally instead of shrinking past a readable minimum."}
+                type="button"
+              >
+                Auto
+              </button>
+              <button
+                aria-label="Zoom to fit — shrink the whole song into the panel width"
+                aria-pressed={zoomMode === 'fit'}
+                className={`bb-pgrid__btn bb-pgrid__btn--zoom${zoomMode === 'fit' ? ' bb-pgrid__btn--active' : ''}`}
+                onClick={() => applyZoom('fit')}
+                title={"Fit — show the whole song in the panel width.\nBlocks may shrink below the readable minimum so nothing scrolls off-screen."}
+                type="button"
+              >
+                Fit
+              </button>
+              <button
+                aria-label="Zoom in"
+                className="bb-pgrid__btn bb-pgrid__btn--zoom"
+                onClick={() => applyZoom('manual', steppedPxPerStep(pxPerStep, 'in'))}
+                title="Zoom in"
+                type="button"
+              >
+                +
+              </button>
+            </div>
+          </div>
           <div className="bb-pgrid__body">
             <div className="bb-pgrid__gutter" aria-hidden={false}>
               <div className="bb-pgrid__gutter-row bb-pgrid__gutter-row--ruler">
@@ -1697,7 +1838,7 @@ function DesktopPatternGrid({
                   return (
                     <div className="bb-pgrid__row" role="group" aria-label={`Channel ${row.channelId}`} key={row.channelId}>
                       <div
-                        className="bb-pgrid__track"
+                        className={`bb-pgrid__track${dragRefuse?.channelId === row.channelId ? ' bb-pgrid__track--refuse' : ''}`}
                         ref={rowIndex === 0 && !showSectionLane ? firstTrackRef : undefined}
                         style={{ opacity: audible ? '1' : '0.4' }}
                         onDragEnter={handleTrackDragOver(row)}
@@ -1927,46 +2068,6 @@ function DesktopPatternGrid({
               ) : (
                 <div aria-hidden="true" className="bb-pgrid__nav-spacer" />
               )}
-              <div className="bb-pgrid__zoom-actions" role="toolbar" aria-label="Pattern grid zoom">
-                <button
-                  aria-label="Zoom out"
-                  className="bb-pgrid__btn bb-pgrid__btn--zoom"
-                  onClick={() => applyZoom('manual', steppedPxPerStep(pxPerStep, 'out'))}
-                  title="Zoom out"
-                  type="button"
-                >
-                  −
-                </button>
-                <button
-                  aria-label="Auto zoom — readable scale from panel width; scrolls when the song is longer"
-                  aria-pressed={zoomMode === 'auto'}
-                  className={`bb-pgrid__btn bb-pgrid__btn--zoom${zoomMode === 'auto' ? ' bb-pgrid__btn--active' : ''}`}
-                  onClick={() => applyZoom('auto')}
-                  title={"Auto — keep a readable block size based on panel width.\nLonger songs scroll horizontally instead of shrinking past a readable minimum."}
-                  type="button"
-                >
-                  Auto
-                </button>
-                <button
-                  aria-label="Zoom to fit — shrink the whole song into the panel width"
-                  aria-pressed={zoomMode === 'fit'}
-                  className={`bb-pgrid__btn bb-pgrid__btn--zoom${zoomMode === 'fit' ? ' bb-pgrid__btn--active' : ''}`}
-                  onClick={() => applyZoom('fit')}
-                  title={"Fit — show the whole song in the panel width.\nBlocks may shrink below the readable minimum so nothing scrolls off-screen."}
-                  type="button"
-                >
-                  Fit
-                </button>
-                <button
-                  aria-label="Zoom in"
-                  className="bb-pgrid__btn bb-pgrid__btn--zoom"
-                  onClick={() => applyZoom('manual', steppedPxPerStep(pxPerStep, 'in'))}
-                  title="Zoom in"
-                  type="button"
-                >
-                  +
-                </button>
-              </div>
             </div>
             {sectionName && formModel && (
               <div className="bb-pgrid__arrange" role="toolbar" aria-label="Selected Form section">
@@ -2049,6 +2150,32 @@ function DesktopPatternGrid({
           </div>
         </>
       )}
+      {dragRefuse ? (
+        <div
+          className="bb-pgrid__drag-tooltip bb-pgrid__drag-tooltip--err"
+          role="alert"
+          style={{ left: 16, bottom: 16 }}
+        >
+          Can't drop here: {dragRefuse.reason}
+          {dragRefuse.line != null && onJumpToLine ? (
+            <button
+              type="button"
+              className="bb-pgrid__drag-tooltip-action"
+              onClick={() => { setDragRefuse(null); onJumpToLine(dragRefuse.line!); }}
+            >
+              Go to code
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {dragCopyHint ? (
+        <div
+          className="bb-pgrid__drag-tooltip"
+          style={{ left: dragCopyHint.x + 16, top: dragCopyHint.y + 16 }}
+        >
+          Linked copy — moving never forks a shared pattern
+        </div>
+      ) : null}
       {contextMenu ? (
         <div
           className="bb-pgrid__context-menu"
@@ -2056,22 +2183,46 @@ function DesktopPatternGrid({
           aria-label="Block actions"
           style={{ left: contextMenu.x, top: contextMenu.y }}
         >
-          {commandRegistryFor(contextMenu.block).list().map((command) => (
-            <button
-              key={command.id}
-              type="button"
-              role="menuitem"
-              className="bb-pgrid__context-menu-item"
-              disabled={!command.enabled()}
-              onClick={() => {
-                setContextMenu(null);
-                command.run();
-              }}
-            >
-              <span>{command.label}</span>
-              {command.shortcut ? <span className="bb-pgrid__context-menu-shortcut">{command.shortcut}</span> : null}
-            </button>
-          ))}
+          {(() => {
+            const commands = commandRegistryFor(contextMenu.block).list();
+            // Mockup 04 groups: edit / move / duplicate / insert-replace / clipboard / delete
+            const groups: string[][] = [
+              ['edit', 'goto'],
+              ['left', 'right', 'dup', 'clone', 'insert', 'swap'],
+              ['copy', 'paste'],
+              ['del'],
+            ];
+            const rendered: React.JSX.Element[] = [];
+            for (const group of groups) {
+              const items = commands.filter((c) => group.includes(c.id));
+              if (items.length === 0) continue;
+              if (rendered.length > 0) {
+                rendered.push(<div key={`sep-${group[0]}`} className="bb-pgrid__context-menu-sep" role="separator" />);
+              }
+              for (const command of items) {
+                rendered.push(
+                  <button
+                    key={command.id}
+                    type="button"
+                    role="menuitem"
+                    className={`bb-pgrid__context-menu-item${command.id === 'del' ? ' bb-pgrid__context-menu-item--danger' : ''}`}
+                    disabled={!command.enabled()}
+                    onClick={() => {
+                      setContextMenu(null);
+                      command.run();
+                    }}
+                  >
+                    <span>{command.label}</span>
+                    {command.shortcut ? <span className="bb-pgrid__context-menu-shortcut">{command.shortcut}</span> : null}
+                  </button>,
+                );
+              }
+            }
+            return rendered;
+          })()}
+          <div className="bb-pgrid__context-menu-footer">
+            Shortcut letters are provisional; the full map is fixed in the mockup review.
+          </div>
         </div>
       ) : null}
     </div>
@@ -2091,6 +2242,8 @@ export function createDesktopPatternGrid(
     onApplySource?: (nextSource: string, previousSource: string) => boolean | void;
     onJumpToLine?: (line: number) => void;
     onArrangeDrop?: () => void;
+    onToggleBankDrawer?: () => void;
+    onReturnToSong?: () => void;
   } = {},
 ): DesktopPatternGridHandle {
   const handleRef = { current: null as DesktopPatternGridHandle | null };
@@ -2120,6 +2273,8 @@ export function createDesktopPatternGrid(
       onApplySource={options.onApplySource}
       onJumpToLine={options.onJumpToLine}
       onArrangeDrop={options.onArrangeDrop}
+      onToggleBankDrawer={options.onToggleBankDrawer}
+      onReturnToSong={options.onReturnToSong}
     />,
   );
 
@@ -2143,6 +2298,7 @@ export function createDesktopPatternGrid(
     setSelectedBlock: (block, notify) => call((handle) => handle.setSelectedBlock(block, notify)),
     selectFirstBlockOf: (patName) => handleRef.current?.selectFirstBlockOf(patName) ?? false,
     setTrackerState: (state) => call((handle) => handle.setTrackerState(state)),
+    setSequenceContext: (info) => call((handle) => handle.setSequenceContext(info)),
     dispose: () => {
       handleRef.current?.dispose();
       unmountReactRoot(container, root);

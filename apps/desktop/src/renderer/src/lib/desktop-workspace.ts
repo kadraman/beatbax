@@ -386,6 +386,14 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         monacoEditor.focus();
       },
       onArrangeDrop: () => bankDrawer?.closeOnDrop(),
+      onToggleBankDrawer: () => {
+        if (currentEditingMode !== 'visual') return;
+        bankDrawer?.toggle();
+      },
+      onReturnToSong: () => {
+        patternGrid?.setSequenceContext(null);
+        requestVisualPage('song');
+      },
     });
   }
 
@@ -1145,6 +1153,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     writeVisualPage(currentDocKey(), page);
     pageSwitcher?.setPage(page);
     bankDrawer?.setContext(page);
+    // Spec 126 FR-007: the "Opened from Song" context bar only shows on the
+    // Sequence page; clear it when navigating elsewhere.
+    if (page !== 'sequence') patternGrid?.setSequenceContext(null);
     clearVisualPageClasses();
     if (currentEditingMode !== 'visual') {
       songPageHost.style.display = 'none';
@@ -1195,6 +1206,17 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       return;
     }
     applyVisualPage(page);
+  };
+
+  /**
+   * Spec 126 decision 9 (API-first context trigger): open the Sequence page with
+   * the "Opened from Song" context bar set. 133's Edit-sequence button becomes a
+   * thin caller of this API. Sets the context, switches to the Sequence page.
+   */
+  const openSequenceWithContext = (info: { section: string; role: string; sequence: string }): void => {
+    if (currentEditingMode !== 'visual') applyEditingMode('visual');
+    patternGrid?.setSequenceContext(info);
+    requestVisualPage('sequence');
   };
 
   const toolbar = createDesktopToolbar(appBar.mainSlot, {
@@ -2070,6 +2092,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     refreshEditorViewPrefs,
     refreshRecentFiles,
     dispatchMenuAction,
+    openSequenceWithContext,
     dispose,
   };
 }

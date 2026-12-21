@@ -1,0 +1,248 @@
+/**
+ * Spec 126: Sequence page mockup conformance — page chrome tests (T013).
+ *
+ * Covers: grid-tools row (Banks toggle, label, Follow chip, Zoom chip),
+ * "Opened from Song" context bar, context menu presentation (separators,
+ * shortcut column, danger delete, Copy/Paste entries), and drag refuse
+ * presentation.
+ */
+
+import { act } from 'react';
+
+import { parse } from '@beatbax/engine/parser';
+import { resolveSong } from '@beatbax/engine';
+import { settingPatternGridAutoFollow } from '@beatbax/app-core/stores/settings.store';
+
+import {
+  createDesktopPatternGrid,
+  type DesktopPatternGridHandle,
+} from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+if (typeof ResizeObserver === 'undefined') {
+  (globalThis as Record<string, unknown>).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+const SONG = [
+  'chip gameboy',
+  'bpm 120',
+  'inst lead type=pulse1 duty=50 env=12,down',
+  'pat melody = C4 D4 E4 F4',
+  'pat harmony = E4 F4 G4 A4',
+  'seq main = melody harmony',
+  'channel 1 => inst lead seq main',
+  'play',
+  '',
+].join('\n');
+
+describe('Sequence page chrome (spec 126 T013)', () => {
+  let container: HTMLDivElement;
+  let grid: DesktopPatternGridHandle;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    settingPatternGridAutoFollow.set(true);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      grid = createDesktopPatternGrid(container, {
+        onToggleBankDrawer: () => {},
+        onReturnToSong: () => {},
+      });
+      const ast = parse(SONG);
+      grid.setSong(resolveSong(ast), ast, SONG);
+    });
+  });
+
+  afterEach(() => {
+    act(() => grid.dispose());
+    container.remove();
+  });
+
+  // ── Grid-tools row (FR-008, US1 scenario 6) ──────────────────────────────
+
+  it('renders the grid-tools row with Banks toggle, label, Follow and Zoom chips', () => {
+    const toolsRow = container.querySelector('.bb-pgrid__tools-row');
+    expect(toolsRow).not.toBeNull();
+
+    // Banks toggle
+    const banksBtn = container.querySelector('.bb-pgrid__tools-row .bb-pgrid__chip');
+    expect(banksBtn).not.toBeNull();
+    expect(banksBtn!.textContent).toContain('Banks');
+
+    // Label
+    const label = container.querySelector('.bb-pgrid__tools-label');
+    expect(label).not.toBeNull();
+    expect(label!.textContent).toBe('Patterns within the selected sequence');
+
+    // Follow chip
+    const chips = Array.from(container.querySelectorAll('.bb-pgrid__tools-row .bb-pgrid__chip'));
+    const followChip = chips.find((c) => c.textContent?.includes('Follow'));
+    expect(followChip).toBeDefined();
+
+    // Zoom chip (static mode display)
+    const zoomChip = chips.find((c) => c.textContent?.includes('Zoom:'));
+    expect(zoomChip).toBeDefined();
+    expect(zoomChip!.textContent).toContain('Auto');
+
+    // Zoom steppers relocated into the tools row
+    const zoomActions = container.querySelector('.bb-pgrid__tools-row .bb-pgrid__zoom-actions');
+    expect(zoomActions).not.toBeNull();
+    const zoomButtons = zoomActions!.querySelectorAll('button');
+    expect(zoomButtons.length).toBe(4); // − / Auto / Fit / +
+  });
+
+  it('Follow chip reflects and toggles settingPatternGridAutoFollow', async () => {
+    const findFollowChip = () =>
+      Array.from(container.querySelectorAll('.bb-pgrid__tools-row .bb-pgrid__chip'))
+        .find((c) => c.textContent?.includes('Follow')) as HTMLButtonElement;
+
+    // Default: on
+    expect(settingPatternGridAutoFollow.get()).toBe(true);
+    let chip = findFollowChip();
+    expect(chip.textContent).toContain('on');
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(chip.classList.contains('bb-pgrid__chip--lit')).toBe(true);
+
+    // Toggle off
+    await act(async () => { chip.click(); });
+    expect(settingPatternGridAutoFollow.get()).toBe(false);
+    chip = findFollowChip();
+    expect(chip.textContent).toContain('off');
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(chip.classList.contains('bb-pgrid__chip--lit')).toBe(false);
+
+    // Toggle back on
+    await act(async () => { chip.click(); });
+    expect(settingPatternGridAutoFollow.get()).toBe(true);
+  });
+
+  it('Banks toggle fires onToggleBankDrawer', async () => {
+    const onToggle = jest.fn();
+    act(() => grid.dispose());
+    container.remove();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      grid = createDesktopPatternGrid(container, { onToggleBankDrawer: onToggle });
+      const ast = parse(SONG);
+      grid.setSong(resolveSong(ast), ast, SONG);
+    });
+
+    const banksBtn = Array.from(container.querySelectorAll('.bb-pgrid__tools-row .bb-pgrid__chip'))
+      .find((c) => c.textContent?.includes('Banks')) as HTMLButtonElement;
+    expect(banksBtn).toBeDefined();
+    await act(async () => { banksBtn.click(); });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Context bar (FR-007, US1 scenario 5) ─────────────────────────────────
+
+  it('context bar is hidden when no context is set', () => {
+    expect(container.querySelector('.bb-pgrid__context-bar')).toBeNull();
+  });
+
+  it('context bar renders when context is set via setSequenceContext', async () => {
+    await act(async () => {
+      grid.setSequenceContext({ section: 'Chorus', role: 'mel', sequence: 'lead_hook' });
+    });
+
+    const bar = container.querySelector('.bb-pgrid__context-bar');
+    expect(bar).not.toBeNull();
+    expect(bar!.textContent).toContain('Opened from Song');
+    expect(bar!.textContent).toContain('Chorus');
+    expect(bar!.textContent).toContain('mel');
+    expect(bar!.textContent).toContain('lead_hook');
+
+    // Return button
+    const returnBtn = bar!.querySelector('.bb-pgrid__context-bar-return');
+    expect(returnBtn).not.toBeNull();
+    expect(returnBtn!.textContent).toContain('Song');
+  });
+
+  it('context bar return button fires onReturnToSong', async () => {
+    const onReturn = jest.fn();
+    act(() => grid.dispose());
+    container.remove();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      grid = createDesktopPatternGrid(container, { onReturnToSong: onReturn });
+      const ast = parse(SONG);
+      grid.setSong(resolveSong(ast), ast, SONG);
+      grid.setSequenceContext({ section: 'Chorus', role: 'mel', sequence: 'lead_hook' });
+    });
+
+    const returnBtn = container.querySelector('.bb-pgrid__context-bar-return') as HTMLButtonElement;
+    expect(returnBtn).not.toBeNull();
+    await act(async () => { returnBtn.click(); });
+    expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
+  it('context bar hides when context is cleared', async () => {
+    await act(async () => {
+      grid.setSequenceContext({ section: 'Chorus', role: 'mel', sequence: 'lead_hook' });
+    });
+    expect(container.querySelector('.bb-pgrid__context-bar')).not.toBeNull();
+
+    await act(async () => { grid.setSequenceContext(null); });
+    expect(container.querySelector('.bb-pgrid__context-bar')).toBeNull();
+  });
+
+  // ── Context menu presentation (FR-003, US2, T020) ────────────────────────
+
+  const rightClickBlock = async () => {
+    const block = container.querySelector<HTMLElement>('.bb-pgrid__block:not(.bb-pgrid__block--filler)');
+    expect(block).not.toBeNull();
+    await act(async () => {
+      block!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 100, clientY: 100 }));
+    });
+  };
+
+  it('context menu has separators grouping the commands', async () => {
+    await rightClickBlock();
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    expect(menu).not.toBeNull();
+
+    const separators = menu!.querySelectorAll('.bb-pgrid__context-menu-sep');
+    expect(separators.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('context menu shows Copy and Paste after entries', async () => {
+    await rightClickBlock();
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    expect(menu).not.toBeNull();
+
+    const items = Array.from(menu!.querySelectorAll('.bb-pgrid__context-menu-item'));
+    const labels = items.map((i) => i.textContent);
+    expect(labels.some((l) => l?.includes('Copy'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Paste after'))).toBe(true);
+  });
+
+  it('context menu Delete entry has danger styling', async () => {
+    await rightClickBlock();
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    const deleteItem = Array.from(menu!.querySelectorAll('.bb-pgrid__context-menu-item'))
+      .find((i) => i.textContent?.includes('Delete'));
+    expect(deleteItem).toBeDefined();
+    expect(deleteItem!.classList.contains('bb-pgrid__context-menu-item--danger')).toBe(true);
+  });
+
+  it('context menu shows the provisional-shortcuts footer note', async () => {
+    await rightClickBlock();
+    const footer = container.querySelector('.bb-pgrid__context-menu-footer');
+    expect(footer).not.toBeNull();
+    expect(footer!.textContent).toContain('provisional');
+  });
+
+  it('context menu items show shortcut hints', async () => {
+    await rightClickBlock();
+    const shortcuts = container.querySelectorAll('.bb-pgrid__context-menu-shortcut');
+    expect(shortcuts.length).toBeGreaterThan(0);
+  });
+});

@@ -6533,6 +6533,238 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 [data-theme=light] .bb-pgrid__btn--mute.bb-pgrid__btn--active { background: rgba(200,40,40,0.20); color: #c02828; border-color: rgba(200,40,40,0.4); }
 [data-theme=light] .bb-pgrid__btn--solo.bb-pgrid__btn--active { background: rgba(180,140,20,0.20); color: #8a6a00; border-color: rgba(180,140,20,0.4); }
 
+/* ── Spec 126: Sequence page chrome (mockup 01/04 vocabulary) ───────────────
+ * Page-chrome classes mirroring specs/global/mockups/vocab.css values as the
+ * reference (121 precedent — the app never links the generated mockup
+ * stylesheet). 126 owns the page-chrome classes (tools row, context bar, menu,
+ * drawer additions, drag refuse presentation); 127 owns the lane/block cell
+ * classes. Channel colour arrives as a --bb-channel custom property set once
+ * per lane from getChannelColor(chip, channelId) — no inline colour styles.
+ * The drawer class names defined here are the contract for 131/133 (decision 11).
+ * ────────────────────────────────────────────────────────────────────────── */
+
+/* Grid-tools row (FR-008, mockup 01): Banks toggle, label, Follow/Zoom chips */
+.bb-pgrid__tools-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 6px;
+  color: var(--bb-muted, #9d9d9d);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.bb-pgrid__tools-label {
+  color: var(--bb-muted, #9d9d9d);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bb-pgrid__tools-spacer { flex: 1; }
+
+/* Interactive chips (Follow / Zoom) — mockup 01 .btn.small / .btn.lit vocabulary */
+.bb-pgrid__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px;
+  background: var(--bb-toolbar-btn-hover-bg, #22242c);
+  color: var(--bb-fg, #d4d4d4);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+}
+.bb-pgrid__chip:hover { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); }
+.bb-pgrid__chip--lit {
+  background: var(--bb-color-accent-subtle, #3d2d08);
+  border-color: var(--bb-color-accent, #c8a227);
+  color: var(--bb-color-accent, #c8a227);
+}
+.bb-pgrid__chip--static { cursor: default; }
+.bb-pgrid__chip--static:hover { background: var(--bb-toolbar-btn-hover-bg, #22242c); }
+
+/* "Opened from Song" context bar (FR-007, mockup 01 .sequence-context) */
+.bb-pgrid__context-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px;
+  background: var(--panel-bg, #1b1d24);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.bb-pgrid__context-bar-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  background: var(--bb-toolbar-dropdown-bg, #2d2d30);
+  color: var(--bb-muted, #9d9d9d);
+}
+.bb-pgrid__context-bar-trail { color: var(--bb-muted, #9d9d9d); }
+.bb-pgrid__context-bar-name { font-weight: 700; }
+.bb-pgrid__context-bar-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px;
+  background: var(--bb-toolbar-btn-hover-bg, #22242c);
+  color: var(--bb-fg, #d4d4d4);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+}
+.bb-pgrid__context-bar-return:hover { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); }
+
+/* Context menu additions per mockup 04 .menu vocabulary (T020) */
+.bb-pgrid__context-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--bb-toolbar-separator, #3c3c3c);
+  flex-shrink: 0;
+}
+.bb-pgrid__context-menu-item--danger { color: var(--bb-color-status-danger, #f48771); }
+.bb-pgrid__context-menu-item--danger:hover:not(:disabled) { background: var(--bb-color-status-danger-subtle, rgba(244, 135, 113, 0.15)); }
+.bb-pgrid__context-menu-footer {
+  padding: 6px 9px 4px;
+  color: var(--bb-muted, #9d9d9d);
+  font-size: 10px;
+  line-height: 1.4;
+  border-top: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  margin-top: 4px;
+}
+
+/* Drag refuse presentation (FR-002, mockup 04 panel 4) */
+.bb-pgrid__track--refuse { outline: 2px solid var(--bb-color-status-danger, #f48771); outline-offset: -2px; }
+.bb-pgrid__drag-tooltip {
+  position: fixed;
+  z-index: 70;
+  padding: 6px 9px;
+  background: var(--bb-toolbar-dropdown-bg, #2d2d30);
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px;
+  color: var(--bb-fg, #d4d4d4);
+  font-size: 11px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.bb-pgrid__drag-tooltip--err { border-color: var(--bb-color-status-danger, #f48771); }
+.bb-pgrid__drag-tooltip-action {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-radius: 6px;
+  background: var(--bb-toolbar-btn-hover-bg, #22242c);
+  color: var(--bb-fg, #d4d4d4);
+  font-size: 11px;
+  cursor: pointer;
+  pointer-events: auto;
+  font-family: inherit;
+}
+
+/* Bank drawer additions per mockup 01 (T012) — shared contract for 131/133 */
+.bb-bank-drawer__bank-title {
+  padding: 8px 10px 4px;
+  color: var(--bb-muted, #9d9d9d);
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 1px;
+  display: flex;
+  justify-content: space-between;
+}
+.bb-bank-drawer__item-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  background: var(--bb-toolbar-dropdown-bg, #2d2d30);
+  color: var(--bb-muted, #9d9d9d);
+}
+.bb-bank-drawer__item-tag--unused {
+  background: var(--bb-color-status-warning-subtle, rgba(204, 167, 0, 0.15));
+  color: var(--bb-color-status-warning, #cca700);
+}
+.bb-bank-drawer__item-meta { margin-left: auto; color: var(--bb-muted, #9d9d9d); font-size: 10px; }
+.bb-bank-drawer__mini {
+  display: flex;
+  gap: 1px;
+  height: 8px;
+}
+.bb-bank-drawer__mini i {
+  flex: 1;
+  background: var(--bb-cell-bg, rgba(255,255,255,0.06));
+  border-radius: 1px;
+}
+.bb-bank-drawer__mini i.on { background: var(--bb-channel, var(--bb-muted, #9d9d9d)); }
+.bb-bank-drawer__mini i.sus { background: color-mix(in srgb, var(--bb-channel, var(--bb-muted, #9d9d9d)) 45%, var(--bb-cell-bg, rgba(255,255,255,0.06))); }
+.bb-bank-drawer__hint-text { color: var(--bb-muted, #9d9d9d); font-size: 10px; line-height: 1.4; }
+.bb-bank-drawer__item { flex-direction: column; align-items: stretch; gap: 4px; }
+.bb-bank-drawer__item-row { display: flex; gap: 6px; align-items: center; }
+
+/* Light theme overrides for the new page-chrome section */
+[data-theme=light] .bb-pgrid__tools-row { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-pgrid__tools-label { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-pgrid__chip {
+  border-color: var(--bb-toolbar-border, #ddd);
+  background: var(--bb-toolbar-btn-hover-bg, #e4e4e4);
+  color: var(--bb-toolbar-fg, #333);
+}
+[data-theme=light] .bb-pgrid__chip:hover { background: var(--bb-toolbar-btn-hover-bg, #d8d8d8); }
+[data-theme=light] .bb-pgrid__chip--lit {
+  background: var(--bb-color-accent-subtle, #f3e9cf);
+  border-color: var(--bb-color-accent, #9a7110);
+  color: var(--bb-color-accent, #9a7110);
+}
+[data-theme=light] .bb-pgrid__chip--static:hover { background: var(--bb-toolbar-btn-hover-bg, #e4e4e4); }
+[data-theme=light] .bb-pgrid__context-bar {
+  border-color: var(--bb-toolbar-border, #ddd);
+  background: var(--panel-bg, #f8f8f8);
+}
+[data-theme=light] .bb-pgrid__context-bar-tag {
+  background: var(--bb-toolbar-dropdown-bg, #ffffff);
+  color: var(--bb-toolbar-label-fg, #666);
+}
+[data-theme=light] .bb-pgrid__context-bar-trail { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-pgrid__context-bar-return {
+  border-color: var(--bb-toolbar-border, #ddd);
+  background: var(--bb-toolbar-btn-hover-bg, #e4e4e4);
+  color: var(--bb-toolbar-fg, #333);
+}
+[data-theme=light] .bb-pgrid__context-bar-return:hover { background: var(--bb-toolbar-btn-hover-bg, #d8d8d8); }
+[data-theme=light] .bb-pgrid__context-menu-sep { background: var(--bb-toolbar-border, #ddd); }
+[data-theme=light] .bb-pgrid__context-menu-item--danger { color: var(--bb-color-status-danger, #d73a49); }
+[data-theme=light] .bb-pgrid__context-menu-footer {
+  color: var(--bb-toolbar-label-fg, #666);
+  border-top-color: var(--bb-toolbar-border, #ddd);
+}
+[data-theme=light] .bb-pgrid__drag-tooltip {
+  background: var(--bb-toolbar-dropdown-bg, #ffffff);
+  border-color: var(--bb-toolbar-border, #ccc);
+  color: var(--bb-toolbar-fg, #333);
+}
+[data-theme=light] .bb-pgrid__drag-tooltip-action {
+  border-color: var(--bb-toolbar-border, #ccc);
+  background: var(--bb-toolbar-btn-hover-bg, #e4e4e4);
+  color: var(--bb-toolbar-fg, #333);
+}
+[data-theme=light] .bb-bank-drawer__bank-title { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-bank-drawer__item-tag {
+  background: var(--bb-toolbar-dropdown-bg, #ffffff);
+  color: var(--bb-toolbar-label-fg, #666);
+}
+[data-theme=light] .bb-bank-drawer__item-meta { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-bank-drawer__hint-text { color: var(--bb-toolbar-label-fg, #666); }
+
 /* ── Light mode additions ─────────────────────────────────────────────────── */
 
 

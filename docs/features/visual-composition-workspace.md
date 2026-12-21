@@ -20,7 +20,20 @@ The page switcher (left of the transport, or **Ctrl/Cmd+1…5**) offers:
 - **Click** a block to select it and open it in the step editor; **double-click** to edit in the Pattern Tracker; **right-click** for the context menu (insert, swap, clone unique, play…).
 - Drag a block to move it; drag onto the ruler to set the loop range; click the ruler to seek.
 - **All-rest patterns** show as *silence* (dimmed with a hatch and their length) on blocks and in the bank drawer; sustain-only patterns are not silence. Silence blocks stay selectable.
-- Selecting a block scrolls it into view (**auto-follow**, on by default; turn off in **Settings → General → Auto-follow Pattern Grid**). Auto-follow never fights a manual scroll.
+- Selecting a block scrolls it into view (**auto-follow**, on by default; turn off in **Settings → General → Auto-follow Pattern Grid** or the **Follow** chip in the grid-tools row). Auto-follow never fights a manual scroll.
+
+### Grid-tools row (spec 126)
+
+Above the ruler, the grid-tools row presents:
+
+- **Banks** toggle — opens/closes the bank drawer (same as the toolbar button and **Ctrl/Cmd+B**).
+- **"Patterns within the selected sequence"** label — clarifies that the lanes edit patterns inside the current sequence.
+- **Follow** chip — reflects and toggles the auto-follow setting (lit when on).
+- **Zoom** chip — shows the current zoom mode (Auto / Fit / Manual) with the − / Auto / Fit / + steppers relocated from the bottom bar. **Ctrl/Cmd+scroll** wheel zoom is unchanged.
+
+### "Opened from Song" context bar (spec 126)
+
+When the Sequence page is opened from a Song role (via the workspace `openSequenceWithContext` API — the Song-page **Edit sequence** button arrives with spec 133), a context bar above the grid-tools row shows the Song section, role and sequence name ("Opened from Song" tag + `section › role ›` trail + sequence name) with a **← Song** return button. The bar is hidden during normal Sequence-page use.
 
 ## Playing selections (transport bar)
 
@@ -29,7 +42,7 @@ The page switcher (left of the transport, or **Ctrl/Cmd+1…5**) offers:
 
 ## Bank drawer
 
-The **Banks** button opens the drawer with all `pat`s and `seq`s: usage counts (`Used ×N`), `Unused` and `silence` tags, click-to-edit, and **drag a bank item onto a lane** to insert it. The **+** button appends to the selected lane.
+The **Banks** button opens the drawer with all `pat`s and `seq`s: usage counts (`Used ×N`), `Unused` and `silence` tags, note mini-strips (a compact visual preview of each pattern's steps), click-to-edit, and **drag a bank item onto a lane** to insert it. The **+** button appends to the selected lane. At narrow widths (below 1280px) the drawer overlays the workspace with a scrim and closes after a drop; at wider widths it is pinned. (Spec 126 T012 restyled the presentation per mockup 01; the class names are the shared contract for specs 131/133.)
 
 ## Step editor (Pattern Tracker)
 
