@@ -27,5 +27,8 @@ export const playbackLiveMode = atom<boolean>(false);
 /** Formatted playback time string, e.g. "1:23". */
 export const playbackTimeLabel = atom<string>('0:00');
 
+/** Whether MIDI step entry (Record) is armed — shown in the status bar (spec 125). */
+export const midiStepEntryArmed = atom<boolean>(false);
+
 /** Last playback error message (null when no error). */
 export const playbackError = atom<string | null>(null);

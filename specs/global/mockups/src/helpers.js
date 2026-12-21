@@ -241,7 +241,7 @@ const BB = (() => {
     const fitLevel = window.innerWidth <= 900 ? 3 : window.innerWidth <= 1150 ? 2 : window.innerWidth <= 1440 ? 1 : 0;
     const transportRewind = fullTransport ? '<button type="button" class="btn hw transport-rewind" aria-label="Rewind to start" title="Rewind to start">⏮</button>' : '';
     const transportApply = fullTransport ? '<button type="button" class="btn hw transport-apply" aria-label="Apply and replay" title="Apply and replay">↻ Apply</button>' : '';
-    const transportPosition = fullTransport ? '<span class="transport-position" aria-label="Position, bar 1 beat 1">001:01</span>' : '';
+    const transportPosition = fullTransport ? '<span class="transport-position" aria-label="Position, bar 1 beat 1">001:1</span>' : '';
     return `<header class="topbar">
       <div class="row toolbar-row">
         <span class="logo">BEATBAX</span><span class="file">crypt_of_fallen_kings.bax</span>
@@ -255,13 +255,13 @@ const BB = (() => {
         <span class="spacer"></span>
         <div class="transport-controls"${fullTransport ? ` data-transport-fit data-fit-level="${fitLevel}"` : ''}>
           ${transportRewind}
-          <button type="button" class="btn hw lit transport-play" aria-label="Play" title="Play">▶</button>
+          <button type="button" class="btn hw transport-play" aria-label="Play" title="Play" data-transport-state="stopped">▶</button>
+          <button type="button" class="btn hw transport-record" aria-label="Arm MIDI step entry" title="MIDI step entry (Code mode only)" disabled>●</button>
           <button type="button" class="btn hw" aria-label="Stop playback" title="Stop">■</button>
           ${transportApply}
-          <button type="button" class="btn hw transport-loop" aria-label="Toggle loop" aria-pressed="false" title="Toggle loop">↻</button>
+          <button type="button" class="btn hw transport-loop" aria-label="Toggle loop" aria-pressed="false" title="Toggle loop">↺</button>
           ${transportPosition}
           <button type="button" class="btn small transport-bpm" aria-label="Tempo: 140 BPM. Open tempo editor" title="Open tempo editor">140 BPM</button>
-          <span class="transport-chip">${chip}</span>
           <button type="button" class="btn small transport-live" aria-label="Toggle live mode" aria-pressed="false" title="Toggle live mode">⚡ Live off</button>
         </div>
       </div>

@@ -21,6 +21,14 @@ export interface TransportControlsConfig {
    * Used for Pattern Grid section focus (ephemeral slice playback).
    */
   tryPlayOverride?: () => boolean | Promise<boolean>;
+  /**
+   * Opt-in for a single state-reflecting Play/Pause button: `playButton` is
+   * the visible toggle (user clicks toggle play/pause/resume; programmatic
+   * clicks keep play-only semantics via isTrusted). `pauseButton` may be a
+   * detached proxy element so programmatic pause (menu "playback:pause")
+   * still works. updateButtonStates drives aria-label/disabled/data-transport-state.
+   */
+  mergedPlayPause?: boolean;
 }
 
 /**
@@ -48,16 +56,42 @@ export class TransportControls {
    * Set up button click listeners
    */
   private setupEventListeners(): void {
-    // Play button
-    this.config.playButton.setAttribute('data-has-listener', 'true');
-    this.config.playButton.addEventListener('click', () => {
-      this.handlePlay();
-    });
+    if (this.config.mergedPlayPause) {
+      // Single visible toggle button. User clicks toggle play/pause/resume;
+      // programmatic .click() (menu Play, F5, auto-play) keeps play-only
+      // semantics — isTrusted is false for those, and they must not pause.
+      const btn = this.config.playButton;
+      btn.setAttribute('data-has-listener', 'true');
+      btn.addEventListener('click', (e) => {
+        // Real user input: isTrusted, or mouse clicks carry detail ≥ 1.
+        // Programmatic .click() (menu Play, F5, auto-play) is neither.
+        const isUser = e.isTrusted || e.detail > 0;
+        if (!isUser) {
+          void this.handlePlay();
+          return;
+        }
+        if (this.state === 'stopped') void this.handlePlay();
+        else void this.handlePause();
+      });
+      // A distinct pauseButton (detached proxy in the desktop strip) keeps
+      // programmatic pause (native menu "playback:pause") working.
+      if (this.config.pauseButton !== btn) {
+        this.config.pauseButton.addEventListener('click', () => {
+          void this.handlePause();
+        });
+      }
+    } else {
+      // Play button
+      this.config.playButton.setAttribute('data-has-listener', 'true');
+      this.config.playButton.addEventListener('click', () => {
+        this.handlePlay();
+      });
 
-    // Pause button
-    this.config.pauseButton.addEventListener('click', () => {
-      this.handlePause();
-    });
+      // Pause button
+      this.config.pauseButton.addEventListener('click', () => {
+        this.handlePause();
+      });
+    }
 
     // Stop button
     this.config.stopButton.addEventListener('click', () => {
@@ -238,6 +272,33 @@ export class TransportControls {
    * Update button enabled/disabled states
    */
   private updateButtonStates(): void {
+    if (this.config.mergedPlayPause) {
+      // Single state-reflecting Play/Pause button: expose the current action
+      // through aria-label (Play when stopped, Pause while playing, Resume
+      // while paused) and a data-transport-state attribute the host CSS uses
+      // to swap the icon; textContent is left alone so icons survive.
+      const btn = this.config.playButton;
+      btn.dataset.transportState = this.state;
+      switch (this.state) {
+        case 'stopped':
+          btn.disabled = this.hasErrors;
+          btn.setAttribute('aria-label', 'Play');
+          break;
+        case 'playing':
+          btn.disabled = false;
+          btn.setAttribute('aria-label', 'Pause');
+          break;
+        case 'paused':
+          btn.disabled = false;
+          btn.setAttribute('aria-label', 'Resume');
+          break;
+      }
+      this.config.stopButton.disabled = this.state === 'stopped';
+      if (this.config.applyButton) {
+        this.config.applyButton.disabled = this.state === 'stopped' ? this.hasErrors : false;
+      }
+      return;
+    }
     switch (this.state) {
       case 'stopped':
         this.config.playButton.disabled = this.hasErrors;

@@ -4,8 +4,16 @@ import { attachTransportBarFit } from '@beatbax/app-core/playback/transport-bar-
 import { detectShortcutPlatform, formatCommandShortcut } from '@beatbax/app-core/shortcuts';
 import { Button, Icon } from '../../design-system';
 
-import { RotaryKnob } from './rotary-knob';
-
+const playShortcut = formatCommandShortcut(
+  'transport.play',
+  getClientProfile(),
+  detectShortcutPlatform(),
+);
+const stopShortcut = formatCommandShortcut(
+  'transport.stop',
+  getClientProfile(),
+  detectShortcutPlatform(),
+);
 const applyShortcut = formatCommandShortcut(
   'transport.apply',
   getClientProfile(),
@@ -21,16 +29,22 @@ export interface DesktopVolumeKnobHandle {
 
 export interface DesktopTransportBarHandle {
   el: HTMLElement;
+  /** Single state-reflecting Play/Pause toggle in the strip. */
   playButton: HTMLButtonElement;
+  /** Detached proxy so programmatic pause (menu) still works; not in the strip. */
   pauseButton: HTMLButtonElement;
   stopButton: HTMLButtonElement;
   applyButton: HTMLButtonElement;
   liveButton: HTMLButtonElement;
   rewindButton: HTMLButtonElement;
   loopButton: HTMLButtonElement;
+  bpmButton: HTMLButtonElement;
+  /** Record (MIDI step entry) — in the strip, enabled only in Code mode (FR-009). */
   recordButton: HTMLButtonElement;
-  bpmDownButton: HTMLButtonElement;
-  bpmUpButton: HTMLButtonElement;
+  /** Visual mode disables Record (step entry is Monaco-bound); Code mode enables it. */
+  setRecordModeEnabled: (enabled: boolean) => void;
+  recordModeEnabled: () => boolean;
+  /** Inert stub until Master Output lands on the Mix page (spec 130). */
   volKnob: DesktopVolumeKnobHandle;
   dispose: () => void;
   show: () => void;
@@ -38,53 +52,34 @@ export interface DesktopTransportBarHandle {
   toggle: () => void;
   isVisible: () => boolean;
   setBpm: (bpm: number) => void;
-  setTimeLabel: (label: string) => void;
   setBarBeat: (bar: number, beat: number) => void;
-  setStep: (step: number, total: number) => void;
   setLoopActive: (active: boolean) => void;
   resetPosition: () => void;
   setVol: (pct: number) => void;
-  flashBeatLed: () => void;
+  /** Opens the tempo editor popover (programmatic entry point for spec 132). */
+  openTempoEditor: () => void;
 }
 
+/**
+ * Cut-down transport strip (spec 125, mockup 13 / component-guidelines §1.16).
+ * Persistent: Play/Pause, Stop, Loop (aria-pressed), BPM button (opens the
+ * tempo editor), chip label, Live (aria-pressed). Wide-only: Rewind, Apply,
+ * and the bar:beat position readout — hidden first by data-fit-level
+ * compaction (levels 0–3, see styles.css).
+ */
 function DesktopTransportBar(): React.JSX.Element {
   return (
     <div className="bb-transport" id="bb-transport-bar">
       <div className="bb-transport__main">
-        <div className="bb-transport__info">
-          <span aria-hidden="true" className="bb-transport__beat-led" title="Beat indicator" />
-          <div className="bb-transport__lcd"><span className="bb-transport__lcd-label">BPM</span><div className="bb-transport__lcd-screen"><span className="bb-transport__lcd-ghost">000</span><span className="bb-transport__lcd-value" data-lcd="bpm">120</span></div></div>
-          <div className="bb-transport__lcd bb-transport__lcd--pri-4"><span className="bb-transport__lcd-label">TIME</span><div className="bb-transport__lcd-screen"><span className="bb-transport__lcd-ghost">00:00</span><span className="bb-transport__lcd-value" data-lcd="time">00:00</span></div></div>
-          <div className="bb-transport__lcd bb-transport__lcd--pri-1"><span className="bb-transport__lcd-label">BAR:BT</span><div className="bb-transport__lcd-screen"><span className="bb-transport__lcd-ghost">000:0</span><span className="bb-transport__lcd-value" data-lcd="bar-beat">001:1</span></div></div>
-          <div className="bb-transport__lcd bb-transport__lcd--pri-1"><span className="bb-transport__lcd-label">STEP</span><div className="bb-transport__lcd-screen"><span className="bb-transport__lcd-ghost">000/000</span><span className="bb-transport__lcd-value" data-lcd="step">001/001</span></div></div>
-          <div className="bb-transport__lcd bb-transport__lcd--pri-2" data-lcd-wrap="loop"><span className="bb-transport__lcd-label">LOOP</span><div className="bb-transport__lcd-screen"><span className="bb-transport__lcd-ghost">000</span><span className="bb-transport__lcd-value" data-lcd="loop">0FF</span></div></div>
-        </div>
-
-        <div className="bb-transport__separator bb-transport__separator--pri-3" />
-        <div className="bb-transport__nudge-wrap bb-transport__nudge-wrap--pri-3">
-          <span className="bb-transport__nudge-label">BPM</span>
-          <div className="bb-transport__nudge-row">
-            <Button aria-label="BPM -1" className="bb-transport__nudge-btn" data-button="bpm-down" title="BPM -1" type="button" variant="ghost" size="sm">«</Button>
-            <Button aria-label="BPM +1" className="bb-transport__nudge-btn" data-button="bpm-up" title="BPM +1" type="button" variant="ghost" size="sm">»</Button>
-          </div>
-        </div>
-
-        <div className="bb-transport__separator" />
-        <Button aria-label="Rewind to start" className="bb-transport__btn bb-transport__btn--rewind bb-transport__btn--pri-4" data-button="rewind" title="Rewind to start" type="button" variant="ghost" size="sm"><Icon name="chevron-double-left" className="w-4 h-4 inline-block align-text-bottom" /></Button>
-        <Button aria-label="Play current song (F5 in desktop)" className="bb-transport__btn bb-transport__btn--play" data-button="play" title="Play current song (F5 in desktop)" type="button" variant="ghost" size="sm"><Icon name="play" className="w-4 h-4 inline-block align-text-bottom" /> Play</Button>
-        <Button aria-label="Pause playback" className="bb-transport__btn bb-transport__btn--pause bb-transport__btn--pri-5" data-button="pause" title="Pause playback" type="button" variant="ghost" size="sm"><Icon name="pause" className="w-4 h-4 inline-block align-text-bottom" /> Pause</Button>
-        <Button aria-label="Stop playback (F8 in desktop)" className="bb-transport__btn bb-transport__btn--stop" data-button="stop" title="Stop playback (F8 in desktop)" type="button" variant="ghost" size="sm"><Icon name="stop" className="w-4 h-4 inline-block align-text-bottom" /> Stop</Button>
-        <Button aria-label={`Apply & re-play (${applyShortcut})`} className="bb-transport__btn bb-transport__btn--apply bb-transport__btn--pri-5" data-button="apply" title={`Apply & re-play (${applyShortcut})`} type="button" variant="ghost" size="sm"><Icon name="arrow-path" className="w-4 h-4 inline-block align-text-bottom" /> Apply</Button>
-        <Button aria-label="Toggle live-play mode" className="bb-transport__btn bb-transport__btn--live bb-live-btn bb-transport__btn--pri-5" data-button="live" title="Toggle live-play mode" type="button" variant="ghost" size="sm"><Icon name="bolt" className="w-4 h-4 inline-block align-text-bottom" /> Live</Button>
-        <Button aria-label="Toggle loop playback" className="bb-transport__btn bb-transport__btn--loop bb-loop-btn bb-transport__btn--pri-2" data-button="loop" title="Toggle loop playback" type="button" variant="ghost" size="sm"><Icon name="arrow-uturn-left" className="w-4 h-4 inline-block align-text-bottom" /> Loop</Button>
-        <Button aria-label="Rec — arm recording (coming soon)" className="bb-transport__btn bb-transport__btn--record" data-button="record" disabled title="Arm recording (coming soon)" type="button" variant="ghost" size="sm">● Rec</Button>
-      </div>
-
-      <div className="bb-transport__separator bb-transport__separator--post-record" />
-      <div className="bb-transport__vol-group">
-        <div data-volume-knob-host />
-        <div className="bb-transport__separator bb-transport__separator--vol-lcd" />
-        <div className="bb-transport__lcd bb-transport__lcd--vol"><span className="bb-transport__lcd-label">VOL</span><div className="bb-transport__lcd-screen"><span className="bb-transport__lcd-ghost">000%</span><span className="bb-transport__lcd-value" data-lcd="vol">100%</span></div></div>
+        <Button aria-label="Rewind to start" className="bb-transport__btn transport-rewind" data-button="rewind" title="Rewind to start" type="button" size="sm"><Icon name="chevron-double-left" className="w-4 h-4" /></Button>
+        <Button aria-label="Play" className="bb-transport__btn transport-play" data-button="play" data-transport-state="stopped" title={`Play current song (${playShortcut})`} type="button" size="sm"><Icon name="play" className="w-4 h-4" /><Icon name="pause" className="w-4 h-4" /></Button>
+        <Button aria-label="Arm MIDI step entry" className="bb-transport__btn transport-record bb-record-btn" data-button="record" disabled title="MIDI step entry (Code mode only)" type="button" size="sm">●</Button>
+        <Button aria-label={`Stop playback (${stopShortcut})`} className="bb-transport__btn transport-stop" data-button="stop" title={`Stop playback (${stopShortcut})`} type="button" size="sm"><Icon name="stop" className="w-4 h-4" /></Button>
+        <Button aria-label={`Apply & re-play (${applyShortcut})`} className="bb-transport__btn transport-apply" data-button="apply" title={`Apply & re-play (${applyShortcut})`} type="button" size="sm"><Icon name="arrow-uturn-left" className="w-4 h-4" /> Apply</Button>
+        <Button aria-label="Toggle loop playback" aria-pressed="false" className="bb-transport__btn transport-loop bb-loop-btn" data-button="loop" title="Toggle loop playback" type="button" size="sm"><Icon name="arrow-path" className="w-4 h-4" /></Button>
+        <span className="transport-position" aria-label="Position, bar 1 beat 1">001:1</span>
+        <Button aria-label="Tempo: 120 BPM. Open tempo editor" className="bb-transport__btn transport-bpm" data-button="bpm" title="Open tempo editor" type="button" size="sm">120 BPM</Button>
+        <Button aria-pressed="false" className="bb-transport__btn transport-live bb-live-btn" data-button="live" title="Toggle live-play mode" type="button" size="sm"><Icon name="bolt" className="w-4 h-4" /><span className="transport-live-label">Live off</span></Button>
       </div>
     </div>
   );
@@ -103,45 +98,62 @@ export function createDesktopTransportBar(container: HTMLElement): DesktopTransp
   host.innerHTML = renderToStaticMarkup(<DesktopTransportBar />);
 
   const el = required<HTMLElement>(host, '#bb-transport-bar');
-  const bpmEl = required<HTMLElement>(host, '[data-lcd="bpm"]');
-  const timeEl = required<HTMLElement>(host, '[data-lcd="time"]');
-  const barBeatEl = required<HTMLElement>(host, '[data-lcd="bar-beat"]');
-  const stepEl = required<HTMLElement>(host, '[data-lcd="step"]');
-  const loopEl = required<HTMLElement>(host, '[data-lcd="loop"]');
-  const loopLcd = required<HTMLElement>(host, '[data-lcd-wrap="loop"]');
-  const volEl = required<HTMLElement>(host, '[data-lcd="vol"]');
-  const beatLed = required<HTMLElement>(host, '.bb-transport__beat-led');
-  const volKnobHost = required<HTMLElement>(host, '[data-volume-knob-host]');
-  const volKnob = new RotaryKnob(28);
-  volKnob.el.classList.add('bb-transport__vol-knob');
-  volKnobHost.replaceWith(volKnob.el);
+  const playButton = required<HTMLButtonElement>(host, '[data-button="play"]');
+  const positionEl = required<HTMLElement>(host, '.transport-position');
+  const bpmButton = required<HTMLButtonElement>(host, '[data-button="bpm"]');
+  const loopButton = required<HTMLButtonElement>(host, '[data-button="loop"]');
+  const liveButton = required<HTMLButtonElement>(host, '[data-button="live"]');
 
-  const setVol = (pct: number) => {
-    const volume = Math.max(0, Math.min(100, Math.round(pct)));
-    volEl.textContent = `${String(volume).padStart(3, ' ')}%`;
-    volKnob.setValue(volume);
+  // Detached pause proxy: the strip shows one merged Play/Pause toggle, but
+  // the handle keeps a pauseButton so programmatic pause (native menu
+  // "playback:pause") still reaches TransportControls.handlePause.
+  const pauseButton = document.createElement('button');
+  pauseButton.type = 'button';
+  pauseButton.dataset.button = 'pause';
+
+  // Inert volume stub until Master Output moves to the Mix page (spec 130).
+  const volKnobEl = document.createElement('div');
+  const volKnob: DesktopVolumeKnobHandle = {
+    el: volKnobEl,
+    onChange: () => {},
+    setValue: () => {},
+    redraw: () => {},
   };
 
-  const detachFit = attachTransportBarFit(el);
+  const setBpm = (bpm: number) => {
+    const value = Math.max(1, Math.round(bpm));
+    bpmButton.textContent = `${value} BPM`;
+    bpmButton.setAttribute('aria-label', `Tempo: ${value} BPM. Open tempo editor`);
+  };
+
+  const setBarBeat = (bar: number, beat: number) => {
+    positionEl.textContent = `${String(bar).padStart(3, '0')}:${beat}`;
+    positionEl.setAttribute('aria-label', `Position, bar ${bar} beat ${beat}`);
+  };
+
+  const recordButton = required<HTMLButtonElement>(host, '[data-button="record"]');
+  let recordModeEnabled = false;
+
+  const detachFit = attachTransportBarFit(el, { maxLevel: 3 });
 
   return {
     el,
-    playButton: required<HTMLButtonElement>(host, '[data-button="play"]'),
-    pauseButton: required<HTMLButtonElement>(host, '[data-button="pause"]'),
+    playButton,
+    pauseButton,
     stopButton: required<HTMLButtonElement>(host, '[data-button="stop"]'),
     applyButton: required<HTMLButtonElement>(host, '[data-button="apply"]'),
-    liveButton: required<HTMLButtonElement>(host, '[data-button="live"]'),
+    liveButton,
     rewindButton: required<HTMLButtonElement>(host, '[data-button="rewind"]'),
-    loopButton: required<HTMLButtonElement>(host, '[data-button="loop"]'),
-    recordButton: required<HTMLButtonElement>(host, '[data-button="record"]'),
-    bpmDownButton: required<HTMLButtonElement>(host, '[data-button="bpm-down"]'),
-    bpmUpButton: required<HTMLButtonElement>(host, '[data-button="bpm-up"]'),
-    volKnob: {
-      el: volKnob.el,
-      onChange: (handler) => volKnob.onChange(handler),
-      setValue: setVol,
-      redraw: () => volKnob.redraw(),
+    loopButton,
+    bpmButton,
+    recordButton,
+    setRecordModeEnabled: (enabled) => {
+      recordModeEnabled = enabled;
+      // full-ide-setup tracks MIDI/playback blocking in data-midi-blocked
+      recordButton.disabled = !enabled || recordButton.dataset.midiBlocked === '1';
     },
+    recordModeEnabled: () => recordModeEnabled,
+    volKnob,
     dispose: () => {
       detachFit();
       host.remove();
@@ -150,35 +162,13 @@ export function createDesktopTransportBar(container: HTMLElement): DesktopTransp
     hide: () => { el.style.display = 'none'; },
     toggle: () => { el.style.display = el.style.display === 'none' ? '' : 'none'; },
     isVisible: () => el.style.display !== 'none',
-    setBpm: (bpm) => {
-      bpmEl.textContent = String(bpm).padStart(3, '0');
-    },
-    setTimeLabel: (label) => {
-      const prefix = 'Time: ';
-      const raw = label.startsWith(prefix) ? label.slice(prefix.length) : label;
-      const [mins, secs] = raw.split(':');
-      timeEl.textContent = secs !== undefined ? `${mins.padStart(2, '0')}:${secs.padStart(2, '0')}` : raw;
-    },
-    setBarBeat: (bar, beat) => {
-      barBeatEl.textContent = `${String(bar).padStart(3, '0')}:${beat}`;
-    },
-    setStep: (step, total) => {
-      stepEl.textContent = `${String(Math.max(1, step)).padStart(3, '0')}/${String(Math.max(1, total)).padStart(3, '0')}`;
-    },
+    setBpm,
+    setBarBeat,
     setLoopActive: (active) => {
-      loopEl.textContent = active ? '0N ' : '0FF';
-      loopLcd.classList.toggle('bb-transport__lcd--active', active);
+      loopButton.setAttribute('aria-pressed', String(active));
     },
-    resetPosition: () => {
-      barBeatEl.textContent = '001:1';
-      stepEl.textContent = '001/001';
-      timeEl.textContent = '00:00';
-    },
-    setVol,
-    flashBeatLed: () => {
-      beatLed.classList.remove('bb-transport__beat-led--flash');
-      void beatLed.offsetWidth;
-      beatLed.classList.add('bb-transport__beat-led--flash');
-    },
+    resetPosition: () => setBarBeat(1, 1),
+    setVol: () => { /* inert until spec 130 */ },
+    openTempoEditor: () => { bpmButton.click(); },
   };
 }

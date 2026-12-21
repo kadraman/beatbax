@@ -29,7 +29,9 @@ related:
 
 Redesign the transport row of the app bar (`features/app-bar/`) from the legacy
 LCD/rotary-knob rack to a compact, token-styled strip. The persistent controls
-are Play/Pause, Stop, Loop, BPM (opens the tempo editor), chip label, and Live.
+are Play/Pause, Stop, Loop, BPM (opens the tempo editor), and Live. (Chip
+identity lives in the status bar only — amended 2026-12-20; it was briefly in
+the strip per the first mockup draft.)
 Rewind, Apply, and a bar:beat position readout are visible at wide widths and
 give way to the persistent controls as the row compacts. The strip is identical
 in Visual and Code mode and retains the existing `data-fit-level` mechanism.
@@ -59,10 +61,10 @@ transport row matches [mockup 13](../../global/mockups/13-transport-strip.html)
 
 1. **Given** the app bar at a wide width, **When** rendered, **Then** it shows
    Rewind, state-reflecting Play/Pause, Stop, Apply, Loop (`aria-pressed`),
-   bar:beat position, BPM button, chip label, and Live toggle.
+   bar:beat position, BPM button, and Live toggle.
 2. **Given** the app bar at 1024 px, **When** rendered, **Then** the position
    readout is hidden first, then Rewind and Apply; Play/Pause, Stop, Loop,
-   BPM, chip label, and Live remain visible.
+   BPM, and Live remain visible.
 3. **Given** the window becomes narrower than the 1024 px supported layout,
    **When** `data-fit-level` advances, **Then** Play/Pause, Stop, and BPM are
    the minimum persistent controls.
@@ -79,9 +81,10 @@ and handle API; e2e transport tests pass unchanged.
 ### Functional requirements
 
 - **FR-001**: The persistent strip MUST render state-reflecting Play/Pause,
-  Stop, Loop (`aria-pressed`), a BPM button opening the tempo editor, chip
-  label, and Live toggle. Play/Pause MUST expose its current action through
-  `aria-label`.
+  Stop, Loop (`aria-pressed`), a BPM button opening the tempo editor, and
+  Live toggle. Play/Pause MUST expose its current action through
+  `aria-label`. Chip identity is shown in the status bar only, not duplicated
+  in the transport.
 - **FR-002**: At wide widths, Rewind, Apply, and a compact bar:beat position
   readout MUST be available. The readout MUST be the first item hidden by
   compaction; Rewind and Apply yield before the persistent control set.
@@ -97,13 +100,20 @@ and handle API; e2e transport tests pass unchanged.
   in behaviour; shortcuts from `ui-vocabulary.md` shown in tooltips.
 - **FR-006**: Strip is identical in Visual and Code mode; View → Transport Bar
   still hides the row (mode switch remains).
+- **FR-009** *(amended 2026-12-20)*: The strip MUST include a Record button
+  (● Rec) for MIDI step entry. It is enabled only in Code mode and disabled in
+  Visual mode — the same pattern as the page switcher tabs (disabled in Code) —
+  so the strip stays structurally identical in both modes (FR-006). MIDI step
+  entry drives the Monaco cursor inside `pat` bodies, so it has no Visual-mode
+  role; the armed state is also shown in the status bar.
 - **FR-007**: `data-fit-level` compaction MUST hide the position readout first,
   then Rewind and Apply. At widths below the supported 1024 px layout, it MAY
-  hide Loop, chip label, and Live; Play/Pause, Stop, and BPM MUST survive.
+  hide Loop and Live; Play/Pause, Stop, and BPM MUST survive.
 
 ### Non-goals
 
-- New transport actions; Record remains disabled and is not part of the strip.
+- New transport actions beyond Record (see FR-009); real-time performance
+  recording stays out of scope.
 - Web-lite (spec 123).
 
 ## Success criteria

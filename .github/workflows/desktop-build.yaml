@@ -73,6 +73,9 @@ jobs:
         || needs.detect.outputs.package_dev == 'true'
       )
     runs-on: ubuntu-latest
+    # The Electron e2e suite can hang (as in the jest open-handle incident);
+    # fail fast instead of stalling for GitHub's default 6 h.
+    timeout-minutes: 30
     permissions:
       contents: read
     env:

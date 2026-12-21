@@ -252,9 +252,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     mixerHostContainer.style.display = 'none';
   }
 
-  // FR-016: two chrome rows — toolbar on row 1; Visual|Code switch + the full
-  // transport bar on row 2 — in both Visual and Code mode. The transport is
-  // the same component with all its controls.
+  // FR-016: two chrome rows — toolbar on row 1; Visual|Code switch + the
+  // transport strip on row 2 — in both Visual and Code mode. The strip is
+  // the same component in both modes (spec 125, mockup 13).
   const appBar = mountAppBarChrome(toolbarHost);
   const transportBar = createDesktopTransportBar(appBar.transportSlot);
   if (!settingShowTransportBar.get()) transportBar.hide();
@@ -1082,6 +1082,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     // in both modes but is disabled/greyed in Code (ux-standard.md §3.1 row 3).
     appBar.root.classList.toggle('bb-app-bar--visual', mode === 'visual');
     pageSwitcher?.setEnabled(mode === 'visual');
+    // FR-009: Record (MIDI step entry) is Code-mode only — disabled in Visual.
+    transportBar.setRecordModeEnabled(mode === 'code');
     if (mode === 'visual') {
       // Editor, Problems/Output and the right dock are Code-only; CSS hides them without
       // touching their state so Code mode comes back exactly as it was left.
@@ -1429,6 +1431,8 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       stopButton: transportBar.stopButton,
       applyButton: transportBar.applyButton,
       enableKeyboardShortcuts: false,
+      // Spec 125: the strip renders a single state-reflecting Play/Pause button.
+      mergedPlayPause: true,
       tryPlayOverride: () => tryPlayOverride(),
     },
     playbackManager,
@@ -1437,7 +1441,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   );
 
   const transportDisplay: TransportDisplayState = { currentBpm: 120, currentSig: 4 };
-  let lastBeat = -1;
 
   const fullIdeSetup = setupFullIdeFeatures({
     playbackManager,
@@ -1599,9 +1602,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       }
     }),
     eventBus.on('playback:position', ({ current, total, step }) => {
-      const mins = Math.floor(current / 60);
-      const secs = Math.floor(current % 60);
-      transportBar.setTimeLabel(`${mins}:${secs.toString().padStart(2, '0')}`);
+      // Playback time lives in the status bar (FR-008), not the transport.
       const { currentBpm, currentSig } = transportDisplay;
       if (currentBpm > 0 && currentSig > 0) {
         const secondsPerStep = 60 / currentBpm;
@@ -1609,18 +1610,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
         const bar = Math.floor(totalSteps / currentSig) + 1;
         const beat = (totalSteps % currentSig) + 1;
         transportBar.setBarBeat(bar, beat);
-        if (beat !== lastBeat) {
-          lastBeat = beat;
-          transportBar.flashBeatLed();
-        }
       }
       patternGrid?.setGlobalProgress(total > 0 ? current / total : 0);
       followSongPlayhead(step);
     }),
     eventBus.on('playback:position-changed', ({ channelId, position }) => {
-      if (channelId === 1) {
-        transportBar.setStep((position.eventIndex ?? 0) + 1, (position.totalEvents ?? 0) || 1);
-      }
       patternGrid?.setPosition(channelId, position.progress ?? 0);
     }),
     eventBus.on('playback:stopped', () => {
@@ -1631,7 +1625,6 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       if (!sectionFocusController?.isActive()) {
         patternGrid?.setSliceHighlight(null);
       }
-      lastBeat = -1;
     }),
     eventBus.on('section:focus-exit', () => {
       trackerPanel?.setSlicePlaying(false);

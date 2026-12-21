@@ -2,10 +2,19 @@
  * Progressively hide lower-priority transport controls until the main
  * cluster fits the available width. Volume stays pinned outside `.bb-transport__main`.
  *
- * Sets `data-fit-level` on the transport root (0–5). Matching CSS hides
- * `.bb-transport__*--pri-N` elements when the level is ≥ N.
+ * Sets `data-fit-level` on the transport root (0–maxLevel). Matching CSS hides
+ * priority-classed elements when the level is ≥ their priority.
  */
-export function attachTransportBarFit(transportEl: HTMLElement): () => void {
+export interface TransportBarFitOptions {
+  /** Highest fit level to raise. Default 5 (legacy rack); the desktop strip uses 3. */
+  maxLevel?: number;
+}
+
+export function attachTransportBarFit(
+  transportEl: HTMLElement,
+  options: TransportBarFitOptions = {},
+): () => void {
+  const maxLevel = Math.max(0, Math.min(5, options.maxLevel ?? 5));
   const main = transportEl.querySelector<HTMLElement>('.bb-transport__main');
   if (!main) return () => {};
 
@@ -31,7 +40,7 @@ export function attachTransportBarFit(transportEl: HTMLElement): () => void {
     transportEl.dataset.fitLevel = '0';
     // Force layout after clearing so scrollWidth reflects the full control set.
     void main.offsetWidth;
-    while (level < 5 && overflows()) {
+    while (level < maxLevel && overflows()) {
       level += 1;
       transportEl.dataset.fitLevel = String(level);
       void main.offsetWidth;

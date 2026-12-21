@@ -2,7 +2,7 @@
  * Desktop-full IDE wiring: debug overlay, transport extras, and MIDI step entry.
  */
 
-import { shouldArmTransportLive, type BeatBaxEditor } from '@beatbax/app-core/editor';
+import { shouldArmTransportLive, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
 import { triggerEffectPreview, triggerInstNotePreview, triggerStepEntryAudition, stopInstPreview } from '@beatbax/app-core/editor/codelens-preview';
 import type { TransportControls } from '@beatbax/app-core/playback/transport-controls';
 import type { PlaybackManager } from '@beatbax/app-core/playback/playback-manager';
@@ -20,6 +20,8 @@ import type { EventBus } from '@beatbax/app-core/utils/event-bus';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { MidiStepEntryController } from './midi-step-entry-controller';
 import { DebugOverlay } from '../components/shell/debug-overlay';
+import { openTempoEditorPopover } from '../features/transport/TempoEditorPopover';
+import { midiStepEntryArmed } from '@beatbax/app-core/stores/playback.store';
 
 export interface OutputPanelLogHandle {
   addMessage: (message: {
@@ -35,14 +37,15 @@ export interface FullIdeTransportHandle {
   rewindButton: HTMLButtonElement;
   loopButton: HTMLButtonElement;
   recordButton: HTMLButtonElement;
-  bpmDownButton: HTMLButtonElement;
-  bpmUpButton: HTMLButtonElement;
+  recordModeEnabled: () => boolean;
+  bpmButton: HTMLButtonElement;
   volKnob: {
     onChange: (handler: (value: number) => void) => void;
   };
   setLoopActive: (active: boolean) => void;
   setVol: (pct: number) => void;
   setBpm: (bpm: number) => void;
+  openTempoEditor: () => void;
 }
 
 function opLog(panel: OutputPanelLogHandle, message: string, source = 'app'): void {
@@ -122,11 +125,9 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
 
   // ─── Transport extras state ─────────────────────────────────────────────────
   let currentBpm = 120;
-  let lastAstBpm = 120;
   let masterVolPct = storage.getJSON<number>(StorageKey.MASTER_VOLUME, 100) ?? 100;
   let loopMode = storage.getJSON<boolean>(StorageKey.PLAYBACK_LOOP, false) ?? false;
   let loopUserOverride = false;
-  let bpmUserOverride = false;
   let liveMode = storage.getJSON<boolean>(StorageKey.FEATURE_HOT_RELOAD, false) ?? false;
   let hasParseErrors = false;
   let suppressLoadedEditorChangeContent: string | null = null;
@@ -145,6 +146,8 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
     if (hasErrors && liveMode) {
       liveMode = false;
       transportBar.liveButton.classList.remove('bb-live-btn--active');
+      transportBar.liveButton.setAttribute('aria-pressed', 'false');
+      transportBar.liveButton.querySelector('.transport-live-label')!.textContent = 'Live off';
       transportBar.liveButton.title = 'Toggle live-play mode';
       clearTimeout(win.__bb_liveTimer as ReturnType<typeof setTimeout> | undefined);
     }
@@ -154,6 +157,8 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
     liveMode = enabled;
     storage.setJSON(StorageKey.FEATURE_HOT_RELOAD, liveMode);
     transportBar.liveButton.classList.toggle('bb-live-btn--active', liveMode);
+    transportBar.liveButton.setAttribute('aria-pressed', String(liveMode));
+    transportBar.liveButton.querySelector('.transport-live-label')!.textContent = liveMode ? 'Live on' : 'Live off';
     transportBar.liveButton.title = liveMode ? 'Live play ON — click to disable' : 'Toggle live-play mode';
     if (!liveMode) clearTimeout(win.__bb_liveTimer as ReturnType<typeof setTimeout> | undefined);
   }
@@ -234,106 +239,32 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
     applyMasterVolume(volumePct, source ?? 'settings', false);
   }));
 
-  // ─── BPM nudge + override decoration ────────────────────────────────────────
-  function injectBpmOverrideStyles(): void {
-    if (document.getElementById('bb-bpm-override-styles')) return;
-    const style = document.createElement('style');
-    style.id = 'bb-bpm-override-styles';
-    style.textContent = `
-      .bb-bpm-override-after {
-        font-style: italic;
-        opacity: 0.6;
-        color: #f0a050;
-        pointer-events: none;
-      }
-      [data-theme="light"] .bb-bpm-override-after {
-        color: #c07020;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-  injectBpmOverrideStyles();
-
-  let bpmOverrideCollection: ReturnType<NonNullable<BeatBaxEditor['editor']>['createDecorationsCollection']> | null = null;
-
-  function findBpmLine(): number {
-    const source = getSource();
-    const lines = source.split('\n');
-    for (let i = 0; i < lines.length; i++) {
-      if (/^\s*bpm\s+\d/.test(lines[i])) return i + 1;
-    }
-    return -1;
-  }
-
-  function clearBpmOverrideDecoration(): void {
-    bpmOverrideCollection?.clear();
-  }
-
-  function applyBpmOverrideDecoration(bpm: number): void {
-    const monacoEditor = getEditor()?.editor;
-    if (!monacoEditor) return;
-    const line = findBpmLine();
-    if (line < 1) {
-      clearBpmOverrideDecoration();
+  // ─── Tempo editor (spec 125): the strip's BPM button opens the popover; commit
+  // writes the `bpm` directive in one undoable edit via the shared edit path.
+  let closeTempoEditor: (() => void) | null = null;
+  transportBar.bpmButton.addEventListener('click', () => {
+    // Toggle: a popover that self-closed (Escape/Save/outside) is detached from
+    // the body, so a body query is the reliable "currently open" signal.
+    if (document.querySelector('body > .bb-tempo-popover')) {
+      closeTempoEditor?.();
+      closeTempoEditor = null;
       return;
     }
-    const model = monacoEditor.getModel();
-    const endCol = model ? model.getLineMaxColumn(line) : 1;
-    const decoration = {
-      range: {
-        startLineNumber: line,
-        startColumn: endCol,
-        endLineNumber: line,
-        endColumn: endCol,
+    closeTempoEditor = openTempoEditorPopover({
+      anchor: transportBar.bpmButton,
+      currentBpm,
+      getSource,
+      onCommit: (nextSource) => {
+        const monacoEditor = getEditor()?.editor;
+        if (!monacoEditor) return;
+        applyUndoableReplace(monacoEditor, 'transport-tempo', nextSource);
       },
-      options: {
-        showIfCollapsed: true,
-        after: {
-          content: `  ← runtime: ${bpm} BPM`,
-          inlineClassName: 'bb-bpm-override-after',
-        },
-      },
-    };
-    if (bpmOverrideCollection) {
-      bpmOverrideCollection.clear();
-      bpmOverrideCollection = null;
-    }
-    bpmOverrideCollection = monacoEditor.createDecorationsCollection([decoration]);
-  }
-
-  function applyBpmStep(delta: number): void {
-    bpmUserOverride = true;
-    currentBpm = Math.min(300, Math.max(20, currentBpm + delta));
-    syncTransportDisplay();
-    transportBar.setBpm(currentBpm);
-    playbackManager.setBpmOverride(currentBpm);
-    applyBpmOverrideDecoration(currentBpm);
-  }
-
-  function attachHoldRepeat(
-    btn: HTMLButtonElement,
-    delta: number,
-    stepFn: (step: number) => void,
-  ): void {
-    let repeatTimer: ReturnType<typeof setTimeout> | null = null;
-    let intervalTimer: ReturnType<typeof setInterval> | null = null;
-    const stop = () => {
-      if (repeatTimer) { clearTimeout(repeatTimer); repeatTimer = null; }
-      if (intervalTimer) { clearInterval(intervalTimer); intervalTimer = null; }
-    };
-    btn.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      stepFn(delta);
-      repeatTimer = setTimeout(() => {
-        intervalTimer = setInterval(() => stepFn(delta), 80);
-      }, 400);
     });
-    btn.addEventListener('mouseup', stop);
-    btn.addEventListener('mouseleave', stop);
-  }
-
-  attachHoldRepeat(transportBar.bpmDownButton, -1, applyBpmStep);
-  attachHoldRepeat(transportBar.bpmUpButton, +1, applyBpmStep);
+  });
+  cleanups.push(() => {
+    closeTempoEditor?.();
+    closeTempoEditor = null;
+  });
 
   // ─── Parse / song-load sync ─────────────────────────────────────────────────
   cleanups.push(
@@ -343,23 +274,9 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
       try {
         if (ephemeral) return;
         const bpm = Number(evtSourceBpm ?? (ast as { bpm?: number })?.bpm ?? 120);
-        if (!bpmUserOverride) {
-          currentBpm = bpm;
-          lastAstBpm = bpm;
-          syncTransportDisplay();
-          transportBar.setBpm(bpm);
-        } else if (bpm !== lastAstBpm) {
-          bpmUserOverride = false;
-          playbackManager.setBpmOverride(null);
-          clearBpmOverrideDecoration();
-          currentBpm = bpm;
-          lastAstBpm = bpm;
-          syncTransportDisplay();
-          transportBar.setBpm(bpm);
-        } else {
-          lastAstBpm = bpm;
-          applyBpmOverrideDecoration(currentBpm);
-        }
+        currentBpm = bpm;
+        syncTransportDisplay();
+        transportBar.setBpm(bpm);
 
         let sig = Number((ast as { stepsPerBar?: number; time?: number })?.stepsPerBar
           ?? (ast as { time?: number })?.time ?? 0);
@@ -379,11 +296,7 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
     }),
     eventBus.on('song:loaded', ({ content }) => {
       loopUserOverride = false;
-      bpmUserOverride = false;
-      lastAstBpm = 120;
       suppressLoadedEditorChangeContent = content ?? null;
-      playbackManager.setBpmOverride(null);
-      clearBpmOverrideDecoration();
     }),
     eventBus.on('editor:changed', ({ content, origin }) => {
       if (suppressLoadedEditorChangeContent !== null) {
@@ -454,6 +367,7 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
         opWarn(outputPanel, message, 'midi');
       },
       onArmedChanged: (armed) => {
+        midiStepEntryArmed.set(armed);
         transportBar.recordButton.classList.toggle('bb-record-btn--active', armed);
         transportBar.recordButton.title = armed
           ? 'MIDI Step Entry ON — click to stop'
@@ -465,7 +379,10 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
       const midiOn = settingMidiInputEnabled.get();
       const midiDeviceSelected = !!settingMidiInputDevice.get();
       const playing = playbackManager.isPlaying();
-      transportBar.recordButton.disabled = !midiOn || !midiDeviceSelected || playing;
+      const blocked = !midiOn || !midiDeviceSelected || playing;
+      transportBar.recordButton.dataset.midiBlocked = blocked ? '1' : '0';
+      // FR-009: additionally gated to Code mode by the workspace mode switch
+      transportBar.recordButton.disabled = blocked || !transportBar.recordModeEnabled();
     }
 
     updateRecordButtonEnabled();
@@ -499,7 +416,6 @@ export function setupFullIdeFeatures(options: FullIdeSetupOptions): FullIdeSetup
     dispose: () => {
       midiController?.dispose();
       debugOverlay.destroy();
-      clearBpmOverrideDecoration();
       delete win.__beatbax_setLiveMode;
       delete win.__beatbax_setLoop;
       delete win.__beatbax_midiStepEntry;

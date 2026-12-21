@@ -5,7 +5,7 @@
  * Optional Panels dropdown and clickable diagnostic counts are wired via config callbacks.
  */
 
-import { playbackStatus, playbackTimeLabel, playbackError } from '@beatbax/app-core/stores/playback.store';
+import { playbackStatus, playbackTimeLabel, playbackError, midiStepEntryArmed } from '@beatbax/app-core/stores/playback.store';
 import { editorDirty, documentSaveState, parseStatus, parsedBpm, parsedChip, validationErrors, validationWarnings } from '@beatbax/app-core/stores/editor.store';
 import type { DocumentSaveState } from '@beatbax/app-core/stores/editor.store';
 import { resolveDocumentSaveLabel } from '../../lib/document-save-label';
@@ -58,6 +58,8 @@ export class StatusBar {
   private container: HTMLElement;
   private root!: HTMLElement;
   private statusTextEl!: HTMLElement;
+  private timeEl!: HTMLElement;
+  private recArmedEl!: HTMLElement;
   private cursorEl!: HTMLElement;
   private scaleSection!: HTMLElement;
   private scaleIconEl!: HTMLElement;
@@ -208,7 +210,18 @@ export class StatusBar {
     mainSection.className = 'status-section status-main';
     this.statusTextEl = document.createElement('span');
     this.statusTextEl.className = 'status-text';
-    mainSection.appendChild(this.statusTextEl);
+    // Playback time lives here, not in the transport (spec 125, FR-008).
+    this.timeEl = document.createElement('span');
+    this.timeEl.className = 'status-label status-time';
+    this.timeEl.textContent = this.info.playbackTime;
+    // Record-armed indicator for MIDI step entry (spec 125): Rec is not in the
+    // strip, so the armed state is surfaced here.
+    this.recArmedEl = document.createElement('span');
+    this.recArmedEl.className = 'status-label status-rec-armed';
+    this.recArmedEl.textContent = '● Rec';
+    this.recArmedEl.title = 'MIDI step entry armed';
+    this.recArmedEl.hidden = true;
+    mainSection.append(this.statusTextEl, this.timeEl, this.recArmedEl);
 
     const spacer = document.createElement('div');
     spacer.className = 'status-bar-spacer';
@@ -424,13 +437,21 @@ export class StatusBar {
           case 'playing': this.setStatus('Playing'); break;
           case 'stopped':
             this.info.playbackTime = '0:00';
+            this.timeEl.textContent = '0:00';
             this.setStatus('Stopped');
             break;
           case 'paused': this.setStatus('Paused'); break;
         }
       }),
 
-      playbackTimeLabel.listen(() => { /* reserved for future status-bar time display */ }),
+      playbackTimeLabel.listen((label) => {
+        this.info.playbackTime = label;
+        this.timeEl.textContent = label;
+      }),
+
+      midiStepEntryArmed.listen((armed) => {
+        this.recArmedEl.hidden = !armed;
+      }),
 
       playbackError.listen((msg) => {
         this.updateDiagnosticCounts();
