@@ -144,7 +144,7 @@ Target state per the generated conformance mockups
 **bottom mix rail**, in both editing modes:
 
 > The diagram describes the shipped feature 122 shell. The redesigned mockups
-> follow draft [125](../../features/125-transport-strip-redesign/spec.md) for
+> follow shipped [125](../../complete/125-transport-strip-redesign/spec.md) for
 > the cut-down transport and draft
 > [130](../../features/130-mix-page-mockup-conformance/spec.md) to remove the
 > rail, put Master Output on Mix, and keep Mute/Solo available through the

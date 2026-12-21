@@ -12,7 +12,7 @@ area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/features/124-song-metadata-editor/spec.md"
-  - "specs/features/125-transport-strip-redesign/spec.md"
+  - "specs/complete/125-transport-strip-redesign/spec.md"
   - "specs/features/130-mix-page-mockup-conformance/spec.md"
   - "docs/grammar/metadata-directives.md"
 ---
@@ -23,18 +23,19 @@ related:
 > UX. No `.bax` syntax, engine semantics, or live application code changes are
 > part of this design pass.
 >
-> **Ordering: implement spec 125 (transport-strip-redesign) before this spec.**
-> The current transport only has ±1 runtime BPM nudge buttons; the real tempo
-> editor (BPM button) arrives with 125, and this spec's tempo path depends on it.
+> **Ordering: spec 125 (transport-strip-redesign) shipped first (#314).** Its
+> BPM button opens the tempo editor popover this spec's tempo path routes to
+> (`openTempoEditor()`); the legacy ±1 runtime nudge buttons are gone.
 >
 > **Pending decisions** (2026-12-20, revisit before implementation):
 > 1. **Editor placement (with spec 124)**: in-place form on the Song page
 >    (current FR-001, mockup 02) vs a dialog modal. Decide one pattern for both
 >    Song Metadata (124) and Song Settings (132).
-> 2. **Tempo (FR-002)**: current text routes tempo edits to the Transport BPM
->    editor, which only becomes a real editor via 125. Pending whether Song
->    Settings also gets its own `bpm` field writing the saved `bpm` directive
->    in the same one-edit save.
+> 2. **Tempo (FR-002)** — resolved by shipped spec 125: the Transport BPM
+>    button opens the tempo popover (numeric, clamped 20–300, writes the saved
+>    `bpm` directive in one undoable edit). Song Settings displays the saved
+>    BPM and routes Edit tempo there via `openTempoEditor()`; no duplicate
+>    `bpm` field.
 > 3. **Song Volume on Mix (US3 / FR-006 / FR-007)**: the benefit is unclear and
 >    the Mix page is redesigned by spec 130. Pending revisit: keep on Mix,
 >    move into Song Settings, or fold into 130.
@@ -125,8 +126,8 @@ for an offline render.
   pending decision 1.)*
 - **FR-002**: Song Settings MUST display the saved BPM and direct tempo edits
   to the existing Transport BPM editor; it MUST NOT duplicate tempo editing.
-  *(Pending decision 2: blocked on spec 125's tempo editor; possible own `bpm`
-  field.)*
+  *(Decision 2, resolved by shipped spec 125: routes to the transport-strip
+  tempo popover via `openTempoEditor()`; no duplicate `bpm` field.)*
 - **FR-003**: Song Settings MUST edit `stepsPerBar` through its existing source
   directive in one undoable change and explain that it controls bar grouping
   and numbering, not note duration. The UI MUST use existing parser

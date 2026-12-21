@@ -2,11 +2,11 @@
 title: "Transport strip redesign (Desktop): replace LCD/volume-knob rack with the cut-down strip"
 id: 125
 slug: "transport-strip-redesign"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-20"
+updated: "2026-12-21"
 issue: "https://github.com/kadraman/beatbax/issues/296"
 area: desktop
 related:
@@ -18,12 +18,14 @@ related:
 
 # Feature Specification: Transport strip redesign (Desktop)
 
-> **Status: draft.** Opened 2026-12-14. The app-bar shell shipped in 122 (P4c)
-> but kept the **full legacy transport** inside the transport row; this feature
-> replaces it with the reconciled strip shown in mockup 13.
+> **Status: complete.** Shipped in #314 (2026-12-21). The app-bar shell shipped
+> in 122 (P4c) but kept the **full legacy transport** inside the transport row;
+> this feature replaced it with the reconciled strip shown in mockup 13.
 >
-> **Ordering: implement this spec before 132 (song-level-directive-settings).**
-> The strip's BPM button opens the tempo editor that 132's tempo path routes to.
+> **Spec 132's tempo path routes here**: the strip's BPM button opens the tempo
+> editor (numeric, clamped 20–300, writes the `bpm` directive in one undoable
+> edit) that 132's Song Settings directs tempo edits to via
+> `DesktopTransportBarHandle.openTempoEditor()`.
 
 ## Summary
 
