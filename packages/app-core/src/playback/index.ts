@@ -30,7 +30,7 @@ export type {
 export { TransportControls } from './transport-controls.js';
 export type { TransportState, TransportControlsConfig } from './transport-controls.js';
 
-export { attachTransportBarFit } from './transport-bar-fit.js';
+export { attachTransportBarFit, type TransportBarFitOptions } from './transport-bar-fit.js';
 
 export {
   rowStepSpans,

@@ -6,11 +6,9 @@
  *   row 1 — the app toolbar (features/toolbar), full width;
  *   row 2 — the Visual|Code mode switch on the left, then the page switcher
  *           (features/page-switcher, Visual mode only — ux-standard.md §3.1
- *           row 3 / mockup 01 topbar), then the FULL transport bar
- *           (features/transport) filling the rest of the row. The
- *           transport is the same component with all its controls (BPM LCD +
- *           nudge, readouts, play/pause/stop/apply/live/loop/record/rewind,
- *           volume); no cut-down strip.
+ *           row 3 / mockup 01 topbar), then the cut-down transport strip
+ *           (features/transport, spec 125 / mockup 13) filling the rest of
+ *           the row. The strip is the same component in both modes.
  *
  * The shell provides #bb-toolbar-host; this module builds the slots inside it
  * and hands them to the existing factories, so every handle API

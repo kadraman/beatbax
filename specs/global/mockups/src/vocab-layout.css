@@ -21,6 +21,12 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 12px/1.
 .topbar .transport-row { height: 40px; background: var(--panel-2); }
 .transport-controls { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .transport-controls .btn { flex: 0 0 auto; justify-content: center; padding: 4px 7px; font-family: var(--font); cursor: pointer; }
+/* Transport state colours (spec 125): on-toggles (Loop, Live) and a playing
+   Play/Pause are green; Record is classic red; disabled beats all colours. */
+.transport-controls [aria-pressed="true"] { background: var(--bb-color-status-success-subtle); border-color: var(--bb-color-status-success); color: var(--bb-color-status-success); }
+.transport-play[data-transport-state="playing"] { background: var(--bb-color-status-success-subtle); border-color: var(--bb-color-status-success); color: var(--bb-color-status-success); }
+.transport-record { border-color: var(--bb-color-status-danger); color: var(--bb-color-status-danger); }
+.transport-controls .btn:disabled { background: var(--bb-color-surface-disabled); border-color: var(--bb-color-border-subtle); color: var(--bb-color-text-disabled); cursor: default; }
 .transport-chip { color: var(--muted); white-space: nowrap; }
 .logo { font-weight: 800; letter-spacing: 1px; color: var(--accent); }
 .file { color: var(--muted); }

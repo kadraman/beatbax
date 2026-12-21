@@ -167,17 +167,18 @@ test('transport loop and live controls are wired', async () => {
   const loopButton = page.getByRole('button', { name: /Toggle loop playback/i });
   const liveButton = page.getByRole('button', { name: /Toggle live-play mode/i });
   const rewindButton = page.getByRole('button', { name: /Rewind to start/i });
-  const volumeKnob = page.locator('.bb-transport__vol-knob');
 
   await expect(loopButton).toBeVisible();
   await expect(liveButton).toBeVisible();
   await expect(rewindButton).toBeVisible();
-  await expect(volumeKnob).toBeVisible();
+  // spec 125: the rotary volume knob is gone from the transport (FR-003)
+  await expect(page.locator('.bb-transport .rotary-knob')).toHaveCount(0);
+  await expect(page.locator('.bb-transport .bb-transport__vol-group')).toHaveCount(0);
 
   const loopToggled = await loopButton.evaluate((button: HTMLButtonElement) => {
-    const wasActive = button.classList.contains('bb-loop-btn--active');
+    const wasPressed = button.getAttribute('aria-pressed') === 'true';
     button.click();
-    return button.classList.contains('bb-loop-btn--active') !== wasActive;
+    return button.getAttribute('aria-pressed') === 'true' !== wasPressed;
   });
   expect(loopToggled).toBe(true);
 
@@ -780,7 +781,8 @@ test('channel mixer renders desktop React UI and toggles channel state', async (
   expect(masterBox).not.toBeNull();
   await masterShaft.click({ position: { x: Math.floor((masterBox?.width ?? 20) / 2), y: Math.floor((masterBox?.height ?? 100) * 0.75) } });
   await expect(page.locator('#bb-channel-mixer-master-volume-readout')).toContainText('25%');
-  await expect(page.locator('[data-lcd="vol"]')).toContainText('25%');
+  // spec 125 FR-003: no VOL LCD in the transport; the value still persists
+  await expect(page.locator('.bb-transport [data-lcd="vol"]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('beatbax:transport.masterVolume'))).toBe('25');
 
   await page.locator('#bb-channel-mixer-dock-mode').click();
