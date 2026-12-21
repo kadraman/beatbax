@@ -8,7 +8,7 @@ import { launchDesktopApp } from './launch-desktop';
 // while the Visual step editor is tall), and Help/Copilot/Visualizer docked
 // as right-pane tabs in Code vs. overlays in Visual via #bb-panel-overlay-host.
 
-test('app bar holds the full transport bar in both Visual and Code mode', async () => {
+test('app bar holds the cut-down transport strip in both Visual and Code mode (spec 125)', async () => {
   test.setTimeout(90_000);
   const { electronApp, page } = await launchDesktopApp([], {}, { editingMode: 'default' });
   try {
@@ -16,26 +16,38 @@ test('app bar holds the full transport bar in both Visual and Code mode', async 
     await expect(appBar).toBeVisible();
     const strip = appBar.locator('.bb-app-bar__transport');
     await expect(strip).toBeVisible();
-    // full transport: all controls present; the fit-level system (not a
-    // cut-down variant) is what hides lower-priority controls when narrow
-    await expect(strip.locator('.bb-transport')).toHaveAttribute('data-fit-level', /^[0-5]$/);
+    // cut-down strip: persistent controls present; fit-level capped at 0–3
+    await expect(strip.locator('.bb-transport')).toHaveAttribute('data-fit-level', /^[0-3]$/);
     await expect(strip.locator('[data-button="play"]')).toBeVisible();
-    await expect(strip.locator('[data-button="pause"]')).toBeVisible();
     await expect(strip.locator('[data-button="stop"]')).toBeVisible();
     await expect(strip.locator('[data-button="apply"]')).toBeVisible();
+    await expect(strip.locator('[data-button="loop"]')).toBeVisible();
+    await expect(strip.locator('[data-button="bpm"]')).toBeVisible();
+    await expect(strip.locator('[data-button="live"]')).toBeVisible();
+    await expect(strip.locator('.transport-position')).toBeVisible();
+    await expect(strip.locator('.transport-chip')).toHaveCount(0); // chip identity lives in the status bar
+    // legacy rack is gone from the strip (SC-002 grep-audit)
+    await expect(strip.locator('.bb-transport__lcd')).toHaveCount(0);
+    await expect(strip.locator('.bb-transport__beat-led')).toHaveCount(0);
+    await expect(strip.locator('.bb-transport__vol-group')).toHaveCount(0);
     await expect(strip.locator('[data-button="record"]')).toBeVisible();
-    await expect(strip.locator('[data-lcd="bpm"]')).toBeVisible();
-    await expect(strip.locator('.bb-transport__vol-group')).toBeVisible();
+    await expect(strip.locator('[data-button="record"]')).toBeDisabled(); // Visual mode (FR-009)
+    // single state-reflecting Play/Pause: no separate pause button
+    await expect(strip.locator('[data-button="pause"]')).toHaveCount(0);
 
-    // strip is functional: play starts playback (stop becomes the visible control)
+    // strip is functional: play starts playback and the button reflects Pause
     await strip.locator('[data-button="play"]').click();
-    await expect(strip.locator('[data-button="stop"]')).toBeVisible();
+    await expect(strip.locator('[data-button="play"]')).toHaveAttribute('aria-label', 'Pause');
 
-    // Code mode: the strip stays in the app bar
+    // Code mode: the strip stays in the app bar, identical
     await page.locator('#tb-mode-code').click();
     await expect(page.locator('.bb-mode-visual')).toBeHidden();
     await expect(strip.locator('[data-button="play"]')).toBeVisible();
-    await expect(strip.locator('[data-lcd="bpm"]')).toBeVisible();
+    await expect(strip.locator('[data-button="bpm"]')).toBeVisible();
+    await expect(strip.locator('.bb-transport__lcd')).toHaveCount(0);
+    // Record becomes enabled in Code mode (unless MIDI is unconfigured, which
+    // the test env leaves off — so assert it is not disabled by the mode gate)
+    await expect(strip.locator('[data-button="record"]')).toBeVisible();
 
     // back to Visual: still there
     await page.locator('#tb-mode-visual').click();
@@ -95,11 +107,11 @@ test('transport row never clips at narrow widths — fit-level absorbs it', asyn
       const slot = document.querySelector('.bb-app-bar__transport') as HTMLElement;
       return Math.max(row.scrollWidth - row.clientWidth, slot.scrollWidth - slot.clientWidth);
     }), { timeout: 10_000 }).toBeLessThanOrEqual(1);
-    // Play/Stop + BPM always survive (ux-standard.md §3.1 row 3).
+    // Play/Stop + BPM always survive compaction (FR-007).
     const strip = page.locator('.bb-app-bar__transport');
     await expect(strip.locator('[data-button="play"]')).toBeVisible();
     await expect(strip.locator('[data-button="stop"]')).toBeVisible();
-    await expect(strip.locator('[data-lcd="bpm"]')).toBeVisible();
+    await expect(strip.locator('[data-button="bpm"]')).toBeVisible();
   } finally {
     await electronApp.close();
   }

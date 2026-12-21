@@ -158,7 +158,7 @@ Target state per the generated conformance mockups
 │   spacer · [Visualizer][Help][Copilot][Settings]                  │
 ├────────────────────────────────────────────────────────────────────┤
 │ Transport row (40 px): [Visual|Code] pages 1–5 · spacer ·         │  row 3 — .bb-app-bar__row--transport
-│   [▶/⏸ ⏹ ↻] BPM 148 · chip · Live                            │
+│   [▶/⏸ ⏹ ↻] BPM 148 · Live                                 │
 ├────────────────────────────────────────────────────────────────────┤
 │ Workspace  1fr                                   │  row 4 — .desktop-workspace-host
 │   Visual: [bank drawer] [page panel + step editor + knob bar]     │

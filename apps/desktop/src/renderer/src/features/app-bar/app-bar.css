@@ -50,6 +50,9 @@
 .bb-app-bar__row--transport {
   flex: 0 0 var(--bb-transport-row-h);
   background: var(--bb-color-surface-raised);
+  /* mockup .topbar .row: gap 12px, padding 0 12px */
+  gap: 12px;
+  padding: 0 12px;
 }
 
 .bb-app-bar__main {
@@ -77,8 +80,6 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  padding: 0 var(--bb-space-2);
-  border-right: 1px solid var(--bb-color-border);
 }
 
 /* Page switcher seg (Song…Mix, numbered 1–5) between the mode switch and the
@@ -91,8 +92,6 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  padding: 0 var(--bb-space-2);
-  border-right: 1px solid var(--bb-color-border);
 }
 
 .bb-app-bar:not(.bb-app-bar--visual) .bb-app-bar__pages {
@@ -104,12 +103,8 @@
   cursor: default;
 }
 
-.bb-app-bar__pages .bb-visual-pages {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 100%;
-}
+/* (The .bb-visual-pages seg styling lives with the mode-switch seg rules
+ * below — one bordered container, divided cells, accent-underline active.) */
 
 /* The transport fills the rest of row 2; its own attachTransportBarFit
    (data-fit-level) plus the media queries in styles.css collapse it when the
@@ -152,16 +147,56 @@
   min-width: 0;
 }
 
-/* Legacy state classes must beat the ghost primitive base: compound selectors
- * outrank .bb-btn--ghost regardless of stylesheet order. Tokens only. */
-.bb-app-bar .bb-toolbar__btn--active.bb-btn--ghost {
-  background: var(--bb-color-accent-subtle);
-  border-color: var(--bb-color-accent);
-  color: var(--bb-color-accent);
+/* Mockup 13 layout: the control cluster sits at the RIGHT edge of the
+   transport row (the topbar puts a spacer before .transport-controls).
+   margin-left:auto keeps the strip right-aligned while the fit observer
+   still measures overflow on .bb-transport__main. */
+.bb-app-bar__transport .bb-transport__main {
+  flex: 0 1 auto;
+  margin-left: auto;
 }
 
-.bb-app-bar__transport .bb-live-btn--active.bb-btn--ghost,
-.bb-app-bar__transport .bb-loop-btn--active.bb-btn--ghost {
+/* Mode switch + page switcher render as segmented controls (mockup topbar
+ * .seg): one bordered container per group, cells divided by border-right,
+ * active cell gets a subtle fill + accent UNDERLINE (mockup .on), not a
+ * border box. Tokens only; compound selectors beat the ghost primitive. */
+.bb-app-bar__mode .bb-toolbar__mode,
+.bb-app-bar__pages .bb-visual-pages {
+  display: inline-flex;
+  align-items: stretch;
+  height: 28px;
+  border: 1px solid var(--bb-color-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bb-color-surface-raised);
+}
+.bb-app-bar__mode .bb-toolbar__mode .bb-toolbar__btn,
+.bb-app-bar__pages .bb-visual-pages__tab {
+  border: 0;
+  border-right: 1px solid var(--bb-color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--bb-color-text-secondary);
+  box-shadow: none;
+}
+.bb-app-bar__mode .bb-toolbar__mode .bb-toolbar__btn:last-child,
+.bb-app-bar__pages .bb-visual-pages__tab:last-child {
+  border-right: 0;
+}
+.bb-app-bar__pages .bb-visual-pages__tab {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.bb-app-bar .bb-toolbar__btn--active.bb-btn--ghost,
+.bb-app-bar__pages .bb-visual-pages__tab--active.bb-btn--ghost {
+  background: var(--bb-color-surface-active);
+  border-color: transparent;
+  color: var(--bb-color-text-primary);
+  box-shadow: inset 0 -2px 0 var(--bb-color-accent);
+}
+
+.bb-app-bar__transport .bb-live-btn--active.bb-btn--secondary,
+.bb-app-bar__transport .bb-loop-btn--active.bb-btn--secondary {
   background: var(--bb-color-status-success-subtle);
   border-color: var(--bb-color-status-success);
   color: var(--bb-color-status-success);

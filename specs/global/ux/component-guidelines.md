@@ -134,13 +134,13 @@ applicable), plus **selected** and **danger** where applicable.
   the transport strip. The toolbar row contains brand, document name,
   file/edit actions, and Visualizer / Help / Copilot toggles.
 - Persistent transport controls: state-reflecting Play/Pause, Stop, Loop
-  (`aria-pressed`), BPM (button opening the tempo editor), chip label, and Live
+  (`aria-pressed`), BPM (button opening the tempo editor), and Live
   toggle. At wide widths, Rewind, Apply, and a compact bar:beat readout are
   also visible. The readout hides first as the row compacts, followed by Rewind
-  and Apply; at the supported 1024 px compact width, the six persistent controls
+  and Apply; at the supported 1024 px compact width, the five persistent controls
   remain visible. At narrower widths, Play/Pause, Stop, and BPM are the minimum
-  controls that remain. Playback time stays in the status bar, not the
-  transport. See [mockup 13](../mockups/13-transport-strip.html).
+  controls that remain. Playback time and chip identity stay in the status bar,
+  not the transport. See [mockup 13](../mockups/13-transport-strip.html).
 - The transport row is **never collapsed away** in Visual or Code mode. All
   transport actions retain their existing shortcuts and accessible names.
 - **Migration source**: legacy `DesktopToolbar.tsx` + `DesktopTransportBar.tsx`

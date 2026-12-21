@@ -80,6 +80,7 @@ Current mockups:
 - `15-visual-overlays` — Visual-mode panel routing: Help and Copilot as modal dialog overlays over the workspace (Code-mode docks are mockup 07; `?overlay=copilot` example)
 - `16-titlebar-menubar` — shell chrome above the app bar: 32 px title bar (drag region, window controls) hosting the in-app menu bar; base capture has the View menu open, `?menu=file|edit|help` examples
 - `17-pattern-page` — standalone Pattern page (spec 120): bank drawer as pattern picker + full-height step editor + knob bar, pattern identity (name · steps · Used ×N) and "Opened from Sequence" return breadcrumb; no lanes/grid. Examples: `?scope=together` (multi-channel rows), `?pat=bass_a` (32 steps wrap in pages of 16), `?w=1024&drawer=closed` (overlay drawer)
+- `18-toolbar-row` — Desktop toolbar row (`features/toolbar/DesktopToolbar.tsx`): file group (New/Save/Open), edit group (Undo/Redo plus code-only Wrap/Fold), chip-filtered Export group, Verify/Instruments, aria-live status area, and the right-aligned view group (Banks in Visual mode, Visualizer, Theme, Settings). Density cascade mirrors `TOOLBAR_DENSITIES` on `data-density`: full → compact (labels drop) → tight (Export folds into a menu). Examples: `?undo=empty` (Undo/Redo disabled, spec 136), `?view=visual` (Banks instead of Wrap/Fold), `?w=1024&export=open` (tight density with the Export menu open), `?status=exported` (status message)
 - PNG captures in `png/` (both themes)
 
 FM-1 (hardware device) screen layout is specified in the FM-1 repository, not
