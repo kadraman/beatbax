@@ -12,6 +12,7 @@ import {
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 import { icon } from '../../utils/icons';
 import { setArrangeDrag, type ArrangeDragEvent } from '../../lib/arrangement-drag';
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 
 export interface DesktopBankDrawerHandle {
   update: (source: string, ast: unknown) => void;
@@ -75,42 +76,88 @@ function freeName(base: string, taken: Set<string>): string {
 }
 
 /**
+ * Spec 126 T012: map each pattern name to the first channel that consumes it
+ * (presentation only — patterns stay channel-agnostic). Walks channel roots
+ * the same way bank-model's channelRoots does: seqSpecTokens or channel.pat,
+ * then one level into each referenced sequence's items.
+ */
+function firstConsumerByPattern(ast: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!ast || typeof ast !== 'object') return out;
+  const a = ast as {
+    channels?: Array<{ id: number; pat?: string | string[] } & { seqSpecTokens?: string[] }>;
+    sequenceItems?: Record<string, Array<{ name: string }>>;
+    seqs?: Record<string, string[]>;
+    pats?: Record<string, string[]>;
+    patternEvents?: Record<string, unknown>;
+  };
+  const isPattern = (name: string): boolean =>
+    !!a.patternEvents?.[name] || !!a.pats?.[name];
+  const claim = (name: string, channelId: number): void => {
+    if (!out.has(name)) out.set(name, channelId);
+  };
+  for (const channel of a.channels ?? []) {
+    const tokens: string[] = Array.isArray(channel.seqSpecTokens)
+      ? channel.seqSpecTokens
+      : typeof channel.pat === 'string'
+        ? channel.pat.split(/[\s,]+/).filter(Boolean)
+        : Array.isArray(channel.pat)
+          ? channel.pat
+          : [];
+    for (const token of tokens) {
+      const base = token.trim().split(':')[0]!.split(/\s*\*\s*\d+$/)[0]!.trim();
+      if (!base) continue;
+      if (isPattern(base)) {
+        claim(base, channel.id);
+        continue;
+      }
+      const items = a.sequenceItems?.[base]
+        ? a.sequenceItems[base]!.map((item) => item.name)
+        : (a.seqs?.[base] ?? []).map((t) => String(t).split(':')[0]!.trim());
+      for (const item of items) {
+        if (item && isPattern(item)) claim(item, channel.id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Spec 126 T012: note mini-strip per mockup 01 — a compact visual preview of a
- * pattern's steps (note / rest / sustain) rendered as small bars. Presentation
- * only; reads the already-parsed AST, no model change.
+ * pattern's steps (note / rest / sustain) rendered as small bars in the
+ * consuming channel's colour. Presentation only; reads the already-parsed
+ * AST, no model change.
  */
 function MiniStrip({
-  source,
   ast,
   patternName,
   steps,
 }: {
-  source: string;
   ast: unknown;
   patternName: string;
   steps: number;
 }): React.JSX.Element | null {
   const cells = useMemo(() => {
     try {
-      const parsed = resolveBankAst(source, ast);
-      if (!parsed) return null;
-      const events = (parsed as { patternEvents?: Record<string, unknown> }).patternEvents?.[patternName];
-      if (!events || typeof events !== 'object') return null;
-      // patternEvents entries are arrays of step events; classify each step.
-      const list = Array.isArray(events) ? events : Object.values(events);
+      const events = (ast as { patternEvents?: Record<string, Array<Record<string, unknown>>> } | null)
+        ?.patternEvents?.[patternName];
+      if (!events || !Array.isArray(events)) return null;
       const result: Array<'on' | 'sus' | 'off'> = [];
-      for (let i = 0; i < Math.min(steps, 64); i++) {
-        const ev = list[i] as { type?: string; note?: unknown } | undefined;
-        if (!ev) { result.push('off'); continue; }
-        if (ev.type === 'sustain' || ev.type === 'sus') { result.push('sus'); continue; }
-        if (ev.note != null || ev.type === 'note') { result.push('on'); continue; }
-        result.push('off');
+      for (const ev of events) {
+        const kind = String(ev.kind ?? '');
+        if (kind === 'inline-inst' || kind === 'temp-inst') continue;
+        const duration = Math.max(1, Math.floor(Number(ev.duration ?? 1) || 1));
+        let state: 'on' | 'sus' | 'off' = 'off';
+        if (kind === 'note') state = 'on';
+        else if (kind === 'rest') state = ev.value === '_' || ev.value === '-' ? 'sus' : 'off';
+        for (let i = 0; i < duration && result.length < 64; i++) result.push(state);
       }
-      return result;
+      if (result.length === 0 && steps > 0) return null;
+      return result.slice(0, Math.max(steps, 1));
     } catch {
       return null;
     }
-  }, [source, ast, patternName, steps]);
+  }, [ast, patternName, steps]);
 
   if (!cells || cells.length === 0) return null;
   return (
@@ -138,6 +185,9 @@ function DesktopBankDrawer({
   const [focus, setFocus] = useState<BankDrawerFocus>(() => bankFocusForPage(initialPage));
   const [showGenerated, setShowGenerated] = useState(false);
   const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [] });
+  // Spec 126 T012: pattern name → first-consumer channel colour (presentation
+  // only; the model itself is untouched — spec decision 11).
+  const [patternChannelColor, setPatternChannelColor] = useState<Map<string, string>>(new Map());
   const [renaming, setRenaming] = useState<{ kind: 'pat' | 'seq'; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -158,10 +208,21 @@ function DesktopBankDrawer({
   const update = useCallback((source: string, ast: unknown) => {
     const parsed = resolveBankAst(source, ast);
     if (!parsed) {
-      if (!source.trim()) setModel({ patterns: [], sequences: [] });
+      if (!source.trim()) {
+        setModel({ patterns: [], sequences: [] });
+        setPatternChannelColor(new Map());
+      }
       return;
     }
     setModel(buildBankModel(source, parsed));
+    // Spec 126 T012: --bb-channel per pattern from its first consuming
+    // channel (getChannelColor — the FR-014 single source, no local palette).
+    const chip = (parsed as { chip?: string }).chip ?? 'gameboy';
+    const colors = new Map<string, string>();
+    for (const [name, channelId] of firstConsumerByPattern(parsed)) {
+      colors.set(name, getChannelColor(chip, channelId));
+    }
+    setPatternChannelColor(colors);
   }, []);
 
   const refreshFromEditor = useCallback(() => {
@@ -278,7 +339,7 @@ function DesktopBankDrawer({
           <p className="bb-bank-drawer__empty">Instrument and Mix have no bank. Switch to Song, Sequence, or Pattern.</p>
         ) : (
           <>
-            <div className="bb-bank-drawer__context">{focus === 'patterns' ? 'Patterns' : 'Song'}</div>
+            <div className="bb-bank-drawer__context">{focus === 'patterns' ? `Patterns · ${model.patterns.length}` : 'Song'}</div>
             <div className="bb-bank-drawer__search-row">
               <input
                 type="search"
@@ -320,10 +381,12 @@ function DesktopBankDrawer({
           const generated = entry.kind === 'sequence' && entry.generated;
           const silence = entry.kind === 'pattern' && entry.silence;
           const kind = entry.kind === 'pattern' ? 'pat' : 'seq';
+          const channelColor = entry.kind === 'pattern' ? patternChannelColor.get(name) : undefined;
           return (
             <div
               key={`${entry.kind}:${name}`}
               className={`bb-bank-drawer__item${silence ? ' is-silence' : ''}${generated ? ' is-generated' : ''}`}
+              style={channelColor ? { ['--bb-channel' as string]: channelColor } : undefined}
               draggable={!generated && !(renaming?.kind === kind && renaming.name === name)}
               title={generated ? 'Generated sequence' : entry.kind === 'pattern' ? 'Drag onto a lane · double-click to edit' : 'Drag onto a Song page role'}
               onDoubleClick={() => { if (entry.kind === 'pattern') onOpenPattern(name); }}
@@ -360,22 +423,22 @@ function DesktopBankDrawer({
                       <span className="bb-bank-drawer__item-tag bb-bank-drawer__item-tag--unused">Unused</span>
                     ) : null}
                     <span className="bb-bank-drawer__item-meta">
-                      {entry.kind === 'pattern' ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
+                      {entry.kind === 'pattern' && entry.lengthSteps > 0 ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
                     </span>
+                    <div className="bb-bank-drawer__item-actions">
+                      <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
+                      {generated ? null : (
+                        <>
+                          <BankIconButton label="Rename" name="pencil" onClick={() => { setRenaming({ kind, name }); setRenameValue(name); }} />
+                          <BankIconButton label="Duplicate" name="document-duplicate" onClick={() => doDuplicate(kind, name)} />
+                          <BankIconButton label="Delete" name="trash" onClick={() => doDelete(kind, name, entry.usageCount)} />
+                        </>
+                      )}
+                    </div>
                   </div>
                   {entry.kind === 'pattern' && entry.lengthSteps > 0 ? (
-                    <MiniStrip source={getSource()} ast={authoredAst()} patternName={name} steps={entry.lengthSteps} />
+                    <MiniStrip ast={authoredAst()} patternName={name} steps={entry.lengthSteps} />
                   ) : null}
-                  <div className="bb-bank-drawer__item-actions">
-                    <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
-                    {generated ? null : (
-                      <>
-                        <BankIconButton label="Rename" name="pencil" onClick={() => { setRenaming({ kind, name }); setRenameValue(name); }} />
-                        <BankIconButton label="Duplicate" name="document-duplicate" onClick={() => doDuplicate(kind, name)} />
-                        <BankIconButton label="Delete" name="trash" onClick={() => doDelete(kind, name, entry.usageCount)} />
-                      </>
-                    )}
-                  </div>
                 </>
               )}
             </div>

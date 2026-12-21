@@ -1535,7 +1535,7 @@ function DesktopPatternGrid({
               aria-pressed={autoFollow}
               title="Auto-follow: scroll newly added, duplicated or moved blocks into view. Scroll only — never changes zoom (FR-008)."
             >
-              Follow: {autoFollow ? 'on' : 'off'}
+              Follow: {autoFollow ? 'on (scroll)' : 'off'}
             </button>
             <span className="bb-pgrid__chip bb-pgrid__chip--static" title="Zoom mode">
               Zoom: {zoomMode === 'auto' ? 'Auto' : zoomMode === 'fit' ? 'Fit' : 'Manual'}

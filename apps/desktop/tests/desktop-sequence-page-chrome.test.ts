@@ -17,6 +17,11 @@ import {
   createDesktopPatternGrid,
   type DesktopPatternGridHandle,
 } from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
+import {
+  createDesktopBankDrawer,
+  type DesktopBankDrawerHandle,
+} from '../src/renderer/src/features/bank-drawer/DesktopBankDrawer';
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -35,6 +40,18 @@ const SONG = [
   'pat melody = C4 D4 E4 F4',
   'pat harmony = E4 F4 G4 A4',
   'seq main = melody harmony',
+  'channel 1 => inst lead seq main',
+  'play',
+  '',
+].join('\n');
+
+const DRAWER_SONG = [
+  'chip gameboy',
+  'bpm 120',
+  'inst lead type=pulse1 duty=50 env=12,down',
+  'pat melody = C4 D4 E4 F4',
+  'pat unused_pat = C4 C4 C4 C4',
+  'seq main = melody melody',
   'channel 1 => inst lead seq main',
   'play',
   '',
@@ -244,5 +261,74 @@ describe('Sequence page chrome (spec 126 T013)', () => {
     await rightClickBlock();
     const shortcuts = container.querySelectorAll('.bb-pgrid__context-menu-shortcut');
     expect(shortcuts.length).toBeGreaterThan(0);
+  });
+});
+
+// ── Bank drawer pattern presentation (FR-007 / T012) ───────────────────────
+
+describe('Bank drawer pattern presentation (spec 126 T012)', () => {
+  let container: HTMLDivElement;
+  let drawer: DesktopBankDrawerHandle;
+
+  beforeEach(() => {
+    localStorage.clear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    drawer = createDesktopBankDrawer(container, {
+      initialPage: 'sequence',
+      getSource: () => DRAWER_SONG,
+      getAst: () => parse(DRAWER_SONG),
+      onApplySource: () => {},
+      onOpenPattern: () => {},
+      onPreviewPattern: () => {},
+    });
+    act(() => {
+      drawer.update(DRAWER_SONG, parse(DRAWER_SONG));
+      drawer.open();
+    });
+  });
+
+  afterEach(() => {
+    act(() => drawer.dispose());
+    container.remove();
+  });
+
+  it('shows a Patterns · N header', () => {
+    const context = container.querySelector('.bb-bank-drawer__context');
+    expect(context?.textContent).toMatch(/^Patterns · \d+$/);
+  });
+
+  it('renders note mini-strips per pattern from the parsed AST', () => {
+    const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
+    const melodyItem = items.find((item) =>
+      item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'melody');
+    expect(melodyItem).toBeDefined();
+
+    const mini = melodyItem!.querySelector('.bb-bank-drawer__mini');
+    expect(mini).not.toBeNull();
+    const cells = Array.from(mini!.querySelectorAll('i'));
+    expect(cells.length).toBeGreaterThanOrEqual(4); // C4 D4 E4 F4 → 4 steps
+    expect(cells.filter((c) => c.classList.contains('on')).length).toBe(4);
+  });
+
+  it('colors the mini-strip and item border via --bb-channel from the first consumer channel', () => {
+    const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
+    const melodyItem = items.find((item) =>
+      item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'melody') as HTMLElement;
+    expect(melodyItem).toBeDefined();
+    // channel 1 on gameboy → the FR-014 single source colour
+    expect(melodyItem.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+  });
+
+  it('shows Unused tags and step/usage meta per mockup 01', () => {
+    const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
+    const unused = items.find((item) =>
+      item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'unused_pat');
+    expect(unused).toBeDefined();
+    expect(unused!.querySelector('.bb-bank-drawer__item-tag--unused')).not.toBeNull();
+
+    const melody = items.find((item) =>
+      item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'melody');
+    expect(melody?.querySelector('.bb-bank-drawer__item-meta')?.textContent).toContain('4 st');
   });
 });
