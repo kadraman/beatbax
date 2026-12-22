@@ -105,21 +105,20 @@ describe('FR-014 rendered colours match the token source', () => {
     return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
   };
 
-  it('Pattern Grid lane dots use getChannelColor(chip, channelId) via --ch (spec 127 T020/T021)', async () => {
+  it('Pattern Grid lane heads carry --ch from getChannelColor(chip, channelId) (spec 127)', async () => {
     let grid: DesktopPatternGridHandle;
     await act(async () => {
       grid = createDesktopPatternGrid(container, {});
       const ast = parse(SONG);
       grid.setSong(resolveSong(ast), ast, SONG);
     });
-    const dot = container.querySelector<HTMLElement>('.bb-pgrid__lane-target');
-    expect(dot).not.toBeNull();
     // FR-001 / spec 127: colour arrives as the --ch custom property on the
     // gutter row (class + custom property, not inline computed style).
-    const row = dot!.closest<HTMLElement>('.bb-pgrid__gutter-row');
+    const chip = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row .bb-pgrid__chnum');
+    expect(chip).not.toBeNull();
+    const row = chip!.closest<HTMLElement>('.bb-pgrid__gutter-row');
     expect(row).not.toBeNull();
     expect(row!.style.getPropertyValue('--ch')).toBe(getChannelColor('gameboy', 1));
-    expect(dot!.style.background).toBe('');
     await act(async () => grid!.dispose());
   });
 

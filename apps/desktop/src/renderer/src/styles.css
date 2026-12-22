@@ -5040,15 +5040,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 
-.bb-pgrid__lane-target {
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.bb-pgrid__lane-target[aria-pressed='true'] {
-  outline: 1px solid currentColor;
-  outline-offset: 2px;
-}
 .bb-pgrid__arrange-select {
   max-width: 12rem;
   background: var(--bb-tracker-surface-2, #21262d);
@@ -6551,7 +6542,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 0 6px;
+  padding: 6px 0 10px;
+  min-height: 36px; /* spec 127: give the Banks/Follow/Zoom chips room to be clickable */
+  position: relative;
+  z-index: 2;
   color: var(--bb-muted, #9d9d9d);
   font-size: 11px;
   flex-shrink: 0;
@@ -6578,6 +6572,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  flex-shrink: 0; /* spec 127: chips keep their hit area in the tools row */
   cursor: pointer;
   font-family: inherit;
 }
@@ -13697,11 +13692,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-pgrid__gutter-row { gap: 6px; }
 
-.bb-pgrid__lane-target {
-  background: var(--ch, var(--bb-color-border-strong));
-  box-shadow: 0 0 5px color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 50%, transparent);
-}
-
 .bb-pgrid__block {
   flex-direction: column;
   align-items: flex-start;
@@ -13776,4 +13766,11 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   );
   border: 1px solid var(--bb-color-border-strong);
   border-radius: 6px;
+}
+
+/* spec 127: circle lane selector removed (user request) — M/S right-align
+   in the channel head cell. Lane selection for + Insert now follows the
+   last clicked block's lane. */
+.bb-pgrid__gutter-row:not(.bb-pgrid__gutter-row--ruler):not(.bb-pgrid__gutter-row--sections) .bb-pgrid__controls {
+  margin-left: auto;
 }

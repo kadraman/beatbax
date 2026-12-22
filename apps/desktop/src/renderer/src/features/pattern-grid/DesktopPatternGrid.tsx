@@ -1692,14 +1692,6 @@ function DesktopPatternGrid({
                         S
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      aria-label={`Select channel ${row.channelId} for + Insert`}
-                      title={`Select channel ${row.channelId} as the + Insert target (append on this lane). Does not select pattern blocks.`}
-                      aria-pressed={lane?.channelId === row.channelId}
-                      className="bb-pgrid__dot bb-pgrid__lane-target"
-                      onClick={() => selectLane(row.channelId)}
-                    />
                   </div>
                 );
               })}
