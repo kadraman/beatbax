@@ -93,10 +93,21 @@ describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
     expect(notes!.querySelectorAll('i').length).toBeGreaterThan(0);
   });
 
-  it('ruler track renders bar numbers from stepsPerBar (T023)', () => {
+  it('ruler track renders bar numbers from stepsPerBar, trailing append bar included (T023/T032)', () => {
     const bars = Array.from(container.querySelectorAll<HTMLElement>('.bb-pgrid__track--ruler .bb-pgrid__ruler-bar'));
-    expect(bars.length).toBe(3); // 12 steps / 4 stepsPerBar
-    expect(bars.map((bar) => bar.textContent)).toEqual(['1', '2', '3']);
+    // 12 musical steps + one 4-step trailing append bar = 16 rendered steps / 4 stepsPerBar.
+    expect(bars.length).toBe(4);
+    expect(bars.map((bar) => bar.textContent)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('every lane renders one bar of trailing append space after its last block (T032)', () => {
+    // The only lane is also the longest — its filler is exactly the trailing bar.
+    const fillers = Array.from(container.querySelectorAll<HTMLElement>('.bb-pgrid__block--filler'));
+    expect(fillers.length).toBeGreaterThan(0);
+    for (const filler of fillers) {
+      // 4 trailing steps of 16 rendered = 25% of the track.
+      expect(filler.style.flex).toBe('0 0 25%');
+    }
   });
 
   it('clicking the channel head cell selects that lane for + Insert (spec 127 user request)', async () => {

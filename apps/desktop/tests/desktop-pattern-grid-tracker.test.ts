@@ -515,9 +515,11 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     // every pattern block on each ~33ms tick stalls the indicator on long songs.
     grid.setGlobalProgress(0.25);
     expect(cursor!.style.display).toBe('block');
-    expect(cursor!.style.left).toBe('25%');
+    // Spec 127 T032: progress is a fraction of the 12-step musical total, but
+    // the track renders 16 steps (one trailing append bar) — step 3 sits at 3/16.
+    expect(cursor!.style.left).toBe('18.75%');
     grid.setGlobalProgress(0.75);
-    expect(cursor!.style.left).toBe('75%');
+    expect(cursor!.style.left).toBe('56.25%');
     grid.pausePositions();
     expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(true);
     grid.resumePositions();
@@ -587,5 +589,35 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     });
     expect(onApplySource).not.toHaveBeenCalled();
     expect(container.textContent).toContain('Cross-role block moves');
+  });
+
+  it('shows the insertion marker and a cursor-following ghost block during a drag (spec 127 T030)', async () => {
+    await load(SONG);
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => '',
+      types: [ARRANGE_DRAG_MIME],
+      effectAllowed: '',
+      dropEffect: '',
+    } as unknown as DataTransfer;
+    setArrangeDrag({ dataTransfer, altKey: false, ctrlKey: false, metaKey: false }, { kind: 'bank', item: 'pat', name: 'fill' });
+    const track = container.querySelector<HTMLElement>('[aria-label="Channel 1"] .bb-pgrid__track');
+    expect(track).not.toBeNull();
+    await act(async () => {
+      const event = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 40, clientY: 10 });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      track!.dispatchEvent(event);
+    });
+    expect(track!.querySelector('.bb-pgrid__insert-marker')).not.toBeNull();
+    const ghost = container.querySelector<HTMLElement>('.bb-pgrid__drag-ghost');
+    expect(ghost).not.toBeNull();
+    expect(ghost!.classList.contains('bb-pgrid__block--ghostdrag')).toBe(true);
+    expect(ghost!.textContent).toContain('fill');
+    endArrangeDrag();
+    await act(async () => {
+      window.dispatchEvent(new Event('dragend'));
+    });
+    expect(container.querySelector('.bb-pgrid__drag-ghost')).toBeNull();
+    expect(track!.querySelector('.bb-pgrid__insert-marker')).toBeNull();
   });
 });

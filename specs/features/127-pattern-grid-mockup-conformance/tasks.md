@@ -150,12 +150,19 @@ recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.
 
 ## Phase 3: User Story 3 — FR-003/FR-006 drop rendering and targeting (P1)
 
-- [ ] T030 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
+- [x] T030 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
   + `apps/desktop/src/renderer/src/styles.css`: insertion marker restyled to
   vocab `.insert-marker` values and drag ghost
   (`.bb-pgrid__block--ghostdrag`) during bank and block drags (FR-003,
   mockup 04).
-- [ ] T031 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
+  **Done 2026-12-22**: marker restyled to the mockup vocabulary (selection-
+  colour token, 3px, glow, arrow caps via ::before/::after; the hardcoded
+  `#ffd54a` is gone); a floating `.bb-pgrid__drag-ghost` block (ghostdrag
+  look: opacity/shadow/tilt) follows the cursor on every drag path including
+  refusals, cleared on dragleave/dragend. Bank-drag ghosts show the pattern
+  name only (the payload carries no length); block-drag ghosts show name +
+  `N st`.
+- [x] T031 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
   replace the `laneInsertIndex` midpoint rule (:308) with nearest-gap
   snapping — a drop anywhere on the lane inserts at the nearest inter-block
   gap, end gap included (FR-006; spec open question 2 decision); update
@@ -168,16 +175,35 @@ recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.
   trailing space (T032), which needs a layout-total design pass because
   `globalEventTotal` is woven through loop ranges, playhead cursors, slice
   windows and zoom. Tracked as the Phase 3 design task below.
-- [ ] T032 [US3] same files: trailing append space on every lane including
+  **Done 2026-12-22 (with T032)**: `dropInsertIndex`/`laneGapFraction` now
+  take `layoutTotal` so the pointer fraction spans the rendered track and
+  the trailing zone resolves to the end gap.
+- [x] T032 [US3] same files: trailing append space on every lane including
   the longest — extend the `tailEvents` filler (:1999) to a minimum
   trailing zone (size per plan open question 1; default one bar) rendered
   as an append drop zone.
-- [ ] T033 [US3] Tests: nearest-gap unit cases (drop on block body left/right
+  **Done 2026-12-22 (user decision: one bar)**: new `layoutTotal =
+  globalEventTotal + stepsPerBar` is the rendered track length; all on-screen
+  geometry (block flex bases, fillers, ruler numbers/loop/start overlays,
+  playhead percentages, focus column, zoom fit/auto + anchor, content width,
+  insert marker, drop targeting) uses `layoutTotal`, while musical logic
+  (playback progress mapping, loop/start step values clamped in
+  `rulerStepAt`, step boundaries) keeps `globalEventTotal`. Every lane —
+  longest included — now renders a one-bar filler as the append drop zone;
+  bar numbers span the trailing bar like the mockup's empty tail.
+- [x] T033 [US3] Tests: nearest-gap unit cases (drop on block body left/right
   half, past the last block, on the trailing space) and trailing-space
   render assertions in
   `apps/desktop/tests/desktop-pattern-grid-tracker.test.ts`; marker/ghost
   class assertions; drop-position cases in
   `apps/desktop/tests/arrangement-drag.test.ts`.
+  **Done 2026-12-22**: trailing-filler render assertion (25% of track for
+  the 12-step fixture) and bar-numbers-spanning-trailing-bar assertion in
+  `desktop-pattern-grid-vocab.test.ts`; playhead percentage expectations
+  updated to the rendered geometry (18.75%/56.25%) and a
+  marker + ghost-during-drag + dragend-cleanup test added in
+  `desktop-pattern-grid-tracker.test.ts`. Full apps/desktop suite green:
+  76 suites / 765 tests; typecheck + audit-tokens clean.
 
 **Checkpoint**: SC-005 green — every lane shows trailing append space; a drop
 anywhere on a lane snaps to the nearest gap (end gap included); SC-003

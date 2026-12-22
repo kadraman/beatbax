@@ -208,7 +208,9 @@ nearest gap instead of the midpoint rule (spec open question 2 decision).
 1. **Trailing append-zone size** (FR-006 requires space on every lane,
    longest included): proposal — minimum one bar (`stepsPerBar` steps) of
    trailing space, extending the existing `tailEvents` filler. Needs QA
-   sign-off.
+   sign-off. **Resolved 2026-12-22: one bar (user decision)** — implemented
+   as `layoutTotal = globalEventTotal + stepsPerBar` for all rendered
+   geometry, musical logic unchanged (T032).
 2. **Cross-role block drags on section songs** (drag a block from one
    role's lane to another role): FR-005's text covers "insert/move within
    the role's item list", and `rewriteSectionRoleItems` rewrites one role

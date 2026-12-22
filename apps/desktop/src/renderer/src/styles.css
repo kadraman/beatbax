@@ -6404,18 +6404,30 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   box-shadow: none;
 }
 
-/* 117 drag-and-drop insertion marker on a lane track */
+/* 117 drag-and-drop insertion marker on a lane track; spec 127 T030 (FR-003)
+   restyles it to mockup 04's .insert-marker vocabulary (selection colour,
+   glow, arrow caps top and bottom). */
 .bb-pgrid__insert-marker {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 3px;
-  background: #ffd54a;
-  box-shadow: 0 0 6px rgba(255, 213, 74, 0.8);
+  background: var(--bb-color-selection-outline);
+  border-radius: 2px;
+  box-shadow: 0 0 8px var(--bb-color-selection-outline);
   pointer-events: none;
-  z-index: 4;
+  z-index: 10;
   transform: translateX(-1px);
 }
+.bb-pgrid__insert-marker::before,
+.bb-pgrid__insert-marker::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  border: 5.5px solid transparent;
+}
+.bb-pgrid__insert-marker::before { top: -5px; border-top-color: var(--bb-color-selection-outline); }
+.bb-pgrid__insert-marker::after { bottom: -5px; border-bottom-color: var(--bb-color-selection-outline); }
 
 /* 117 block context menu (T014); restyled per spec 126 to mockup 04's .menu
  * vocabulary: a flat overlay panel with flat rows — hover highlight, muted
@@ -13798,4 +13810,19 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   height: 24px;
   font-size: 11px;
   border-radius: 4px;
+}
+
+/* Spec 127 T030 (FR-003, mockup 04): floating ghost block that follows the
+   cursor during bank/block drags. .bb-pgrid__block--ghostdrag supplies the
+   lifted look (opacity, shadow, tilt); this rule fixes it over the grid and
+   overrides the in-flow block geometry. */
+.bb-pgrid__drag-ghost {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  width: max-content;
+  min-width: 96px;
+  height: 44px;
+  align-self: auto;
+  justify-content: center;
 }
