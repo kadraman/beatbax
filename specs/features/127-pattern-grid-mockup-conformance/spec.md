@@ -2,11 +2,11 @@
 title: "Pattern Grid mockup conformance (Desktop): vocab.css lanes and blocks on the Sequence page"
 id: 127
 slug: "pattern-grid-mockup-conformance"
-status: draft
+status: planned
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-22"
 issue: "https://github.com/kadraman/beatbax/issues/298"
 area: desktop
 related:
@@ -18,7 +18,8 @@ related:
 
 # Feature Specification: Pattern Grid mockup conformance (Desktop)
 
-> **Status: draft.** Opened 2026-12-14. Spec 121 explicitly excluded the
+> **Status: planned.** Opened 2026-12-14; plan + tasks added 2026-12-22
+> (drag-drop fold-in same day). Spec 121 explicitly excluded the
 > Pattern Grid; this spec covers it.
 
 ## Summary
@@ -29,10 +30,36 @@ name, M/S), ruler with playhead, blocks with note mini-strip, linked / silence /
 selected states, insertion marker and drag ghost — channel colours from
 `channel-meta.ts` only.
 
+On 2026-12-22 the Sequence-page drag-drop gaps found in user QA were folded
+into this spec (user decision: record and fix here, not in a new spec): the
+section-role drop gate, append-at-end drop targeting, and trailing lane drop
+space. These are behaviour changes, so FR-004, US2, and the non-goals below
+are amended accordingly.
+
 ## Problem
 
 - Grid lanes and blocks render with ad-hoc inline styles instead of the
   `vocab.css` classes, so the Sequence page does not match mockup 01.
+- Sequence-page drag-and-drop is refused on section/form songs: every lane
+  block maps to a section role, and `handleTrackDrop` /
+  `handleTrackDragOver` refuse `kind === 'section'` targets ("Arrange section
+  roles on the Song page", `DesktopPatternGrid.tsx` ~1258/~1313). Spec 117
+  deliberately excluded section-role drag-drop (Song page owns it, recorded
+  only in a `lib/arrangement-drag.ts` comment); spec 126 US2/FR-002 then
+  promised bank→lane drops insert patterns with only read-only lanes
+  refused, and FR-006 assumed no behaviour change — the gap fell between
+  the three specs. The right-click menu on the same blocks mostly works
+  (`runArrange` handles section targets via `editArrangement`), so the gate
+  is also internally inconsistent. The refusal surfaces only as a small
+  status line plus a dragover outline, which reads as "nothing happens".
+- Drop targeting has no trailing space: `laneInsertIndex` (:308) maps the
+  pointer by segment midpoints, and the tail filler
+  (`bb-pgrid__block--filler`, :1999) only renders when a lane is shorter
+  than the longest lane — the longest lane ends flush at the track edge, so
+  the append gap is a sliver at the screen edge. User QA report 2026-12-22:
+  "if we drag onto a lane and are not between patterns, we should add it to
+  the end. We should also have empty space at the end so it is easy to drag
+  a pattern onto the end".
 
 ## User scenarios
 
@@ -54,10 +81,32 @@ and light) passes for lanes, ruler, blocks, markers.
 3. **Given** the ruler, **When** rendered, **Then** bar numbers + `.playhead`
    line aligned with lane bodies.
 
-### User Story 2 — No behaviour change (Priority: P1)
+### User Story 2 — No behaviour change outside drag-drop (Priority: P1)
 
-**Independent test**: selection (click / Shift range / Ctrl toggle), drag-drop
-from bank, right-click menu, loop range — all behave as 113/117 shipped.
+**Independent test**: selection (click / Shift range / Ctrl toggle), right-click
+menu, loop range — all behave as 113/117 shipped. Drag-drop from bank changes
+only per FR-005/FR-006 (added 2026-12-22).
+
+### User Story 3 — Sequence-page drag-drop works and is easy to target (Priority: P1)
+
+Folded in 2026-12-22 (user decision). **Independent test**: on a section/form
+song (e.g. `songs/gameboy/grassland_dash.bax`), drag a pattern from the bank
+drawer onto a lane → the pattern inserts into that role's sequence as one
+undoable edit; drag onto the lane body or the trailing space past the last
+block → the insertion marker snaps to the nearest gap (end gap included).
+
+**Acceptance scenarios**:
+
+1. **Given** a section/form song on the Sequence page, **When** a bank
+   pattern is dropped on a lane, **Then** it inserts into the section role's
+   item list (via `section-form-writeback`) as one undoable `.bax` edit;
+   read-only / alias / nested-sequence lanes are still refused with the
+   reason and a Go to code action (126 FR-002 refuse presentation kept).
+2. **Given** a lane, **When** a drag hovers or drops anywhere on the lane
+   (block body or past the last block), **Then** the insertion marker snaps
+   to the nearest gap — the end gap included — and the drop inserts there.
+3. **Given** any lane including the longest, **When** rendered, **Then**
+   trailing empty space follows the last block as an append drop zone.
 
 ## Requirements
 
@@ -70,13 +119,31 @@ from bank, right-click menu, loop range — all behave as 113/117 shipped.
   (100/107 grid zoom) and window widths ≥ 1024.
 - **FR-003**: Insertion marker (`.insert-marker`) and drag ghost
   (`.block.ghostdrag`) MUST appear during bank drags per mockup 04.
-- **FR-004**: Behaviour (selection, drag, context menu, write paths, undo)
-  MUST be unchanged.
+- **FR-004**: Behaviour (selection, context menu, write paths, undo) MUST be
+  unchanged except the drag-drop changes in FR-005/FR-006 (amended
+  2026-12-22; originally "MUST be unchanged").
+- **FR-005** (added 2026-12-22): Sequence-page drag-drop MUST NOT refuse
+  section-role lanes. Bank-pattern and block drags on a section/form song
+  insert/move within the role's item list through `section-form-writeback`,
+  one undoable edit each; the `kind === 'section'` gate in
+  `handleTrackDrop`/`handleTrackDragOver` is lifted or routed to the section
+  writeback. Read-only, alias, and nested-sequence refusals (126 FR-002)
+  stay.
+- **FR-006** (added 2026-12-22, drop rule decided 2026-12-22): Drop
+  targeting MUST snap to the nearest gap — a drop anywhere on the lane
+  (block body included) inserts at the nearest inter-block gap, with the
+  end gap included, so there are no dead zones; every lane MUST render
+  trailing empty space after its last block as an append drop zone (the
+  longest lane included — today its `tailEvents` is 0 and it ends flush at
+  the track edge). This replaces the `laneInsertIndex` midpoint rule
+  (open question 2).
 
 ### Non-goals
 
 - Sequence page chrome and step editor (126 / 121).
-- New grid interactions.
+- New grid interactions beyond the FR-005/FR-006 drag-drop fixes (amended
+  2026-12-22; originally "New grid interactions").
+- The Song-page side of section-role arranging (113/117/133).
 
 ## Success criteria
 
@@ -84,6 +151,11 @@ from bank, right-click menu, loop range — all behave as 113/117 shipped.
 - **SC-002**: Channel-colour conformance test (118 T044) extended to grid
   lanes/blocks passes.
 - **SC-003**: Existing pattern-grid jsdom/e2e tests pass unchanged.
+- **SC-004** (added 2026-12-22): On a section/form song, a bank-pattern drop
+  on a Sequence-page lane inserts into the role with exactly one undo;
+  read-only lanes still refuse with reason + Go to code.
+- **SC-005** (added 2026-12-22): Every lane shows trailing append space; a
+  drop anywhere on a lane snaps to the nearest gap (end gap included).
 
 ## Assumptions
 
@@ -99,9 +171,17 @@ from bank, right-click menu, loop range — all behave as 113/117 shipped.
 ## Open questions
 
 1. Should the grid show "used ×N" chips on blocks like the instrument list?
+2. (added 2026-12-22, resolved same day) Drop rule: **snap to the nearest
+   gap** — a drop anywhere on the lane inserts at the nearest inter-block
+   gap, end gap included (user decision 2026-12-22). This replaces the
+   `laneInsertIndex` midpoint rule and changes 117-shipped insertion
+   behaviour; FR-006 carries the requirement.
 
 ## References
 
 - `specs/global/mockups/src/vocab-layout.css` (lane/block/marker rules)
 - `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
+- `apps/desktop/src/renderer/src/lib/arrangement-drag.ts` (117 section-role exclusion comment)
+- `apps/desktop/src/renderer/src/lib/desktop-arrangement-edits.ts` (`inspectArrangementTarget`)
+- `packages/app-core/src/editor/section-form-writeback.ts` (section-role writeback)
 - `apps/desktop/tests/channel-color-conformance.test.ts`
