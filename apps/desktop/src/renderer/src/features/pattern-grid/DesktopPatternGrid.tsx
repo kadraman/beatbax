@@ -21,7 +21,8 @@ import {
 } from '@beatbax/app-core/stores/channel.store';
 import type { ArrangementSectionBlock, SectionFocusInfo } from '@beatbax/app-core/editor/arrangement-slice';
 import {
-  cloneSectionInForm, deleteFormSection, duplicateFormSection, inspectFormTarget, moveFormSection,
+  cloneSectionInForm, deleteFormSection, duplicateFormSection, inspectFormTarget, insertSectionRoleItemAtGap, moveFormSection,
+  type SectionRoleEditResult,
 } from '@beatbax/app-core/editor/section-form-writeback';
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
@@ -67,9 +68,11 @@ import {
   blockSequenceTarget,
   insertArrangementAtGap,
   isCopyModifier,
+  moveSectionRoleToGap,
   readArrangeDrag,
   setArrangeDrag,
   transferArrangementToGap,
+  type ArrangeDragPayload,
   type SequenceEditResult,
 } from '../../lib/arrangement-drag';
 
@@ -1247,6 +1250,23 @@ function DesktopPatternGrid({
     return laneInsertIndex(row, globalEventTotal, frac);
   };
 
+  /**
+   * Spec 127 FR-005: section-role lanes accept bank-pattern drops and
+   * within-role block moves; a block drag from a different role (or from a
+   * classic lane) is refused with a reason (plan open question 2).
+   */
+  const sectionDropRefusal = (
+    payload: ArrangeDragPayload,
+    target: ReturnType<typeof inspectArrangementTarget>,
+  ): string | null => {
+    if (target.kind !== 'section' || payload.kind !== 'block' || !ast || !source) return null;
+    const from = inspectArrangementTarget(source, ast, payload);
+    const sameRole = from.kind === 'section'
+      && from.model.sectionName === target.model.sectionName
+      && from.model.role === target.model.role;
+    return sameRole ? null : 'Cross-role block moves are not supported yet — use the context menu.';
+  };
+
   const handleTrackDragOver = (row: PatternGridRow) => (event: ReactDragEvent<HTMLDivElement>) => {
     const payload = readArrangeDrag(event);
     if (!payload) return;
@@ -1255,16 +1275,19 @@ function DesktopPatternGrid({
 
     // Spec 126 FR-002: refused drops on read-only (cat()/alias/nested-seq) lanes
     // show a refuse outline plus the reason tooltip with a Go to code action.
+    // Spec 127 FR-005: section-role lanes accept drops; only read-only targets
+    // and cross-role block moves are refused.
     if (ast && source) {
       const refBlock = row.segs[0];
       if (refBlock) {
         const target = inspectArrangementTarget(source, ast, refBlock);
-        if (target.reason || target.kind === 'section') {
+        const refusal = target.reason ?? sectionDropRefusal(payload, target);
+        if (refusal) {
           event.dataTransfer.dropEffect = 'none';
           setDropTarget(null);
           setDragRefuse({
             channelId: row.channelId,
-            reason: target.reason ?? 'Arrange section roles on the Song page.',
+            reason: refusal,
             line: target.line ?? null,
           });
           return;
@@ -1308,14 +1331,29 @@ function DesktopPatternGrid({
       return;
     }
     const target = inspectArrangementTarget(source, ast, refBlock);
-    if (target.reason || target.kind === 'section') {
+    const refusal = target.reason ?? sectionDropRefusal(payload, target);
+    if (refusal) {
       selectLane(row.channelId);
-      showArrangeStatus(target.reason ?? 'Arrange section roles on the Song page.');
+      showArrangeStatus(refusal);
       return;
     }
     const insertAt = dropInsertIndex(row, event);
-    let result: SequenceEditResult;
-    if (payload.kind === 'bank') {
+    let result: SequenceEditResult | (SectionRoleEditResult & { requiresFlattenConfirm: boolean; sharedConsumers: number[] });
+    if (target.kind === 'section') {
+      // Spec 127 FR-005: section-role lanes accept bank-pattern inserts and
+      // within-role block moves through the section writeback (one edit each).
+      let sectionResult: SectionRoleEditResult;
+      if (payload.kind === 'bank') {
+        if (payload.item !== 'pat') {
+          showArrangeStatus('Drop sequences onto Song page roles.');
+          return;
+        }
+        sectionResult = insertSectionRoleItemAtGap(source, target.model, payload.name, insertAt);
+      } else {
+        sectionResult = moveSectionRoleToGap(source, target.model, payload.itemIndexInSeq, insertAt, isCopyModifier(event));
+      }
+      result = { ...sectionResult, requiresFlattenConfirm: target.compact, sharedConsumers: [] };
+    } else if (payload.kind === 'bank') {
       if (payload.item !== 'pat') {
         showArrangeStatus('Drop sequences onto Song page roles.');
         return;

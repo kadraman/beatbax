@@ -5,6 +5,12 @@ import {
   createDesktopPatternGrid,
   type DesktopPatternGridHandle,
 } from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
+import {
+  ARRANGE_DRAG_MIME,
+  endArrangeDrag,
+  setArrangeDrag,
+  type ArrangeDragPayload,
+} from '../src/renderer/src/lib/arrangement-drag';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -516,5 +522,70 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(true);
     grid.resumePositions();
     expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(false);
+  });
+
+  // Spec 127 FR-005: Sequence-page drag-and-drop on section/form songs.
+  const FORM_SONG_MULTI = SONG.replace('seq main = melody melody fill\nchannel 1 => inst lead seq main', [
+    'section intro {',
+    '  mel = melody fill',
+    '  harm = melody',
+    '}',
+    'section theme {',
+    '  mel = fill',
+    '  harm = fill',
+    '}',
+    'form main = intro > theme',
+    'channel 1 => inst lead role mel form main',
+    'channel 2 => inst lead role harm form main',
+  ].join('\n'));
+
+  const dropOnTrack = async (channelId: number, payload: ArrangeDragPayload, init: { ctrlKey?: boolean } = {}) => {
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => '',
+      types: [ARRANGE_DRAG_MIME],
+      effectAllowed: '',
+      dropEffect: '',
+    } as unknown as DataTransfer;
+    setArrangeDrag({ dataTransfer, altKey: false, ctrlKey: false, metaKey: false }, payload);
+    const track = container.querySelector<HTMLElement>(`[aria-label="Channel ${channelId}"] .bb-pgrid__track`);
+    expect(track).not.toBeNull();
+    await act(async () => {
+      const event = new MouseEvent('drop', {
+        bubbles: true, cancelable: true, clientX: 0, clientY: 0, ctrlKey: init.ctrlKey ?? false,
+      });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      track!.dispatchEvent(event);
+    });
+    endArrangeDrag();
+  };
+
+  it('accepts a bank pattern drop on a section-role lane as one undoable edit (spec 127 FR-005)', async () => {
+    await load(FORM_SONG_MULTI);
+    await dropOnTrack(1, { kind: 'bank', item: 'pat', name: 'fill' });
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    const next = onApplySource.mock.calls.at(-1)?.[0] as string;
+    expect(next).toMatch(/section intro \{\s*mel = fill\s+melody\s+fill/);
+  });
+
+  it('accepts a within-role block copy-drop on a section lane (spec 127 FR-005)', async () => {
+    await load(FORM_SONG_MULTI);
+    await dropOnTrack(1, {
+      kind: 'block', channelId: 1, seqName: 'intro_mel', patName: 'melody',
+      channelItemIndex: 0, repeatIndex: 0, itemIndexInSeq: 0, startStep: 0, endStep: 4,
+    }, { ctrlKey: true });
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    const next = onApplySource.mock.calls.at(-1)?.[0] as string;
+    expect(next).toMatch(/section intro \{\s*mel = melody\s+melody\s+fill/);
+  });
+
+  it('refuses a cross-role block drop on a section lane with a reason (spec 127 FR-005)', async () => {
+    await load(FORM_SONG_MULTI);
+    await dropOnTrack(1, {
+      kind: 'block', channelId: 2, seqName: 'intro_harm', patName: 'melody',
+      channelItemIndex: 0, repeatIndex: 0, itemIndexInSeq: 0, startStep: 0, endStep: 4,
+    });
+    expect(onApplySource).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Cross-role block moves');
   });
 });

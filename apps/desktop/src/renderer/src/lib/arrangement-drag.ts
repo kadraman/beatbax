@@ -13,6 +13,12 @@ import {
   type SequenceEditResult,
   type SequenceEditTarget,
 } from '@beatbax/app-core/editor/sequence-editor-writeback';
+import {
+  rewriteSectionRoleItems,
+  type SectionRoleEditItem,
+  type SectionRoleEditResult,
+  type SectionRoleEditorModel,
+} from '@beatbax/app-core/editor/section-form-writeback';
 
 /** dataTransfer MIME type carrying one arrange drag payload. */
 export const ARRANGE_DRAG_MIME = 'application/x-beatbax-arrange';
@@ -252,4 +258,43 @@ export function transferArrangementToGap(
   const items = cloneItems(toModel);
   items.splice(clampIndex(insertAt, items.length), 0, moving);
   return rewriteSequenceItems(nextSource, toModel, items);
+}
+
+function cloneRoleItems(model: SectionRoleEditorModel): SectionRoleEditItem[] {
+  return model.items.map((item) => ({ name: item.name, modifiers: [...item.modifiers] }));
+}
+
+function failRoleGap(source: string, model: SectionRoleEditorModel, reason: string): SectionRoleEditResult {
+  return { ok: false, reason, model, nextSource: source, statementKey: model.statementKey };
+}
+
+/**
+ * Move (or linked-copy when `copy`) the item at `fromIndex` to before the
+ * absolute gap `insertAt` (a gap in the pre-move list) within one section
+ * role. Spec 127 FR-005; cross-role moves are refused by the caller
+ * (plan open question 2). Bank-pattern inserts use
+ * `insertSectionRoleItemAtGap` from section-form-writeback.
+ */
+export function moveSectionRoleToGap(
+  source: string,
+  model: SectionRoleEditorModel,
+  fromIndex: number,
+  insertAt: number,
+  copy: boolean,
+): SectionRoleEditResult {
+  if (model.readOnly) return failRoleGap(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  if (fromIndex < 0 || fromIndex >= model.items.length) {
+    return failRoleGap(source, model, 'Move index out of range.');
+  }
+  const moving = model.items[fromIndex]!;
+  if (copy) {
+    const items = cloneRoleItems(model);
+    items.splice(clampIndex(insertAt, items.length), 0, { name: moving.name, modifiers: [...moving.modifiers] });
+    return rewriteSectionRoleItems(source, model, items);
+  }
+  const items = cloneRoleItems(model);
+  const [moved] = items.splice(fromIndex, 1);
+  const dest = fromIndex < insertAt ? insertAt - 1 : insertAt;
+  items.splice(clampIndex(dest, items.length), 0, moved!);
+  return rewriteSectionRoleItems(source, model, items);
 }

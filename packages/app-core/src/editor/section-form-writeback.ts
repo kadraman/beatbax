@@ -588,6 +588,30 @@ export function insertSectionRoleItem(
   return rewriteSectionRoles(source, model, mutated.roles);
 }
 
+/**
+ * Insert `patternName` before the absolute gap `insertAt` (0..items.length).
+ * Unlike `insertSectionRoleItem` (after-index), this supports the front of the
+ * list. Spec 127 FR-005 (Sequence-page drag-and-drop on section roles).
+ */
+export function insertSectionRoleItemAtGap(
+  source: string,
+  model: SectionRoleEditorModel,
+  patternName: string,
+  insertAt: number,
+): SectionRoleEditResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  const name = patternName.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
+    return failRole(source, model, 'Item name must start with a letter or underscore.');
+  }
+  if (!isDefinedArrangementItem(source, name)) {
+    return failRole(source, model, `Pattern or sequence '${name}' is not defined.`);
+  }
+  const next = model.items.map((it) => ({ name: it.name, modifiers: [...it.modifiers] }));
+  next.splice(Math.max(0, Math.min(insertAt, next.length)), 0, { name, modifiers: [] });
+  return rewriteSectionRoleItems(source, model, next);
+}
+
 export function deleteSectionRoleItem(
   source: string,
   model: SectionRoleEditorModel,
