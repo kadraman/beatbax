@@ -78,7 +78,7 @@ and light) passes for lanes, ruler, blocks, markers.
    bar height = note pitch normalized within the block's own tokens; drum
    tokens mid-height; rests gaps — same contract as `song-page-model.ts`
    `rawContour`); `linked` dashed border with ⛭; `silence` hatch; `selected`
-   outline; `ghostdrag` during drag.
+   outline.
 3. **Given** the ruler, **When** rendered, **Then** bar numbers + `.playhead`
    line aligned with lane bodies.
 
@@ -118,8 +118,10 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   `channel-meta.ts` (FR-014).
 - **FR-002**: Ruler + playhead MUST align with lane bodies at all zoom levels
   (100/107 grid zoom) and window widths ≥ 1024.
-- **FR-003**: Insertion marker (`.insert-marker`) and drag ghost
-  (`.block.ghostdrag`) MUST appear during bank drags per mockup 04.
+- **FR-003**: Insertion marker (`.insert-marker`) MUST appear during bank drags
+  per mockup 04. (Amended 2026-12-22, user decision: the mockup 04 drag ghost
+  — `.block.ghostdrag` — was an illustration only, not a feature; it was
+  implemented in T030 and removed again after user review.)
 - **FR-004**: Behaviour (selection, context menu, write paths, undo) MUST be
   unchanged except the drag-drop changes in FR-005/FR-006 (amended
   2026-12-22; originally "MUST be unchanged").

@@ -197,6 +197,10 @@ recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.
   refusals, cleared on dragleave/dragend. Bank-drag ghosts show the pattern
   name only (the payload carries no length); block-drag ghosts show name +
   `N st`.
+  **Amended 2026-12-22 (user decision)**: the drag ghost was a mockup 04
+  illustration, not a feature — removed entirely (state, dragover tracking,
+  render, both CSS rules, test assertions). The insertion marker stays as the
+  drop-position feedback; FR-003 amended in spec.md accordingly.
 - [x] T031 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
   replace the `laneInsertIndex` midpoint rule (:308) with nearest-gap
   snapping — a drop anywhere on the lane inserts at the nearest inter-block

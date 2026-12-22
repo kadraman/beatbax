@@ -410,8 +410,6 @@ function DesktopPatternGrid({
   const [bpm, setBpm] = useState(playbackBpm.get());
   const [dragPreview, setDragPreview] = useState<{ start?: number; loop?: LoopRange | null } | null>(null);
   const [dropTarget, setDropTarget] = useState<{ channelId: number; insertAt: number } | null>(null);
-  /** Spec 127 T030 (FR-003, mockup 04): ghost block following the cursor during drags. */
-  const [dragGhost, setDragGhost] = useState<{ x: number; y: number; name: string; len: number | null } | null>(null);
   const [dragRefuse, setDragRefuse] = useState<{ channelId: number; reason: string; line: number | null } | null>(null);
   const [dragCopyHint, setDragCopyHint] = useState<{ x: number; y: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; block: SelectedPatternBlock } | null>(null);
@@ -1322,15 +1320,6 @@ function DesktopPatternGrid({
     event.preventDefault();
     event.stopPropagation();
 
-    // Spec 127 T030 (FR-003, mockup 04): the ghost block follows the cursor on
-    // every drag path, refused ones included (mockup 04 panel 3).
-    setDragGhost({
-      x: event.clientX,
-      y: event.clientY,
-      name: payload.kind === 'bank' ? payload.name : payload.patName,
-      len: payload.kind === 'block' ? Math.max(1, payload.endStep - payload.startStep) : null,
-    });
-
     // Spec 126 FR-002: refused drops on read-only (cat()/alias/nested-seq) lanes
     // show a refuse outline plus the reason tooltip with a Go to code action.
     // Spec 127 FR-005: section-role lanes accept drops; only read-only targets
@@ -1370,7 +1359,6 @@ function DesktopPatternGrid({
       setDropTarget(null);
       setDragRefuse(null);
       setDragCopyHint(null);
-      setDragGhost(null);
     }
   };
 
@@ -1454,7 +1442,6 @@ function DesktopPatternGrid({
       setDropTarget(null);
       setDragRefuse(null);
       setDragCopyHint(null);
-      setDragGhost(null);
     };
     window.addEventListener('dragend', onDragEnd);
     return () => window.removeEventListener('dragend', onDragEnd);
@@ -2278,18 +2265,6 @@ function DesktopPatternGrid({
           style={{ left: dragCopyHint.x + 16, top: dragCopyHint.y + 16 }}
         >
           Linked copy — moving never forks a shared pattern
-        </div>
-      ) : null}
-      {dragGhost ? (
-        <div
-          aria-hidden="true"
-          className="bb-pgrid__block bb-pgrid__block--ghostdrag bb-pgrid__drag-ghost"
-          style={{ left: dragGhost.x + 18, top: dragGhost.y + 14 }}
-        >
-          <span className="bb-pgrid__block-label">{dragGhost.name}</span>
-          {dragGhost.len != null ? (
-            <span className="bb-pgrid__block-len">{dragGhost.len} st</span>
-          ) : null}
         </div>
       ) : null}
       {contextMenu ? (

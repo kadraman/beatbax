@@ -594,7 +594,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(container.textContent).toContain('Cross-role block moves');
   });
 
-  it('shows the insertion marker and a cursor-following ghost block during a drag (spec 127 T030)', async () => {
+  it('shows the insertion marker during a drag and clears it on dragend (spec 127 T030)', async () => {
     await load(SONG);
     const dataTransfer = {
       setData: () => {},
@@ -612,15 +612,13 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       track!.dispatchEvent(event);
     });
     expect(track!.querySelector('.bb-pgrid__insert-marker')).not.toBeNull();
-    const ghost = container.querySelector<HTMLElement>('.bb-pgrid__drag-ghost');
-    expect(ghost).not.toBeNull();
-    expect(ghost!.classList.contains('bb-pgrid__block--ghostdrag')).toBe(true);
-    expect(ghost!.textContent).toContain('fill');
+    // Spec 127 (user decision): no cursor-following ghost block — the mockup 04
+    // ghostdrag was an illustration, not a feature.
+    expect(container.querySelector('.bb-pgrid__drag-ghost')).toBeNull();
     endArrangeDrag();
     await act(async () => {
       window.dispatchEvent(new Event('dragend'));
     });
-    expect(container.querySelector('.bb-pgrid__drag-ghost')).toBeNull();
     expect(track!.querySelector('.bb-pgrid__insert-marker')).toBeNull();
   });
 });

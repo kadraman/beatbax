@@ -13611,13 +13611,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   border-radius: 1px 1px 0 0; /* spec 127: match the Song page roll bars */
 }
 
-.bb-pgrid__block--ghostdrag {
-  opacity: .75;
-  box-shadow: 0 10px 24px var(--bb-color-elevation);
-  transform: rotate(-1.5deg);
-  z-index: 20;
-}
-
 /* Spec 127 T020/T021/T023 — component adoption of the bb-pgrid vocabulary
    (appended after the T001 base rules; equal-specificity overrides win by
    order). Channel colour comes from --ch set inline from row.color
@@ -13729,21 +13722,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   height: 24px;
   font-size: 11px;
   border-radius: 4px;
-}
-
-/* Spec 127 T030 (FR-003, mockup 04): floating ghost block that follows the
-   cursor during bank/block drags. .bb-pgrid__block--ghostdrag supplies the
-   lifted look (opacity, shadow, tilt); this rule fixes it over the grid and
-   overrides the in-flow block geometry. */
-.bb-pgrid__drag-ghost {
-  position: fixed;
-  z-index: 65;
-  pointer-events: none;
-  width: max-content;
-  min-width: 96px;
-  height: 44px;
-  align-self: auto;
-  justify-content: center;
 }
 
 /* Spec 127 (user request): the trailing append zone is empty lane space, not
