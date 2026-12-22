@@ -4972,10 +4972,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-pgrid__btn.bb-pgrid__btn--zoom {
   position: relative;
   width: auto;
-  min-width: 18px;
-  height: 14px;
-  padding: 0 5px;
-  font-size: 9px;
+  min-width: 26px;
+  height: 24px; /* spec 127: mockup control-button size — was 14px, unreadable and hard to hit */
+  padding: 0 8px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -6438,7 +6438,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   justify-content: space-between;
   gap: 18px;
   width: 100%;
-  padding: 5px 9px;
+  padding: 7px 10px; /* spec 127: taller rows — 5px read as cramped (user request) */
+  line-height: 1.5;
   background: transparent;
   border: 0;
   border-radius: 4px;
@@ -6460,7 +6461,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   gap: 2px;
   flex-shrink: 0;
   align-items: center;
-  width: 36px;
+  width: 54px; /* spec 127: room for two 24px M/S buttons (was 36px for 15px buttons) */
 }
 .bb-pgrid__btn.bb-pgrid__btn--bar {
   width: auto;
@@ -6542,8 +6543,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 0 10px;
-  min-height: 36px; /* spec 127: give the Banks/Follow/Zoom chips room to be clickable */
+  padding: 6px 0;
+  min-height: 40px; /* spec 127: definite row height — the 14px zoom buttons made the row read as cramped */
   position: relative;
   z-index: 2;
   color: var(--bb-muted, #9d9d9d);
@@ -6565,6 +6566,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
+  min-height: 26px; /* spec 127: match the enlarged zoom buttons so the row reads level */
   border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
   border-radius: 6px;
   background: var(--bb-toolbar-dropdown-bg, #2d2d30);
@@ -13770,8 +13772,30 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 /* spec 127: circle lane selector removed (user request) — M/S right-align
-   in the channel head cell. Lane selection for + Insert now follows the
-   last clicked block's lane. */
+   in the channel head cell. Lane selection for + Insert happens by clicking
+   the head cell itself (number/name area); M and S keep their own actions. */
 .bb-pgrid__gutter-row:not(.bb-pgrid__gutter-row--ruler):not(.bb-pgrid__gutter-row--sections) .bb-pgrid__controls {
   margin-left: auto;
+}
+
+/* spec 127 (user request): the whole channel head cell selects the lane for
+   + Insert, replacing the removed circle dot. Selected lane gets a channel-
+   coloured outline so the + Insert target is visible at a glance. */
+.bb-pgrid__gutter-row:not(.bb-pgrid__gutter-row--ruler):not(.bb-pgrid__gutter-row--sections) {
+  cursor: pointer;
+}
+
+.bb-pgrid__gutter-row--lane-selected {
+  outline: 2px solid var(--ch, var(--bb-color-accent));
+  outline-offset: -2px;
+}
+
+/* spec 127 (user request): M/S at the mockup control-button size — the 15×14px
+   base .bb-pgrid__btn was too small to hit reliably. */
+.bb-pgrid__btn.bb-pgrid__btn--mute,
+.bb-pgrid__btn.bb-pgrid__btn--solo {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  border-radius: 4px;
 }

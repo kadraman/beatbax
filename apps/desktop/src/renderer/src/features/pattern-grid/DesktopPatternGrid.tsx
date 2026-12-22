@@ -1484,20 +1484,21 @@ function DesktopPatternGrid({
 
   // Non-passive wheel listener: React's onWheel is passive, so preventDefault
   // fails and macOS pinch / Ctrl+scroll never reaches applyZoom reliably.
+  // Spec 127 (user decision): plain wheel zooms about the cursor; Shift+wheel
+  // scrolls sideways; Ctrl/Cmd+wheel keeps its global-contract meaning (zoom).
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     const onWheel = (event: WheelEvent): void => {
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        const direction = event.deltaY < 0 ? 'in' : 'out';
-        applyZoom('manual', steppedPxPerStep(pxPerStepRef.current, direction), event.clientX);
-        return;
-      }
       if (event.shiftKey) {
         event.preventDefault();
         scroller.scrollLeft += event.deltaY || event.deltaX;
+        return;
       }
+      if (event.deltaY === 0) return; // horizontal trackpad swipe scrolls natively
+      event.preventDefault();
+      const direction = event.deltaY < 0 ? 'in' : 'out';
+      applyZoom('manual', steppedPxPerStep(pxPerStepRef.current, direction), event.clientX);
     };
     scroller.addEventListener('wheel', onWheel, { passive: false });
     return () => scroller.removeEventListener('wheel', onWheel);
@@ -1661,7 +1662,13 @@ function DesktopPatternGrid({
               {rows.map((row) => {
                 const info = channelInfo[row.channelId];
                 return (
-                  <div className="bb-pgrid__gutter-row" key={`gutter-${row.channelId}`} style={{ '--ch': row.color } as CSSProperties}>
+                  <div
+                    className={`bb-pgrid__gutter-row${laneId === row.channelId ? ' bb-pgrid__gutter-row--lane-selected' : ''}`}
+                    key={`gutter-${row.channelId}`}
+                    style={{ '--ch': row.color } as CSSProperties}
+                    onClick={() => selectLane(row.channelId)}
+                    title={`Select channel ${row.channelId} as the + Insert target (append on this lane)`}
+                  >
                     <span aria-hidden="true" className="bb-pgrid__chnum">{row.channelId}</span>
                     <span className="bb-pgrid__lane-name">{getChannelMeta(chip, row.channelId).label}</span>
                     <div className="bb-pgrid__controls">

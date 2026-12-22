@@ -128,6 +128,22 @@ lanes still refuse with reason + Go to code.
   contract. 11 related suites / 166 tests green, typecheck + audit-tokens
   clean.
 
+**User-requested refinements 2026-12-22** (review feedback on the running
+app, folded into Phase 2): tools row given a definite 40px height with the
+zoom buttons enlarged from 14px to the mockup control-button size (24px,
+11px font) and chips at min-height 26px — the 14px buttons were why the row
+read as cramped; M/S buttons enlarged to 24×24px with the shared controls
+cell widened 36px→54px; the channel head cell (number/name area) now
+selects the lane for + Insert on click (replacing the removed circle dot),
+with a channel-coloured `--lane-selected` outline and M/S keeping their own
+actions via stopPropagation; context-menu items padded 7px/10px with
+line-height 1.5 for vertical room; plain mouse wheel over the timeline now
+zooms about the cursor (user decision — Shift+wheel scrolls sideways,
+Ctrl/Cmd+wheel keeps its global-contract zoom meaning, horizontal trackpad
+swipes scroll natively). Two new vocab tests cover head-click selection and
+M/S isolation; 5 related suites / 51 tests green, typecheck + audit-tokens
+clean.
+
 **Checkpoint**: SC-001 side-by-side vs
 `specs/global/mockups/png/01-sequence-page-*.png` at 1024/1920, both themes,
 recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.

@@ -98,4 +98,27 @@ describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
     expect(bars.length).toBe(3); // 12 steps / 4 stepsPerBar
     expect(bars.map((bar) => bar.textContent)).toEqual(['1', '2', '3']);
   });
+
+  it('clicking the channel head cell selects that lane for + Insert (spec 127 user request)', async () => {
+    const row = container.querySelector<HTMLElement>(
+      '.bb-pgrid__gutter-row:not(.bb-pgrid__gutter-row--ruler):not(.bb-pgrid__gutter-row--sections)',
+    );
+    expect(row).not.toBeNull();
+    expect(row!.classList.contains('bb-pgrid__gutter-row--lane-selected')).toBe(false);
+    await act(async () => {
+      row!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(row!.classList.contains('bb-pgrid__gutter-row--lane-selected')).toBe(true);
+  });
+
+  it('M/S buttons in the head cell keep their own action and do not select the lane', async () => {
+    const mute = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row .bb-pgrid__btn--mute');
+    expect(mute).not.toBeNull();
+    await act(async () => {
+      mute!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    const row = mute!.closest<HTMLElement>('.bb-pgrid__gutter-row')!;
+    expect(row.classList.contains('bb-pgrid__gutter-row--lane-selected')).toBe(false);
+    expect(mute!.getAttribute('aria-pressed')).toBe('true');
+  });
 });
