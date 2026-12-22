@@ -2,11 +2,11 @@
 title: "Undo/Redo availability (Desktop): disable when the stack is empty"
 id: 136
 slug: "undo-redo-availability"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-17"
-updated: "2026-12-17"
+updated: "2026-12-22"
 issue: "https://github.com/kadraman/beatbax/issues/267"
 area: desktop
 related:
@@ -16,10 +16,14 @@ related:
 
 # Feature Specification: Undo/Redo availability (Desktop)
 
-> **Status: draft.** Opened 2026-12-17 from manual QA of 134: "Undo twice
-> makes it all-right again" highlighted that Undo/Redo can be invoked with an
-> empty stack — the toolbar buttons (`tb-undo` / `tb-redo`) and the menu-bar
-> Edit items are always enabled and simply no-op.
+> **Status: complete.** Shipped in #312 (2026-12-20). Opened 2026-12-17 from
+> manual QA of 134: "Undo twice makes it all-right again" highlighted that
+> Undo/Redo could be invoked with an empty stack — the toolbar buttons
+> (`tb-undo` / `tb-redo`) and the menu-bar Edit items were always enabled and
+> simply no-oped. Availability now derives from the one shared Monaco undo
+> stack via `trackUndoAvailability` (app-core, public API only), published as
+> the `undoAvailability` atom and mirrored into the toolbar and in-app menu
+> bar from the workspace.
 
 ## Summary
 
@@ -34,7 +38,7 @@ both modes and updates after every commit/undo/redo and on document load.
   `disabled` prop; the menu-bar Edit → Undo/Redo items likewise.
 - With an empty stack the click is a silent no-op, which reads as a bug.
 
-## Requirements (draft)
+## Requirements
 
 - **FR-001**: `tb-undo` is disabled when the undo stack is empty; `tb-redo`
   disabled when the redo stack is empty; tooltips state the next action or
