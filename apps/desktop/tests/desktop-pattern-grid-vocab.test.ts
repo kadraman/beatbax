@@ -1,0 +1,101 @@
+import { act } from 'react';
+import { parse } from '@beatbax/engine/parser';
+import { resolveSong } from '@beatbax/engine';
+import { getChannelColor, getChannelMeta } from '@beatbax/ui-tokens/channel-meta';
+import {
+  createDesktopPatternGrid,
+  type DesktopPatternGridHandle,
+} from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+if (typeof ResizeObserver === 'undefined') {
+  (globalThis as Record<string, unknown>).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+/**
+ * Spec 127 T024 — vocabulary adoption assertions for the Sequence-page grid
+ * (jsdom: class + custom property contracts, not computed styles).
+ */
+describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
+  let container: HTMLDivElement;
+  let grid: DesktopPatternGridHandle;
+
+  // jsdom reports clientWidth 0, which forces the grid's compact-block mode
+  // (4px/step fallback). Patch a readable viewport so full block anatomy
+  // (steps label + contour strip) renders as it would in the app.
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() { return 1920; },
+    });
+  });
+
+  const SONG = [
+    'chip gameboy',
+    'bpm 120',
+    'inst lead type=pulse1 duty=50 env=12,down',
+    'pat melody = C4 D4 E4 F4',
+    'pat fill = G4 A4 B4 C5',
+    'seq main = melody melody fill',
+    'channel 1 => inst lead seq main',
+    'play',
+    '',
+  ].join('\n');
+
+  beforeEach(async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      grid = createDesktopPatternGrid(container, {});
+      const ast = parse(SONG);
+      grid.setSong(resolveSong(ast), ast, SONG);
+    });
+  });
+
+  afterEach(async () => {
+    await act(async () => grid.dispose());
+    container.remove();
+  });
+
+  it('gutter rows render a chnum chip and channel name from channel-meta (T020)', () => {
+    const chip = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row .bb-pgrid__chnum');
+    expect(chip).not.toBeNull();
+    expect(chip!.textContent).toBe('1');
+    const name = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row .bb-pgrid__lane-name');
+    expect(name).not.toBeNull();
+    expect(name!.textContent).toBe(getChannelMeta('gameboy', 1).label);
+    const row = chip!.closest<HTMLElement>('.bb-pgrid__gutter-row');
+    expect(row).not.toBeNull();
+    expect(row!.style.getPropertyValue('--ch')).toBe(getChannelColor('gameboy', 1));
+  });
+
+  it('blocks carry --ch and no inline colour styles (T021, FR-001)', () => {
+    const block = container.querySelector<HTMLElement>('.bb-pgrid__block[data-label="melody"]');
+    expect(block).not.toBeNull();
+    expect(block!.style.getPropertyValue('--ch')).toBe(getChannelColor('gameboy', 1));
+    expect(block!.style.background).toBe('');
+    expect(block!.style.borderColor).toBe('');
+  });
+
+  it('blocks render a steps label and a pitch-contour notes strip (T021/T022)', () => {
+    const block = container.querySelector<HTMLElement>('.bb-pgrid__block[data-label="melody"]');
+    expect(block).not.toBeNull();
+    const len = block!.querySelector<HTMLElement>('.bb-pgrid__block-len');
+    expect(len).not.toBeNull();
+    expect(len!.textContent).toBe('4 st');
+    const notes = block!.querySelector<HTMLElement>('.bb-pgrid__block-notes');
+    expect(notes).not.toBeNull();
+    expect(notes!.querySelectorAll('i').length).toBeGreaterThan(0);
+  });
+
+  it('ruler track renders bar numbers from stepsPerBar (T023)', () => {
+    const bars = Array.from(container.querySelectorAll<HTMLElement>('.bb-pgrid__track--ruler .bb-pgrid__ruler-bar'));
+    expect(bars.length).toBe(3); // 12 steps / 4 stepsPerBar
+    expect(bars.map((bar) => bar.textContent)).toEqual(['1', '2', '3']);
+  });
+});

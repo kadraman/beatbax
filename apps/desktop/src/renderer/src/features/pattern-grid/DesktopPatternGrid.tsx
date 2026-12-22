@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent as ReactDragEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -24,6 +25,8 @@ import {
   cloneSectionInForm, deleteFormSection, duplicateFormSection, inspectFormTarget, insertSectionRoleItemAtGap, moveFormSection,
   type SectionRoleEditResult,
 } from '@beatbax/app-core/editor/section-form-writeback';
+import { downsample, rawContour } from '@beatbax/app-core/editor/song-page-model';
+import { getChannelMeta } from '@beatbax/ui-tokens/channel-meta';
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { resolveSong } from '@beatbax/engine';
 import { patternStepCount } from '@beatbax/app-core/editor/pattern-editor-model';
@@ -185,21 +188,6 @@ export interface DesktopPatternGridHandle {
   /** Set the "Opened from Song" context bar info, or null to hide it (spec 126 FR-007). */
   setSequenceContext: (info: SequenceContextInfo | null) => void;
   dispose: () => void;
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
-function hashPatternName(name: string): number {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) {
-    h = ((h << 5) - h + name.charCodeAt(i)) | 0;
-  }
-  return Math.abs(h);
 }
 
 function abbreviatePatternName(name: string, maxLen = 9): string {
@@ -1267,6 +1255,35 @@ function DesktopPatternGrid({
     return sameRole ? null : 'Cross-role block moves are not supported yet — use the context menu.';
   };
 
+  const chip = (ast as { chip?: string } | null)?.chip ?? 'gameboy';
+
+  /** Spec 127 T022: pitch-contour samples per pattern (Song-page contract, decision 12). */
+  const contourByPattern = useMemo(() => {
+    const map = new Map<string, number[]>();
+    const events = (ast as unknown as { patternEvents?: Record<string, Array<Record<string, unknown>>> } | null)?.patternEvents ?? {};
+    for (const [name, evs] of Object.entries(events)) {
+      try {
+        const contour = downsample(rawContour(evs as never), 36);
+        // An all-rest (silence) pattern has no visible bars; the silence
+        // styling carries the state instead (same rule as the bank mini-strip).
+        if (contour.some((s) => s >= 0)) map.set(name, contour);
+      } catch {
+        // Pattern with no mappable events — no strip.
+      }
+    }
+    return map;
+  }, [ast]);
+
+  /** Spec 127 T023: bar numbers for the ruler track (ast.stepsPerBar ?? ast.time ?? 4). */
+  const barNumbers = useMemo(() => {
+    const stepsPerBar = (ast as { stepsPerBar?: number; time?: number } | null)?.stepsPerBar
+      ?? (ast as { time?: number } | null)?.time
+      ?? 4;
+    const bar = Math.max(1, stepsPerBar);
+    const count = Math.max(1, Math.ceil(globalEventTotal / bar));
+    return Array.from({ length: count }, (_, i) => ({ step: i * bar, label: i + 1 }));
+  }, [ast, globalEventTotal]);
+
   const handleTrackDragOver = (row: PatternGridRow) => (event: ReactDragEvent<HTMLDivElement>) => {
     const payload = readArrangeDrag(event);
     if (!payload) return;
@@ -1639,7 +1656,9 @@ function DesktopPatternGrid({
               {rows.map((row) => {
                 const info = channelInfo[row.channelId];
                 return (
-                  <div className="bb-pgrid__gutter-row" key={`gutter-${row.channelId}`}>
+                  <div className="bb-pgrid__gutter-row" key={`gutter-${row.channelId}`} style={{ '--ch': row.color } as CSSProperties}>
+                    <span aria-hidden="true" className="bb-pgrid__chnum">{row.channelId}</span>
+                    <span className="bb-pgrid__lane-name">{getChannelMeta(chip, row.channelId).label}</span>
                     <div className="bb-pgrid__controls">
                       <button
                         aria-label={`Mute channel ${row.channelId}`}
@@ -1675,7 +1694,6 @@ function DesktopPatternGrid({
                       aria-pressed={lane?.channelId === row.channelId}
                       className="bb-pgrid__dot bb-pgrid__lane-target"
                       onClick={() => selectLane(row.channelId)}
-                      style={{ background: row.color, boxShadow: `0 0 5px ${hexToRgba(row.color, 0.5)}` }}
                     />
                   </div>
                 );
@@ -1775,6 +1793,16 @@ function DesktopPatternGrid({
                         title={`Pending start (${stepLabel(shownStart as number)}) — drag to move`}
                       />
                     ) : null}
+                    {barNumbers.map((bar) => (
+                      <span
+                        key={bar.step}
+                        aria-hidden="true"
+                        className="bb-pgrid__ruler-bar"
+                        style={{ left: `calc(${stepPct(bar.step, globalEventTotal)}% + 3px)` }}
+                      >
+                        {bar.label}
+                      </span>
+                    ))}
                   </div>
                 </div>
                 {showSectionLane ? (
@@ -1862,8 +1890,6 @@ function DesktopPatternGrid({
                 {rows.map((row, rowIndex) => {
                   const audible = isChannelAudible(channelInfo, row.channelId);
                   const tailEvents = globalEventTotal - row.displayTotal;
-                  const patternToneByName = new Map<string, number>();
-                  const toneLevels = [0.80, 0.64, 0.48, 0.32];
                   const primaryStartByPat = new Map<string, number>();
                   const patCountOnLane = new Map<string, number>();
                   {
@@ -1893,11 +1919,6 @@ function DesktopPatternGrid({
                           const endStep = stepCursor + Math.max(1, displayUnits);
                           stepCursor = endStep;
                           const flexBasis = `${(displayUnits / Math.max(1, globalEventTotal)) * 100}%`;
-                          let tone = patternToneByName.get(seg.patName);
-                          if (tone === undefined) {
-                            tone = toneLevels[hashPatternName(seg.patName) % toneLevels.length];
-                            patternToneByName.set(seg.patName, tone);
-                          }
                           const blockLabel = seg.seqName ? `${seg.seqName} › ${seg.patName}` : seg.patName;
                           const chipLabel = abbreviatePatternName(seg.patName);
                           const silenceInfo = patternSilence.get(seg.patName);
@@ -1995,11 +2016,10 @@ function DesktopPatternGrid({
                               }}
                               role="button"
                               style={{
-                                background: hexToRgba(row.color, tone),
-                                borderColor: hexToRgba(row.color, Math.min(0.95, tone + 0.18)),
+                                '--ch': row.color,
                                 cursor: 'grab',
                                 flex: `0 0 ${flexBasis}`,
-                              }}
+                              } as CSSProperties}
                               tabIndex={0}
                               draggable
                               onDragStart={(event) => {
@@ -2026,6 +2046,16 @@ function DesktopPatternGrid({
                                 </span>
                               )}
                               <span aria-hidden="true" className="bb-pgrid__block-label">{chipLabel}</span>
+                              {!compact ? (
+                                <span aria-hidden="true" className="bb-pgrid__block-len">{seg.count} st</span>
+                              ) : null}
+                              {!compact && contourByPattern.get(seg.patName) ? (
+                                <span aria-hidden="true" className="bb-pgrid__block-notes">
+                                  {contourByPattern.get(seg.patName)!.map((sample, i) => (
+                                    <i key={i} style={{ height: `${sample < 0 ? 0 : Math.max(15, Math.round(sample * 100))}%` }} />
+                                  ))}
+                                </span>
+                              ) : null}
                               {isSilent && !compact ? (
                                 <span aria-hidden="true" className="bb-pgrid__block-silence">
                                   silence · {silenceInfo!.lengthSteps}

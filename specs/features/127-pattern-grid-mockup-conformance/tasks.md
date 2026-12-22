@@ -70,32 +70,63 @@ lanes still refuse with reason + Go to code.
 
 ## Phase 2: User Story 1 — Grid matches mockup 01 (P1)
 
-- [ ] T020 [US1] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
+- [x] T020 [US1] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
   + `apps/desktop/src/renderer/src/styles.css`: lane heads —
   `.bb-pgrid__lane` grid with `.bb-pgrid__lane-head` (`.bb-pgrid__chnum`
   chip, channel name, M/S buttons) in the 152px head column; `--ch` set
   from `getChannelColor`; remove the inline `hexToRgba` tone
   backgrounds/borders from blocks (~:1955).
-- [ ] T021 [US1] same files: block anatomy and states to vocab values —
+  **Done 2026-12-22 (adapted)**: the grid already renders a left gutter
+  column beside the track column, which reads as the mockup's head+body
+  pairing — the gutter rows were enriched in place (`.bb-pgrid__chnum`
+  chip + `.bb-pgrid__lane-name` from `getChannelMeta(chip, id).label`,
+  `--ch` on the row, M/S kept) instead of merging gutter and tracks into a
+  literal `.bb-pgrid__lane` grid. A structural merge would disturb the
+  scroller/row-alignment machinery; revisit only if SC-001 side-by-side QA
+  demands it.
+- [x] T021 [US1] same files: block anatomy and states to vocab values —
   `.bb-pgrid__block-label` name + `.bb-pgrid__block-len` steps label,
   linked dashed with ⛭, silence dim + hatch with ∅, selected outline,
   `ro` saturate; keep the existing state class hooks (plan decision 1).
-- [ ] T022 [US1] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
+  **Done 2026-12-22**: inline `hexToRgba` backgrounds/borders removed from
+  blocks and the lane-target dot ( `--ch` custom property instead); vocab
+  override rules appended to styles.css (color-mix backgrounds from --ch,
+  5px radius, column layout, selection-outline token, ⛭ after linked
+  labels); the per-pattern tone machinery (`hashPatternName`,
+  `toneLevels`, `hexToRgba`) deleted. Existing silence hatch, master edge,
+  slice and dimming rules kept.
+- [x] T022 [US1] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
   `.bb-pgrid__block-notes` pitch-contour strips on grid blocks using
   `rawContour`/`downsample` from
   `packages/app-core/src/editor/song-page-model.ts` (bar height = normalized
   pitch within the block's own tokens; drum tokens mid-height; rests gaps;
   downsample cap 36) — the same contract as the Song-page clips and the 126
   bank mini-strips.
-- [ ] T023 [US1] same files: `.bb-pgrid__ruler` with bar numbers +
+  **Done 2026-12-22**: `contourByPattern` memo reads `ast.patternEvents`
+  through `rawContour`/`downsample(…, 36)` with the bank mini-strip's exact
+  bar-height contract (rests 0-height gaps, min 15%); all-rest patterns and
+  compact blocks render no strip.
+- [x] T023 [US1] same files: `.bb-pgrid__ruler` with bar numbers +
   `.bb-pgrid__playhead` aligned with lane bodies at all zoom levels and
   window widths ≥ 1024 (FR-002); playhead driven by the existing
   `playbackStatus` store (`@beatbax/app-core/stores/playback.store`).
-- [ ] T024 [US1] Tests: extend
+  **Done 2026-12-22 (adapted)**: the interactive ruler track
+  (`.bb-pgrid__track--ruler`, click-start / drag-loop) and the DOM-painted
+  global playhead cursor already existed — bar numbers were added as
+  `.bb-pgrid__ruler-bar` spans positioned by `stepPct` from
+  `ast.stepsPerBar ?? ast.time ?? 4`, and the existing global cursor was
+  restyled to the vocab playhead values instead of reimplementing it.
+- [x] T024 [US1] Tests: extend
   `apps/desktop/tests/channel-color-conformance.test.ts` to lanes/blocks
   (SC-002; absorbs 126's deferred T002) and add
   `apps/desktop/tests/desktop-pattern-grid-vocab.test.ts` asserting vocab
   classes, `--ch` sourcing, and no inline colour styles (jsdom).
+  **Done 2026-12-22**: new `desktop-pattern-grid-vocab.test.ts` (4 tests:
+  chnum/name/--ch, block --ch + no inline colour, steps label + contour
+  strip, ruler bar numbers); the lane-dot conformance test was updated from
+  the old inline-background contract to the `--ch` custom-property
+  contract. 11 related suites / 166 tests green, typecheck + audit-tokens
+  clean.
 
 **Checkpoint**: SC-001 side-by-side vs
 `specs/global/mockups/png/01-sequence-page-*.png` at 1024/1920, both themes,
@@ -113,6 +144,14 @@ recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.
   snapping — a drop anywhere on the lane inserts at the nearest inter-block
   gap, end gap included (FR-006; spec open question 2 decision); update
   `dropInsertIndex` and marker positioning (`laneGapFraction`) to match.
+  **Analysis 2026-12-22**: the existing midpoint rule is mathematically
+  equivalent to nearest-gap snapping — every pointer fraction already maps
+  to the nearest inter-block gap with the end gap included (verified by
+  walking the boundary distances). No code change required for the snapping
+  itself; the user-visible end-drag difficulty comes from the missing
+  trailing space (T032), which needs a layout-total design pass because
+  `globalEventTotal` is woven through loop ranges, playhead cursors, slice
+  windows and zoom. Tracked as the Phase 3 design task below.
 - [ ] T032 [US3] same files: trailing append space on every lane including
   the longest — extend the `tailEvents` filler (:1999) to a minimum
   trailing zone (size per plan open question 1; default one bar) rendered

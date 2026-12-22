@@ -13689,3 +13689,57 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   transform: rotate(-1.5deg);
   z-index: 20;
 }
+
+/* Spec 127 T020/T021/T023 — component adoption of the bb-pgrid vocabulary
+   (appended after the T001 base rules; equal-specificity overrides win by
+   order). Channel colour comes from --ch set inline from row.color
+   (getChannelColor — the FR-014 single source). */
+
+.bb-pgrid__gutter-row { gap: 6px; }
+
+.bb-pgrid__lane-target {
+  background: var(--ch, var(--bb-color-border-strong));
+  box-shadow: 0 0 5px color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 50%, transparent);
+}
+
+.bb-pgrid__block {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  background: color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 28%, var(--bb-color-surface-app));
+  border: 1px solid color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 70%, var(--bb-color-surface-app));
+  color: var(--bb-color-text-primary);
+  font-size: 11px;
+}
+
+.bb-pgrid__block--selected {
+  outline: 2px solid var(--bb-color-selection-outline);
+  outline-offset: 1px;
+}
+
+[data-theme=light] .bb-pgrid__block--selected {
+  outline-color: var(--bb-color-selection-outline);
+}
+
+.bb-pgrid__block--linked-ghost .bb-pgrid__block-label::after {
+  content: " \26AD";
+  color: var(--bb-color-text-secondary);
+  font-weight: 400;
+}
+
+.bb-pgrid__ruler-bar {
+  position: absolute;
+  top: 2px;
+  font-size: 10px;
+  color: var(--bb-color-text-secondary);
+  pointer-events: none;
+}
+
+.bb-pgrid__cursor--global {
+  width: 2px;
+  background: var(--bb-color-accent);
+  opacity: .7;
+}
