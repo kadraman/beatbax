@@ -5612,7 +5612,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 16px;
+  height: 58px; /* spec 127: match .bb-pgrid__row so heads align with lanes */
 }
 
 .bb-pgrid__gutter-row--ruler {
@@ -5814,7 +5814,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 16px;
+  height: 58px; /* spec 127: match the Song page lane height (user request) */
 }
 
 .bb-pgrid__row--sections {
@@ -13669,8 +13669,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   position: absolute;
   left: 5px;
   right: 5px;
-  bottom: 4px;
-  height: 12px;
+  bottom: 3px;
+  height: 16px; /* spec 127: match the Song page roll height */
   display: flex;
   gap: 1px;
   align-items: flex-end;
@@ -13707,6 +13707,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   align-items: flex-start;
   justify-content: flex-start;
   gap: 1px;
+  height: calc(100% - 12px); /* 6px inset top/bottom — same clip geometry as the Song page (58px lane → 46px clip) */
+  align-self: center;
   border-radius: 5px;
   padding: 3px 6px;
   background: color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 28%, var(--bb-color-surface-app));
