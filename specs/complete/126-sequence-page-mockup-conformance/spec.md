@@ -2,11 +2,11 @@
 title: "Sequence page mockup conformance (Desktop): mockup 01 lanes/blocks, drag-drop, context menu, editing contract"
 id: 126
 slug: "sequence-page-mockup-conformance"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-21"
+updated: "2026-12-22"
 issue: "https://github.com/kadraman/beatbax/issues/297"
 area: desktop
 related:
@@ -21,11 +21,12 @@ related:
 
 # Feature Specification: Sequence page mockup conformance (Desktop)
 
-> **Status: draft.** Opened 2026-12-14. **Absorbs spec 119 on 2026-12-21**:
-> 119's editing contract (one undo per block action, bounded step-editor
-> window, auto-focus tether, no new editing actions) is folded into this spec
-> and 119 is archived as superseded. The Sequence page's job versus the Pattern
-> page (119 US1) is presented here and on Pattern (120) / Song (133).
+> **Status: complete.** Shipped in #315 (2026-12-22). Opened 2026-12-14.
+> **Absorbed spec 119 on 2026-12-21**: 119's editing contract (one undo per
+> block action, bounded step-editor window, auto-focus tether, no new editing
+> actions) was folded into this spec and 119 is archived as superseded. The
+> Sequence page's job versus the Pattern page (119 US1) is presented here and
+> on Pattern (120) / Song (133).
 
 ## Summary
 

@@ -13,7 +13,7 @@ related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/complete/118-visual-groovebox-controls/spec.md"
   - "specs/features/120-pattern-view-relevance/spec.md"
-  - "specs/features/126-sequence-page-mockup-conformance/spec.md"
+  - "specs/complete/126-sequence-page-mockup-conformance/spec.md"
   - "specs/global/ui-vocabulary.md"
   - "specs/global/mockups/"
 ---
@@ -21,7 +21,7 @@ related:
 # Feature Specification: Sequence view editing (Desktop)
 
 > **Superseded 2026-12-21 — absorbed into
-> [126](../../features/126-sequence-page-mockup-conformance/spec.md)
+> [126](../../complete/126-sequence-page-mockup-conformance/spec.md)
 > (`sequence-page-mockup-conformance`).** 119's editing contract (one undo per
 > block action, bounded step-editor window, auto-focus tether, no new editing
 > actions) and its open questions were resolved there; this document is
@@ -99,5 +99,5 @@ one undoable `.bax` edit.
 ## References
 
 - [Desktop mockups (shared)](../../global/mockups/) — 01-sequence-page, 04-context-menu-drag
-- [126 sequence page mockup conformance](../126-sequence-page-mockup-conformance/spec.md)
+- [126 sequence page mockup conformance](../../complete/126-sequence-page-mockup-conformance/spec.md)
 - [ui-vocabulary.md](../../global/ui-vocabulary.md)

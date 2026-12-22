@@ -12,7 +12,7 @@ area: desktop
 related:
   - "specs/features/124-song-metadata-editor/spec.md"
   - "specs/features/132-song-level-directive-settings/spec.md"
-  - "specs/features/126-sequence-page-mockup-conformance/spec.md"
+  - "specs/complete/126-sequence-page-mockup-conformance/spec.md"
   - "specs/features/131-bank-drawer-instruments-effects/spec.md"
   - "specs/complete/117-visual-composition-workspace/"
   - "specs/global/mockups/02-song-page.html"
@@ -152,6 +152,6 @@ Sequence page opens with section/role/sequence context and a return action
 ## References
 
 - Mockups: `specs/global/mockups/02-song-page.html` and `png/02-song-page-*.png`
-- `specs/features/124-song-metadata-editor/spec.md`, `specs/features/132-song-level-directive-settings/spec.md`, `specs/features/126-sequence-page-mockup-conformance/spec.md`, `specs/features/131-bank-drawer-instruments-effects/spec.md`
+- `specs/features/124-song-metadata-editor/spec.md`, `specs/features/132-song-level-directive-settings/spec.md`, `specs/complete/126-sequence-page-mockup-conformance/spec.md`, `specs/features/131-bank-drawer-instruments-effects/spec.md`
 - `specs/complete/117-visual-composition-workspace/spec.md` (Song page behavior, US2)
 - `apps/desktop/src/renderer/src/features/song-page/DesktopSongPage.tsx`, `features/bank-drawer/DesktopBankDrawer.tsx`
