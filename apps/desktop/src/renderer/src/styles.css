@@ -5949,7 +5949,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px; /* spec 127: match the Song page lane spacing (margin-bottom 4px) */
 }
 
 .bb-pgrid__row .bb-pgrid__track,
@@ -13680,7 +13680,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex: 1;
   background: var(--ch, var(--bb-color-border-strong));
   opacity: .85;
-  border-radius: 1px;
+  border-radius: 1px 1px 0 0; /* spec 127: match the Song page roll bars */
 }
 
 .bb-pgrid__block--ghostdrag {
@@ -13711,8 +13711,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   align-self: center;
   border-radius: 5px;
   padding: 3px 6px;
-  background: color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 28%, var(--bb-color-surface-app));
-  border: 1px solid color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 70%, var(--bb-color-surface-app));
+  background: color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 22%, var(--bb-color-surface-sunken));
+  border: 1px solid color-mix(in srgb, var(--ch, var(--bb-color-border-strong)) 60%, transparent);
   color: var(--bb-color-text-primary);
   font-size: 11px;
 }
@@ -13744,4 +13744,36 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   width: 2px;
   background: var(--bb-color-accent);
   opacity: .7;
+}
+
+/* Spec 127 — channel lanes styled after the Song page (user request):
+   same panel treatment for the head cell and the track, same clip mix
+   values (22% background / 60% border), bar-line gradient driven by --bar
+   (set on the grid root from stepsPerBar * pxPerStep). Scoped to channel
+   lanes only — ruler and section rows keep their own compact styling.
+   The gutter and track are separate columns (the track scrolls
+   horizontally), so each reads as a standalone Song-style panel. */
+.bb-pgrid__gutter-row:not(.bb-pgrid__gutter-row--ruler):not(.bb-pgrid__gutter-row--sections) {
+  box-sizing: border-box;
+  background: var(--bb-color-surface-raised);
+  border: 1px solid var(--bb-color-border-strong);
+  border-radius: 6px;
+  padding: 0 10px;
+}
+
+.bb-pgrid__lane-name {
+  color: var(--ch, var(--bb-color-text-primary));
+  font-weight: 700;
+}
+
+.bb-pgrid__row:not(.bb-pgrid__row--ruler):not(.bb-pgrid__row--sections) .bb-pgrid__track {
+  box-sizing: border-box;
+  background-color: var(--bb-color-surface-sunken);
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--bar, 64px) - 1px),
+    var(--bb-color-border-subtle) calc(var(--bar, 64px) - 1px) var(--bar, 64px)
+  );
+  border: 1px solid var(--bb-color-border-strong);
+  border-radius: 6px;
 }

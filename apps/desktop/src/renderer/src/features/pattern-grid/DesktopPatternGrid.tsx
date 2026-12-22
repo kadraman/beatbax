@@ -1275,14 +1275,16 @@ function DesktopPatternGrid({
   }, [ast]);
 
   /** Spec 127 T023: bar numbers for the ruler track (ast.stepsPerBar ?? ast.time ?? 4). */
+  const stepsPerBar = Math.max(1,
+    (ast as { stepsPerBar?: number; time?: number } | null)?.stepsPerBar
+    ?? (ast as { time?: number } | null)?.time
+    ?? 4);
+  /** Bar-line spacing in px — inherits to every track as --bar (Song-page lane look). */
+  const barPx = stepsPerBar * pxPerStep;
   const barNumbers = useMemo(() => {
-    const stepsPerBar = (ast as { stepsPerBar?: number; time?: number } | null)?.stepsPerBar
-      ?? (ast as { time?: number } | null)?.time
-      ?? 4;
-    const bar = Math.max(1, stepsPerBar);
-    const count = Math.max(1, Math.ceil(globalEventTotal / bar));
-    return Array.from({ length: count }, (_, i) => ({ step: i * bar, label: i + 1 }));
-  }, [ast, globalEventTotal]);
+    const count = Math.max(1, Math.ceil(globalEventTotal / stepsPerBar));
+    return Array.from({ length: count }, (_, i) => ({ step: i * stepsPerBar, label: i + 1 }));
+  }, [globalEventTotal, stepsPerBar]);
 
   const handleTrackDragOver = (row: PatternGridRow) => (event: ReactDragEvent<HTMLDivElement>) => {
     const payload = readArrangeDrag(event);
@@ -1540,7 +1542,10 @@ function DesktopPatternGrid({
       data-section-focus={sectionFocus ? 'true' : undefined}
       data-pat-select={selectedPatName ? 'true' : undefined}
       data-zoom-mode={zoomMode}
-      style={{ ['--bb-pgrid-px-per-step' as string]: `${pxPerStep}px` }}
+      style={{
+        ['--bb-pgrid-px-per-step' as string]: `${pxPerStep}px`,
+        ['--bar' as string]: `${barPx}px`,
+      }}
     >
       {empty ? (
         <div className="bb-pgrid__arrange" role="status">
