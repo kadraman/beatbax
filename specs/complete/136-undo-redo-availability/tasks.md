@@ -33,4 +33,4 @@
 
 ## Polish
 
-- [ ] T900 Move this folder to `specs/complete/136-undo-redo-availability/` and update `specs/STATUS.md` when shipped.
+- [x] T900 Move this folder to `specs/complete/136-undo-redo-availability/` and update `specs/STATUS.md` when shipped. — Shipped in #312 (merged 2026-12-20); closeout 2026-12-22. All implementation tasks T001–T021 done, no deferrals.
