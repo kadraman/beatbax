@@ -67,7 +67,7 @@ import { createDesktopOutputPanel, type DesktopOutputPanelHandle } from '../feat
 import { createDesktopHelpPanel, type DesktopHelpPanelHandle } from '../features/help/HelpPanel';
 import { createDesktopInstrumentEditor, type DesktopInstrumentEditorHandle } from '../features/instrument-editor/DesktopInstrumentEditor';
 import { createDesktopSettingsModal, noopDesktopSettingsModal, type DesktopSettingsModalHandle } from '../features/settings/DesktopSettingsModal';
-import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest } from '../features/pattern-grid/DesktopPatternGrid';
+import { createDesktopPatternGrid, type DesktopPatternGridHandle, type ArrangementSlicePlayRequest, type SequenceContextInfo } from '../features/pattern-grid/DesktopPatternGrid';
 import { pickTrackerParseAst } from './tracker-parse-ast';
 import { findPatNameAtPosition } from './tracker-caret';
 import { createDesktopTrackerPanel, type DesktopTrackerPanelHandle } from '../features/tracker/DesktopTrackerPanel';
@@ -147,6 +147,8 @@ export interface DesktopWorkspaceHandle {
   refreshEditorViewPrefs: () => void;
   refreshRecentFiles: () => Promise<void>;
   dispatchMenuAction: (action: MenuAction) => void;
+  /** Spec 126 decision 9: open the Sequence page with the "Opened from Song" context bar set. */
+  openSequenceWithContext: (info: SequenceContextInfo) => void;
   dispose: () => void;
 }
 
@@ -1213,7 +1215,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
    * the "Opened from Song" context bar set. 133's Edit-sequence button becomes a
    * thin caller of this API. Sets the context, switches to the Sequence page.
    */
-  const openSequenceWithContext = (info: { section: string; role: string; sequence: string }): void => {
+  const openSequenceWithContext = (info: SequenceContextInfo): void => {
     if (currentEditingMode !== 'visual') applyEditingMode('visual');
     patternGrid?.setSequenceContext(info);
     requestVisualPage('sequence');
