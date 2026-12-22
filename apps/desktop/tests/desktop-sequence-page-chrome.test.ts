@@ -97,26 +97,20 @@ describe('Sequence page chrome (spec 126 T013)', () => {
     expect(banksBtn).not.toBeNull();
     expect(banksBtn!.textContent).toContain('Banks');
 
-    // Label
-    const label = container.querySelector('.bb-pgrid__tools-label');
-    expect(label).not.toBeNull();
-    expect(label!.textContent).toBe('Patterns within the selected sequence');
-
     // Follow chip
     const chips = Array.from(container.querySelectorAll('.bb-pgrid__tools-row .bb-pgrid__chip'));
     const followChip = chips.find((c) => c.textContent?.includes('Follow'));
     expect(followChip).toBeDefined();
 
-    // Zoom chip (static mode display)
-    const zoomChip = chips.find((c) => c.textContent?.includes('Zoom:'));
-    expect(zoomChip).toBeDefined();
-    expect(zoomChip!.textContent).toContain('Auto');
-
-    // Zoom steppers relocated into the tools row
-    const zoomActions = container.querySelector('.bb-pgrid__tools-row .bb-pgrid__zoom-actions');
-    expect(zoomActions).not.toBeNull();
-    const zoomButtons = zoomActions!.querySelectorAll('button');
-    expect(zoomButtons.length).toBe(4); // − / Auto / Fit / +
+    // Spec 127 (user decision): graphical S/M/L zoom presets replace the
+    // −/Auto/Fit/+ cluster and the static Zoom chip; the tools-row label is gone.
+    expect(container.querySelector('.bb-pgrid__tools-label')).toBeNull();
+    const zoomSeg = container.querySelector('.bb-pgrid__tools-row .bb-pgrid__zoom-seg');
+    expect(zoomSeg).not.toBeNull();
+    const zoomButtons = zoomSeg!.querySelectorAll('button');
+    expect(zoomButtons.length).toBe(3); // S / M / L graphical presets
+    const pressed = Array.from(zoomButtons).filter((b) => b.getAttribute('aria-pressed') === 'true');
+    expect(pressed.length).toBe(1); // the preset nearest the effective scale
   });
 
   it('Follow chip reflects and toggles settingPatternGridAutoFollow', async () => {

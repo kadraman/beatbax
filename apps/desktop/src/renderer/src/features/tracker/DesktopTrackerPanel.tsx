@@ -1045,6 +1045,8 @@ function DesktopTrackerPanelView({
 
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    // A manual drag exits the double-click "hug" mode so the split follows the pointer.
+    document.getElementById('bb-pattern-grid-host')?.classList.remove('bb-pattern-grid-host--hug');
     // Recover from a gesture whose pointerup was never delivered (e.g. the pointer
     // was released outside the window): a stuck ref would silently block every
     // future drag. Capture the pointer so up/cancel are always delivered to us.
@@ -1091,6 +1093,26 @@ function DesktopTrackerPanelView({
     writePanelHeight(next);
   };
 
+  /** Spec 127 (user decision): double-clicking the divider fits the sequence
+   *  grid to its content — the grid host stops stretching (the dead space under
+   *  the lanes disappears) and the step editor takes the remaining space.
+   *  Double-click again restores the default split. A pinned height would fight
+   *  the hug, so engaging it clears the pin and the remembered height. */
+  const handleResizeDoubleClick = () => {
+    const gridHost = document.getElementById('bb-pattern-grid-host');
+    if (!gridHost) return;
+    const hugging = gridHost.classList.toggle('bb-pattern-grid-host--hug');
+    if (hugging) {
+      setPanelHeight(null);
+      try {
+        localStorage.removeItem(panelHeightStorageKey());
+        localStorage.removeItem(`${PANEL_HEIGHT_STORAGE_PREFIX}.alone`);
+      } catch {
+        /* preference stays in memory for this view */
+      }
+    }
+  };
+
   return (
     <div
       ref={rootRef}
@@ -1108,9 +1130,10 @@ function DesktopTrackerPanelView({
           aria-orientation="horizontal"
           aria-label="Resize step editor height"
           tabIndex={0}
-          title="Drag to resize · Arrow keys adjust"
+          title="Drag to resize · Arrow keys adjust · Double-click: fit the sequence grid to its content"
           onPointerDown={beginResize}
           onKeyDown={handleResizeKey}
+          onDoubleClick={handleResizeDoubleClick}
         />
       )}
       <div className="bb-tracker-panel__header">

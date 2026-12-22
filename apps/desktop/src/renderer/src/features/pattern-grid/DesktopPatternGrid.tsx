@@ -253,6 +253,16 @@ function stepsPerBarOf(ast: any): number {
   return Math.max(1, ast?.stepsPerBar ?? ast?.time ?? 4);
 }
 
+/** Spec 127 (user decision): graphical zoom presets — small/medium/large block
+ *  sizes in px per step, drawn as bar-density icons. The active button is the
+ *  preset nearest the current effective scale, so wheel zoom moves the
+ *  highlight between presets. */
+const ZOOM_PRESETS = [
+  { px: 4, label: 'Small blocks', hint: ' More of the song stays visible.', bars: [{ x: 1, w: 2 }, { x: 4.75, w: 2 }, { x: 8.5, w: 2 }, { x: 12.25, w: 2 }, { x: 16, w: 2 }] },
+  { px: 8, label: 'Medium blocks', hint: '', bars: [{ x: 1, w: 4 }, { x: 8, w: 4 }, { x: 15, w: 4 }] },
+  { px: 16, label: 'Large blocks', hint: ' Fewer steps stay visible.', bars: [{ x: 1, w: 7.5 }, { x: 11.5, w: 7.5 }] },
+] as const;
+
 function buildRows(song: any, ast?: any, source = ''): {
   rows: PatternGridRow[];
   globalEventTotal: number;
@@ -421,6 +431,10 @@ function DesktopPatternGrid({
   const [dragRefuse, setDragRefuse] = useState<{ channelId: number; reason: string; line: number | null } | null>(null);
   const [dragCopyHint, setDragCopyHint] = useState<{ x: number; y: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; block: SelectedPatternBlock } | null>(null);
+  /** Spec 127 (user request): the menu is clamped inside the viewport — opened
+   *  near a screen edge it flips inward instead of rendering off-screen. */
+  const contextMenuRef = useRef<HTMLDivElement | null>(null);
+  const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [sequenceContext, setSequenceContext] = useState<SequenceContextInfo | null>(null);
   const clipboardRef = useRef<SelectedPatternBlock | null>(null);
   const [rangeOverlay, setRangeOverlay] = useState<{
@@ -619,6 +633,14 @@ function DesktopPatternGrid({
   useEffect(() => {
     pxPerStepRef.current = pxPerStep;
   }, [pxPerStep]);
+
+  /** Nearest graphical zoom preset to the effective scale (wheel zoom included). */
+  const activeZoomPresetPx = useMemo(
+    () => ZOOM_PRESETS.reduce((best, preset) =>
+      Math.abs(preset.px - pxPerStep) < Math.abs(best.px - pxPerStep) ? preset : best,
+    ).px,
+    [pxPerStep],
+  );
 
   const trackContentWidth = useMemo(
     () => contentWidth(viewportWidth, layoutTotal, pxPerStep),
@@ -1476,6 +1498,26 @@ function DesktopPatternGrid({
     };
   }, [contextMenu]);
 
+  // Spec 127 (user request): clamp the menu inside the viewport — near a
+  // screen edge it flips inward instead of rendering off-screen. Runs before
+  // paint so the raw cursor position is never visible.
+  useLayoutEffect(() => {
+    if (!contextMenu) {
+      setContextMenuPos(null);
+      return;
+    }
+    const el = contextMenuRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const margin = 8;
+    const maxX = Math.max(margin, window.innerWidth - rect.width - margin);
+    const maxY = Math.max(margin, window.innerHeight - rect.height - margin);
+    setContextMenuPos({
+      x: Math.min(Math.max(margin, contextMenu.x), maxX),
+      y: Math.min(Math.max(margin, contextMenu.y), maxY),
+    });
+  }, [contextMenu]);
+
   const sectionLengths = arrangeTarget?.kind === 'section'
     ? arrangeTarget.model.allRoles.map(({ role, items }) => ({
       role,
@@ -1571,9 +1613,7 @@ function DesktopPatternGrid({
     >
       ✕
     </button>
-  ) : (
-    <span className="bb-pgrid__section-heading">Pos</span>
-  );
+  ) : null; // spec 127 (user request): no "Pos" label — the bar numbers are self-evident
 
   return (
     <div
@@ -1631,7 +1671,6 @@ function DesktopPatternGrid({
                 ☰ Banks
               </button>
             ) : null}
-            <span className="bb-pgrid__tools-label">Patterns within the selected sequence</span>
             <span className="bb-pgrid__tools-spacer" />
             <button
               type="button"
@@ -1642,48 +1681,27 @@ function DesktopPatternGrid({
             >
               Follow: {autoFollow ? 'on (scroll)' : 'off'}
             </button>
-            <span className="bb-pgrid__chip bb-pgrid__chip--static" title="Zoom mode">
-              Zoom: {zoomMode === 'auto' ? 'Auto' : zoomMode === 'fit' ? 'Fit' : 'Manual'}
-            </span>
-            <div className="bb-pgrid__zoom-actions" role="toolbar" aria-label="Pattern grid zoom">
-              <button
-                aria-label="Zoom out"
-                className="bb-pgrid__btn bb-pgrid__btn--zoom"
-                onClick={() => applyZoom('manual', steppedPxPerStep(pxPerStep, 'out'))}
-                title="Zoom out"
-                type="button"
-              >
-                −
-              </button>
-              <button
-                aria-label="Auto zoom — readable scale from panel width; scrolls when the song is longer"
-                aria-pressed={zoomMode === 'auto'}
-                className={`bb-pgrid__btn bb-pgrid__btn--zoom${zoomMode === 'auto' ? ' bb-pgrid__btn--active' : ''}`}
-                onClick={() => applyZoom('auto')}
-                title={"Auto — keep a readable block size based on panel width.\nLonger songs scroll horizontally instead of shrinking past a readable minimum."}
-                type="button"
-              >
-                Auto
-              </button>
-              <button
-                aria-label="Zoom to fit — shrink the whole song into the panel width"
-                aria-pressed={zoomMode === 'fit'}
-                className={`bb-pgrid__btn bb-pgrid__btn--zoom${zoomMode === 'fit' ? ' bb-pgrid__btn--active' : ''}`}
-                onClick={() => applyZoom('fit')}
-                title={"Fit — show the whole song in the panel width.\nBlocks may shrink below the readable minimum so nothing scrolls off-screen."}
-                type="button"
-              >
-                Fit
-              </button>
-              <button
-                aria-label="Zoom in"
-                className="bb-pgrid__btn bb-pgrid__btn--zoom"
-                onClick={() => applyZoom('manual', steppedPxPerStep(pxPerStep, 'in'))}
-                title="Zoom in"
-                type="button"
-              >
-                +
-              </button>
+            {/* Spec 127 (user decision): graphical S/M/L zoom presets replace the
+                −/Auto/Fit/+ cluster and the static Zoom chip; the mouse wheel
+                still fine-tunes between presets. */}
+            <div className="bb-pgrid__zoom-seg" role="toolbar" aria-label="Pattern grid zoom">
+              {ZOOM_PRESETS.map((preset) => (
+                <button
+                  key={preset.px}
+                  type="button"
+                  className={`bb-pgrid__zoom-seg-btn${activeZoomPresetPx === preset.px ? ' bb-pgrid__zoom-seg-btn--active' : ''}`}
+                  aria-pressed={activeZoomPresetPx === preset.px}
+                  aria-label={preset.label}
+                  title={`${preset.label} — ${preset.px} px per step.${preset.hint} Mouse wheel fine-tunes.`}
+                  onClick={() => applyZoom('manual', preset.px)}
+                >
+                  <svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true" focusable="false">
+                    {preset.bars.map((bar, i) => (
+                      <rect key={i} x={bar.x} y="2" width={bar.w} height="10" rx="1.5" fill="currentColor" />
+                    ))}
+                  </svg>
+                </button>
+              ))}
             </div>
           </div>
           <div className="bb-pgrid__body">
@@ -2080,16 +2098,8 @@ function DesktopPatternGrid({
                                   endStep,
                                 });
                               }}
-                              title={`${blockLabel}${linkHint}${isSilent ? `\nSilence — all ${silenceInfo!.lengthSteps} steps are rests` : ''}\nClick: highlight all “${seg.patName}” in the grid and editor · double-click: edit in Pattern Tracker · click same block again to drop block grips (name highlight stays; pick another pattern or the lane to clear)`}
+                              title={`${blockLabel}${linkHint}${isSilent ? `\nSilence — all ${silenceInfo!.lengthSteps} steps are rests` : ''}`}
                             >
-                              {(isMasterInstance || isLinkedGhost) && (
-                                <span
-                                  aria-hidden="true"
-                                  className={`bb-pgrid__link-badge${isMasterInstance ? ' bb-pgrid__link-badge--master' : ' bb-pgrid__link-badge--linked'}`}
-                                >
-                                  {isMasterInstance ? 'Master' : 'Linked'}
-                                </span>
-                              )}
                               <span aria-hidden="true" className="bb-pgrid__block-label">{chipLabel}</span>
                               {!compact ? (
                                 <span aria-hidden="true" className="bb-pgrid__block-len">{seg.count} st</span>
@@ -2306,10 +2316,11 @@ function DesktopPatternGrid({
       ) : null}
       {contextMenu ? (
         <div
+          ref={contextMenuRef}
           className="bb-pgrid__context-menu"
           role="menu"
           aria-label="Block actions"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
+          style={{ left: contextMenuPos?.x ?? contextMenu.x, top: contextMenuPos?.y ?? contextMenu.y }}
         >
           {(() => {
             const commands = commandRegistryFor(contextMenu.block).list();

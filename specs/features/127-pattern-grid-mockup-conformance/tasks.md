@@ -144,6 +144,25 @@ swipes scroll natively). Two new vocab tests cover head-click selection and
 M/S isolation; 5 related suites / 51 tests green, typecheck + audit-tokens
 clean.
 
+**User-requested refinements 2026-12-22 (round 2, review of the Phase 3
+build)**: trailing filler kept as plain empty lane space (a late
+`.bb-pgrid__block--filler` transparency rule wins over the block-chrome rule
+that was repainting it as an empty pattern); context menu clamped inside the
+viewport via a measured `useLayoutEffect` (edge opens flip inward); block
+hover tooltip trimmed to name + Master/Linked role + silence note; MASTER/
+LINKED text badges removed — Master keeps the solid border, Linked renders
+dashed (late `border-style` rule wins the cascade over the block border
+shorthand; the spec-113 hatch overlay and ⛭ glyph stay); the −/Auto/Fit/+
+cluster and static Zoom chip replaced by a graphical S/M/L segmented control
+(bar-density SVG icons, 4/8/16 px-per-step presets, active = nearest preset
+to the effective scale so wheel zoom moves the highlight); the "Patterns
+within the selected sequence" tools-row label and the "Pos" ruler-gutter
+label removed; double-clicking the step-editor divider toggles
+`bb-pattern-grid-host--hug` (grid hugs its content, editor takes the rest; a
+manual drag exits hug mode; engaging hug clears any pinned panel height).
+Chrome + tracker tests updated; full apps/desktop suite 76/765 green,
+typecheck + audit-tokens clean.
+
 **Checkpoint**: SC-001 side-by-side vs
 `specs/global/mockups/png/01-sequence-page-*.png` at 1024/1920, both themes,
 recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.

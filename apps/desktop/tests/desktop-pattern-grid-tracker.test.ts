@@ -290,10 +290,11 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(melodyBlocks[0].getAttribute('data-master')).toBe('true');
     expect(melodyBlocks[0].getAttribute('data-linked-ghost')).toBeNull();
     expect(melodyBlocks[0].classList.contains('bb-pgrid__block--master')).toBe(true);
-    expect(melodyBlocks[0].querySelector('.bb-pgrid__link-badge--master')?.textContent).toBe('Master');
+    // Spec 127 (user request): no MASTER/LINKED text badges — border styling only.
+    expect(melodyBlocks[0].querySelector('.bb-pgrid__link-badge')).toBeNull();
     expect(melodyBlocks[1].getAttribute('data-linked-ghost')).toBe('true');
     expect(melodyBlocks[1].classList.contains('bb-pgrid__block--linked-ghost')).toBe(true);
-    expect(melodyBlocks[1].querySelector('.bb-pgrid__link-badge--linked')?.textContent).toBe('Linked');
+    expect(melodyBlocks[1].querySelector('.bb-pgrid__link-badge')).toBeNull();
     expect(melodyBlocks[1].title).toContain('Linked copy');
   });
 
