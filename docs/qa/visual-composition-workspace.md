@@ -65,3 +65,26 @@ Manual QA for the Desktop Visual Mode workspace: pages, bank drawer, drag & drop
 | Ctrl/Cmd+Shift+V, Shift+F1, Alt+Shift+I open Visualizer / Help / Copilot as overlays without leaving Visual | _ | T045 e2e |
 | Close button and re-pressing the shortcut dismiss; switching to Code returns panels to the side pane | _ | |
 | Output / Problems still switch to Code Mode | _ | |
+
+## Sequence page chrome (spec 126, SC-001)
+
+Side-by-side vs `specs/global/mockups/png/01-sequence-page-*.png` and `04-*.png` at 1024 and 1920, both themes.
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Grid-tools row above the ruler: Banks toggle, "Patterns within the selected sequence" label, Follow chip (lit when on), Zoom chip showing the current mode + −/Auto/Fit/+ steppers | _ | 126 FR-008, mockup 01 callout 2/6 |
+| Follow chip toggles the existing auto-follow setting and reflects it (lit state) | _ | 126 FR-008 / SC-004 |
+| Zoom chip presents the relocated zoom toolbar; Ctrl/Cmd+scroll wheel zoom still works | _ | 126 FR-008, decision 6 |
+| "Opened from Song" context bar: tag + section › role › trail + sequence name + ← Song return button; hidden when no context | _ | 126 FR-007, mockup 01 |
+| Bank drawer (Sequence page): patterns only, search field, used ×N / Unused / silence tags, note mini-strips, pinned/closes-after-drop hint | _ | 126 FR-007 / T012, mockup 01 |
+| Bank drawer at 1024px: overlay mode with scrim, Escape close, focus return to Banks toggle, closes after a drop | _ | 126 T012 |
+| Right-click context menu per mockup 04: separators grouping edit/move/duplicate/insert-replace/clipboard/delete, shortcut column, danger Delete, provisional-shortcuts footer | _ | 126 FR-003 / T020 |
+| Context menu Copy / Paste after entries call the existing clipboard path (Ctrl+C / Ctrl+V) | _ | 126 T020, decision 10 |
+| Refused drop on a read-only (cat()/alias) lane: refuse outline + reason tooltip with Go to code action | _ | 126 FR-002 / T021, mockup 04 panel 4 |
+| Copy-drag (Ctrl/Option): "linked copy" tooltip per mockup 04 panel 3 | _ | 126 FR-002 / T021 |
+| Editing contract holds: one undoable .bax edit per block action (menu + keyboard); 64-step cap notice intact; auto-focus tether on selection | _ | 126 US3 / SC-002 |
+
+### Mockup-04 menu gap notes (spec 126 decision 10)
+
+- **"Group into sequence"** — not applicable on the Sequence page (blocks here already live inside a sequence; the action lives on Song for grouping patterns into a wrapper). Not implemented.
+- **"Swap with next"** — gap: move left/right already cover reordering. Follow-up only if QA asks.
