@@ -155,8 +155,12 @@ refused drop explains why; T022 green.
 - [x] T901 `docs/features/visual-composition-workspace.md`: update
   composer-facing descriptions if the Follow/Zoom chips or context bar change
   documented behavior.
-- [ ] T902 When shipped: move this folder to
+- [x] T902 When shipped: move this folder to
   `specs/complete/126-sequence-page-mockup-conformance/`, update
   `specs/STATUS.md` (126 → complete; the 119 archive entry stays as
   superseded), and link spec.md/plan.md/tasks.md from the implementation PR
-  (issue #297).
+  (issue #297). — Shipped in #315 (2026-12-22); the PR links all three
+  documents. Still open at ship time (deferred per PR #315): T002
+  (channel-colour conformance test — coordinate with 127, which has no
+  plan/tasks yet), T022/T030/T031 (test extensions; the editing contract is
+  already covered by existing tests), T032 (Electron e2e).
