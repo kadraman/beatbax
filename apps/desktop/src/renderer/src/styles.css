@@ -5607,7 +5607,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 .bb-pgrid__gutter-row--ruler {
-  height: 12px;
+  height: 20px; /* spec 127: align with .bb-pgrid__row--ruler */
 }
 
 .bb-pgrid__gutter-row--sections {
@@ -6205,7 +6205,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 /* ── Timeline ruler: pending start + loop range (spec 014) ───────────────── */
 .bb-pgrid__row--ruler {
-  height: 12px;
+  height: 20px; /* spec 127: room for the bar numbers (were clipped at 12px) */
 }
 
 .bb-pgrid__controls--ruler {
@@ -13724,8 +13724,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 .bb-pgrid__ruler-bar {
   position: absolute;
-  top: 2px;
+  top: 4px;
   font-size: 10px;
+  line-height: 12px;
   color: var(--bb-color-text-secondary);
   pointer-events: none;
 }
