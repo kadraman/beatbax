@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import { appendPattern } from '@beatbax/app-core/editor/pattern-editor-model';
 import { buildBankModel, resolveBankAst, type BankModel } from '@beatbax/app-core/editor/bank-model';
+import { downsample, rawContour } from '@beatbax/app-core/editor/song-page-model';
 import { bankFocusForPage, type BankDrawerFocus, type VisualPage } from '@beatbax/app-core/utils/visual-page';
 import {
   duplicateDefinition,
@@ -12,6 +13,7 @@ import {
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 import { icon } from '../../utils/icons';
 import { setArrangeDrag, type ArrangeDragEvent } from '../../lib/arrangement-drag';
+import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 
 export interface DesktopBankDrawerHandle {
   update: (source: string, ast: unknown) => void;
@@ -74,6 +76,95 @@ function freeName(base: string, taken: Set<string>): string {
   return `${base}_copy`;
 }
 
+/**
+ * Spec 126 T012: map each pattern name to the first channel that consumes it
+ * (presentation only — patterns stay channel-agnostic). Walks channel roots
+ * the same way bank-model's channelRoots does: seqSpecTokens or channel.pat,
+ * then one level into each referenced sequence's items.
+ */
+function firstConsumerByPattern(ast: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!ast || typeof ast !== 'object') return out;
+  const a = ast as {
+    channels?: Array<{ id: number; pat?: string | string[] } & { seqSpecTokens?: string[] }>;
+    sequenceItems?: Record<string, Array<{ name: string }>>;
+    seqs?: Record<string, string[]>;
+    pats?: Record<string, string[]>;
+    patternEvents?: Record<string, unknown>;
+  };
+  const isPattern = (name: string): boolean =>
+    !!a.patternEvents?.[name] || !!a.pats?.[name];
+  const claim = (name: string, channelId: number): void => {
+    if (!out.has(name)) out.set(name, channelId);
+  };
+  for (const channel of a.channels ?? []) {
+    const tokens: string[] = Array.isArray(channel.seqSpecTokens)
+      ? channel.seqSpecTokens
+      : typeof channel.pat === 'string'
+        ? channel.pat.split(/[\s,]+/).filter(Boolean)
+        : Array.isArray(channel.pat)
+          ? channel.pat
+          : [];
+    for (const token of tokens) {
+      const base = token.trim().split(':')[0]!.split(/\s*\*\s*\d+$/)[0]!.trim();
+      if (!base) continue;
+      if (isPattern(base)) {
+        claim(base, channel.id);
+        continue;
+      }
+      const items = a.sequenceItems?.[base]
+        ? a.sequenceItems[base]!.map((item) => item.name)
+        : (a.seqs?.[base] ?? []).map((t) => String(t).split(':')[0]!.trim());
+      for (const item of items) {
+        if (item && isPattern(item)) claim(item, channel.id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Spec 126 T012: pitch-contour mini-strip per mockup 01 (amended vocabulary,
+ * decision 2026-12 "pitch contour everywhere"): a compact piano-roll preview
+ * of a pattern — bar height encodes the note's pitch normalized within the
+ * pattern's own range, drum/instrument tokens sit mid-height, rests are gaps.
+ * Same contour contract as the Song-page clips (song-page-model.ts).
+ * Presentation only; reads the already-parsed AST, no model change.
+ */
+function MiniStrip({
+  ast,
+  patternName,
+}: {
+  ast: unknown;
+  patternName: string;
+}): React.JSX.Element | null {
+  const samples = useMemo(() => {
+    try {
+      const events = (ast as { patternEvents?: Record<string, Array<Record<string, unknown>>> } | null)
+        ?.patternEvents?.[patternName];
+      if (!events || !Array.isArray(events)) return null;
+      const contour = downsample(rawContour(events as never), 36);
+      // An all-rest (silence) pattern has no visible bars; the item's silence
+      // hatch + tag carry the state instead.
+      return contour.some((s) => s >= 0) ? contour : null;
+    } catch {
+      return null;
+    }
+  }, [ast, patternName]);
+
+  if (!samples || samples.length === 0) return null;
+  return (
+    <div className="bb-bank-drawer__mini" aria-hidden="true">
+      {samples.map((sample, i) => (
+        <i
+          key={i}
+          style={{ height: `${sample < 0 ? 0 : Math.max(15, Math.round(sample * 100))}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function DesktopBankDrawer({
   drawerRef,
   initialPage = 'sequence',
@@ -90,6 +181,9 @@ function DesktopBankDrawer({
   const [focus, setFocus] = useState<BankDrawerFocus>(() => bankFocusForPage(initialPage));
   const [showGenerated, setShowGenerated] = useState(false);
   const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [] });
+  // Spec 126 T012: pattern name → first-consumer channel colour (presentation
+  // only; the model itself is untouched — spec decision 11).
+  const [patternChannelColor, setPatternChannelColor] = useState<Map<string, string>>(new Map());
   const [renaming, setRenaming] = useState<{ kind: 'pat' | 'seq'; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -110,10 +204,21 @@ function DesktopBankDrawer({
   const update = useCallback((source: string, ast: unknown) => {
     const parsed = resolveBankAst(source, ast);
     if (!parsed) {
-      if (!source.trim()) setModel({ patterns: [], sequences: [] });
+      if (!source.trim()) {
+        setModel({ patterns: [], sequences: [] });
+        setPatternChannelColor(new Map());
+      }
       return;
     }
     setModel(buildBankModel(source, parsed));
+    // Spec 126 T012: --bb-channel per pattern from its first consuming
+    // channel (getChannelColor — the FR-014 single source, no local palette).
+    const chip = (parsed as { chip?: string }).chip ?? 'gameboy';
+    const colors = new Map<string, string>();
+    for (const [name, channelId] of firstConsumerByPattern(parsed)) {
+      colors.set(name, getChannelColor(chip, channelId));
+    }
+    setPatternChannelColor(colors);
   }, []);
 
   const refreshFromEditor = useCallback(() => {
@@ -213,7 +318,7 @@ function DesktopBankDrawer({
         <div className="bb-bank-drawer__scrim" aria-hidden="true" onClick={() => setOpen(false)} />
       ) : null}
       {open ? (
-      <div className="bb-bank-drawer" role="complementary" aria-label="Banks">
+      <div className={`bb-bank-drawer${overlay ? ' bb-bank-drawer--overlay' : ''}`} role="complementary" aria-label="Banks">
       <div className="bb-bank-drawer__head">
         <span className="bb-bank-drawer__title">Banks</span>
         <button
@@ -230,11 +335,11 @@ function DesktopBankDrawer({
           <p className="bb-bank-drawer__empty">Instrument and Mix have no bank. Switch to Song, Sequence, or Pattern.</p>
         ) : (
           <>
-            <div className="bb-bank-drawer__context">{focus === 'patterns' ? 'Patterns' : 'Song'}</div>
+            <div className="bb-bank-drawer__context">{focus === 'patterns' ? `Patterns · ${model.patterns.length}` : 'Song'}</div>
             <div className="bb-bank-drawer__search-row">
               <input
                 type="search"
-                placeholder="Search…"
+                placeholder={focus === 'patterns' ? 'Search patterns…' : 'Search…'}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 aria-label={focus === 'patterns' ? 'Search patterns' : 'Search the song bank'}
@@ -242,6 +347,9 @@ function DesktopBankDrawer({
               {focus === 'patterns' ? (
                 <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
               ) : null}
+            </div>
+            <div className="bb-bank-drawer__hint-text">
+              {overlay ? 'Drop inserts between blocks. Escape or Close returns focus to Banks.' : 'Pinned — drag a pattern onto a lane.'}
             </div>
           </>
         )}
@@ -269,10 +377,12 @@ function DesktopBankDrawer({
           const generated = entry.kind === 'sequence' && entry.generated;
           const silence = entry.kind === 'pattern' && entry.silence;
           const kind = entry.kind === 'pattern' ? 'pat' : 'seq';
+          const channelColor = entry.kind === 'pattern' ? patternChannelColor.get(name) : undefined;
           return (
             <div
               key={`${entry.kind}:${name}`}
               className={`bb-bank-drawer__item${silence ? ' is-silence' : ''}${generated ? ' is-generated' : ''}`}
+              style={channelColor ? { ['--bb-channel' as string]: channelColor } : undefined}
               draggable={!generated && !(renaming?.kind === kind && renaming.name === name)}
               title={generated ? 'Generated sequence' : entry.kind === 'pattern' ? 'Drag onto a lane · double-click to edit' : 'Drag onto a Song page role'}
               onDoubleClick={() => { if (entry.kind === 'pattern') onOpenPattern(name); }}
@@ -298,25 +408,33 @@ function DesktopBankDrawer({
                 </div>
               ) : (
                 <>
-                  <div className="bb-bank-drawer__item-main">
+                  <div className="bb-bank-drawer__item-row">
                     <span className="bb-bank-drawer__item-name">{name}</span>
                     {focus === 'sequences' ? (
-                      <span className="bb-bank-drawer__kind">{entry.kind === 'pattern' ? 'pat' : 'seq'}</span>
+                      <span className="bb-bank-drawer__item-tag">{entry.kind === 'pattern' ? 'pat' : 'seq'}</span>
                     ) : null}
-                    {silence ? <span className="bb-bank-drawer__silence">silence</span> : null}
-                    {generated ? <span className="bb-bank-drawer__generated">generated</span> : null}
-                    <span className="bb-bank-drawer__usage">{entry.usageCount > 0 ? `×${entry.usageCount}` : 'Unused'}</span>
+                    {silence ? <span className="bb-bank-drawer__item-tag">silence</span> : null}
+                    {generated ? <span className="bb-bank-drawer__item-tag">generated</span> : null}
+                    {entry.usageCount === 0 ? (
+                      <span className="bb-bank-drawer__item-tag bb-bank-drawer__item-tag--unused">Unused</span>
+                    ) : null}
+                    <span className="bb-bank-drawer__item-meta">
+                      {entry.kind === 'pattern' && entry.lengthSteps > 0 ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
+                    </span>
+                    <div className="bb-bank-drawer__item-actions">
+                      <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
+                      {generated ? null : (
+                        <>
+                          <BankIconButton label="Rename" name="pencil" onClick={() => { setRenaming({ kind, name }); setRenameValue(name); }} />
+                          <BankIconButton label="Duplicate" name="document-duplicate" onClick={() => doDuplicate(kind, name)} />
+                          <BankIconButton label="Delete" name="trash" onClick={() => doDelete(kind, name, entry.usageCount)} />
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <div className="bb-bank-drawer__item-actions">
-                    <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
-                    {generated ? null : (
-                      <>
-                        <BankIconButton label="Rename" name="pencil" onClick={() => { setRenaming({ kind, name }); setRenameValue(name); }} />
-                        <BankIconButton label="Duplicate" name="document-duplicate" onClick={() => doDuplicate(kind, name)} />
-                        <BankIconButton label="Delete" name="trash" onClick={() => doDelete(kind, name, entry.usageCount)} />
-                      </>
-                    )}
-                  </div>
+                  {entry.kind === 'pattern' && entry.lengthSteps > 0 ? (
+                    <MiniStrip ast={authoredAst()} patternName={name} />
+                  ) : null}
                 </>
               )}
             </div>

@@ -46,8 +46,11 @@ and light) passes for lanes, ruler, blocks, markers.
 1. **Given** a lane, **When** rendered, **Then** `.lane` + `.lane-head` with
    `.chnum` (channel colour bg), name, M/S buttons.
 2. **Given** blocks, **When** rendered, **Then** `.block` with `.bn` name,
-   `.bl` steps label, `.notes` mini strip; `linked` dashed border with ⛭;
-   `silence` hatch; `selected` outline; `ghostdrag` during drag.
+   `.bl` steps label, `.notes` pitch-contour strip (decision 2026-12-28:
+   bar height = note pitch normalized within the block's own tokens; drum
+   tokens mid-height; rests gaps — same contract as `song-page-model.ts`
+   `rawContour`); `linked` dashed border with ⛭; `silence` hatch; `selected`
+   outline; `ghostdrag` during drag.
 3. **Given** the ruler, **When** rendered, **Then** bar numbers + `.playhead`
    line aligned with lane bodies.
 
@@ -86,6 +89,12 @@ from bank, right-click menu, loop range — all behave as 113/117 shipped.
 
 - `vocab-layout.css` classes are the single vocabulary; `styles.css` grid
   rules shrink to layout only after migration.
+- **Pitch contour everywhere** (user decision 2026-12-28, recorded in spec 126
+  decision 12): block `.notes` strips render a pitch contour (bar height =
+  normalized pitch; drum tokens mid-height; rests gaps), matching the amended
+  mockup vocabulary (`src/helpers.js` `block()`) and the shared
+  `song-page-model.ts` contour source. The presence-only reading of the
+  original mockup is superseded.
 
 ## Open questions
 

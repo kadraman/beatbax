@@ -69,8 +69,15 @@ function stepCount(events: readonly PatternEvent[]): number {
   return count;
 }
 
-/** Pitch samples for a pattern. Rests are -1. Hits sit in the middle. */
-function rawContour(events: readonly PatternEvent[]): number[] {
+/**
+ * Pitch samples for a pattern (shared contour contract — specs 126/127,
+ * decision 2026-12 "pitch contour everywhere"): notes map to MIDI pitch
+ * normalized 0–1 within the pattern's own range, unpitched hits (drum
+ * instrument tokens) sit at 0.5, rests and sustains are -1 gaps, and a
+ * pattern with no pitched notes renders flat 0.45 samples.
+ * Rests are -1. Hits sit in the middle.
+ */
+export function rawContour(events: readonly PatternEvent[]): number[] {
   const out: number[] = [];
   for (const ev of events) {
     if (ev.kind === 'inline-inst' || ev.kind === 'temp-inst') continue;
@@ -88,7 +95,7 @@ function rawContour(events: readonly PatternEvent[]): number[] {
   return out.map((n) => (n < 0 ? -1 : n <= 1 ? n : (n - min) / span));
 }
 
-function downsample(values: number[], max: number): number[] {
+export function downsample(values: number[], max: number): number[] {
   if (values.length <= max) return values;
   const out: number[] = [];
   const bucket = values.length / max;

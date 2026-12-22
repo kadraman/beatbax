@@ -129,14 +129,15 @@ edit. Selecting a block auto-focuses the step-editor window to it.
   not editing behavior.
 - **FR-007**: The Sequence page MUST make clear that its channel lanes edit
   patterns within sequences. Its bank drawer MUST show patterns only, presented
-  per mockup 01 (search, chip groups, used ×N / Unused / silence tags, mini
-  strips). When opened from a Song role, the page MUST show the
-  Song/section/role/sequence context bar with a return action to Song
-  (mockup 01 "Opened from Song"); the open-with-context trigger API is landed
-  here (decision 9). The Song-page side — one sequence per role, wrapper-only
-  Pattern source label, the **Edit sequence** button that calls that API — is
-  owned by 133 (its FR-002/FR-003) and MUST NOT be re-specified here. These
-  presentation requirements MUST NOT alter `.bax` language semantics.
+  per mockup 01 (search, chip groups, used ×N / Unused / silence tags, pitch
+  -contour mini strips — decision 12). When opened from a Song role, the page
+  MUST show the Song/section/role/sequence context bar with a return action to
+  Song (mockup 01 "Opened from Song"); the open-with-context trigger API is
+  landed here (decision 9). The Song-page side — one sequence per role,
+  wrapper-only Pattern source label, the **Edit sequence** button that calls
+  that API — is owned by 133 (its FR-002/FR-003) and MUST NOT be re-specified
+  here. These presentation requirements MUST NOT alter `.bax` language
+  semantics.
 - **FR-008**: The grid-tools row MUST present the Banks toggle, the
   "Patterns within the selected sequence" label, and Follow/Zoom chips per
   mockup 01. The Follow chip toggles the existing `settingPatternGridAutoFollow`
@@ -200,6 +201,17 @@ Recorded 2026-12-21, absorbing 119's 2026-12-11 decisions and the
     defined with this spec are the contract that 131 (new bank content) and
     133 (Song focus) rebase onto; 126's drawer diff stays presentation-only
     (decided 2026-12-21).
+12. **Pitch contour everywhere** (user decision 2026-12-28, amending the
+    mockup vocabulary): the mini-strips on bank items and the `.notes` strips
+    on grid blocks render a **pitch contour** — bar height encodes the note's
+    pitch normalized within the strip's own range; unpitched hits (drum
+    instrument tokens) sit at a flat mid height; rests and sustains are gaps —
+    the same contour contract the Song-page clips already ship
+    (`song-page-model.ts` `rawContour`/`downsample`, now exported as the
+    shared source). The mockup source (`src/helpers.js` `mini()`/`block()`,
+    `src/vocab-layout.css` `.mini`) was amended and regenerated in the same
+    change, so mockup 01/04 side-by-side reviews stay authoritative; 127's
+    grid-block `.notes` strips implement the same contract when it lands.
 
 ## Success criteria
 
