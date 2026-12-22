@@ -163,6 +163,22 @@ manual drag exits hug mode; engaging hug clears any pinned panel height).
 Chrome + tracker tests updated; full apps/desktop suite 76/765 green,
 typecheck + audit-tokens clean.
 
+**Zoom geometry fix 2026-12-22 (round 3)**: user report — S/M/L and wheel
+zoom changed only the background bar-line spacing, not block sizes. Root
+cause: blocks and overlays were sized as percentages of the track while the
+track width is clamped to the viewport, so zooming out below fit rescaled
+nothing but the px-based background gradient. Fix: all horizontal grid
+geometry is now px-per-step (step × pxPerStep) — block flex bases, fillers,
+ruler loop/start/bar numbers, loop/start/focus overlays, insert marker, drop
+targeting, ruler drags and zoom anchoring; cursor refs store global steps and
+paint converts at paint time, with pxPerStep added to the re-paint effect deps
+so zoom recomputes overlays. The content strip keeps its viewport clamp, so
+lanes span the full window and the empty tail absorbs the slack when zoomed
+out (mockup model). Three geometry assertions updated to px values (ruler
+click/drag mock re-based to 4px/step, playhead 12px/36px, trailing filler
+480px at the fixture's auto-fit scale). Full suite 76/765 green, typecheck
+clean.
+
 **Checkpoint**: SC-001 side-by-side vs
 `specs/global/mockups/png/01-sequence-page-*.png` at 1024/1920, both themes,
 recorded in `docs/qa/visual-composition-workspace.md`; SC-002 green.

@@ -64,7 +64,6 @@ import {
   idlePlayheadStep,
   resolveTimelineGesture,
   rowStepSpans,
-  stepFromClientX,
   type TimelineDragKind,
 } from '@beatbax/app-core/playback/pattern-grid-timeline';
 import {
@@ -197,54 +196,42 @@ function abbreviatePatternName(name: string, maxLen = 9): string {
   return `${name.slice(0, keepHead)}…${name.slice(-keepTail)}`;
 }
 
-/** Map 0–1 playback progress into a step window on the full-song grid. */
-function mapProgressIntoWindow(
+/** Map 0–1 playback progress into a global step on the full-song grid.
+ *  Spec 127: grid geometry is px-per-step (blocks, overlays, cursors are all
+ *  step × pxPerStep), so helpers work in steps and callers convert to px —
+ *  zoom then resizes patterns in both directions instead of only re-spacing
+ *  the background bar lines. */
+function mapProgressIntoWindowSteps(
   progress: number,
   window: { startStep: number; endStep: number } | null | undefined,
-  globalEventTotal: number,
+  musicalTotal: number,
 ): number {
-  if (!window || globalEventTotal <= 0) return progress;
+  const total = Math.max(1, musicalTotal);
+  if (!window) return progress * total;
   const sliceSteps = window.endStep - window.startStep;
-  if (sliceSteps <= 0) return progress;
-  const start = window.startStep / globalEventTotal;
-  const width = sliceSteps / globalEventTotal;
-  return start + progress * width;
+  if (sliceSteps <= 0) return progress * total;
+  return window.startStep + progress * sliceSteps;
 }
 
-function sectionWindowStartPct(
+/** Overlay rect in px for a step window (tracks are px-per-step geometry). */
+function sectionWindowRectPx(
   window: { startStep: number; endStep: number } | null | undefined,
-  globalEventTotal: number,
-): number | null {
-  if (!window || globalEventTotal <= 0) return null;
-  return Math.min(99.5, Math.max(0, (window.startStep / globalEventTotal) * 100));
-}
-
-/** Overlay rect as % of the scrolled content strip (tracks fill that strip). */
-function sectionWindowRect(
-  window: { startStep: number; endStep: number } | null | undefined,
-  globalEventTotal: number,
+  pxPerStep: number,
 ): { left: string; width: string } | null {
-  if (!window || globalEventTotal <= 0) return null;
-  const startPct = window.startStep / globalEventTotal;
-  const widthPct = (window.endStep - window.startStep) / globalEventTotal;
-  if (widthPct <= 0) return null;
+  if (!window || pxPerStep <= 0) return null;
+  const width = (window.endStep - window.startStep) * pxPerStep;
+  if (width <= 0) return null;
   return {
-    left: `${startPct * 100}%`,
-    width: `${widthPct * 100}%`,
+    left: `${window.startStep * pxPerStep}px`,
+    width: `${width}px`,
   };
 }
 
-/** Horizontal offset of a global step inside the scrolled content strip. */
-function stepOffsetLeft(step: number, globalEventTotal: number): string {
-  const pct = globalEventTotal > 0 ? Math.min(1, Math.max(0, step / globalEventTotal)) : 0;
-  return `${pct * 100}%`;
-}
-
-function channelPositionsAtPct(
+function channelPositionsAtStep(
   rows: PatternGridRow[],
-  pct: number,
+  step: number,
 ): Record<number, number> {
-  return Object.fromEntries(rows.map((row) => [row.channelId, pct]));
+  return Object.fromEntries(rows.map((row) => [row.channelId, step]));
 }
 
 /** Bars are `stepsPerBar` steps (ast.time is the legacy alias); the engine's
@@ -307,13 +294,10 @@ interface TimelineDrag {
   moved: boolean;
 }
 
-function stepPct(step: number, total: number): number {
-  return total > 0 ? Math.min(100, Math.max(0, (step / total) * 100)) : 0;
-}
-
-/** Insertion gap (0..segs.length) for a pointer fraction across a lane track. */
-function laneInsertIndex(row: PatternGridRow, globalEventTotal: number, frac: number): number {
-  const relUnits = Math.max(0, Math.min(1, frac)) * Math.max(1, globalEventTotal);
+/** Insertion gap (0..segs.length) for a pointer position in global steps —
+ *  past the last block (trailing append bar included) resolves to the end gap. */
+function laneInsertIndex(row: PatternGridRow, step: number): number {
+  const relUnits = Math.max(0, step);
   let cum = 0;
   for (let i = 0; i < row.segs.length; i++) {
     const units = Math.max(1, row.segs[i].count);
@@ -324,11 +308,11 @@ function laneInsertIndex(row: PatternGridRow, globalEventTotal: number, frac: nu
   return row.segs.length;
 }
 
-/** Left fraction (0..1) of the gap before `insertAt`. */
-function laneGapFraction(row: PatternGridRow, globalEventTotal: number, insertAt: number): number {
+/** Left px of the gap before `insertAt` (px-per-step geometry). */
+function laneGapPx(row: PatternGridRow, insertAt: number, pxPerStep: number): number {
   let cum = 0;
   for (let i = 0; i < insertAt && i < row.segs.length; i++) cum += Math.max(1, row.segs[i].count);
-  return cum / Math.max(1, globalEventTotal);
+  return cum * pxPerStep;
 }
 
 function DesktopPatternGrid({
@@ -349,7 +333,7 @@ function DesktopPatternGrid({
   const [sectionBlocks, setSectionBlocks] = useState<ArrangementSectionBlock[]>([]);
   const [globalEventTotal, setGlobalEventTotal] = useState(1);
   const [focusColumnRect, setFocusColumnRect] = useState<{ left: string; width: string } | null>(null);
-  const globalPctRef = useRef<number | null>(null);
+  const globalStepRef = useRef<number | null>(null);
   const positionsRef = useRef<Record<number, number>>({});
   const globalCursorRef = useRef<HTMLDivElement | null>(null);
   const channelCursorRefs = useRef(new Map<number, HTMLDivElement | null>());
@@ -467,30 +451,38 @@ function DesktopPatternGrid({
     [rows, globalEventTotal],
   );
 
-  const paintGlobalCursor = useCallback((pct: number | null): void => {
-    globalPctRef.current = pct;
-    const el = globalCursorRef.current;
-    if (!el) return;
-    if (pct === null) {
-      el.style.display = 'none';
-      return;
-    }
-    el.style.display = 'block';
-    el.style.left = `${pct}%`;
+  /** Cursor left px for a global step, clamped inside the rendered track.
+   *  Refs store steps (not px) so a zoom re-paint recomputes at the new scale. */
+  const cursorLeftPx = useCallback((step: number): number => {
+    const px = pxPerStepRef.current;
+    const max = layoutTotalRef.current * px;
+    return Math.min(max * 0.995, Math.max(0, step * px));
   }, []);
 
-  const paintChannelCursor = useCallback((channelId: number, pct: number | undefined): void => {
-    if (pct === undefined) delete positionsRef.current[channelId];
-    else positionsRef.current[channelId] = pct;
-    const el = channelCursorRefs.current.get(channelId);
+  const paintGlobalCursor = useCallback((step: number | null): void => {
+    globalStepRef.current = step;
+    const el = globalCursorRef.current;
     if (!el) return;
-    if (pct === undefined) {
+    if (step === null) {
       el.style.display = 'none';
       return;
     }
     el.style.display = 'block';
-    el.style.left = `${pct}%`;
-  }, []);
+    el.style.left = `${cursorLeftPx(step)}px`;
+  }, [cursorLeftPx]);
+
+  const paintChannelCursor = useCallback((channelId: number, step: number | undefined): void => {
+    if (step === undefined) delete positionsRef.current[channelId];
+    else positionsRef.current[channelId] = step;
+    const el = channelCursorRefs.current.get(channelId);
+    if (!el) return;
+    if (step === undefined) {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = 'block';
+    el.style.left = `${cursorLeftPx(step)}px`;
+  }, [cursorLeftPx]);
 
   const paintPaused = useCallback((next: boolean): void => {
     pausedRef.current = next;
@@ -504,19 +496,17 @@ function DesktopPatternGrid({
 
   const showIdlePlayhead = useCallback((
     gridRows: PatternGridRow[] = rowsRef.current,
-    total: number = layoutTotalRef.current,
   ): void => {
     const step = idlePlayheadStep({
       focusWindow: sectionFocusRef.current?.window,
       loop: getActivePlaybackLoopRange(),
       startStep: playbackStartStep.get(),
     });
-    const pct = Math.min(99.5, stepPct(step, total));
-    const nextPositions = channelPositionsAtPct(gridRows, pct);
+    const nextPositions = channelPositionsAtStep(gridRows, step);
     positionsRef.current = nextPositions;
-    globalPctRef.current = pct;
-    paintGlobalCursor(pct);
-    for (const row of gridRows) paintChannelCursor(row.channelId, pct);
+    globalStepRef.current = step;
+    paintGlobalCursor(step);
+    for (const row of gridRows) paintChannelCursor(row.channelId, step);
     paintPaused(false);
   }, [paintChannelCursor, paintGlobalCursor, paintPaused]);
 
@@ -533,7 +523,9 @@ function DesktopPatternGrid({
   const rulerStepAt = (clientX: number): number => {
     const track = rulerTrackRef.current;
     if (!track) return 0;
-    const step = stepFromClientX(clientX, track.getBoundingClientRect(), layoutTotalRef.current);
+    const rect = track.getBoundingClientRect();
+    const px = pxPerStepRef.current;
+    const step = rect.width > 0 && px > 0 ? (clientX - rect.left) / px : 0;
     // Spec 127 T032: the trailing append bar is not musical time — loop/start
     // drags clamp to the song's musical total.
     return Math.min(globalEventTotalRef.current, Math.max(0, step));
@@ -751,11 +743,10 @@ function DesktopPatternGrid({
     }
     let nextScroll: number | null = null;
     if (scroller && track && anchorClientX !== undefined && oldPx > 0) {
-      const anchorStep = stepFromClientX(
-        anchorClientX,
-        track.getBoundingClientRect(),
-        layoutTotalRef.current,
-      );
+      // Anchor in global steps at the CURRENT (old) scale — zoomAboutAnchor
+      // works in step × px space.
+      const trackRect = track.getBoundingClientRect();
+      const anchorStep = trackRect.width > 0 ? (anchorClientX - trackRect.left) / oldPx : 0;
       nextScroll = zoomAboutAnchor({
         oldPxPerStep: oldPx,
         newPxPerStep: newPx,
@@ -777,27 +768,29 @@ function DesktopPatternGrid({
   }, [viewportWidth]);
 
   const updateFocusColumnRect = useCallback((): void => {
-    setFocusColumnRect(sectionWindowRect(
+    setFocusColumnRect(sectionWindowRectPx(
       sectionFocusRef.current?.window,
-      layoutTotalRef.current,
+      pxPerStepRef.current,
     ));
   }, []);
 
+  // Re-paint on zoom too: geometry is px-per-step now, so a scale change must
+  // recompute cursor and overlay positions from the stored steps.
   useLayoutEffect(() => {
-    paintGlobalCursor(globalPctRef.current);
-    for (const [channelId, pct] of Object.entries(positionsRef.current)) {
-      paintChannelCursor(Number(channelId), pct);
+    paintGlobalCursor(globalStepRef.current);
+    for (const [channelId, step] of Object.entries(positionsRef.current)) {
+      paintChannelCursor(Number(channelId), step);
     }
     paintPaused(pausedRef.current);
     updateFocusColumnRect();
-  }, [rows, sectionFocus, paintChannelCursor, paintGlobalCursor, paintPaused, updateFocusColumnRect]);
+  }, [rows, sectionFocus, pxPerStep, paintChannelCursor, paintGlobalCursor, paintPaused, updateFocusColumnRect]);
 
   const updateRangeOverlay = useCallback((): void => {
     const { loop, start } = rangeShownRef.current;
-    const total = layoutTotalRef.current;
+    const px = pxPerStepRef.current;
     setRangeOverlay({
-      loopRect: loop ? sectionWindowRect(loop, total) : null,
-      startLeft: start !== null ? stepOffsetLeft(start, total) : null,
+      loopRect: loop ? sectionWindowRectPx(loop, px) : null,
+      startLeft: start !== null ? `${start * px}px` : null,
     });
   }, []);
 
@@ -881,10 +874,10 @@ function DesktopPatternGrid({
       if (scrollerRef.current) scrollerRef.current.scrollLeft = 0;
       setScrollLeft(0);
       if (next.rows.length > 0 && playbackStatus.get() === 'stopped') {
-        showIdlePlayhead(next.rows, next.globalEventTotal + stepsPerBarOf(ast));
+        showIdlePlayhead(next.rows);
       } else {
         positionsRef.current = {};
-        globalPctRef.current = null;
+        globalStepRef.current = null;
         paintGlobalCursor(null);
         for (const row of next.rows) paintChannelCursor(row.channelId, undefined);
         paintPaused(false);
@@ -907,29 +900,15 @@ function DesktopPatternGrid({
     },
     setPosition: (channelId, progress) => {
       const window = slicePlaybackRemapRef.current ? sectionFocusRef.current?.window : null;
-      const mapped = mapProgressIntoWindow(
-        progress,
-        window,
-        globalEventTotalRef.current,
-      );
-      // Spec 127 T032: progress maps against the musical total, but the track
-      // renders layoutTotal steps — scale the fraction into the rendered geometry.
-      const pct = Math.min(99.5, Math.max(0, (mapped * globalEventTotalRef.current) / Math.max(1, layoutTotalRef.current) * 100));
+      const step = mapProgressIntoWindowSteps(progress, window, globalEventTotalRef.current);
       // Paint via DOM — avoid React re-rendering every block on each audio tick.
-      paintChannelCursor(channelId, pct);
+      paintChannelCursor(channelId, step);
       if (pausedRef.current) paintPaused(false);
     },
     setGlobalProgress: (progress) => {
       const window = slicePlaybackRemapRef.current ? sectionFocusRef.current?.window : null;
-      const mapped = mapProgressIntoWindow(
-        progress,
-        window,
-        globalEventTotalRef.current,
-      );
-      // Spec 127 T032: progress maps against the musical total, but the track
-      // renders layoutTotal steps — scale the fraction into the rendered geometry.
-      const pct = Math.min(99.5, Math.max(0, (mapped * globalEventTotalRef.current) / Math.max(1, layoutTotalRef.current) * 100));
-      paintGlobalCursor(pct);
+      const step = mapProgressIntoWindowSteps(progress, window, globalEventTotalRef.current);
+      paintGlobalCursor(step);
       if (pausedRef.current) paintPaused(false);
     },
     pausePositions: () => paintPaused(true),
@@ -986,30 +965,28 @@ function DesktopPatternGrid({
       const prevWindow = sectionFocusRef.current?.window;
       sectionFocusRef.current = info;
       setSectionFocusState(info);
-      setFocusColumnRect(sectionWindowRect(info?.window, layoutTotalRef.current));
+      setFocusColumnRect(sectionWindowRectPx(info?.window, pxPerStepRef.current));
       const window = info?.window;
       const windowChanged = !prevWindow || !window
         || prevWindow.startStep !== window.startStep
         || prevWindow.endStep !== window.endStep;
       if (window && windowChanged) {
-        const startPct = sectionWindowStartPct(window, layoutTotalRef.current);
-        if (startPct !== null) {
-          const nextPositions = channelPositionsAtPct(rowsRef.current, startPct);
-          positionsRef.current = nextPositions;
-          globalPctRef.current = startPct;
-          paintGlobalCursor(startPct);
-          for (const row of rowsRef.current) {
-            paintChannelCursor(row.channelId, nextPositions[row.channelId]);
-          }
-          paintPaused(false);
+        const startStep = window.startStep;
+        const nextPositions = channelPositionsAtStep(rowsRef.current, startStep);
+        positionsRef.current = nextPositions;
+        globalStepRef.current = startStep;
+        paintGlobalCursor(startStep);
+        for (const row of rowsRef.current) {
+          paintChannelCursor(row.channelId, nextPositions[row.channelId]);
         }
+        paintPaused(false);
       }
     },
     dispose: () => {
       setRows([]);
       setSectionBlocks([]);
       positionsRef.current = {};
-      globalPctRef.current = null;
+      globalStepRef.current = null;
       paintGlobalCursor(null);
       channelCursorRefs.current.clear();
       paintPaused(false);
@@ -1287,10 +1264,11 @@ function DesktopPatternGrid({
 
   const dropInsertIndex = (row: PatternGridRow, event: ReactDragEvent<HTMLDivElement>): number => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const frac = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0;
-    // Spec 127 T032: the pointer fraction spans the rendered track (layoutTotal,
-    // trailing append bar included); past the last block it resolves to the end gap.
-    return laneInsertIndex(row, layoutTotal, frac);
+    // Pointer position in global steps (px-per-step geometry); past the last
+    // block — trailing append bar and any zoomed-out slack included — it
+    // resolves to the end gap.
+    const step = rect.width > 0 && pxPerStep > 0 ? (event.clientX - rect.left) / pxPerStep : 0;
+    return laneInsertIndex(row, step);
   };
 
   /**
@@ -1535,7 +1513,7 @@ function DesktopPatternGrid({
   useLayoutEffect(() => {
     rangeShownRef.current = { loop: shownLoop, start: showStartMarker ? shownStart : null };
     updateRangeOverlay();
-  }, [shownLoop, shownStart, showStartMarker, rows, layoutTotal, updateRangeOverlay]);
+  }, [shownLoop, shownStart, showStartMarker, rows, layoutTotal, pxPerStep, updateRangeOverlay]);
 
   const loopRect = shownLoop ? rangeOverlay.loopRect : null;
   const startMarkerLeft = showStartMarker ? rangeOverlay.startLeft : null;
@@ -1803,8 +1781,8 @@ function DesktopPatternGrid({
                   className="bb-pgrid__cursor bb-pgrid__cursor--global"
                   ref={globalCursorRef}
                   style={{
-                    display: globalPctRef.current === null ? 'none' : 'block',
-                    left: globalPctRef.current === null ? '0%' : `${globalPctRef.current}%`,
+                    display: globalStepRef.current === null ? 'none' : 'block',
+                    left: globalStepRef.current === null ? '0px' : `${globalStepRef.current * pxPerStep}px`,
                   }}
                 />
                 <div className="bb-pgrid__row bb-pgrid__row--ruler" role="group" aria-label="Playback timeline">
@@ -1823,8 +1801,8 @@ function DesktopPatternGrid({
                       <div
                         className={`bb-pgrid__ruler-loop${shownLoopInactive ? ' bb-pgrid__ruler-loop--inactive' : ''}`}
                         style={{
-                          left: `${stepPct(shownLoop.startStep, layoutTotal)}%`,
-                          width: `${stepPct(shownLoop.endStep - shownLoop.startStep, layoutTotal)}%`,
+                          left: `${shownLoop.startStep * pxPerStep}px`,
+                          width: `${(shownLoop.endStep - shownLoop.startStep) * pxPerStep}px`,
                         }}
                         title={shownLoopInactive
                           ? `Loop ${stepLabel(shownLoop.startStep)} – ${stepLabel(shownLoop.endStep - 1)} (off — turn Loop on to repeat it)`
@@ -1852,7 +1830,7 @@ function DesktopPatternGrid({
                         className="bb-pgrid__start-flag"
                         onPointerDown={(event) => beginTimelineDrag(event, 'start')}
                         role="separator"
-                        style={{ left: `${stepPct(shownStart as number, layoutTotal)}%` }}
+                        style={{ left: `${(shownStart as number) * pxPerStep}px` }}
                         title={`Pending start (${stepLabel(shownStart as number)}) — drag to move`}
                       />
                     ) : null}
@@ -1861,7 +1839,7 @@ function DesktopPatternGrid({
                         key={bar.step}
                         aria-hidden="true"
                         className="bb-pgrid__ruler-bar"
-                        style={{ left: `calc(${stepPct(bar.step, layoutTotal)}% + 3px)` }}
+                        style={{ left: `calc(${bar.step * pxPerStep}px + 3px)` }}
                       >
                         {bar.label}
                       </span>
@@ -1873,7 +1851,7 @@ function DesktopPatternGrid({
                     <div className="bb-pgrid__track bb-pgrid__track--sections" ref={firstTrackRef}>
                       {sectionLane.blocks.map((block) => {
                         const displayUnits = block.endStep - block.startStep;
-                        const flexBasis = `${(displayUnits / Math.max(1, layoutTotal)) * 100}%`;
+                        const flexBasis = `${displayUnits * pxPerStep}px`;
                         const sliceRequest: ArrangementSlicePlayRequest = {
                           channelId: block.channelId,
                           startStep: block.startStep,
@@ -1944,7 +1922,7 @@ function DesktopPatternGrid({
                       {sectionLane.tailEvents > 0 ? (
                         <div
                           className="bb-pgrid__block bb-pgrid__block--filler"
-                          style={{ flex: `0 0 ${(sectionLane.tailEvents / Math.max(1, layoutTotal)) * 100}%` }}
+                          style={{ flex: `0 0 ${sectionLane.tailEvents * pxPerStep}px` }}
                         />
                       ) : null}
                     </div>
@@ -1981,7 +1959,7 @@ function DesktopPatternGrid({
                           const startStep = stepCursor;
                           const endStep = stepCursor + Math.max(1, displayUnits);
                           stepCursor = endStep;
-                          const flexBasis = `${(displayUnits / Math.max(1, layoutTotal)) * 100}%`;
+                          const flexBasis = `${displayUnits * pxPerStep}px`;
                           const blockLabel = seg.seqName ? `${seg.seqName} › ${seg.patName}` : seg.patName;
                           const chipLabel = abbreviatePatternName(seg.patName);
                           const silenceInfo = patternSilence.get(seg.patName);
@@ -2122,7 +2100,7 @@ function DesktopPatternGrid({
                         {tailEvents > 0 ? (
                           <div
                             className="bb-pgrid__block bb-pgrid__block--filler"
-                            style={{ flex: `0 0 ${(tailEvents / Math.max(1, layoutTotal)) * 100}%` }}
+                            style={{ flex: `0 0 ${tailEvents * pxPerStep}px` }}
                           />
                         ) : null}
                         <div
@@ -2133,14 +2111,14 @@ function DesktopPatternGrid({
                           }}
                           style={{
                             display: positionsRef.current[row.channelId] === undefined ? 'none' : 'block',
-                            left: `${positionsRef.current[row.channelId] ?? 0}%`,
+                            left: `${(positionsRef.current[row.channelId] ?? 0) * pxPerStep}px`,
                           }}
                         />
                         {dropTarget?.channelId === row.channelId ? (
                           <div
                             aria-hidden="true"
                             className="bb-pgrid__insert-marker"
-                            style={{ left: `${laneGapFraction(row, layoutTotal, dropTarget.insertAt) * 100}%` }}
+                            style={{ left: `${laneGapPx(row, dropTarget.insertAt, pxPerStep)}px` }}
                           />
                         ) : null}
                       </div>

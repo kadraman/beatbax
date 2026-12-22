@@ -105,8 +105,9 @@ describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
     const fillers = Array.from(container.querySelectorAll<HTMLElement>('.bb-pgrid__block--filler'));
     expect(fillers.length).toBeGreaterThan(0);
     for (const filler of fillers) {
-      // 4 trailing steps of 16 rendered = 25% of the track.
-      expect(filler.style.flex).toBe('0 0 25%');
+      // Spec 127 px geometry: 4 trailing steps at the auto-fit scale for this
+      // fixture (1920px viewport / 16 rendered steps = 120 px/step) = 480px.
+      expect(filler.style.flex).toBe('0 0 480px');
     }
   });
 

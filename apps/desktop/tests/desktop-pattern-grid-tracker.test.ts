@@ -428,13 +428,15 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   it('seeks from a ruler click and sets a loop from a ruler drag without rewriting source', async () => {
     const ruler = container.querySelector<HTMLElement>('.bb-pgrid__track--ruler')!;
     expect(ruler).not.toBeNull();
-    // 12 steps across 120px, so clientX maps 10px per step. Boundaries are 0, 4, 8, 12.
+    // Spec 127 px geometry: jsdom falls back to 4 px/step, so the 16 rendered
+    // steps (12 musical + one trailing bar) span 64px — clientX maps 4px per
+    // step. Boundaries are 0, 4, 8, 12.
     ruler.getBoundingClientRect = () => ({
       left: 0,
       top: 0,
-      right: 120,
+      right: 64,
       bottom: 12,
-      width: 120,
+      width: 64,
       height: 12,
       x: 0,
       y: 0,
@@ -453,10 +455,10 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       ruler.dispatchEvent(event);
     };
 
-    // 50px → step 5, snapped down to the block boundary at step 4.
+    // 20px → step 5, snapped down to the block boundary at step 4.
     await act(async () => {
-      pointer('pointerdown', 50);
-      pointer('pointerup', 50);
+      pointer('pointerdown', 20);
+      pointer('pointerup', 20);
     });
     expect(onPickStart).toHaveBeenCalledWith(4);
     expect(onPickLoop).not.toHaveBeenCalled();
@@ -466,9 +468,9 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
 
     // Drag from step 5 to step 9 snaps outward to the blocks [4, 12] and turns Loop on.
     await act(async () => {
-      pointer('pointerdown', 50);
-      pointer('pointermove', 90);
-      pointer('pointerup', 90);
+      pointer('pointerdown', 20);
+      pointer('pointermove', 36);
+      pointer('pointerup', 36);
     });
     expect(onPickLoop).toHaveBeenCalledWith({ startStep: 4, endStep: 12 }, true);
     expect(onPickStart).not.toHaveBeenCalled();
@@ -516,11 +518,11 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     // every pattern block on each ~33ms tick stalls the indicator on long songs.
     grid.setGlobalProgress(0.25);
     expect(cursor!.style.display).toBe('block');
-    // Spec 127 T032: progress is a fraction of the 12-step musical total, but
-    // the track renders 16 steps (one trailing append bar) — step 3 sits at 3/16.
-    expect(cursor!.style.left).toBe('18.75%');
+    // Spec 127 px geometry: progress maps to a global step (0.25 × 12 musical
+    // steps = step 3) and the cursor paints at step × 4 px/step (jsdom fallback).
+    expect(cursor!.style.left).toBe('12px');
     grid.setGlobalProgress(0.75);
-    expect(cursor!.style.left).toBe('56.25%');
+    expect(cursor!.style.left).toBe('36px');
     grid.pausePositions();
     expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(true);
     grid.resumePositions();
