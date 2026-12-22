@@ -9,44 +9,60 @@
 
 ## Phase 0: Foundation (blocks stories)
 
-- [ ] T001 [P] `apps/desktop/src/renderer/src/styles.css`: add the `bb-pgrid`
+- [x] T001 [P] `apps/desktop/src/renderer/src/styles.css`: add the `bb-pgrid`
   vocabulary section — tokens, the `--ch` mechanism, and base rules for
   lane / lane-head / chnum / ruler / playhead / block / block-notes /
   insert-marker / ghostdrag with values copied from
   `specs/global/mockups/src/vocab-layout.css` (plan decision 1; 152px head
   column per mockup 01's override). No component changes yet.
-- [ ] T002 [P] Verify consumed APIs are unchanged: `getChannelColor` in
+  **Done 2026-12-22**: new-element base rules appended with `--bb-color-*`
+  token mapping (audit-tokens clean); the existing `.bb-pgrid__block` /
+  `.bb-pgrid__insert-marker` restyle stays with T020/T021/T030.
+- [x] T002 [P] Verify consumed APIs are unchanged: `getChannelColor` in
   `@beatbax/ui-tokens/channel-meta`, `rawContour`/`downsample` exports in
   `packages/app-core/src/editor/song-page-model.ts`,
   `inspectSectionRoleTarget`/`rewriteSectionRoleItems` in
   `packages/app-core/src/editor/section-form-writeback.ts`.
+  **Done 2026-12-22**: all present (channel-meta.ts:87, song-page-model.ts:80/98,
+  section-form-writeback.ts:420/633).
 
 **Checkpoint**: vocabulary section compiles in both themes; `npm run mockups:check`
 green (vocab source untouched).
 
 ## Phase 1: User Story 3 — FR-005 section-role drop gate (P1)
 
-- [ ] T010 [US3] `apps/desktop/src/renderer/src/lib/arrangement-drag.ts`: add
+- [x] T010 [US3] `apps/desktop/src/renderer/src/lib/arrangement-drag.ts`: add
   gap-based section-role helpers (`insertSectionRoleAtGap`,
   `moveSectionRoleToGap`) built on `inspectSectionRoleTarget` +
   `rewriteSectionRoleItems`, mirroring `insertArrangementAtGap` /
   `moveArrangementToGap` (plan decision 5); preserve defined-name
   validation, non-empty-role and read-only refusals; one deterministic
   `nextSource` per call.
-- [ ] T011 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
+  **Done 2026-12-22**: `moveSectionRoleToGap` in arrangement-drag.ts; the
+  bank-insert helper landed as `insertSectionRoleItemAtGap` in
+  `section-form-writeback.ts` next to `insertSectionRoleItem` so it reuses
+  the internal validators (plan decision 5 refined).
+- [x] T011 [US3] `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`:
   in `handleTrackDrop` / `handleTrackDragOver` (~:1258/~:1313) replace the
   `kind === 'section'` refusal with routing to the T010 helpers for
   bank-pattern inserts and within-role block moves; keep `target.reason`
   refusals (read-only / alias / nested) with the 126 FR-002 refuse
   presentation (outline + reason tooltip + Go to code); reuse the
   `pendingSeqFlatten` confirm path for compact roles.
-- [ ] T012 [US3] Tests: `apps/desktop/tests/arrangement-drag.test.ts` — gap
+  **Done 2026-12-22**: `sectionDropRefusal` helper + routing in both
+  handlers; cross-role block moves refused with a reason (plan open
+  question 2 proposal); compact roles keep the flatten-confirm path.
+- [x] T012 [US3] Tests: `apps/desktop/tests/arrangement-drag.test.ts` — gap
   insert front/middle/end into a section role, within-role move, read-only
   refusal, exactly one `onApplySource` per drop; handler routing on a
   section-song fixture (shape of
   `apps/desktop/build/songs/gameboy/grassland_dash.bax`) in
   `apps/desktop/tests/desktop-pattern-grid-tracker.test.ts` or a new
   sibling file.
+  **Done 2026-12-22**: 4 helper tests + 3 component drop tests (bank insert,
+  within-role copy-drop, cross-role refusal). Targeted 35/35, related
+  desktop suites 127/127, app-core 971/971, typecheck + audit-tokens +
+  mockups:check clean.
 
 **Checkpoint**: SC-004 green — on a section/form song, a bank-pattern drop on a
 Sequence-page lane inserts into the role with exactly one undo; read-only

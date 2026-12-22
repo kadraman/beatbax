@@ -47,14 +47,18 @@ code, so that code is touched once.
    Song-page clips and the 126 bank mini-strips use (spec 126 decision 12).
    Downsample cap 36, matching the Song page.
 5. **Section gap helpers**: FR-005 routes section-role drops through new
-   gap-based helpers in `apps/desktop/src/renderer/src/lib/arrangement-drag.ts`
-   built on `inspectSectionRoleTarget` + `rewriteSectionRoleItems`
-   (`packages/app-core/src/editor/section-form-writeback.ts`), mirroring
-   `insertArrangementAtGap`/`moveArrangementToGap`. `insertSectionRoleItem`
-   is after-index based and cannot insert at the front, so the gap helpers
-   splice cloned items and call `rewriteSectionRoleItems` directly,
-   preserving its validations (defined-item names, non-empty role,
-   read-only refusal).
+   gap-based helpers built on `inspectSectionRoleTarget` +
+   `rewriteSectionRoleItems`, mirroring `insertArrangementAtGap` /
+   `moveArrangementToGap`. `insertSectionRoleItem` is after-index based and
+   cannot insert at the front, so the gap helpers splice cloned items and
+   call `rewriteSectionRoleItems` directly, preserving its validations
+   (defined-item names, non-empty role, read-only refusal).
+   *(Refined during implementation 2026-12-22: the bank-insert helper
+   `insertSectionRoleItemAtGap` lives in
+   `packages/app-core/src/editor/section-form-writeback.ts` next to
+   `insertSectionRoleItem`, reusing the internal `failRole` /
+   `isDefinedArrangementItem` validators; `moveSectionRoleToGap` lives in
+   `apps/desktop/src/renderer/src/lib/arrangement-drag.ts`.)*
 6. **Nearest-gap drop rule** (spec open question 2, user decision
    2026-12-22): `laneInsertIndex`'s midpoint rule is replaced by
    nearest-gap snapping — a drop anywhere on the lane inserts at the
@@ -99,7 +103,9 @@ Changed:
   handlers (FR-005 routing, FR-006 targeting), marker/ghost
 - `apps/desktop/src/renderer/src/styles.css` — `bb-pgrid` vocabulary section
 - `apps/desktop/src/renderer/src/lib/arrangement-drag.ts` — section-role
-  gap helpers
+  gap helpers (`moveSectionRoleToGap`)
+- `packages/app-core/src/editor/section-form-writeback.ts` — additive:
+  `insertSectionRoleItemAtGap` (plan decision 5 refinement)
 - `apps/desktop/tests/arrangement-drag.test.ts`,
   `channel-color-conformance.test.ts`, `desktop-pattern-grid-tracker.test.ts`,
   `desktop-sequence-page-chrome.test.ts`
@@ -108,8 +114,7 @@ Changed:
   `desktop-integration.spec.ts` — drag round-trip
 - `docs/qa/visual-composition-workspace.md` — QA checklist records
 
-Consumed, not changed: `packages/app-core/src/editor/section-form-writeback.ts`,
-`packages/app-core/src/editor/song-page-model.ts`,
+Consumed, not changed: `packages/app-core/src/editor/song-page-model.ts`,
 `@beatbax/ui-tokens/channel-meta`, `specs/global/mockups/src/vocab-layout.css`
 (reference only; regenerate mockups via `generate.mjs`/`capture.mjs` only if
 the vocab source itself changes).

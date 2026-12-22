@@ -13589,3 +13589,103 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
     border: 1px solid CanvasText;
   }
 }
+
+/* Spec 127 T001 — bb-pgrid vocabulary section (Sequence-page grid).
+   Values mirrored from specs/global/mockups/src/vocab-layout.css with the
+   app's semantic --bb-color-* tokens (audit-tokens: no hardcoded colours).
+   Channel colour arrives as --ch, set inline from getChannelColor
+   (@beatbax/ui-tokens/channel-meta). These base rules cover the new
+   vocabulary elements; the existing .bb-pgrid__block /
+   .bb-pgrid__insert-marker restyle lands with T020/T021/T030 when the
+   components adopt them. */
+
+.bb-pgrid__lane {
+  position: relative;
+  display: grid;
+  grid-template-columns: 152px 1fr; /* mockup 01 page override; vocab default 120px */
+  height: 54px;
+  margin-top: 6px;
+}
+
+.bb-pgrid__lane-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  background: var(--bb-color-surface-raised);
+  border-radius: 6px 0 0 6px;
+  border-left: 4px solid var(--ch, var(--bb-color-border-strong));
+}
+
+.bb-pgrid__chnum {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--ch, var(--bb-color-border-strong));
+  color: var(--bb-color-text-inverse);
+  font-weight: 800;
+}
+
+.bb-pgrid__lane-name { font-size: 11px; }
+
+.bb-pgrid__lane-ms { margin-left: auto; display: flex; gap: 2px; }
+
+.bb-pgrid__ruler {
+  position: relative;
+  height: 18px;
+  margin-left: 152px;
+  border-bottom: 1px solid var(--bb-color-border);
+  color: var(--bb-color-text-secondary);
+}
+
+.bb-pgrid__ruler span { position: absolute; top: 2px; font-size: 10px; }
+
+.bb-pgrid__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--bb-color-accent);
+  opacity: .7;
+  z-index: 5;
+}
+
+.bb-pgrid__lane-body {
+  position: relative;
+  background: var(--bb-color-surface-panel);
+  border-radius: 0 6px 6px 0;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--bar) - 1px),
+    var(--bb-color-border-subtle) calc(var(--bar) - 1px) var(--bar)
+  );
+}
+
+.bb-pgrid__block-len { color: var(--bb-color-text-secondary); font-size: 10px; }
+
+.bb-pgrid__block-notes {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 4px;
+  height: 12px;
+  display: flex;
+  gap: 1px;
+  align-items: flex-end;
+}
+
+.bb-pgrid__block-notes i {
+  flex: 1;
+  background: var(--ch, var(--bb-color-border-strong));
+  opacity: .85;
+  border-radius: 1px;
+}
+
+.bb-pgrid__block--ghostdrag {
+  opacity: .75;
+  box-shadow: 0 10px 24px var(--bb-color-elevation);
+  transform: rotate(-1.5deg);
+  z-index: 20;
+}

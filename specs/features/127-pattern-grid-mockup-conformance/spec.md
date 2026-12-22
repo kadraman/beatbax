@@ -2,7 +2,7 @@
 title: "Pattern Grid mockup conformance (Desktop): vocab.css lanes and blocks on the Sequence page"
 id: 127
 slug: "pattern-grid-mockup-conformance"
-status: planned
+status: in-progress
 authors:
   - "kadraman"
 created: "2026-12-14"
@@ -18,8 +18,9 @@ related:
 
 # Feature Specification: Pattern Grid mockup conformance (Desktop)
 
-> **Status: planned.** Opened 2026-12-14; plan + tasks added 2026-12-22
-> (drag-drop fold-in same day). Spec 121 explicitly excluded the
+> **Status: in-progress.** Opened 2026-12-14; plan + tasks added 2026-12-22
+> (drag-drop fold-in same day); Phase 0 + Phase 1 (FR-005) implemented
+> 2026-12-22. Spec 121 explicitly excluded the
 > Pattern Grid; this spec covers it.
 
 ## Summary
