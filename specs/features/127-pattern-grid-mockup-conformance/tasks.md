@@ -259,7 +259,10 @@ existing suite green (update selectors only where classes were renamed).
   block names render in full with CSS ellipsis on overflow (no JS
   pre-shortening); steps label spells out "N steps" on wide blocks (≥56px)
   and keeps "N st" otherwise; name/steps labels carry a surface-token
-  text-shadow halo for readability over tall contour bars; removed the duplicate "ready for + Insert"
+  text-shadow halo for readability over tall contour bars; tracker-open
+  tether outline made solid so dashed exclusively means linked copy (user
+  decision — resolves the "melody_alt_pat looks linked" confusion); bar
+  numbering kept as-is (1-based on barlines, user decision); removed the duplicate "ready for + Insert"
   toast on lane select and reworded the arrangement read-only reasons to
   state the implication ("read-only on the grid"). app-core dist rebuilt.
   Tests updated: playback-selection, row-labels, vocab lane-select.

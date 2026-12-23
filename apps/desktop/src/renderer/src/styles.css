@@ -6073,9 +6073,12 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
    keeps the solid block border, Linked renders dashed (mockup vocabulary,
    see the late .bb-pgrid__block--linked-ghost rule at the end of this file). */
 
-/* Non-dimming tether outline for blocks whose pattern is open in Pattern Tracker (spec 105 FR-014). */
+/* Non-dimming tether outline for blocks whose pattern is open in Pattern Tracker
+   (spec 105 FR-014). Spec 127 (user decision 2026-12-23): SOLID, not dashed —
+   a dashed border now exclusively means a linked copy (--linked-ghost), so the
+   two indicators can no longer be confused. */
 .bb-pgrid__block--tracker-open:not(.bb-pgrid__block--selected) {
-  outline: 1.5px dashed rgba(88, 166, 255, 0.9);
+  outline: 1.5px solid rgba(88, 166, 255, 0.9);
   outline-offset: -1px;
   z-index: 2;
 }

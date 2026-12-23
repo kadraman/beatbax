@@ -180,7 +180,11 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   spell out "N steps" when the block is wide enough (≥56px) and keep "N st"
   otherwise — width-aware so it follows zoom; and the block name/steps labels
   MUST carry a surface-token text-shadow halo so they stay readable when tall
-  contour bars rise behind them (same day, user report).
+  contour bars rise behind them (same day, user report); (f) the tracker-open
+  tether outline MUST be solid, not dashed — a dashed border exclusively means
+  a linked copy, so the two indicators can no longer be confused (same day,
+  user decision; this was the likely cause of the "melody_alt_pat looks
+  linked" report — it was the tracker-open tether, not a linked marker).
 
 ### Non-goals
 
