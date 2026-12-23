@@ -2097,7 +2097,13 @@ function DesktopPatternGrid({
                             >
                               <span aria-hidden="true" className="bb-pgrid__block-label">{chipLabel}</span>
                               {!compact ? (
-                                <span aria-hidden="true" className="bb-pgrid__block-len">{seg.count} st</span>
+                                // Spec 127 (user request 2026-12-23): spell out
+                                // "steps" when the block is wide enough for it,
+                                // else keep the short "st" — width-aware, so it
+                                // responds to zoom like the CSS ellipsis does.
+                                <span aria-hidden="true" className="bb-pgrid__block-len">
+                                  {displayUnits * pxPerStep >= 56 ? `${seg.count} steps` : `${seg.count} st`}
+                                </span>
                               ) : null}
                               {!compact && contourByPattern.get(seg.patName) ? (
                                 <span aria-hidden="true" className="bb-pgrid__block-notes">

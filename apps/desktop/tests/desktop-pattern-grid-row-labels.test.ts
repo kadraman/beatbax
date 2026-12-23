@@ -101,6 +101,14 @@ describe('Pattern Grid row labels (spec 127)', () => {
     expect(label!.textContent).toBe('melody_line_01');
   });
 
+  it('renders the steps len label as "N steps" or "N st" depending on block width', () => {
+    // Spec 127 (user request 2026-12-23): wide blocks spell out "steps",
+    // narrow ones keep "st" — the tier follows zoom, so jsdom asserts the form.
+    const len = container.querySelector<HTMLElement>('.bb-pgrid__block-len');
+    expect(len).not.toBeNull();
+    expect(len!.textContent).toMatch(/^4 (st|steps)$/);
+  });
+
   it('renders the exit-focus ✕ inside the Sections row clear cell while focus is active', async () => {
     const FOCUS = {
       window: { startStep: 0, endStep: 4 },

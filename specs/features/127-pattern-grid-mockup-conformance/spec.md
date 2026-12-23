@@ -176,7 +176,11 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   only when the name exceeds the block width and responds to zoom resizes,
   instead of JS pre-shortening (amended same day, user request). The lane
   highlight selector must also out-specify the bar-lines track rule so the
-  band actually renders (bugfix, same day).
+  band actually renders (bugfix, same day); (e) the block steps label MUST
+  spell out "N steps" when the block is wide enough (≥56px) and keep "N st"
+  otherwise — width-aware so it follows zoom; and the block name/steps labels
+  MUST carry a surface-token text-shadow halo so they stay readable when tall
+  contour bars rise behind them (same day, user report).
 
 ### Non-goals
 

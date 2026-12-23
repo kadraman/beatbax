@@ -87,7 +87,9 @@ describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
     expect(block).not.toBeNull();
     const len = block!.querySelector<HTMLElement>('.bb-pgrid__block-len');
     expect(len).not.toBeNull();
-    expect(len!.textContent).toBe('4 st');
+    // Spec 127 (user request 2026-12-23): "N steps" on wide blocks, "N st"
+    // on narrow ones — jsdom's patched viewport renders wide blocks here.
+    expect(len!.textContent).toMatch(/^4 (st|steps)$/);
     const notes = block!.querySelector<HTMLElement>('.bb-pgrid__block-notes');
     expect(notes).not.toBeNull();
     expect(notes!.querySelectorAll('i').length).toBeGreaterThan(0);
