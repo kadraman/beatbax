@@ -1973,7 +1973,12 @@ function DesktopPatternGrid({
                           stepCursor = endStep;
                           const flexBasis = `${displayUnits * pxPerStep}px`;
                           const blockLabel = seg.seqName ? `${seg.seqName} › ${seg.patName}` : seg.patName;
-                          const chipLabel = abbreviatePatternName(seg.patName);
+                          // Spec 127 (user request 2026-12-23): render the full
+                          // pattern name — .bb-pgrid__block-label already has
+                          // overflow:hidden + text-overflow:ellipsis + max-width:100%,
+                          // so CSS truncates only when the name exceeds the block
+                          // width and responds to zoom resizes. No JS pre-shortening.
+                          const chipLabel = seg.patName;
                           const silenceInfo = patternSilence.get(seg.patName);
                           const isSilent = silenceInfo?.silence === true;
                           const inSlice = sectionFocus

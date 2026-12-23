@@ -42,8 +42,8 @@ describe('Pattern Grid row labels (spec 127)', () => {
     'chip gameboy',
     'bpm 120',
     'inst lead type=pulse1 duty=50 env=12,down',
-    'pat melody = C4 D4 E4 F4',
-    'seq main = melody melody',
+    'pat melody_line_01 = C4 D4 E4 F4',
+    'seq main = melody_line_01 melody_line_01',
     'channel 1 => inst lead seq main',
     'play',
     '',
@@ -92,6 +92,13 @@ describe('Pattern Grid row labels (spec 127)', () => {
     expect(heading!.textContent).toBe('Sections');
     expect(row!.firstElementChild).toBe(heading);
     expect(row!.lastElementChild!.classList.contains('bb-pgrid__controls')).toBe(true);
+  });
+
+  it('renders full pattern names on blocks — CSS ellipsis truncates only on overflow', () => {
+    // 14 chars — the old JS pre-shortening (maxLen 9) would have cut this.
+    const label = container.querySelector<HTMLElement>('.bb-pgrid__block-label');
+    expect(label).not.toBeNull();
+    expect(label!.textContent).toBe('melody_line_01');
   });
 
   it('renders the exit-focus ✕ inside the Sections row clear cell while focus is active', async () => {

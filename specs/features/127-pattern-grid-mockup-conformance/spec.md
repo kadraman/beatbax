@@ -170,7 +170,13 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   lane tint show the selection), and the arrangement read-only reasons MUST
   state the implication plainly ("… — read-only on the grid") instead of
   jargon ("not a classic seq definition", "edit it in Monaco"), with the
-  existing "Go to code" button as the action.
+  existing "Go to code" button as the action; (d) block pattern names MUST
+  render in full — overflow is handled by the label's CSS ellipsis
+  (overflow:hidden + text-overflow:ellipsis + max-width:100%), which truncates
+  only when the name exceeds the block width and responds to zoom resizes,
+  instead of JS pre-shortening (amended same day, user request). The lane
+  highlight selector must also out-specify the bar-lines track rule so the
+  band actually renders (bugfix, same day).
 
 ### Non-goals
 

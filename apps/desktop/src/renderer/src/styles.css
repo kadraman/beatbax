@@ -13804,11 +13804,12 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 /* Spec 127 (user decision 2026-12-23): the selected + Insert lane highlights
    its whole track background with a neutral grey band — a dark shade of grey
-   in the dark theme — not just the head outline. Token-derived color-mix so
-   both themes adapt without hardcoded literals. */
-.bb-pgrid__row--lane-selected .bb-pgrid__track {
-  background: color-mix(in srgb, var(--bb-color-text-primary) 10%, var(--bb-color-surface-app));
+   in the dark theme. The selector must out-specify the lane-track bar-lines
+   rule (0,4,0 from the stacked :not()s) and overrides only background-color
+   so the bar lines keep drawing over the band. Token-derived color-mix. */
+.bb-pgrid__row:not(.bb-pgrid__row--ruler):not(.bb-pgrid__row--sections).bb-pgrid__row--lane-selected .bb-pgrid__track {
+  background-color: color-mix(in srgb, var(--bb-color-text-primary) 10%, var(--bb-color-surface-sunken));
 }
-[data-theme=light] .bb-pgrid__row--lane-selected .bb-pgrid__track {
-  background: color-mix(in srgb, var(--bb-color-text-primary) 6%, var(--bb-color-surface-app));
+[data-theme=light] .bb-pgrid__row:not(.bb-pgrid__row--ruler):not(.bb-pgrid__row--sections).bb-pgrid__row--lane-selected .bb-pgrid__track {
+  background-color: color-mix(in srgb, var(--bb-color-text-primary) 8%, var(--bb-color-surface-sunken));
 }

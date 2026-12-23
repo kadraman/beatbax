@@ -254,7 +254,10 @@ existing suite green (update selectors only where classes were renamed).
   FR-008 amendment + FR-009): per-row clear ✕ buttons (Bars = loop/start,
   Sections = exit section focus; peel design reverted); block name/"N st"
   label spacing fixed (descender clipping); whole-lane neutral grey band
-  for the selected + Insert lane (user clarified the colour same day); removed the duplicate "ready for + Insert"
+  for the selected + Insert lane (user clarified the colour same day;
+  selector specificity fixed so the band renders over the bar-lines rule);
+  block names render in full with CSS ellipsis on overflow (no JS
+  pre-shortening); removed the duplicate "ready for + Insert"
   toast on lane select and reworded the arrangement read-only reasons to
   state the implication ("read-only on the grid"). app-core dist rebuilt.
   Tests updated: playback-selection, row-labels, vocab lane-select.
