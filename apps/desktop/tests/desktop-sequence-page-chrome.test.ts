@@ -269,19 +269,21 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
   let container: HTMLDivElement;
   let drawer: DesktopBankDrawerHandle;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
-    drawer = createDesktopBankDrawer(container, {
-      initialPage: 'sequence',
-      getSource: () => DRAWER_SONG,
-      getAst: () => parse(DRAWER_SONG),
-      onApplySource: () => {},
-      onOpenPattern: () => {},
-      onPreviewPattern: () => {},
-    });
-    act(() => {
+    // The factory mounts its React root with flushSync — mount inside act()
+    // so React does not log "not wrapped in act" warnings for the initial render.
+    await act(async () => {
+      drawer = createDesktopBankDrawer(container, {
+        initialPage: 'sequence',
+        getSource: () => DRAWER_SONG,
+        getAst: () => parse(DRAWER_SONG),
+        onApplySource: () => {},
+        onOpenPattern: () => {},
+        onPreviewPattern: () => {},
+      });
       drawer.update(DRAWER_SONG, parse(DRAWER_SONG));
       drawer.open();
     });
