@@ -223,7 +223,7 @@ export function inspectSequenceTarget(
       return {
         target,
         readOnly: true,
-        readOnlyReason: `Sequence '${target.seqName}' is not a classic seq definition (composition or missing).`,
+        readOnlyReason: `Sequence '${target.seqName}' is generated or missing — this lane is read-only on the grid.`,
         isCompact: false,
         statementKey,
         span: null,
@@ -236,7 +236,7 @@ export function inspectSequenceTarget(
       return {
         target,
         readOnly: true,
-        readOnlyReason: `Sequence '${target.seqName}' uses cat(); edit it in Monaco.`,
+        readOnlyReason: `Sequence '${target.seqName}' uses cat() — this lane is read-only on the grid.`,
         isCompact: false,
         statementKey,
         span,
@@ -272,7 +272,7 @@ export function inspectSequenceTarget(
     return {
       target,
       readOnly: true,
-      readOnlyReason: `Channel ${target.channelId} is managed by channel auto / composition; edit it in Monaco.`,
+      readOnlyReason: `Channel ${target.channelId} is managed by channel auto / composition — this lane is read-only on the grid.`,
       isCompact: false,
       statementKey,
       span: null,
@@ -289,7 +289,7 @@ export function inspectSequenceTarget(
     return {
       target,
       readOnly: true,
-      readOnlyReason: `Channel ${target.channelId} uses composition form or has no seq/pat list; edit it in Monaco.`,
+      readOnlyReason: `Channel ${target.channelId} uses composition form or has no seq/pat list — this lane is read-only on the grid.`,
       isCompact: false,
       statementKey,
       span,

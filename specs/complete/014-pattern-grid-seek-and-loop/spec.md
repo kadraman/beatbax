@@ -197,7 +197,7 @@ Desktop Pattern Grid only. Session-only state; nothing is written to the song.
 | Drag across the ruler | Loop range covering every block touched (outward snap; at least one block); turns transport Loop on |
 | Drag a loop handle | Moves that edge to the nearest boundary; at least one block remains; does not change transport Loop |
 | Alt + click / drag / handle | Same gestures with **step** snap (integer global steps; loop minimum one step) |
-| `✕` in the ruler label cell | Clears the loop range (or the start marker when no loop is set) |
+| `✕` in the ruler label cell | Clears the loop range (or the start marker when no loop is set). *Amended 2026-12-23 (spec 127 FR-007/FR-008): an earlier same-day amendment had this `✕` peel the play-precedence stack (exit section focus first); the user replaced that with per-row buttons — this `✕` keeps its original loop/start meaning, and section focus exit moved to its own `✕` on the sections head (Esc unchanged).* |
 
 There is no ruler or section-lane context menu; the gestures above, the section lane's label click (focus) and `▶` (play) cover every action. Pattern blocks keep their click-to-navigate behaviour.
 
@@ -227,7 +227,7 @@ The picked start snaps to a block boundary by default, so playback jumps to the 
 - Stop resets the pending start to the beginning unless a loop range is active. While stopped, the global playhead rests at the focus-window start, else the active loop start, else the pending start, else `0`. A start flag placed before the loop was dragged is hidden while the loop is active and reappears when Loop is turned off.
 - Changing an active loop range while it is playing restarts on the new range.
 - Transport time, step counter, Pattern Grid playhead and editor glyphs report full-song positions (no remapping).
-- Ruler edits exit section focus (a start pick or loop drag then seeks the full song if it was playing). Loading a different file clears both the start marker and the loop range; an edit that shortens the song drops any range that no longer fits.
+- Ruler edits exit section focus (a start pick or loop drag then seeks the full song if it was playing). Loading a different file clears both the start marker and the loop range; an edit that shortens the song drops any range that no longer fits. *Amended 2026-12-23 (spec 127 FR-007): while section focus is active, an active loop range is drawn dimmed (the Loop-off inactive style) with a tooltip naming section focus as the reason — Play follows the focus, so the range must not look in charge. Entering section focus does not clear the loop range or start marker; they remain the fallback for when focus exits.*
 
 **Channels whose block spans the snap point.** Snap points come from any row (or exact steps with Alt), so a start or loop edge can fall inside another row's block. Every channel starts at that exact step. Inline instrument changes made earlier still apply, because each resolved note carries its own instrument state. A note held across the start step is **retriggered** for the remaining hold duration (the first leading sustain in the slice is replaced with a copy of the held note/named event). Orphan sustains with no held note stay silent. Rests at the start stay silent.
 

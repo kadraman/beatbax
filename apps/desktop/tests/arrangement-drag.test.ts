@@ -1,9 +1,11 @@
 import { parse } from '@beatbax/engine/parser';
+import { insertSectionRoleItemAtGap, inspectSectionRoleTarget } from '@beatbax/app-core/editor/section-form-writeback';
 import {
   blockSequenceTarget,
   insertArrangementAtGap,
   isCopyModifier,
   moveArrangementToGap,
+  moveSectionRoleToGap,
   endArrangeDrag,
   readArrangeDrag,
   setArrangeDrag,
@@ -156,5 +158,68 @@ describe('arrangement drag transport', () => {
   test('copy modifier follows Ctrl on non-Mac platforms', () => {
     expect(isCopyModifier(drag({ ctrlKey: true }))).toBe(true);
     expect(isCopyModifier(drag({ altKey: true }))).toBe(false);
+  });
+});
+
+const SECTION_SRC = [
+  'chip gameboy',
+  'inst lead type=pulse1',
+  'pat a = C4 D4',
+  'pat b = E4 F4',
+  'pat c = G4 A4',
+  'section theme {',
+  '  mel = a b',
+  '  harm = c',
+  '}',
+  'section build {',
+  '  mel = c a',
+  '}',
+  'form main = theme > build',
+  'channel 1 => inst lead role mel form main',
+  '',
+].join('\n');
+
+describe('section role drag writebacks (spec 127 FR-005)', () => {
+  const roleModel = (section: string, role: string) => {
+    const ast = parse(SECTION_SRC);
+    return inspectSectionRoleTarget(SECTION_SRC, ast, section, role);
+  };
+
+  test('insertSectionRoleItemAtGap inserts at the front, middle and end of a role', () => {
+    const front = insertSectionRoleItemAtGap(SECTION_SRC, roleModel('theme', 'mel'), 'c', 0);
+    expect(front.ok).toBe(true);
+    expect(front.nextSource).toMatch(/section theme \{\s*mel = c\s+a\s+b/);
+
+    const middle = insertSectionRoleItemAtGap(SECTION_SRC, roleModel('theme', 'mel'), 'c', 1);
+    expect(middle.ok).toBe(true);
+    expect(middle.nextSource).toMatch(/section theme \{\s*mel = a\s+c\s+b/);
+
+    const end = insertSectionRoleItemAtGap(SECTION_SRC, roleModel('theme', 'mel'), 'c', 2);
+    expect(end.ok).toBe(true);
+    expect(end.nextSource).toMatch(/section theme \{\s*mel = a\s+b\s+c/);
+  });
+
+  test('insertSectionRoleItemAtGap refuses undefined pattern names', () => {
+    const res = insertSectionRoleItemAtGap(SECTION_SRC, roleModel('theme', 'mel'), 'nope', 0);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('not defined');
+    expect(res.nextSource).toBe(SECTION_SRC);
+  });
+
+  test('moveSectionRoleToGap reorders within a role and linked-copies on copy', () => {
+    const moved = moveSectionRoleToGap(SECTION_SRC, roleModel('theme', 'mel'), 0, 2, false);
+    expect(moved.ok).toBe(true);
+    expect(moved.nextSource).toMatch(/section theme \{\s*mel = b\s+a/);
+
+    const copied = moveSectionRoleToGap(SECTION_SRC, roleModel('theme', 'mel'), 0, 2, true);
+    expect(copied.ok).toBe(true);
+    expect(copied.nextSource).toMatch(/section theme \{\s*mel = a\s+b\s+a/);
+  });
+
+  test('moveSectionRoleToGap refuses an out-of-range index', () => {
+    const res = moveSectionRoleToGap(SECTION_SRC, roleModel('theme', 'mel'), 5, 0, false);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('out of range');
+    expect(res.nextSource).toBe(SECTION_SRC);
   });
 });

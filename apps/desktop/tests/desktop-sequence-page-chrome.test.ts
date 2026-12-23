@@ -97,26 +97,20 @@ describe('Sequence page chrome (spec 126 T013)', () => {
     expect(banksBtn).not.toBeNull();
     expect(banksBtn!.textContent).toContain('Banks');
 
-    // Label
-    const label = container.querySelector('.bb-pgrid__tools-label');
-    expect(label).not.toBeNull();
-    expect(label!.textContent).toBe('Patterns within the selected sequence');
-
     // Follow chip
     const chips = Array.from(container.querySelectorAll('.bb-pgrid__tools-row .bb-pgrid__chip'));
     const followChip = chips.find((c) => c.textContent?.includes('Follow'));
     expect(followChip).toBeDefined();
 
-    // Zoom chip (static mode display)
-    const zoomChip = chips.find((c) => c.textContent?.includes('Zoom:'));
-    expect(zoomChip).toBeDefined();
-    expect(zoomChip!.textContent).toContain('Auto');
-
-    // Zoom steppers relocated into the tools row
-    const zoomActions = container.querySelector('.bb-pgrid__tools-row .bb-pgrid__zoom-actions');
-    expect(zoomActions).not.toBeNull();
-    const zoomButtons = zoomActions!.querySelectorAll('button');
-    expect(zoomButtons.length).toBe(4); // − / Auto / Fit / +
+    // Spec 127 (user decision): graphical S/M/L zoom presets replace the
+    // −/Auto/Fit/+ cluster and the static Zoom chip; the tools-row label is gone.
+    expect(container.querySelector('.bb-pgrid__tools-label')).toBeNull();
+    const zoomSeg = container.querySelector('.bb-pgrid__tools-row .bb-pgrid__zoom-seg');
+    expect(zoomSeg).not.toBeNull();
+    const zoomButtons = zoomSeg!.querySelectorAll('button');
+    expect(zoomButtons.length).toBe(3); // S / M / L graphical presets
+    const pressed = Array.from(zoomButtons).filter((b) => b.getAttribute('aria-pressed') === 'true');
+    expect(pressed.length).toBe(1); // the preset nearest the effective scale
   });
 
   it('Follow chip reflects and toggles settingPatternGridAutoFollow', async () => {
@@ -275,19 +269,21 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
   let container: HTMLDivElement;
   let drawer: DesktopBankDrawerHandle;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     container = document.createElement('div');
     document.body.appendChild(container);
-    drawer = createDesktopBankDrawer(container, {
-      initialPage: 'sequence',
-      getSource: () => DRAWER_SONG,
-      getAst: () => parse(DRAWER_SONG),
-      onApplySource: () => {},
-      onOpenPattern: () => {},
-      onPreviewPattern: () => {},
-    });
-    act(() => {
+    // The factory mounts its React root with flushSync — mount inside act()
+    // so React does not log "not wrapped in act" warnings for the initial render.
+    await act(async () => {
+      drawer = createDesktopBankDrawer(container, {
+        initialPage: 'sequence',
+        getSource: () => DRAWER_SONG,
+        getAst: () => parse(DRAWER_SONG),
+        onApplySource: () => {},
+        onOpenPattern: () => {},
+        onPreviewPattern: () => {},
+      });
       drawer.update(DRAWER_SONG, parse(DRAWER_SONG));
       drawer.open();
     });
@@ -355,5 +351,120 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
     const melody = items.find((item) =>
       item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'melody');
     expect(melody?.querySelector('.bb-bank-drawer__item-meta')?.textContent).toContain('4 st');
+  });
+});
+
+// ── Context menu pattern picker (spec 127, user report 2026-12-23) ──────────
+// "Insert pattern after…" / "Replace with…" used to render a <select> in the
+// distant bottom arrange bar (easy to miss) and were suppressed entirely on
+// mismatch targets while the menu item stayed enabled — the item looked like
+// it did nothing. The picker is now a second page of the context menu itself.
+
+describe('Context menu pattern picker (spec 127)', () => {
+  let container: HTMLDivElement;
+  let grid: DesktopPatternGridHandle;
+  let applied: string[];
+
+  const PICKER_SONG = [
+    'chip gameboy',
+    'bpm 120',
+    'inst lead type=pulse1 duty=50 env=12,down',
+    'pat melody = C4 D4 E4 F4',
+    'pat fill = G4 A4 B4 C5',
+    'seq main = melody melody fill',
+    'channel 1 => inst lead seq main',
+    'play',
+    '',
+  ].join('\n');
+
+  beforeEach(async () => {
+    localStorage.clear();
+    applied = [];
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      grid = createDesktopPatternGrid(container, {
+        onApplySource: (next) => { applied.push(next); },
+      });
+      const ast = parse(PICKER_SONG);
+      grid.setSong(resolveSong(ast), ast, PICKER_SONG);
+    });
+  });
+
+  afterEach(() => {
+    act(() => grid.dispose());
+    container.remove();
+  });
+
+  const rightClickFirstMelody = async () => {
+    const block = container.querySelector<HTMLElement>('.bb-pgrid__block[data-label="melody"]');
+    expect(block).not.toBeNull();
+    await act(async () => {
+      block!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 200, clientY: 100 }));
+    });
+  };
+
+  const clickMenuItem = async (label: string) => {
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    expect(menu).not.toBeNull();
+    const item = Array.from(menu!.querySelectorAll('.bb-pgrid__context-menu-item'))
+      .find((i) => i.textContent?.includes(label)) as HTMLButtonElement | undefined;
+    expect(item).toBeDefined();
+    await act(async () => { item!.click(); });
+  };
+
+  const menuItemTexts = () => Array.from(
+    container.querySelectorAll('.bb-pgrid__context-menu .bb-pgrid__context-menu-item'),
+  ).map((i) => i.textContent);
+
+  it('Insert pattern after… opens the pattern list as a second menu page', async () => {
+    await rightClickFirstMelody();
+    await clickMenuItem('Insert pattern after');
+
+    // The menu stays open at the cursor and now lists the song's patterns.
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    expect(menu).not.toBeNull();
+    expect(menu!.querySelector('.bb-pgrid__context-menu-title')?.textContent).toContain('Insert pattern after');
+    const items = menuItemTexts();
+    expect(items.some((t) => t?.includes('← Back'))).toBe(true);
+    expect(items.some((t) => t === 'melody')).toBe(true);
+    expect(items.some((t) => t === 'fill')).toBe(true);
+    // No picker in the distant arrange bar anymore.
+    expect(container.querySelector('.bb-pgrid__arrange-select')).toBeNull();
+  });
+
+  it('choosing a pattern inserts it after the right-clicked block', async () => {
+    await rightClickFirstMelody();
+    await clickMenuItem('Insert pattern after');
+    await clickMenuItem('fill');
+
+    expect(container.querySelector('.bb-pgrid__context-menu')).toBeNull();
+    expect(applied.length).toBe(1);
+    expect(applied[0]).toMatch(/seq main = melody fill melody fill/);
+  });
+
+  it('Replace with… excludes the block’s own pattern and swaps on choice', async () => {
+    await rightClickFirstMelody();
+    await clickMenuItem('Replace with');
+
+    const items = menuItemTexts();
+    expect(items.some((t) => t === 'melody')).toBe(false);
+    expect(items.some((t) => t === 'fill')).toBe(true);
+
+    await clickMenuItem('fill');
+    expect(applied.length).toBe(1);
+    expect(applied[0]).toMatch(/seq main = fill melody fill/);
+  });
+
+  it('← Back returns to the command page without applying anything', async () => {
+    await rightClickFirstMelody();
+    await clickMenuItem('Insert pattern after');
+    await clickMenuItem('← Back');
+
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    expect(menu).not.toBeNull();
+    expect(menu!.querySelector('.bb-pgrid__context-menu-title')).toBeNull();
+    expect(menuItemTexts().some((t) => t?.includes('Insert pattern after'))).toBe(true);
+    expect(applied.length).toBe(0);
   });
 });

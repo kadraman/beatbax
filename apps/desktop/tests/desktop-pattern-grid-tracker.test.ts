@@ -5,6 +5,12 @@ import {
   createDesktopPatternGrid,
   type DesktopPatternGridHandle,
 } from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
+import {
+  ARRANGE_DRAG_MIME,
+  endArrangeDrag,
+  setArrangeDrag,
+  type ArrangeDragPayload,
+} from '../src/renderer/src/lib/arrangement-drag';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -104,13 +110,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       target!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init }));
     });
   };
-  const choose = async (label: string, value: string) => {
-    const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
-    await act(async () => {
-      select.value = value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  };
   const applyAndReload = async (): Promise<string> => {
     const source = onApplySource.mock.calls.at(-1)?.[0] as string;
     expect(source).toBeTruthy();
@@ -122,13 +121,13 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await load(SONG.replace('melody melody fill', 'melody:oct(-1)*2 fill'));
     await rightClick('[data-label="melody"][data-start-step="4"]');
     await menuItem('Replace with');
-    await choose('Swap pattern', 'fill');
+    await menuItem('fill');
     expect(onApplySource).not.toHaveBeenCalled();
     await clickText('Expand');
     expect(await applyAndReload()).toContain('seq main = melody:oct(-1) fill:oct(-1) fill');
     await rightClick('[data-label="fill"][data-start-step="4"]');
     await menuItem('Insert pattern');
-    await choose('Insert pattern', 'melody');
+    await menuItem('melody');
     expect(onApplySource.mock.calls.at(-1)?.[0]).toContain('seq main = melody:oct(-1) fill:oct(-1) melody fill');
   });
 
@@ -157,13 +156,13 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(cloned).toContain('form main = theme_copy > intro # keep this');
     await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
     await menuItem('Replace with');
-    await choose('Swap pattern', 'melody');
+    await menuItem('melody');
     const swapped = await applyAndReload();
     expect(swapped).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody/);
     expect(swapped).toMatch(/section theme\s*\{\s*mel = fill\s+harm = fill/);
     await rightClick('[aria-label="Channel 2"] [data-label="melody"]');
     await menuItem('Insert pattern');
-    await choose('Insert pattern', 'fill');
+    await menuItem('fill');
     expect(await applyAndReload()).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody fill/);
     expect(container.textContent).toMatch(/Section roles differ \(mel \d+, harm \d+\)/);
   });
@@ -197,7 +196,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(onApplySource).not.toHaveBeenCalled();
     await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
     await menuItem('Insert pattern');
-    await choose('Insert pattern', 'melody');
+    await menuItem('melody');
     expect(await applyAndReload()).toMatch(/section intro\s*\{[^}]*= fill melody[^}]*\}/);
   });
 
@@ -284,10 +283,11 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(melodyBlocks[0].getAttribute('data-master')).toBe('true');
     expect(melodyBlocks[0].getAttribute('data-linked-ghost')).toBeNull();
     expect(melodyBlocks[0].classList.contains('bb-pgrid__block--master')).toBe(true);
-    expect(melodyBlocks[0].querySelector('.bb-pgrid__link-badge--master')?.textContent).toBe('Master');
+    // Spec 127 (user request): no MASTER/LINKED text badges — border styling only.
+    expect(melodyBlocks[0].querySelector('.bb-pgrid__link-badge')).toBeNull();
     expect(melodyBlocks[1].getAttribute('data-linked-ghost')).toBe('true');
     expect(melodyBlocks[1].classList.contains('bb-pgrid__block--linked-ghost')).toBe(true);
-    expect(melodyBlocks[1].querySelector('.bb-pgrid__link-badge--linked')?.textContent).toBe('Linked');
+    expect(melodyBlocks[1].querySelector('.bb-pgrid__link-badge')).toBeNull();
     expect(melodyBlocks[1].title).toContain('Linked copy');
   });
 
@@ -421,13 +421,15 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
   it('seeks from a ruler click and sets a loop from a ruler drag without rewriting source', async () => {
     const ruler = container.querySelector<HTMLElement>('.bb-pgrid__track--ruler')!;
     expect(ruler).not.toBeNull();
-    // 12 steps across 120px, so clientX maps 10px per step. Boundaries are 0, 4, 8, 12.
+    // Spec 127 px geometry: jsdom falls back to 4 px/step, so the 16 rendered
+    // steps (12 musical + one trailing bar) span 64px — clientX maps 4px per
+    // step. Boundaries are 0, 4, 8, 12.
     ruler.getBoundingClientRect = () => ({
       left: 0,
       top: 0,
-      right: 120,
+      right: 64,
       bottom: 12,
-      width: 120,
+      width: 64,
       height: 12,
       x: 0,
       y: 0,
@@ -446,10 +448,10 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       ruler.dispatchEvent(event);
     };
 
-    // 50px → step 5, snapped down to the block boundary at step 4.
+    // 20px → step 5, snapped down to the block boundary at step 4.
     await act(async () => {
-      pointer('pointerdown', 50);
-      pointer('pointerup', 50);
+      pointer('pointerdown', 20);
+      pointer('pointerup', 20);
     });
     expect(onPickStart).toHaveBeenCalledWith(4);
     expect(onPickLoop).not.toHaveBeenCalled();
@@ -459,9 +461,9 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
 
     // Drag from step 5 to step 9 snaps outward to the blocks [4, 12] and turns Loop on.
     await act(async () => {
-      pointer('pointerdown', 50);
-      pointer('pointermove', 90);
-      pointer('pointerup', 90);
+      pointer('pointerdown', 20);
+      pointer('pointermove', 36);
+      pointer('pointerup', 36);
     });
     expect(onPickLoop).toHaveBeenCalledWith({ startStep: 4, endStep: 12 }, true);
     expect(onPickStart).not.toHaveBeenCalled();
@@ -509,12 +511,107 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     // every pattern block on each ~33ms tick stalls the indicator on long songs.
     grid.setGlobalProgress(0.25);
     expect(cursor!.style.display).toBe('block');
-    expect(cursor!.style.left).toBe('25%');
+    // Spec 127 px geometry: progress maps to a global step (0.25 × 12 musical
+    // steps = step 3) and the cursor paints at step × 4 px/step (jsdom fallback).
+    expect(cursor!.style.left).toBe('12px');
     grid.setGlobalProgress(0.75);
-    expect(cursor!.style.left).toBe('75%');
+    expect(cursor!.style.left).toBe('36px');
     grid.pausePositions();
     expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(true);
     grid.resumePositions();
     expect(cursor!.classList.contains('bb-pgrid__cursor--paused')).toBe(false);
+  });
+
+  // Spec 127 FR-005: Sequence-page drag-and-drop on section/form songs.
+  const FORM_SONG_MULTI = SONG.replace('seq main = melody melody fill\nchannel 1 => inst lead seq main', [
+    'section intro {',
+    '  mel = melody fill',
+    '  harm = melody',
+    '}',
+    'section theme {',
+    '  mel = fill',
+    '  harm = fill',
+    '}',
+    'form main = intro > theme',
+    'channel 1 => inst lead role mel form main',
+    'channel 2 => inst lead role harm form main',
+  ].join('\n'));
+
+  const dropOnTrack = async (channelId: number, payload: ArrangeDragPayload, init: { ctrlKey?: boolean } = {}) => {
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => '',
+      types: [ARRANGE_DRAG_MIME],
+      effectAllowed: '',
+      dropEffect: '',
+    } as unknown as DataTransfer;
+    setArrangeDrag({ dataTransfer, altKey: false, ctrlKey: false, metaKey: false }, payload);
+    const track = container.querySelector<HTMLElement>(`[aria-label="Channel ${channelId}"] .bb-pgrid__track`);
+    expect(track).not.toBeNull();
+    await act(async () => {
+      const event = new MouseEvent('drop', {
+        bubbles: true, cancelable: true, clientX: 0, clientY: 0, ctrlKey: init.ctrlKey ?? false,
+      });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      track!.dispatchEvent(event);
+    });
+    endArrangeDrag();
+  };
+
+  it('accepts a bank pattern drop on a section-role lane as one undoable edit (spec 127 FR-005)', async () => {
+    await load(FORM_SONG_MULTI);
+    await dropOnTrack(1, { kind: 'bank', item: 'pat', name: 'fill' });
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    const next = onApplySource.mock.calls.at(-1)?.[0] as string;
+    expect(next).toMatch(/section intro \{\s*mel = fill\s+melody\s+fill/);
+  });
+
+  it('accepts a within-role block copy-drop on a section lane (spec 127 FR-005)', async () => {
+    await load(FORM_SONG_MULTI);
+    await dropOnTrack(1, {
+      kind: 'block', channelId: 1, seqName: 'intro_mel', patName: 'melody',
+      channelItemIndex: 0, repeatIndex: 0, itemIndexInSeq: 0, startStep: 0, endStep: 4,
+    }, { ctrlKey: true });
+    expect(onApplySource).toHaveBeenCalledTimes(1);
+    const next = onApplySource.mock.calls.at(-1)?.[0] as string;
+    expect(next).toMatch(/section intro \{\s*mel = melody\s+melody\s+fill/);
+  });
+
+  it('refuses a cross-role block drop on a section lane with a reason (spec 127 FR-005)', async () => {
+    await load(FORM_SONG_MULTI);
+    await dropOnTrack(1, {
+      kind: 'block', channelId: 2, seqName: 'intro_harm', patName: 'melody',
+      channelItemIndex: 0, repeatIndex: 0, itemIndexInSeq: 0, startStep: 0, endStep: 4,
+    });
+    expect(onApplySource).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Cross-role block moves');
+  });
+
+  it('shows the insertion marker during a drag and clears it on dragend (spec 127 T030)', async () => {
+    await load(SONG);
+    const dataTransfer = {
+      setData: () => {},
+      getData: () => '',
+      types: [ARRANGE_DRAG_MIME],
+      effectAllowed: '',
+      dropEffect: '',
+    } as unknown as DataTransfer;
+    setArrangeDrag({ dataTransfer, altKey: false, ctrlKey: false, metaKey: false }, { kind: 'bank', item: 'pat', name: 'fill' });
+    const track = container.querySelector<HTMLElement>('[aria-label="Channel 1"] .bb-pgrid__track');
+    expect(track).not.toBeNull();
+    await act(async () => {
+      const event = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 40, clientY: 10 });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      track!.dispatchEvent(event);
+    });
+    expect(track!.querySelector('.bb-pgrid__insert-marker')).not.toBeNull();
+    // Spec 127 (user decision): no cursor-following ghost block — the mockup 04
+    // ghostdrag was an illustration, not a feature.
+    expect(container.querySelector('.bb-pgrid__drag-ghost')).toBeNull();
+    endArrangeDrag();
+    await act(async () => {
+      window.dispatchEvent(new Event('dragend'));
+    });
+    expect(track!.querySelector('.bb-pgrid__insert-marker')).toBeNull();
   });
 });

@@ -1056,15 +1056,28 @@ function DesktopTrackerPanelView({
     const startY = event.clientY;
     const startHeight = currentPanelHeight();
     const maxHeight = workspaceMaxHeight(root);
+    // Same 4px click-vs-drag threshold as the pattern-grid timeline drags.
+    // Pointer-down alone — including both downs of a double-click — must not
+    // exit hug mode or pin a height; only an actual drag does, so successive
+    // double-clicks toggle hug mode and a plain click preserves it.
+    let moved = false;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return; // ignore unrelated pointers
+      if (!moved && Math.abs(ev.clientY - startY) < 4) return;
+      if (!moved) {
+        moved = true;
+        // A manual drag exits the double-click "hug" mode so the split follows the pointer.
+        document.getElementById('bb-pattern-grid-host')?.classList.remove('bb-pattern-grid-host--hug');
+      }
       setPanelHeight(clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight));
     };
     const finish = (save: boolean) => (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
-      const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
-      setPanelHeight(next);
-      if (save) writePanelHeight(next);
+      if (moved) {
+        const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
+        setPanelHeight(next);
+        if (save) writePanelHeight(next);
+      }
       cleanup();
     };
     const up = finish(true);
@@ -1091,6 +1104,26 @@ function DesktopTrackerPanelView({
     writePanelHeight(next);
   };
 
+  /** Spec 127 (user decision): double-clicking the divider fits the sequence
+   *  grid to its content — the grid host stops stretching (the dead space under
+   *  the lanes disappears) and the step editor takes the remaining space.
+   *  Double-click again restores the default split. A pinned height would fight
+   *  the hug, so engaging it clears the pin and the remembered height. */
+  const handleResizeDoubleClick = () => {
+    const gridHost = document.getElementById('bb-pattern-grid-host');
+    if (!gridHost) return;
+    const hugging = gridHost.classList.toggle('bb-pattern-grid-host--hug');
+    if (hugging) {
+      setPanelHeight(null);
+      try {
+        localStorage.removeItem(panelHeightStorageKey());
+        localStorage.removeItem(`${PANEL_HEIGHT_STORAGE_PREFIX}.alone`);
+      } catch {
+        /* preference stays in memory for this view */
+      }
+    }
+  };
+
   return (
     <div
       ref={rootRef}
@@ -1108,9 +1141,10 @@ function DesktopTrackerPanelView({
           aria-orientation="horizontal"
           aria-label="Resize step editor height"
           tabIndex={0}
-          title="Drag to resize · Arrow keys adjust"
+          title="Drag to resize · Arrow keys adjust · Double-click: fit the sequence grid to its content"
           onPointerDown={beginResize}
           onKeyDown={handleResizeKey}
+          onDoubleClick={handleResizeDoubleClick}
         />
       )}
       <div className="bb-tracker-panel__header">

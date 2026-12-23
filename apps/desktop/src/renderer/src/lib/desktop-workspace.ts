@@ -378,6 +378,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       onPlaySlice: enterSectionSlice,
       onPickStart: (startStep) => pickTimelineStart(startStep, timelinePickDeps),
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
+      onExitSectionFocus: () => sectionFocusController?.exit(),
       onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
       onJumpToLine: (line) => {
         const monacoEditor = getEditor()?.editor;

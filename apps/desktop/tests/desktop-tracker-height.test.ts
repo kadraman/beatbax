@@ -465,3 +465,110 @@ describe('splitter only where there is a pane above (Pattern page)', () => {
     host.remove();
   });
 });
+
+describe('divider double-click hug mode (spec 127, PR 319 review fix)', () => {
+  afterEach(() => {
+    localStorage.removeItem('beatbax.tracker.height');
+    localStorage.removeItem('beatbax.tracker.height.alone');
+    localStorage.removeItem('beatbax.tracker.height.together');
+    document.getElementById('bb-pattern-grid-host')?.remove();
+  });
+
+  function pointerEvent(type: string, pointerId: number, clientY = 0): Event {
+    const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+    Object.defineProperty(ev, 'pointerId', { value: pointerId });
+    return ev;
+  }
+
+  async function mountWithGridHost(): Promise<{
+    container: HTMLElement;
+    panel: DesktopTrackerPanelHandle;
+    root: HTMLElement;
+    handle: HTMLElement;
+    gridHost: HTMLElement;
+  }> {
+    // The hug class lives on the workspace's pattern-grid host, found by id.
+    const gridHost = document.createElement('div');
+    gridHost.id = 'bb-pattern-grid-host';
+    document.body.appendChild(gridHost);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    let panel: DesktopTrackerPanelHandle;
+    await act(async () => {
+      panel = createDesktopTrackerPanel(container, { applySource: jest.fn() });
+    });
+    await act(async () => {
+      panel.setParseState(SONG, parse(SONG));
+      panel.show();
+    });
+    const root = container.querySelector<HTMLElement>('[data-testid="desktop-tracker-panel"]')!;
+    const handle = container.querySelector<HTMLElement>('[aria-label="Resize step editor height"]')!;
+    return { container, panel: panel!, root, handle, gridHost };
+  }
+
+  async function doubleClick(handle: HTMLElement): Promise<void> {
+    await act(async () => {
+      handle.dispatchEvent(pointerEvent('pointerdown', 1, 100));
+      globalThis.dispatchEvent(pointerEvent('pointerup', 1, 100));
+      handle.dispatchEvent(pointerEvent('pointerdown', 1, 100));
+      globalThis.dispatchEvent(pointerEvent('pointerup', 1, 100));
+      handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    });
+  }
+
+  it('successive double-clicks toggle hug mode and a click without dragging preserves it', async () => {
+    const { container, panel, root, handle, gridHost } = await mountWithGridHost();
+    const hugging = (): boolean => gridHost.classList.contains('bb-pattern-grid-host--hug');
+
+    expect(hugging()).toBe(false);
+    await doubleClick(handle);
+    expect(hugging()).toBe(true);
+    expect(root.style.height).toBe('');
+
+    // A plain click — even with sub-threshold pointer jitter — must not exit
+    // hug mode or pin a height.
+    await act(async () => {
+      handle.dispatchEvent(pointerEvent('pointerdown', 2, 100));
+      globalThis.dispatchEvent(pointerEvent('pointermove', 2, 98));
+      globalThis.dispatchEvent(pointerEvent('pointerup', 2, 98));
+    });
+    expect(hugging()).toBe(true);
+    expect(root.style.height).toBe('');
+    expect(readPanelHeight()).toBeNull();
+
+    // The second double-click restores the default split. Before the fix the
+    // pointer-downs stripped the hug class and the dblclick re-added it, so
+    // hug mode could never be toggled off.
+    await doubleClick(handle);
+    expect(hugging()).toBe(false);
+    expect(root.style.height).toBe('');
+    expect(readPanelHeight()).toBeNull();
+
+    await doubleClick(handle);
+    expect(hugging()).toBe(true);
+
+    await act(async () => panel.dispose());
+    container.remove();
+  });
+
+  it('an actual resize drag exits hug mode and pins the height', async () => {
+    const { container, panel, root, handle, gridHost } = await mountWithGridHost();
+    await doubleClick(handle);
+    expect(gridHost.classList.contains('bb-pattern-grid-host--hug')).toBe(true);
+
+    await act(async () => {
+      handle.dispatchEvent(pointerEvent('pointerdown', 3, 100));
+      globalThis.dispatchEvent(pointerEvent('pointermove', 3, 60));
+    });
+    expect(gridHost.classList.contains('bb-pattern-grid-host--hug')).toBe(false);
+    expect(root.style.height).toBe(`${PANEL_MIN_HEIGHT + 40}px`);
+
+    await act(async () => {
+      globalThis.dispatchEvent(pointerEvent('pointerup', 3, 60));
+    });
+    expect(readPanelHeight()).toBe(PANEL_MIN_HEIGHT + 40);
+
+    await act(async () => panel.dispose());
+    container.remove();
+  });
+});
