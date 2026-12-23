@@ -295,6 +295,26 @@ existing suite green (update selectors only where classes were renamed).
   `apps/desktop/tests/desktop-sequence-page-chrome.test.ts`; the
   tracker-coupling tests in `desktop-pattern-grid-tracker.test.ts` updated
   to the menu-page flow.
+- [ ] T909 Known issue (deferred 2026-12-23, user decision): intermittent
+  engine audio scheduling error surfaced by the pattern-grid e2e test
+  (`apps/desktop/tests/e2e/desktop-integration.spec.ts` "pattern grid
+  renders desktop React UI and navigates to patterns", fails ~50–60% of
+  runs). `sample.bax` ends with `play auto repeat`, so the song autoplays
+  on load and live WebAudio scheduling runs during the test. Error:
+  `setValueAtTime(0.8, T) overlaps setValueCurveAtTime(..., T, 0.109375)`
+  — the snare envelope (level 12 → 12/15 = 0.8; period 1 → 7 steps ×
+  15.625 ms = 0.109375 s). Mechanism: in
+  `packages/engine/src/chips/gameboy/noise.ts` (and identically `wave.ts`)
+  the GB-envelope try/catch fallback calls `g.setValueAtTime(vals[0],
+  start)` unguarded; when the curve scheduled successfully but a later call
+  in the try threw (late scheduling clamps event times into the curve
+  window), the fallback re-throws at `start` — inside the just-scheduled
+  curve window — and the error escapes to the tick scheduler, failing the
+  test's zero-console-error assertion. Pre-existing (engine audio last
+  touched by PRs #253/#271/#280), not caused by spec 127. Deserves its own
+  engine spec item: guard the catch fallbacks (audit `pulse.ts` too) plus
+  engine/parity tests. Until then this e2e test is flaky. (The separate
+  desktop-smoke status-regex race was fixed in b50a6226.)
 - [ ] T900 Update `docs/qa/visual-composition-workspace.md` (SC-001
   side-by-side records) and the user-facing Desktop Visual docs under
   `docs/` — Sequence-page drag-drop now edits section/form songs; the drop
