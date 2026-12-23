@@ -250,6 +250,12 @@ existing suite green (update selectors only where classes were renamed).
 
 ## Polish
 
+- [x] T906 [US1] Row labels for the ruler/sections heads (user decision
+  2026-12-23, FR-008): "Bars" / "Sections" labels (was a bare floating ✕
+  and "Seq"); the ruler ✕ cell right-aligns into the lane M/S column
+  (`margin-left: auto`). Removed the dead `.bb-pgrid__dot`,
+  `.bb-pgrid__dot--spacer` and `.bb-pgrid__controls--section` rules. Tests:
+  `apps/desktop/tests/desktop-pattern-grid-row-labels.test.ts`.
 - [x] T905 [US1] Playback-selection clear parity (user request 2026-12-23,
   FR-007): the ruler-cell `✕` peels the spec-014 precedence stack —
   section focus first (new `onExitSectionFocus` grid option wired to

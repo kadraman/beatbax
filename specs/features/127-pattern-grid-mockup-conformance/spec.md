@@ -150,6 +150,12 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   name MUST NOT clear the loop range or start marker — they remain the
   fallback for when focus exits (spec 014 precedence: section focus →
   active loop range → pending start → whole song).
+- **FR-008** (added 2026-12-23, user decision): The ruler and sections
+  gutter heads MUST carry row labels — "Bars" for the ruler row and
+  "Sections" for the sections row ("Form" on form songs; was the cryptic
+  "Seq") — and the ruler clear `✕` cell MUST right-align into the same
+  column as the lane M/S buttons, so the `✕` no longer floats unlabeled at
+  the far left of the head.
 
 ### Non-goals
 

@@ -1,0 +1,94 @@
+import { act } from 'react';
+import { parse } from '@beatbax/engine/parser';
+import { resolveSong } from '@beatbax/engine';
+import {
+  clearPlaybackRange,
+  playbackLoopEnabled,
+  setPlaybackLoopRange,
+} from '@beatbax/app-core/stores/playback-range.store';
+import {
+  createDesktopPatternGrid,
+  type DesktopPatternGridHandle,
+} from '../src/renderer/src/features/pattern-grid/DesktopPatternGrid';
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+if (typeof ResizeObserver === 'undefined') {
+  (globalThis as Record<string, unknown>).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+/**
+ * Spec 127 (user decision 2026-12-23) — ruler/sections head row labels:
+ * "Bars" / "Sections" (was a bare floating ✕ and "Seq"), with the ruler ✕
+ * cell structured last in its row so the CSS right-aligns it into the lane
+ * M/S column. jsdom: DOM structure + text contracts, not computed layout.
+ */
+describe('Pattern Grid row labels (spec 127)', () => {
+  let container: HTMLDivElement;
+  let grid: DesktopPatternGridHandle;
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() { return 1920; },
+    });
+  });
+
+  const SONG = [
+    'chip gameboy',
+    'bpm 120',
+    'inst lead type=pulse1 duty=50 env=12,down',
+    'pat melody = C4 D4 E4 F4',
+    'seq main = melody melody',
+    'channel 1 => inst lead seq main',
+    'play',
+    '',
+  ].join('\n');
+
+  beforeEach(async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    await act(async () => {
+      // onPlaySlice opts into the sections lane (showSectionLane).
+      grid = createDesktopPatternGrid(container, { onPlaySlice: () => {} });
+      const ast = parse(SONG);
+      grid.setSong(resolveSong(ast), ast, SONG);
+    });
+  });
+
+  afterEach(async () => {
+    await act(async () => grid.dispose());
+    container.remove();
+    clearPlaybackRange();
+    playbackLoopEnabled.set(false);
+  });
+
+  it('labels the ruler head "Bars" and keeps the clear cell as the row last child (right-aligned column)', async () => {
+    await act(async () => {
+      setPlaybackLoopRange({ startStep: 0, endStep: 4 });
+      playbackLoopEnabled.set(true);
+    });
+    const row = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row--ruler');
+    expect(row).not.toBeNull();
+    const heading = row!.querySelector<HTMLElement>('.bb-pgrid__section-heading');
+    expect(heading).not.toBeNull();
+    expect(heading!.textContent).toBe('Bars');
+    // Structure the right-align CSS relies on: label first, controls cell last.
+    expect(row!.firstElementChild).toBe(heading);
+    const controls = row!.lastElementChild;
+    expect(controls!.classList.contains('bb-pgrid__controls--ruler')).toBe(true);
+    expect(controls!.querySelector('button[aria-label="Clear loop range"]')).not.toBeNull();
+  });
+
+  it('labels the sections head "Sections" (was "Seq")', () => {
+    const row = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row--sections');
+    expect(row).not.toBeNull();
+    const heading = row!.querySelector<HTMLElement>('.bb-pgrid__section-heading');
+    expect(heading).not.toBeNull();
+    expect(heading!.textContent).toBe('Sections');
+  });
+});

@@ -1695,15 +1695,12 @@ function DesktopPatternGrid({
           <div className="bb-pgrid__body">
             <div className="bb-pgrid__gutter" aria-hidden={false}>
               <div className="bb-pgrid__gutter-row bb-pgrid__gutter-row--ruler">
+                <span className="bb-pgrid__section-heading">Bars</span>
                 <div className="bb-pgrid__controls bb-pgrid__controls--ruler">{rulerClearControl}</div>
-                <span aria-hidden="true" className="bb-pgrid__dot bb-pgrid__dot--spacer" />
               </div>
               {showSectionLane ? (
                 <div className="bb-pgrid__gutter-row bb-pgrid__gutter-row--sections">
-                  <div className="bb-pgrid__controls bb-pgrid__controls--section">
-                    <span className="bb-pgrid__section-heading">{refForm ? 'Form' : 'Seq'}</span>
-                  </div>
-                  <span aria-hidden="true" className="bb-pgrid__dot bb-pgrid__dot--spacer" />
+                  <span className="bb-pgrid__section-heading">{refForm ? 'Form' : 'Sections'}</span>
                 </div>
               ) : null}
               {rows.map((row) => {
