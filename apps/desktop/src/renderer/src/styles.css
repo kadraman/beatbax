@@ -13783,3 +13783,27 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-pgrid__gutter-row--ruler .bb-pgrid__controls {
   margin-left: auto;
 }
+
+/* Spec 127 (user decision 2026-12-23): each head row owns its clear ✕ — the
+   Sections row exits section focus from its own right-aligned cell (the Bars
+   row keeps loop/start clearing). */
+.bb-pgrid__gutter-row--sections .bb-pgrid__controls {
+  margin-left: auto;
+  justify-content: center;
+}
+
+/* Spec 127 (user report 2026-12-23): block name descenders (arp_pat) collided
+   with the "N st" line — line-height:1 plus overflow:hidden clipped them. */
+.bb-pgrid__block-label {
+  line-height: 1.3;
+}
+.bb-pgrid__block-len {
+  line-height: 1.1;
+  margin-top: 1px;
+}
+
+/* Spec 127 (user request 2026-12-23): the selected + Insert lane tints its
+   whole track background with the channel colour, not just the head outline. */
+.bb-pgrid__row--lane-selected .bb-pgrid__track {
+  background: color-mix(in srgb, var(--ch, var(--bb-color-accent)) 12%, transparent);
+}

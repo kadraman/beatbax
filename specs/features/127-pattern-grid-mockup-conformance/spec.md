@@ -140,22 +140,35 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   longest lane included — today its `tailEvents` is 0 and it ends flush at
   the track edge). This replaces the `laneInsertIndex` midpoint rule
   (open question 2).
-- **FR-007** (added 2026-12-23, user request): The ruler label cell MUST
-  offer one clickable `✕` that peels the spec-014 play-precedence stack —
-  section focus first (Play follows it while active; the same path as Esc),
-  then the loop range, then the start marker. While section focus is active,
-  an active loop range MUST be drawn dimmed (the Loop-off inactive style)
-  with a tooltip stating that section focus takes precedence, so the two
-  "what plays" selections never look equally in charge. Clicking a section
-  name MUST NOT clear the loop range or start marker — they remain the
-  fallback for when focus exits (spec 014 precedence: section focus →
-  active loop range → pending start → whole song).
-- **FR-008** (added 2026-12-23, user decision): The ruler and sections
-  gutter heads MUST carry row labels — "Bars" for the ruler row and
-  "Sections" for the sections row ("Form" on form songs; was the cryptic
-  "Seq") — and the ruler clear `✕` cell MUST right-align into the same
-  column as the lane M/S buttons, so the `✕` no longer floats unlabeled at
-  the far left of the head.
+- **FR-007** (added 2026-12-23, user request; amended same day, user
+  decision): Each head row owns its clear `✕` — the Bars row clears the loop
+  range (or the start marker when no loop is set), the Sections row exits
+  section focus (same path as Esc). An earlier same-day design had one `✕`
+  peeling the whole precedence stack; the user replaced it with per-row
+  buttons because a single `✕` looked like it applied to both rows. While
+  section focus is active, an active loop range MUST be drawn dimmed (the
+  Loop-off inactive style) with a tooltip stating that section focus takes
+  precedence, so the two "what plays" selections never look equally in
+  charge. Clicking a section name MUST NOT clear the loop range or start
+  marker — they remain the fallback for when focus exits (spec 014
+  precedence: section focus → active loop range → pending start → whole song).
+- **FR-008** (added 2026-12-23, user decision; amended same day): The ruler
+  and sections gutter heads MUST carry row labels — "Bars" for the ruler row
+  and "Sections" for the sections row ("Form" on form songs; was the cryptic
+  "Seq") — and each head's clear `✕` cell MUST right-align into the same
+  column as the lane M/S buttons, so no `✕` floats unlabeled at the far left
+  of the head. Both heads carry their own `✕` cell (FR-007).
+- **FR-009** (added 2026-12-23, user report): Visual clarity round —
+  (a) block name and "N st" labels MUST NOT collide (the name's
+  `line-height: 1` + `overflow: hidden` clipped descenders like "arp_pat"
+  into the steps line); (b) the selected + Insert lane MUST tint its whole
+  track background with the channel colour, not just the head outline;
+  (c) selecting a lane MUST NOT stack two bottom-bar messages — the
+  ephemeral "Ch N ready for + Insert" toast is removed (the head outline +
+  lane tint show the selection), and the arrangement read-only reasons MUST
+  state the implication plainly ("… — read-only on the grid") instead of
+  jargon ("not a classic seq definition", "edit it in Monaco"), with the
+  existing "Go to code" button as the action.
 
 ### Non-goals
 

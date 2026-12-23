@@ -24,11 +24,12 @@ if (typeof ResizeObserver === 'undefined') {
 }
 
 /**
- * Spec 127 (user request) — the ruler-cell ✕ peels the spec-014 play-precedence
- * stack (section focus → loop range → start marker), and the loop range is drawn
- * dimmed while section focus overrides it. jsdom: class + aria contracts.
+ * Spec 127 (user decision 2026-12-23) — each head row owns its clear ✕:
+ * the Bars row clears the loop range / start marker, the Sections row exits
+ * section focus; the loop range is drawn dimmed while section focus overrides
+ * it (spec 014 play precedence). jsdom: class + aria contracts.
  */
-describe('Pattern Grid playback-selection clear control (spec 127)', () => {
+describe('Pattern Grid playback-selection clear controls (spec 127)', () => {
   let container: HTMLDivElement;
   let grid: DesktopPatternGridHandle;
   let exitFocusCalls: number;
@@ -61,8 +62,10 @@ describe('Pattern Grid playback-selection clear control (spec 127)', () => {
     channelItemIndex: null,
   };
 
-  const clearButton = (label: string): HTMLButtonElement | null =>
-    container.querySelector<HTMLButtonElement>(`.bb-pgrid__controls--ruler button[aria-label="${label}"]`);
+  const barsButton = (label: string): HTMLButtonElement | null =>
+    container.querySelector<HTMLButtonElement>(`.bb-pgrid__gutter-row--ruler button[aria-label="${label}"]`);
+  const sectionsButton = (label: string): HTMLButtonElement | null =>
+    container.querySelector<HTMLButtonElement>(`.bb-pgrid__gutter-row--sections button[aria-label="${label}"]`);
 
   beforeEach(async () => {
     exitFocusCalls = 0;
@@ -70,6 +73,7 @@ describe('Pattern Grid playback-selection clear control (spec 127)', () => {
     document.body.appendChild(container);
     await act(async () => {
       grid = createDesktopPatternGrid(container, {
+        onPlaySlice: () => {},
         onExitSectionFocus: () => { exitFocusCalls += 1; },
       });
       const ast = parse(SONG);
@@ -84,47 +88,51 @@ describe('Pattern Grid playback-selection clear control (spec 127)', () => {
     playbackLoopEnabled.set(false);
   });
 
-  it('keeps the clear-loop ✕ when only a loop range is set', async () => {
+  it('keeps the clear-loop ✕ on the Bars row when only a loop range is set', async () => {
     await act(async () => {
       setPlaybackLoopRange({ startStep: 0, endStep: 8 });
       playbackLoopEnabled.set(true);
     });
-    expect(clearButton('Clear loop range')).not.toBeNull();
-    expect(clearButton('Exit section focus')).toBeNull();
-    expect(clearButton('Clear start marker')).toBeNull();
+    expect(barsButton('Clear loop range')).not.toBeNull();
+    expect(barsButton('Clear start marker')).toBeNull();
+    expect(sectionsButton('Exit section focus')).toBeNull();
   });
 
-  it('keeps the clear-start ✕ when only a start marker is set', async () => {
+  it('keeps the clear-start ✕ on the Bars row when only a start marker is set', async () => {
     await act(async () => {
       setPlaybackStartStep(4);
     });
-    expect(clearButton('Clear start marker')).not.toBeNull();
-    expect(clearButton('Clear loop range')).toBeNull();
-    expect(clearButton('Exit section focus')).toBeNull();
+    expect(barsButton('Clear start marker')).not.toBeNull();
+    expect(barsButton('Clear loop range')).toBeNull();
+    expect(sectionsButton('Exit section focus')).toBeNull();
   });
 
-  it('shows an exit-focus ✕ while section focus is active and calls onExitSectionFocus', async () => {
+  it('shows the exit-focus ✕ on the Sections row while section focus is active', async () => {
     await act(async () => {
       grid.setSectionFocus(FOCUS);
     });
-    const button = clearButton('Exit section focus');
+    const button = sectionsButton('Exit section focus');
     expect(button).not.toBeNull();
-    expect(clearButton('Clear loop range')).toBeNull();
+    // The Bars row keeps its own meaning: nothing to clear there.
+    expect(barsButton('Clear loop range')).toBeNull();
+    expect(barsButton('Clear start marker')).toBeNull();
+    expect(barsButton('Exit section focus')).toBeNull();
     await act(async () => {
       button!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(exitFocusCalls).toBe(1);
   });
 
-  it('peels focus before the loop range and dims the overridden loop', async () => {
+  it('gives each row its own ✕ when focus and a loop range coexist, and dims the overridden loop', async () => {
     await act(async () => {
       setPlaybackLoopRange({ startStep: 0, endStep: 8 });
       playbackLoopEnabled.set(true);
       grid.setSectionFocus(FOCUS);
     });
-    // The ✕ removes what Play would follow first: the section focus.
-    expect(clearButton('Exit section focus')).not.toBeNull();
-    expect(clearButton('Clear loop range')).toBeNull();
+    // Bars row clears the loop range; Sections row exits the focus.
+    expect(barsButton('Clear loop range')).not.toBeNull();
+    expect(sectionsButton('Exit section focus')).not.toBeNull();
+    expect(barsButton('Exit section focus')).toBeNull();
     // The overridden loop range is drawn dimmed, with the reason in the tooltip.
     const rulerLoop = container.querySelector<HTMLElement>('.bb-pgrid__ruler-loop');
     expect(rulerLoop).not.toBeNull();
@@ -135,13 +143,12 @@ describe('Pattern Grid playback-selection clear control (spec 127)', () => {
     expect(navChip!.classList.contains('bb-pgrid__nav-chip--inactive')).toBe(true);
     expect(navChip!.title).toContain('section focus takes precedence');
 
-    // After focus exits, the loop range is in charge again: full-strength draw
-    // and the ✕ falls through to clearing the loop.
+    // After focus exits, the loop range is in charge again at full strength.
     await act(async () => {
       grid.setSectionFocus(null);
     });
-    expect(clearButton('Clear loop range')).not.toBeNull();
-    expect(clearButton('Exit section focus')).toBeNull();
+    expect(sectionsButton('Exit section focus')).toBeNull();
+    expect(barsButton('Clear loop range')).not.toBeNull();
     expect(rulerLoop!.classList.contains('bb-pgrid__ruler-loop--inactive')).toBe(false);
     expect(navChip!.classList.contains('bb-pgrid__nav-chip--inactive')).toBe(false);
   });

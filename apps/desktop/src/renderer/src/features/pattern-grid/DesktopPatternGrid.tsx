@@ -1052,7 +1052,7 @@ function DesktopPatternGrid({
   const blockTargetMismatch = selectedSeg && arrangeTarget
     && arrangeTarget.model.items[selectedSeg.itemIndexInSeq]?.name !== selectedSeg.patName;
   const targetReason = arrangeTarget?.reason
-    ?? (blockTargetMismatch ? 'This block does not map to a single editable item; edit it in Monaco.' : null);
+    ?? (blockTargetMismatch ? 'This block does not map to a single editable item — read-only on the grid.' : null);
   const adoptSourceLocally = (next: string): boolean => {
     try {
       const nextAst = parse(next);
@@ -1230,7 +1230,6 @@ function DesktopPatternGrid({
   };
 
   const selectLane = (channelId: number) => {
-    const hadNameHighlight = selectedPatNameRef.current != null;
     selectBlock(null);
     setLaneId(channelId);
     if (formSelection && ast && formBinding(ast, source, channelId)?.formName !== refForm?.formName) {
@@ -1238,13 +1237,9 @@ function DesktopPatternGrid({
     }
     setChooser(null);
     setPendingSeqFlatten(null);
-    // The brightness jump is only name-highlight clearing — not a multi-select.
-    showArrangeStatus(
-      hadNameHighlight
-        ? `Ch ${channelId} ready for + Insert (pattern highlight cleared)`
-        : `Ch ${channelId} ready for + Insert`,
-      true,
-    );
+    // Spec 127 (user report 2026-12-23): no "Ch N ready for + Insert" toast —
+    // the head outline plus the whole-lane tint already show the selection,
+    // and the toast duplicated the arrange bar's read-only reason message.
   };
   const runForm = (op: 'left' | 'right' | 'dup' | 'del' | 'clone') => {
     if (!ast || !formModel || !formSelection || formIndex == null) return;
@@ -1559,23 +1554,10 @@ function DesktopPatternGrid({
     return () => scroller.removeEventListener('wheel', onWheel);
   }, [applyZoom, empty]);
 
-  // Spec 127 (user request): one ✕ peels the spec-014 play-precedence stack —
-  // section focus first (Play follows it while active), then the loop range,
-  // then the start marker. Esc exits focus via the shortcut catalog.
-  const rulerClearControl = sectionFocus && onExitSectionFocus ? (
-    <button
-      aria-label="Exit section focus"
-      className="bb-pgrid__btn bb-pgrid__btn--clear-range"
-      onClick={(event) => {
-        event.stopPropagation();
-        onExitSectionFocus();
-      }}
-      title="Exit section focus (Esc)"
-      type="button"
-    >
-      ✕
-    </button>
-  ) : loopRange ? (
+  // Spec 127 (user decision 2026-12-23): each head row owns its own ✕ — the
+  // Bars row clears the loop range / start marker, the Sections row exits
+  // section focus. No cross-row peeling.
+  const rulerClearControl = loopRange ? (
     <button
       aria-label="Clear loop range"
       className="bb-pgrid__btn bb-pgrid__btn--clear-range"
@@ -1701,6 +1683,22 @@ function DesktopPatternGrid({
               {showSectionLane ? (
                 <div className="bb-pgrid__gutter-row bb-pgrid__gutter-row--sections">
                   <span className="bb-pgrid__section-heading">{refForm ? 'Form' : 'Sections'}</span>
+                  <div className="bb-pgrid__controls">
+                    {sectionFocus && onExitSectionFocus ? (
+                      <button
+                        aria-label="Exit section focus"
+                        className="bb-pgrid__btn bb-pgrid__btn--clear-range"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onExitSectionFocus();
+                        }}
+                        title="Exit section focus (Esc)"
+                        type="button"
+                      >
+                        ✕
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
               {rows.map((row) => {
@@ -1953,7 +1951,13 @@ function DesktopPatternGrid({
                   }
                   let stepCursor = 0;
                   return (
-                    <div className="bb-pgrid__row" role="group" aria-label={`Channel ${row.channelId}`} key={row.channelId}>
+                    <div
+                      className={`bb-pgrid__row${laneId === row.channelId ? ' bb-pgrid__row--lane-selected' : ''}`}
+                      role="group"
+                      aria-label={`Channel ${row.channelId}`}
+                      key={row.channelId}
+                      style={{ '--ch': row.color } as CSSProperties}
+                    >
                       <div
                         className={`bb-pgrid__track${dragRefuse?.channelId === row.channelId ? ' bb-pgrid__track--refuse' : ''}`}
                         ref={rowIndex === 0 && !showSectionLane ? firstTrackRef : undefined}

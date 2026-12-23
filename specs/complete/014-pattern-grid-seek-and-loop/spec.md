@@ -197,7 +197,7 @@ Desktop Pattern Grid only. Session-only state; nothing is written to the song.
 | Drag across the ruler | Loop range covering every block touched (outward snap; at least one block); turns transport Loop on |
 | Drag a loop handle | Moves that edge to the nearest boundary; at least one block remains; does not change transport Loop |
 | Alt + click / drag / handle | Same gestures with **step** snap (integer global steps; loop minimum one step) |
-| `✕` in the ruler label cell | Clears the loop range (or the start marker when no loop is set). *Amended 2026-12-23 (spec 127 FR-007): while section focus is active the `✕` exits section focus first — it peels the play-precedence stack (section focus → loop range → start marker), removing what Play would follow; Esc takes the same focus-exit path.* |
+| `✕` in the ruler label cell | Clears the loop range (or the start marker when no loop is set). *Amended 2026-12-23 (spec 127 FR-007/FR-008): an earlier same-day amendment had this `✕` peel the play-precedence stack (exit section focus first); the user replaced that with per-row buttons — this `✕` keeps its original loop/start meaning, and section focus exit moved to its own `✕` on the sections head (Esc unchanged).* |
 
 There is no ruler or section-lane context menu; the gestures above, the section lane's label click (focus) and `▶` (play) cover every action. Pattern blocks keep their click-to-navigate behaviour.
 

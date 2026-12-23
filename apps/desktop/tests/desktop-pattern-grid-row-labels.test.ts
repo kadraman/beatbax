@@ -54,7 +54,7 @@ describe('Pattern Grid row labels (spec 127)', () => {
     document.body.appendChild(container);
     await act(async () => {
       // onPlaySlice opts into the sections lane (showSectionLane).
-      grid = createDesktopPatternGrid(container, { onPlaySlice: () => {} });
+      grid = createDesktopPatternGrid(container, { onPlaySlice: () => {}, onExitSectionFocus: () => {} });
       const ast = parse(SONG);
       grid.setSong(resolveSong(ast), ast, SONG);
     });
@@ -84,11 +84,31 @@ describe('Pattern Grid row labels (spec 127)', () => {
     expect(controls!.querySelector('button[aria-label="Clear loop range"]')).not.toBeNull();
   });
 
-  it('labels the sections head "Sections" (was "Seq")', () => {
+  it('labels the sections head "Sections" (was "Seq") with its clear cell last', () => {
     const row = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row--sections');
     expect(row).not.toBeNull();
     const heading = row!.querySelector<HTMLElement>('.bb-pgrid__section-heading');
     expect(heading).not.toBeNull();
     expect(heading!.textContent).toBe('Sections');
+    expect(row!.firstElementChild).toBe(heading);
+    expect(row!.lastElementChild!.classList.contains('bb-pgrid__controls')).toBe(true);
+  });
+
+  it('renders the exit-focus ✕ inside the Sections row clear cell while focus is active', async () => {
+    const FOCUS = {
+      window: { startStep: 0, endStep: 4 },
+      sectionLabel: 'Verse',
+      channels: [],
+      seqDefinitionLines: [],
+      primarySeqName: 'main',
+      channelItemIndex: null,
+    };
+    await act(async () => {
+      grid.setSectionFocus(FOCUS);
+    });
+    const row = container.querySelector<HTMLElement>('.bb-pgrid__gutter-row--sections');
+    const button = row!.querySelector<HTMLButtonElement>('button[aria-label="Exit section focus"]');
+    expect(button).not.toBeNull();
+    expect(button!.closest('.bb-pgrid__controls')).toBe(row!.lastElementChild);
   });
 });
