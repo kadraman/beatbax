@@ -161,8 +161,10 @@ block → the insertion marker snaps to the nearest gap (end gap included).
 - **FR-009** (added 2026-12-23, user report): Visual clarity round —
   (a) block name and "N st" labels MUST NOT collide (the name's
   `line-height: 1` + `overflow: hidden` clipped descenders like "arp_pat"
-  into the steps line); (b) the selected + Insert lane MUST tint its whole
-  track background with the channel colour, not just the head outline;
+  into the steps line); (b) the selected + Insert lane MUST highlight its
+  whole track background with a neutral grey band (a dark shade of grey in
+  the dark theme; token-derived color-mix so both themes adapt — amended
+  same day after the user clarified the colour), not just the head outline;
   (c) selecting a lane MUST NOT stack two bottom-bar messages — the
   ephemeral "Ch N ready for + Insert" toast is removed (the head outline +
   lane tint show the selection), and the arrangement read-only reasons MUST

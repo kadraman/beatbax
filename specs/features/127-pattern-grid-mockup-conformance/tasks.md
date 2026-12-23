@@ -253,8 +253,8 @@ existing suite green (update selectors only where classes were renamed).
 - [x] T907 [US1] Clarity round (user report 2026-12-23, FR-007 amendment +
   FR-008 amendment + FR-009): per-row clear ✕ buttons (Bars = loop/start,
   Sections = exit section focus; peel design reverted); block name/"N st"
-  label spacing fixed (descender clipping); whole-lane channel-colour tint
-  for the selected + Insert lane; removed the duplicate "ready for + Insert"
+  label spacing fixed (descender clipping); whole-lane neutral grey band
+  for the selected + Insert lane (user clarified the colour same day); removed the duplicate "ready for + Insert"
   toast on lane select and reworded the arrangement read-only reasons to
   state the implication ("read-only on the grid"). app-core dist rebuilt.
   Tests updated: playback-selection, row-labels, vocab lane-select.

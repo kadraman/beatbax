@@ -121,13 +121,12 @@ describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
       row!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
     expect(row!.classList.contains('bb-pgrid__gutter-row--lane-selected')).toBe(true);
-    // Spec 127 (user request 2026-12-23): the whole lane tints, not just the head.
+    // Spec 127 (user decision 2026-12-23): the whole lane highlights, not just the head.
     const laneRow = container.querySelector<HTMLElement>(
       '.bb-pgrid__row:not(.bb-pgrid__row--ruler):not(.bb-pgrid__row--sections)',
     );
     expect(laneRow).not.toBeNull();
     expect(laneRow!.classList.contains('bb-pgrid__row--lane-selected')).toBe(true);
-    expect(laneRow!.style.getPropertyValue('--ch')).toBe(getChannelColor('gameboy', 1));
   });
 
   it('M/S buttons in the head cell keep their own action and do not select the lane', async () => {

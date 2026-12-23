@@ -13802,8 +13802,13 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   margin-top: 1px;
 }
 
-/* Spec 127 (user request 2026-12-23): the selected + Insert lane tints its
-   whole track background with the channel colour, not just the head outline. */
+/* Spec 127 (user decision 2026-12-23): the selected + Insert lane highlights
+   its whole track background with a neutral grey band — a dark shade of grey
+   in the dark theme — not just the head outline. Token-derived color-mix so
+   both themes adapt without hardcoded literals. */
 .bb-pgrid__row--lane-selected .bb-pgrid__track {
-  background: color-mix(in srgb, var(--ch, var(--bb-color-accent)) 12%, transparent);
+  background: color-mix(in srgb, var(--bb-color-text-primary) 10%, var(--bb-color-surface-app));
+}
+[data-theme=light] .bb-pgrid__row--lane-selected .bb-pgrid__track {
+  background: color-mix(in srgb, var(--bb-color-text-primary) 6%, var(--bb-color-surface-app));
 }

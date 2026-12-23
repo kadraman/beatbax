@@ -1956,7 +1956,6 @@ function DesktopPatternGrid({
                       role="group"
                       aria-label={`Channel ${row.channelId}`}
                       key={row.channelId}
-                      style={{ '--ch': row.color } as CSSProperties}
                     >
                       <div
                         className={`bb-pgrid__track${dragRefuse?.channelId === row.channelId ? ' bb-pgrid__track--refuse' : ''}`}
