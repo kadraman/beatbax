@@ -110,13 +110,6 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
       target!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init }));
     });
   };
-  const choose = async (label: string, value: string) => {
-    const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
-    await act(async () => {
-      select.value = value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  };
   const applyAndReload = async (): Promise<string> => {
     const source = onApplySource.mock.calls.at(-1)?.[0] as string;
     expect(source).toBeTruthy();
@@ -128,13 +121,13 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     await load(SONG.replace('melody melody fill', 'melody:oct(-1)*2 fill'));
     await rightClick('[data-label="melody"][data-start-step="4"]');
     await menuItem('Replace with');
-    await choose('Swap pattern', 'fill');
+    await menuItem('fill');
     expect(onApplySource).not.toHaveBeenCalled();
     await clickText('Expand');
     expect(await applyAndReload()).toContain('seq main = melody:oct(-1) fill:oct(-1) fill');
     await rightClick('[data-label="fill"][data-start-step="4"]');
     await menuItem('Insert pattern');
-    await choose('Insert pattern', 'melody');
+    await menuItem('melody');
     expect(onApplySource.mock.calls.at(-1)?.[0]).toContain('seq main = melody:oct(-1) fill:oct(-1) melody fill');
   });
 
@@ -163,13 +156,13 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(cloned).toContain('form main = theme_copy > intro # keep this');
     await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
     await menuItem('Replace with');
-    await choose('Swap pattern', 'melody');
+    await menuItem('melody');
     const swapped = await applyAndReload();
     expect(swapped).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody/);
     expect(swapped).toMatch(/section theme\s*\{\s*mel = fill\s+harm = fill/);
     await rightClick('[aria-label="Channel 2"] [data-label="melody"]');
     await menuItem('Insert pattern');
-    await choose('Insert pattern', 'fill');
+    await menuItem('fill');
     expect(await applyAndReload()).toMatch(/section theme_copy\s*\{\s*mel = fill\s+harm = melody fill/);
     expect(container.textContent).toMatch(/Section roles differ \(mel \d+, harm \d+\)/);
   });
@@ -203,7 +196,7 @@ describe('DesktopPatternGrid ↔ Pattern Tracker coupling', () => {
     expect(onApplySource).not.toHaveBeenCalled();
     await rightClick('[aria-label="Channel 2"] [data-label="fill"]');
     await menuItem('Insert pattern');
-    await choose('Insert pattern', 'melody');
+    await menuItem('melody');
     expect(await applyAndReload()).toMatch(/section intro\s*\{[^}]*= fill melody[^}]*\}/);
   });
 

@@ -185,6 +185,17 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   a linked copy, so the two indicators can no longer be confused (same day,
   user decision; this was the likely cause of the "melody_alt_pat looks
   linked" report — it was the tracker-open tether, not a linked marker).
+- **FR-010** (added 2026-12-23, user report): The context menu's
+  "Insert pattern after…" / "Replace with…" items MUST open the pattern
+  picker as a second page of the same menu — a title, a "← Back" item, and
+  the song's pattern names ("Replace with…" excludes the block's own
+  pattern) — not a `<select>` in the distant bottom arrange bar. The old
+  picker was easy to miss at the bottom of the window and was suppressed
+  entirely on block/target mismatch while the menu item stayed enabled, so
+  the item appeared to do nothing. Choosing a pattern MUST apply the edit
+  to the right-clicked block and close the menu; "← Back" returns to the
+  command page; Escape / outside-click closes the menu from either page.
+  The menu caps its height so long pattern banks scroll.
 
 ### Non-goals
 

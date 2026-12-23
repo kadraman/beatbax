@@ -281,6 +281,20 @@ existing suite green (update selectors only where classes were renamed).
   a reason tooltip). Tests:
   `apps/desktop/tests/desktop-pattern-grid-playback-selection.test.ts`.
   Amends shipped 014's `✕` row — see that spec's amendment note.
+- [x] T908 [US1] Context-menu pattern picker (user report 2026-12-23,
+  FR-010): "Insert pattern after…" / "Replace with…" now open a second page
+  of the context menu listing the song's patterns (title, "← Back"; swap
+  excludes the block's own pattern) instead of a `<select>` in the distant
+  bottom arrange bar — the old picker was easy to miss and was suppressed
+  on mismatch targets while the menu item stayed enabled, so the item
+  looked like it did nothing. Choosing a pattern runs the arrange edit on
+  the right-clicked block and closes the menu. Removed the `chooser` state,
+  the bottom-bar select and the dead `.bb-pgrid__arrange-select` rule; the
+  menu caps its height so long banks scroll. Tests: new "Context menu
+  pattern picker" describe (4 tests) in
+  `apps/desktop/tests/desktop-sequence-page-chrome.test.ts`; the
+  tracker-coupling tests in `desktop-pattern-grid-tracker.test.ts` updated
+  to the menu-page flow.
 - [ ] T900 Update `docs/qa/visual-composition-workspace.md` (SC-001
   side-by-side records) and the user-facing Desktop Visual docs under
   `docs/` — Sequence-page drag-drop now edits section/form songs; the drop

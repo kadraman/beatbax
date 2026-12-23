@@ -5014,11 +5014,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 
 
-.bb-pgrid__arrange-select {
-  max-width: 12rem;
-  background: var(--bb-tracker-surface-2, #21262d);
-  color: var(--bb-tracker-fg, #c9d1d9);
-}
 .bb-tracker-slice {
   overflow: auto;
   padding-bottom: 4px;
@@ -13820,4 +13815,15 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 [data-theme=light] .bb-pgrid__row:not(.bb-pgrid__row--ruler):not(.bb-pgrid__row--sections).bb-pgrid__row--lane-selected .bb-pgrid__track {
   background-color: color-mix(in srgb, var(--bb-color-text-primary) 8%, var(--bb-color-surface-sunken));
+}
+
+/* Spec 127 (user report 2026-12-23): the insert/replace pattern picker is a
+   second page of the context menu (was a select in the distant arrange bar).
+   Cap the menu height so long pattern banks scroll, and style the page title. */
+.bb-pgrid__context-menu { max-height: min(70vh, 480px); overflow-y: auto; }
+.bb-pgrid__context-menu-title {
+  padding: 6px 10px 4px;
+  color: var(--bb-color-text-secondary, #8f8f8f);
+  font-size: 11px;
+  line-height: 1.4;
 }

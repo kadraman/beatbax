@@ -351,7 +351,6 @@ function DesktopPatternGrid({
   });
   const [arrangeStatus, setArrangeStatus] = useState<string | null>(null);
   const [laneId, setLaneId] = useState<number | null>(null);
-  const [chooser, setChooser] = useState<'swap' | 'insert' | null>(null);
   const [formSelection, setFormSelection] = useState<{ channelId: number; index: number } | null>(null);
   const [snapshot, setSnapshot] = useState<{ source: string; ast: AST | null }>({ source: '', ast: null });
   /** Spec 127 T032 (FR-006, user decision 2026-12-22: one bar): every lane
@@ -415,7 +414,12 @@ function DesktopPatternGrid({
   const [dropTarget, setDropTarget] = useState<{ channelId: number; insertAt: number } | null>(null);
   const [dragRefuse, setDragRefuse] = useState<{ channelId: number; reason: string; line: number | null } | null>(null);
   const [dragCopyHint, setDragCopyHint] = useState<{ x: number; y: number } | null>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; block: SelectedPatternBlock } | null>(null);
+  /** Spec 127 (user report 2026-12-23): "Insert pattern after…" / "Replace with…"
+   *  open a second page of this same menu listing the song's patterns — the
+   *  picker belongs at the cursor. The old bottom-bar select was easy to miss
+   *  and was suppressed entirely on mismatch targets while the menu item
+   *  stayed enabled, so the item looked like it did nothing. */
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; block: SelectedPatternBlock; chooser?: 'insert' | 'swap' } | null>(null);
   /** Spec 127 (user request): the menu is clamped inside the viewport — opened
    *  near a screen edge it flips inward instead of rendering off-screen. */
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
@@ -923,7 +927,6 @@ function DesktopPatternGrid({
       selectBlock(null);
       setFormSelection(null);
       setLaneId(null);
-      setChooser(null);
       setPendingSeqFlatten(null);
       confirmedSeqFlattenRef.current.clear();
     },
@@ -941,7 +944,6 @@ function DesktopPatternGrid({
       selectBlock(block);
       setLaneId(block.channelId);
       setFormSelection(null);
-      setChooser(null);
       setPendingSeqFlatten(null);
       requestAnimationFrame(() => {
         const scroller = scrollerRef.current;
@@ -1130,7 +1132,6 @@ function DesktopPatternGrid({
         : result.reason ?? 'This arrangement edit cannot be applied.');
       return;
     }
-    setChooser(null);
     const apply = () => {
       if (!commitArrangement(result.nextSource)) return;
       let nextIndex: number | null = idx;
@@ -1168,8 +1169,10 @@ function DesktopPatternGrid({
       { id: 'right', label: 'Move right', shortcut: 'Alt+→', enabled: () => canEdit && idx != null && idx < last - 1, run: () => runArrange('right', block) },
       { id: 'dup', label: 'Duplicate (linked)', shortcut: 'Ctrl+D', enabled: () => canEdit && idx != null && target?.kind !== 'section', run: () => runArrange('dup', block) },
       { id: 'clone', label: 'Clone unique', shortcut: 'Ctrl+Shift+D', enabled: () => canEdit && idx != null, run: () => runArrange('clone', block) },
-      { id: 'insert', label: 'Insert pattern after…', shortcut: 'Ins', enabled: () => canEdit, run: () => setChooser('insert') },
-      { id: 'swap', label: 'Replace with…', shortcut: '▸', enabled: () => canEdit && idx != null, run: () => setChooser('swap') },
+      { id: 'insert', label: 'Insert pattern after…', shortcut: 'Ins', enabled: () => canEdit,
+        run: () => setContextMenu((cur) => (cur ? { ...cur, chooser: 'insert' } : cur)) },
+      { id: 'swap', label: 'Replace with…', shortcut: '▸', enabled: () => canEdit && idx != null,
+        run: () => setContextMenu((cur) => (cur ? { ...cur, chooser: 'swap' } : cur)) },
       { id: 'copy', label: 'Copy', shortcut: 'Ctrl+C', enabled: () => true, run: () => { clipboardRef.current = block; showArrangeStatus(`Copied ${block.patName}`, true); } },
       { id: 'paste', label: 'Paste after', shortcut: 'Ctrl+V', enabled: () => canEdit && clipboardRef.current != null, run: () => { if (clipboardRef.current) runArrange('insert', block, clipboardRef.current.patName); } },
       { id: 'del', label: 'Delete', shortcut: 'Del', enabled: () => canEdit && idx != null, run: () => runArrange('del', block) },
@@ -1235,7 +1238,6 @@ function DesktopPatternGrid({
     if (formSelection && ast && formBinding(ast, source, channelId)?.formName !== refForm?.formName) {
       setFormSelection(null);
     }
-    setChooser(null);
     setPendingSeqFlatten(null);
     // Spec 127 (user report 2026-12-23): no "Ch N ready for + Insert" toast —
     // the head outline plus the whole-lane tint already show the selection,
@@ -1426,7 +1428,6 @@ function DesktopPatternGrid({
         consumers.length > 1,
       );
     };
-    setChooser(null);
     if (result.requiresFlattenConfirm && !confirmedSeqFlattenRef.current.has(result.statementKey)) {
       clearArrangeStatus();
       setPendingSeqFlatten({ statementKey: result.statementKey, label, apply });
@@ -2019,7 +2020,6 @@ function DesktopPatternGrid({
                             setLaneId(row.channelId);
                             setFormSelection(null);
                             clearArrangeStatus();
-                            setChooser(null);
                             setPendingSeqFlatten(null);
                           };
                           const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -2240,15 +2240,6 @@ function DesktopPatternGrid({
                             onClick={() => onJumpToLine(arrangeTarget.line!)}>Go to code</button>
                         )}
                       </>
-                    ) : chooser ? (
-                      <select key={chooser} className="bb-pgrid__arrange-select" aria-label={chooser === 'swap' ? 'Swap pattern' : 'Insert pattern'}
-                        value="" onChange={(event) => {
-                          if (event.currentTarget.value) runArrange(chooser, selectedSeg, event.currentTarget.value);
-                        }}>
-                        <option value="">Choose pattern…</option>
-                        {bank.filter(({ name }) => chooser !== 'swap' || name !== selectedSeg?.patName)
-                          .map(({ name }) => <option key={name}>{name}</option>)}
-                      </select>
                     ) : null}
                     {hasSectionMismatch && (
                       <span className="bb-pgrid__arrange-status"
@@ -2314,6 +2305,34 @@ function DesktopPatternGrid({
           style={{ left: contextMenuPos?.x ?? contextMenu.x, top: contextMenuPos?.y ?? contextMenu.y }}
         >
           {(() => {
+            if (contextMenu.chooser) {
+              const mode = contextMenu.chooser;
+              const block = contextMenu.block;
+              const names = bank.filter(({ name }) => mode !== 'swap' || name !== block.patName);
+              return [
+                <div key="title" className="bb-pgrid__context-menu-title">
+                  {mode === 'swap' ? `Replace ${block.patName} with…` : 'Insert pattern after…'}
+                </div>,
+                <button key="back" type="button" role="menuitem" className="bb-pgrid__context-menu-item"
+                  onClick={() => setContextMenu((cur) => (cur ? { ...cur, chooser: undefined } : cur))}>
+                  <span>← Back</span>
+                </button>,
+                <div key="sep" className="bb-pgrid__context-menu-sep" role="separator" />,
+                ...(names.length === 0
+                  ? [<button key="empty" type="button" role="menuitem" className="bb-pgrid__context-menu-item" disabled>
+                      <span>{mode === 'swap' ? 'No other patterns in this song' : 'No patterns in this song'}</span>
+                    </button>]
+                  : names.map(({ name }) => (
+                      <button key={name} type="button" role="menuitem" className="bb-pgrid__context-menu-item"
+                        onClick={() => {
+                          setContextMenu(null);
+                          runArrange(mode, block, name);
+                        }}>
+                        <span>{name}</span>
+                      </button>
+                    ))),
+              ];
+            }
             const commands = commandRegistryFor(contextMenu.block).list();
             // Mockup 04 groups: edit / move / duplicate / insert-replace / clipboard / delete
             const groups: string[][] = [
@@ -2338,6 +2357,12 @@ function DesktopPatternGrid({
                     className={`bb-pgrid__context-menu-item${command.id === 'del' ? ' bb-pgrid__context-menu-item--danger' : ''}`}
                     disabled={!command.enabled()}
                     onClick={() => {
+                      if (command.id === 'insert' || command.id === 'swap') {
+                        // Opens the pattern picker as a second page of this
+                        // menu — the menu stays open at the cursor.
+                        command.run();
+                        return;
+                      }
                       setContextMenu(null);
                       command.run();
                     }}
@@ -2350,9 +2375,11 @@ function DesktopPatternGrid({
             }
             return rendered;
           })()}
-          <div className="bb-pgrid__context-menu-footer">
-            Shortcut letters are provisional; the full map is fixed in the mockup review.
-          </div>
+          {contextMenu.chooser ? null : (
+            <div className="bb-pgrid__context-menu-footer">
+              Shortcut letters are provisional; the full map is fixed in the mockup review.
+            </div>
+          )}
         </div>
       ) : null}
     </div>
