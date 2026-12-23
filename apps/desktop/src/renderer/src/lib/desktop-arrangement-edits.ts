@@ -64,8 +64,8 @@ export function inspectArrangementTarget(source: string, ast: AST, block: BlockT
     return {
       kind: 'section' as const,
       model,
-      reason: model.readOnlyReason ?? (alias ? 'This role uses an alias; edit it in Monaco.'
-        : nestedSeq ? 'This role uses a nested sequence; edit it in Monaco.' : undefined),
+      reason: model.readOnlyReason ?? (alias ? 'This role uses an alias — read-only on the grid.'
+        : nestedSeq ? 'This role uses a nested sequence — read-only on the grid.' : undefined),
       line: model.roleLoc?.start.line ?? model.loc?.start.line ?? null,
       compact: roleItems.some((item) => (item.repeat ?? 1) > 1) || new Set(locations).size < locations.length,
     };
@@ -88,9 +88,9 @@ export function inspectArrangementTarget(source: string, ast: AST, block: BlockT
   return {
     kind: 'sequence' as const,
     model,
-    reason: model.readOnlyReason ?? (alias ? 'This lane uses an alias; edit it in Monaco.'
+    reason: model.readOnlyReason ?? (alias ? 'This lane uses an alias — read-only on the grid.'
       : block.seqName && model.items.some((item) => ast.seqs[item.name])
-        ? 'This lane uses a nested sequence; edit it in Monaco.' : undefined),
+        ? 'This lane uses a nested sequence — read-only on the grid.' : undefined),
     line: (alias ? ast.aliases?.[alias]?.loc?.start.line : undefined)
       ?? model.span?.loc.start.line ?? section?.loc?.start.line ?? channel?.loc?.start.line ?? null,
     compact: model.isCompact,
