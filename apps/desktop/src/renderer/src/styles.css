@@ -13689,6 +13689,25 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   cursor: pointer;
 }
 
+/* Review fix (PR 319): the head number/name is a native button so keyboard
+   users can focus and activate lane selection and assistive technology gets
+   the button role, accessible name and aria-pressed state. Styled to render
+   exactly like the previous plain spans — the circle dot stays removed per
+   the user decision above. */
+.bb-pgrid__lane-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .bb-pgrid__gutter-row--lane-selected {
   outline: 2px solid var(--ch, var(--bb-color-accent));
   outline-offset: -2px;

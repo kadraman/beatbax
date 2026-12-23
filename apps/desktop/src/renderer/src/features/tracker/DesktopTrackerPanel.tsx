@@ -1045,8 +1045,6 @@ function DesktopTrackerPanelView({
 
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
-    // A manual drag exits the double-click "hug" mode so the split follows the pointer.
-    document.getElementById('bb-pattern-grid-host')?.classList.remove('bb-pattern-grid-host--hug');
     // Recover from a gesture whose pointerup was never delivered (e.g. the pointer
     // was released outside the window): a stuck ref would silently block every
     // future drag. Capture the pointer so up/cancel are always delivered to us.
@@ -1058,15 +1056,28 @@ function DesktopTrackerPanelView({
     const startY = event.clientY;
     const startHeight = currentPanelHeight();
     const maxHeight = workspaceMaxHeight(root);
+    // Same 4px click-vs-drag threshold as the pattern-grid timeline drags.
+    // Pointer-down alone — including both downs of a double-click — must not
+    // exit hug mode or pin a height; only an actual drag does, so successive
+    // double-clicks toggle hug mode and a plain click preserves it.
+    let moved = false;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return; // ignore unrelated pointers
+      if (!moved && Math.abs(ev.clientY - startY) < 4) return;
+      if (!moved) {
+        moved = true;
+        // A manual drag exits the double-click "hug" mode so the split follows the pointer.
+        document.getElementById('bb-pattern-grid-host')?.classList.remove('bb-pattern-grid-host--hug');
+      }
       setPanelHeight(clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight));
     };
     const finish = (save: boolean) => (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
-      const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
-      setPanelHeight(next);
-      if (save) writePanelHeight(next);
+      if (moved) {
+        const next = clampPanelHeight(startHeight + (startY - ev.clientY), maxHeight);
+        setPanelHeight(next);
+        if (save) writePanelHeight(next);
+      }
       cleanup();
     };
     const up = finish(true);

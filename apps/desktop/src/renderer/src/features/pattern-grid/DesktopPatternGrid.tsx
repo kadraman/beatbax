@@ -627,7 +627,11 @@ function DesktopPatternGrid({
     return resolveAutoPxPerStep(viewportWidth, layoutTotal);
   }, [viewportWidth, layoutTotal, zoomMode, manualPxPerStep]);
 
-  useEffect(() => {
+  // Layout effect, not passive: the zoom-repaint layout effects below (cursor
+  // painters, focus column, range overlay) declare after this and read
+  // pxPerStepRef.current — layout effects run in declaration order, so the ref
+  // must be current before they run, not after paint.
+  useLayoutEffect(() => {
     pxPerStepRef.current = pxPerStep;
   }, [pxPerStep]);
 
@@ -1712,8 +1716,20 @@ function DesktopPatternGrid({
                     onClick={() => selectLane(row.channelId)}
                     title={`Select channel ${row.channelId} as the + Insert target (append on this lane)`}
                   >
-                    <span aria-hidden="true" className="bb-pgrid__chnum">{row.channelId}</span>
-                    <span className="bb-pgrid__lane-name">{getChannelMeta(chip, row.channelId).label}</span>
+                    <button
+                      aria-label={`Select channel ${row.channelId} for + Insert`}
+                      aria-pressed={laneId === row.channelId}
+                      className="bb-pgrid__lane-select"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        selectLane(row.channelId);
+                      }}
+                      title={`Select channel ${row.channelId} as the + Insert target (append on this lane)`}
+                      type="button"
+                    >
+                      <span aria-hidden="true" className="bb-pgrid__chnum">{row.channelId}</span>
+                      <span className="bb-pgrid__lane-name">{getChannelMeta(chip, row.channelId).label}</span>
+                    </button>
                     <div className="bb-pgrid__controls">
                       <button
                         aria-label={`Mute channel ${row.channelId}`}

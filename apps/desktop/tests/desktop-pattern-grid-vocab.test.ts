@@ -141,4 +141,58 @@ describe('Pattern Grid vocabulary (spec 127 T020-T023)', () => {
     expect(row.classList.contains('bb-pgrid__gutter-row--lane-selected')).toBe(false);
     expect(mute!.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('lane selection is a native focusable button with an accessible name and aria-pressed (PR 319 review fix)', async () => {
+    const row = container.querySelector<HTMLElement>(
+      '.bb-pgrid__gutter-row:not(.bb-pgrid__gutter-row--ruler):not(.bb-pgrid__gutter-row--sections)',
+    )!;
+    const select = row.querySelector<HTMLButtonElement>('button.bb-pgrid__lane-select');
+    expect(select).not.toBeNull();
+    expect(select!.getAttribute('aria-label')).toBe('Select channel 1 for + Insert');
+    expect(select!.getAttribute('aria-pressed')).toBe('false');
+    // Keyboard activation of a native button dispatches a click event.
+    await act(async () => {
+      select!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(select!.getAttribute('aria-pressed')).toBe('true');
+    expect(row.classList.contains('bb-pgrid__gutter-row--lane-selected')).toBe(true);
+  });
+
+  it('zoom changes repaint the focus column at the new scale immediately (PR 319 review fix)', async () => {
+    await act(async () => {
+      grid.setSectionFocus({
+        window: { startStep: 2, endStep: 6 },
+        sectionLabel: 'A',
+        channels: [],
+        seqDefinitionLines: [],
+        primarySeqName: null,
+      });
+    });
+    const focusColumn = (): HTMLElement => {
+      const el = container.querySelector<HTMLElement>('.bb-pgrid__focus-column');
+      expect(el).not.toBeNull();
+      return el!;
+    };
+    const zoomButton = (label: string): HTMLElement => {
+      const btn = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.getAttribute('aria-label') === label,
+      );
+      expect(btn).toBeDefined();
+      return btn!;
+    };
+
+    // Each zoom must repaint the overlay from the NEW scale within the same
+    // commit — the layout effect must not read the previous scale from the ref.
+    await act(async () => {
+      zoomButton('Large blocks').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(focusColumn().style.left).toBe('32px'); // 2 steps × 16px
+    expect(focusColumn().style.width).toBe('64px'); // 4 steps × 16px
+
+    await act(async () => {
+      zoomButton('Small blocks').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+    expect(focusColumn().style.left).toBe('8px'); // 2 steps × 4px
+    expect(focusColumn().style.width).toBe('16px'); // 4 steps × 4px
+  });
 });
