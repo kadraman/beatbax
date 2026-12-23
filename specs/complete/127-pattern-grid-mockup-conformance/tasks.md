@@ -319,7 +319,10 @@ existing suite green (update selectors only where classes were renamed).
   side-by-side records) and the user-facing Desktop Visual docs under
   `docs/` — Sequence-page drag-drop now edits section/form songs; the drop
   rule changed from midpoint to nearest-gap.
-- [ ] T901 Run full `npm test` and `npm run mockups:check`.
+- [x] T901 Run full `npm test` and `npm run mockups:check`.
+  **Done 2026-12-23**: full suite green on main at b130f232 (post-#319
+  merge) — engine + all workspaces (apps/desktop 78 suites / 783 tests) +
+  `mockups:check` (21 generated files match src/), exit 0.
 - [ ] T902 [US3] e2e in `apps/desktop/tests/e2e/editing-mode.spec.ts` or
   `apps/desktop/tests/e2e/desktop-integration.spec.ts`: bank drag onto a
   section-song lane round-trip + exactly one undo reverts it (absorbs the
@@ -330,6 +333,11 @@ existing suite green (update selectors only where classes were renamed).
   `apps/desktop/tests/arrangement-drag.test.ts` /
   `apps/desktop/tests/desktop-pattern-grid-tracker.test.ts`. 126 T031
   (128-step cap/tether) stays 126/121-owned.
-- [ ] T904 Move this folder to
+- [x] T904 Move this folder to
   `specs/complete/127-pattern-grid-mockup-conformance/` and update
-  `specs/STATUS.md` when shipped.
+  `specs/STATUS.md` when shipped. — Shipped in #319 (2026-12-23); folder
+  moved and STATUS.md updated 2026-12-23 (cross-references in 126's spec.md
+  refreshed to the new path). Still open at ship time: T900 (docs update),
+  T902 (Electron e2e), T903 (126 test-gap extensions), T909 (known engine
+  audio-scheduling issue, deferred per user decision — deserves its own
+  engine spec).
