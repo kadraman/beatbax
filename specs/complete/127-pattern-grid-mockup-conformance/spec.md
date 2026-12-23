@@ -2,11 +2,11 @@
 title: "Pattern Grid mockup conformance (Desktop): vocab.css lanes and blocks on the Sequence page"
 id: 127
 slug: "pattern-grid-mockup-conformance"
-status: in-progress
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-22"
+updated: "2026-12-23"
 issue: "https://github.com/kadraman/beatbax/issues/298"
 area: desktop
 related:
@@ -18,10 +18,12 @@ related:
 
 # Feature Specification: Pattern Grid mockup conformance (Desktop)
 
-> **Status: in-progress.** Opened 2026-12-14; plan + tasks added 2026-12-22
-> (drag-drop fold-in same day); Phase 0 + Phase 1 (FR-005) implemented
-> 2026-12-22. Spec 121 explicitly excluded the
-> Pattern Grid; this spec covers it.
+> **Status: complete.** Shipped in #319 (2026-12-23). Opened 2026-12-14;
+> plan + tasks added 2026-12-22 (drag-drop fold-in same day). Spec 121
+> explicitly excluded the Pattern Grid; this spec covered it. Still open at
+> ship time (noted on tasks.md T904): docs update (T900), Electron e2e
+> (T902), 126 test-gap extensions (T903), and the deferred engine
+> audio-scheduling known issue (T909).
 
 ## Summary
 

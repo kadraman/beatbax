@@ -11,7 +11,7 @@ issue: "https://github.com/kadraman/beatbax/issues/297"
 area: desktop
 related:
   - "specs/archive/119-sequence-view-editing/spec.md (absorbed into this spec 2026-12-21)"
-  - "specs/features/127-pattern-grid-mockup-conformance/spec.md"
+  - "specs/complete/127-pattern-grid-mockup-conformance/spec.md"
   - "specs/features/133-song-page-mockup-conformance/spec.md"
   - "specs/complete/113-hybrid-arranger-step-workspace/"
   - "specs/complete/117-visual-composition-workspace/"
@@ -249,7 +249,7 @@ decision 9 (API-first; 126 lands before 133).
 
 - Mockups: `specs/global/mockups/01-sequence-page.html`, `04-context-menu-drag.html`
 - `specs/archive/119-sequence-view-editing/spec.md` (absorbed)
-- `specs/features/127-pattern-grid-mockup-conformance/spec.md`
+- `specs/complete/127-pattern-grid-mockup-conformance/spec.md`
 - `specs/features/133-song-page-mockup-conformance/spec.md`
 - `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
 - `apps/desktop/src/renderer/src/features/tracker/DesktopTrackerPanel.tsx`
