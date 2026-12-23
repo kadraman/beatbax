@@ -140,6 +140,16 @@ block → the insertion marker snaps to the nearest gap (end gap included).
   longest lane included — today its `tailEvents` is 0 and it ends flush at
   the track edge). This replaces the `laneInsertIndex` midpoint rule
   (open question 2).
+- **FR-007** (added 2026-12-23, user request): The ruler label cell MUST
+  offer one clickable `✕` that peels the spec-014 play-precedence stack —
+  section focus first (Play follows it while active; the same path as Esc),
+  then the loop range, then the start marker. While section focus is active,
+  an active loop range MUST be drawn dimmed (the Loop-off inactive style)
+  with a tooltip stating that section focus takes precedence, so the two
+  "what plays" selections never look equally in charge. Clicking a section
+  name MUST NOT clear the loop range or start marker — they remain the
+  fallback for when focus exits (spec 014 precedence: section focus →
+  active loop range → pending start → whole song).
 
 ### Non-goals
 

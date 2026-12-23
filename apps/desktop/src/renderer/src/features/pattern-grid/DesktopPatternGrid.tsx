@@ -159,6 +159,8 @@ interface DesktopPatternGridProps {
   onToggleBankDrawer?: () => void;
   /** Return to the Song page from the "Opened from Song" context bar (spec 126 FR-007). */
   onReturnToSong?: () => void;
+  /** Leave section focus (ruler-cell ✕ peel, spec 127); Esc takes the same path via the shortcut catalog. */
+  onExitSectionFocus?: () => void;
 }
 
 export interface DesktopPatternGridHandle {
@@ -328,6 +330,7 @@ function DesktopPatternGrid({
   onArrangeDrop,
   onToggleBankDrawer,
   onReturnToSong,
+  onExitSectionFocus,
 }: DesktopPatternGridProps): React.JSX.Element {
   const [rows, setRows] = useState<PatternGridRow[]>([]);
   const [sectionBlocks, setSectionBlocks] = useState<ArrangementSectionBlock[]>([]);
@@ -1494,6 +1497,10 @@ function DesktopPatternGrid({
   const draggingLoop = !!dragPreview && 'loop' in dragPreview;
   const shownLoop = draggingLoop ? dragPreview.loop ?? null : loopRange;
   const shownLoopInactive = !!shownLoop && !loopEnabled && !draggingLoop;
+  /** Spec 014 play precedence: while section focus is on, Play ignores the loop
+   *  range, so it is drawn dimmed like a Loop-off range (spec 127 user request). */
+  const loopOverriddenByFocus = !!shownLoop && !!sectionFocus && loopEnabled && !draggingLoop;
+  const loopDimmed = shownLoopInactive || loopOverriddenByFocus;
   const shownStart = dragPreview && 'start' in dragPreview ? dragPreview.start ?? null : pendingStart;
   const showStartMarker = (!shownLoop || shownLoopInactive) && shownStart !== null && shownStart > 0;
 
@@ -1525,10 +1532,10 @@ function DesktopPatternGrid({
       loop: {
         steps: `${loopStart}–${loopEndDisplay}`,
         time: `${formatStepClock(loopStart, bpm)}–${formatStepClock(loopEnd, bpm)}`,
-        inactive: shownLoopInactive,
+        inactive: loopDimmed,
       },
     };
-  }, [bpm, posStep, shownLoop, shownLoopInactive]);
+  }, [bpm, posStep, shownLoop, loopDimmed]);
 
   // Non-passive wheel listener: React's onWheel is passive, so preventDefault
   // fails and macOS pinch / Ctrl+scroll never reaches applyZoom reliably.
@@ -1552,7 +1559,23 @@ function DesktopPatternGrid({
     return () => scroller.removeEventListener('wheel', onWheel);
   }, [applyZoom, empty]);
 
-  const rulerClearControl = loopRange ? (
+  // Spec 127 (user request): one ✕ peels the spec-014 play-precedence stack —
+  // section focus first (Play follows it while active), then the loop range,
+  // then the start marker. Esc exits focus via the shortcut catalog.
+  const rulerClearControl = sectionFocus && onExitSectionFocus ? (
+    <button
+      aria-label="Exit section focus"
+      className="bb-pgrid__btn bb-pgrid__btn--clear-range"
+      onClick={(event) => {
+        event.stopPropagation();
+        onExitSectionFocus();
+      }}
+      title="Exit section focus (Esc)"
+      type="button"
+    >
+      ✕
+    </button>
+  ) : loopRange ? (
     <button
       aria-label="Clear loop range"
       className="bb-pgrid__btn bb-pgrid__btn--clear-range"
@@ -1751,7 +1774,7 @@ function DesktopPatternGrid({
                     className={[
                       'bb-pgrid__loop-range',
                       dragPreview ? 'bb-pgrid__loop-range--preview' : '',
-                      shownLoopInactive ? 'bb-pgrid__loop-range--inactive' : '',
+                      loopDimmed ? 'bb-pgrid__loop-range--inactive' : '',
                     ].filter(Boolean).join(' ')}
                     style={loopRect}
                   />
@@ -1786,14 +1809,16 @@ function DesktopPatternGrid({
                   >
                     {shownLoop ? (
                       <div
-                        className={`bb-pgrid__ruler-loop${shownLoopInactive ? ' bb-pgrid__ruler-loop--inactive' : ''}`}
+                        className={`bb-pgrid__ruler-loop${loopDimmed ? ' bb-pgrid__ruler-loop--inactive' : ''}`}
                         style={{
                           left: `${shownLoop.startStep * pxPerStep}px`,
                           width: `${(shownLoop.endStep - shownLoop.startStep) * pxPerStep}px`,
                         }}
-                        title={shownLoopInactive
-                          ? `Loop ${stepLabel(shownLoop.startStep)} – ${stepLabel(shownLoop.endStep - 1)} (off — turn Loop on to repeat it)`
-                          : `Loop ${stepLabel(shownLoop.startStep)} – ${stepLabel(shownLoop.endStep - 1)}`}
+                        title={loopOverriddenByFocus
+                          ? `Loop ${stepLabel(shownLoop.startStep)} – ${stepLabel(shownLoop.endStep - 1)} (inactive while section focus is on — Play follows the focused section)`
+                          : shownLoopInactive
+                            ? `Loop ${stepLabel(shownLoop.startStep)} – ${stepLabel(shownLoop.endStep - 1)} (off — turn Loop on to repeat it)`
+                            : `Loop ${stepLabel(shownLoop.startStep)} – ${stepLabel(shownLoop.endStep - 1)}`}
                       >
                         <span
                           aria-label="Loop start handle"
@@ -2128,7 +2153,9 @@ function DesktopPatternGrid({
                   {navReadout.loop ? (
                     <div
                       className={`bb-pgrid__nav-chip bb-pgrid__nav-chip--loop${navReadout.loop.inactive ? ' bb-pgrid__nav-chip--inactive' : ''}`}
-                      title={navReadout.loop.inactive ? 'Loop range (off)' : 'Loop range'}
+                      title={loopOverriddenByFocus
+                        ? 'Loop range (section focus takes precedence — exit focus to loop it)'
+                        : navReadout.loop.inactive ? 'Loop range (off)' : 'Loop range'}
                     >
                       <span className="bb-pgrid__nav-chip-label">Loop</span>
                       <span className="bb-pgrid__nav-chip-value">{navReadout.loop.steps}</span>
@@ -2336,6 +2363,8 @@ export function createDesktopPatternGrid(
     onArrangeDrop?: () => void;
     onToggleBankDrawer?: () => void;
     onReturnToSong?: () => void;
+    /** Leave section focus (ruler-cell ✕ peel, spec 127); Esc takes the same path via the shortcut catalog. */
+    onExitSectionFocus?: () => void;
   } = {},
 ): DesktopPatternGridHandle {
   const handleRef = { current: null as DesktopPatternGridHandle | null };
@@ -2367,6 +2396,7 @@ export function createDesktopPatternGrid(
       onArrangeDrop={options.onArrangeDrop}
       onToggleBankDrawer={options.onToggleBankDrawer}
       onReturnToSong={options.onReturnToSong}
+      onExitSectionFocus={options.onExitSectionFocus}
     />,
   );
 

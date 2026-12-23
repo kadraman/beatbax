@@ -250,6 +250,15 @@ existing suite green (update selectors only where classes were renamed).
 
 ## Polish
 
+- [x] T905 [US1] Playback-selection clear parity (user request 2026-12-23,
+  FR-007): the ruler-cell `✕` peels the spec-014 precedence stack —
+  section focus first (new `onExitSectionFocus` grid option wired to
+  `sectionFocusController.exit()` in `desktop-workspace.ts`), then the loop
+  range, then the start marker; an active loop range is drawn dimmed while
+  section focus overrides it (lane overlay, ruler loop, nav chip, each with
+  a reason tooltip). Tests:
+  `apps/desktop/tests/desktop-pattern-grid-playback-selection.test.ts`.
+  Amends shipped 014's `✕` row — see that spec's amendment note.
 - [ ] T900 Update `docs/qa/visual-composition-workspace.md` (SC-001
   side-by-side records) and the user-facing Desktop Visual docs under
   `docs/` — Sequence-page drag-drop now edits section/form songs; the drop
