@@ -35,4 +35,77 @@ describe('readSongPageModel', () => {
     const src = 'chip gameboy\npat a = C4\nseq main = a\nchannel 1 => seq main\n';
     expect(readSongPageModel(src, { channels: [] }).sections).toEqual({});
   });
+
+  test('patternCount counts pattern occurrences in seq items (repeats, nested, cycles)', () => {
+    const src = [
+      'chip gameboy',
+      'pat a = C4',
+      'pat b = D4',
+      'pat c = E4',
+      'seq inner = a b',
+      'seq outer = inner c*2',
+      'seq cyc = cyc a',
+      'section intro {',
+      '  mel = outer',
+      '  harm = inner',
+      '  bass = cyc',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const model = readSongPageModel(src, parse(src));
+    const mel = model.sections.intro?.roles.find((r) => r.role === 'mel');
+    const harm = model.sections.intro?.roles.find((r) => r.role === 'harm');
+    const bass = model.sections.intro?.roles.find((r) => r.role === 'bass');
+    // outer = inner(a,b) + c*2 → 2 + 2 = 4 patterns
+    expect(mel?.items[0]?.patternCount).toBe(4);
+    expect(mel?.items[0]?.kind).toBe('seq');
+    // inner = a,b → 2 patterns
+    expect(harm?.items[0]?.patternCount).toBe(2);
+    // cyc = cyc(a) → cycle-safe: the recursive cyc contributes 0, a contributes 1
+    expect(bass?.items[0]?.patternCount).toBe(1);
+  });
+
+  test('patternCount is undefined for pat items', () => {
+    const model = readSongPageModel(FORM_SONG, parse(FORM_SONG));
+    const item = model.sections.intro?.roles[0]?.items[0];
+    expect(item?.kind).toBe('pat');
+    expect(item?.patternCount).toBeUndefined();
+  });
+
+  test('roleInstruments projects bound instrument names from AST channels', () => {
+    const model = readSongPageModel(FORM_SONG, parse(FORM_SONG));
+    expect(model.roleInstruments.mel).toBe('lead');
+  });
+
+  test('roleInstruments falls back to source regex when AST channels lack inst', () => {
+    const src = [
+      'chip gameboy',
+      'pat a = C4',
+      'section intro {',
+      '  mel = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    // Pass a song-model-shaped object (no channels array with inst)
+    const model = readSongPageModel(src, { channels: [] });
+    expect(model.roleInstruments.mel).toBe('lead');
+  });
+
+  test('roleInstruments omits unbound roles', () => {
+    const src = [
+      'chip gameboy',
+      'pat a = C4',
+      'section intro {',
+      '  mel = a',
+      '  harm = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const model = readSongPageModel(src, parse(src));
+    expect(model.roleInstruments.mel).toBe('lead');
+    expect(model.roleInstruments.harm).toBeUndefined();
+  });
 });

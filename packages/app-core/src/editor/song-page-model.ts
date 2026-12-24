@@ -19,6 +19,12 @@ export interface SongPageRoleItem {
   /** -1 is a rest. Otherwise 0..1 pitch inside this item, downsampled. */
   contour: number[];
   kind: 'pat' | 'seq' | 'unknown';
+  /**
+   * Pattern occurrences inside a sequence item (repeat multipliers included,
+   * nested sequences counted recursively, cycle-safe). Set only when
+   * `kind === 'seq'`; renders the mockup-02 "N patterns · M steps" ref line.
+   */
+  patternCount?: number;
 }
 
 export interface SongPageRole {
@@ -39,9 +45,11 @@ export interface SongPageModel {
   forms: Record<string, SongPageForm>;
   /** Role name to channel id, when a channel binds that role. */
   roleChannels: Record<string, number>;
+  /** Role name to bound instrument name, when a channel binds one (read-only label, spec 133 decision 3). */
+  roleInstruments: Record<string, string>;
 }
 
-const EMPTY: SongPageModel = { sections: {}, forms: {}, roleChannels: {} };
+const EMPTY: SongPageModel = { sections: {}, forms: {}, roleChannels: {}, roleInstruments: {} };
 const PITCH: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -153,6 +161,26 @@ function measure(
   return { steps: 16, contour: [], kind: 'unknown' };
 }
 
+/**
+ * Count pattern occurrences inside a sequence (spec 133 T002): repeat
+ * multipliers included, nested sequences counted recursively, cycle-safe
+ * (a cycle contributes 0 further patterns, matching `measure`'s guard).
+ */
+function countPatterns(name: string, detail: Detail, stack: Set<string>): number {
+  if (stack.has(name)) return 0;
+  if (detail.patternEvents[name]?.length) return 1;
+  const seq = detail.sequenceItems[name];
+  if (!Array.isArray(seq) || seq.length === 0) return 0;
+  stack.add(name);
+  let count = 0;
+  for (const item of seq) {
+    const repeat = Math.max(1, Math.floor(item.repeat ?? 1));
+    count += countPatterns(item.name, detail, stack) * repeat;
+  }
+  stack.delete(name);
+  return count;
+}
+
 function roleChannels(ast: unknown, source: string): Record<string, number> {
   const out: Record<string, number> = {};
   const channels = (asRecord(ast)?.channels ?? null) as Array<{ id?: number; role?: string }> | null;
@@ -168,14 +196,39 @@ function roleChannels(ast: unknown, source: string): Record<string, number> {
   return out;
 }
 
+/**
+ * Role name → bound instrument name (spec 133 T002, decision 3 — read-only
+ * label on the role card). Extends the `roleChannels()` walk: AST `channels`
+ * entries carry `inst`, with the same `channel N => inst X role Y` source-regex
+ * fallback. Roles without a bound instrument are omitted.
+ */
+function roleInstruments(ast: unknown, source: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const channels = (asRecord(ast)?.channels ?? null) as Array<{ inst?: string; role?: string }> | null;
+  if (Array.isArray(channels)) {
+    for (const channel of channels) {
+      if (channel?.role && typeof channel.inst === 'string' && channel.inst) out[channel.role] = channel.inst;
+    }
+  }
+  if (Object.keys(out).length === 0) {
+    const re = /channel\s+\d+\s*=>[^\n]*?\binst\s+([A-Za-z_][A-Za-z0-9_-]*)[^\n]*?\brole\s+([A-Za-z_][A-Za-z0-9_-]*)/g;
+    for (const match of source.matchAll(re)) out[match[2]!] = match[1]!;
+  }
+  return out;
+}
+
 function itemFrom(name: string, repeat: number, detail: Detail): SongPageRoleItem {
   const measured = measure(name, detail, new Set());
-  return {
+  const item: SongPageRoleItem = {
     name,
     steps: measured.steps * Math.max(1, repeat),
     contour: measured.contour,
     kind: measured.kind,
   };
+  if (measured.kind === 'seq') {
+    item.patternCount = countPatterns(name, detail, new Set()) * Math.max(1, repeat);
+  }
+  return item;
 }
 
 function coerce(ast: unknown): SongPageModel | null {
@@ -214,7 +267,7 @@ function coerce(ast: unknown): SongPageModel | null {
         : [],
     };
   }
-  return { sections: outSections, forms: outForms, roleChannels: {} };
+  return { sections: outSections, forms: outForms, roleChannels: {}, roleInstruments: {} };
 }
 
 /** Sections and forms for the Song page. Prefers a real parse AST, then the source. */
@@ -234,22 +287,33 @@ export function readSongPageModel(source: string, ast: unknown): SongPageModel {
     const names = listAuthoredSectionNames(source);
     if (names.length === 0) return EMPTY;
     const sections: SongPageModel['sections'] = {};
+    const detailAst = parsed ?? ast;
     for (const name of names) sections[name] = { roles: [] };
-    return { sections, forms: {}, roleChannels: roleChannels(parsed ?? ast, source) };
+    return {
+      sections,
+      forms: {},
+      roleChannels: roleChannels(detailAst, source),
+      roleInstruments: roleInstruments(detailAst, source),
+    };
   }
   const detailAst = astHasSteps ? ast : (parsed ?? ast);
   if (!direct) {
     const fromParse = coerce(detailAst);
-    if (fromParse) fromParse.roleChannels = roleChannels(detailAst, source);
+    if (fromParse) {
+      fromParse.roleChannels = roleChannels(detailAst, source);
+      fromParse.roleInstruments = roleInstruments(detailAst, source);
+    }
     return fromParse ?? model;
   }
   if (parsed && !astHasSteps) {
     const enriched = coerce(parsed);
     if (enriched) {
       enriched.roleChannels = roleChannels(parsed, source);
+      enriched.roleInstruments = roleInstruments(parsed, source);
       return enriched;
     }
   }
   model.roleChannels = roleChannels(detailAst, source);
+  model.roleInstruments = roleInstruments(detailAst, source);
   return model;
 }

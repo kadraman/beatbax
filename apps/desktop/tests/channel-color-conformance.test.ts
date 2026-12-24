@@ -122,7 +122,7 @@ describe('FR-014 rendered colours match the token source', () => {
     await act(async () => grid!.dispose());
   });
 
-  it('Song page role lanes set --ch from getChannelColor(chip, channel)', async () => {
+  it('Song page role cards set --bb-channel from getChannelColor(chip, channel) (spec 133 T030)', async () => {
     const FORM_SONG = [
       'chip gameboy',
       'inst lead type=pulse1',
@@ -142,11 +142,11 @@ describe('FR-014 rendered colours match the token source', () => {
       page = createDesktopSongPage(container, { onApplySource: jest.fn() });
       page.update(FORM_SONG, parse(FORM_SONG));
     });
-    const melLane = container.querySelector<HTMLElement>('[data-role="mel"]');
-    const bassLane = container.querySelector<HTMLElement>('[data-role="bass"]');
-    expect(melLane).not.toBeNull();
-    expect(melLane!.style.getPropertyValue('--ch')).toBe(getChannelColor('gameboy', 1));
-    expect(bassLane!.style.getPropertyValue('--ch')).toBe(getChannelColor('gameboy', 2));
+    const melCard = container.querySelector<HTMLElement>('[data-role="mel"]');
+    const bassCard = container.querySelector<HTMLElement>('[data-role="bass"]');
+    expect(melCard).not.toBeNull();
+    expect(melCard!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+    expect(bassCard!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 2));
     await act(async () => page!.dispose());
   });
 

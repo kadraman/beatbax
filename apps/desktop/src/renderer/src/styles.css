@@ -334,15 +334,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   background: rgba(0, 122, 204, 0.25);
 }
 
+/* ── Song page (spec 133, mockup 02 vocabulary) ────────────────────────────
+ * Values mirror specs/global/mockups/vocab.css + 02-song-page.html as reference
+ * (121/126 precedent — the app never links the generated mockup stylesheet).
+ * Channel colour arrives as --bb-channel set once per card from getChannelColor.
+ * Panel card/heading/summary CSS here is the shared contract 124/132 rebase onto.
+ * ───────────────────────────────────────────────────────────────────────────── */
 #bb-song-page-host { background: var(--bb-app-bg, #16181d); }
 .bb-song-page {
   box-sizing: border-box;
   min-height: 100%;
-  padding: 16px 18px 24px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  color: var(--bb-text, #d4d4d4);
+  gap: 14px;
+  align-content: start;
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
   font-size: 13px;
 }
 .bb-song-page__block { display: flex; flex-direction: column; gap: 8px; }
@@ -350,102 +357,105 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--text-muted, #9d9d9d);
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
 }
 .bb-song-page__label span { text-transform: none; letter-spacing: 0; font-size: 12px; }
+
+/* ── Overview column: metadata + settings panels (spec 133 T012, decision 6) ── */
+.bb-song-page__overview { display: grid; gap: 8px; max-inline-size: 960px; }
+.bb-song-page__metadata-panel,
+.bb-song-page__settings-panel {
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 8px;
+  background: var(--bb-color-surface-panel, var(--panel-bg, #1e1e1e));
+  padding: 10px 12px;
+}
+.bb-song-page__panel-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bb-song-page__panel-heading .bb-song-page__label { margin-bottom: 0; }
+.bb-song-page__metadata-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 18px;
+  font-size: 11px;
+}
+.bb-song-page__metadata-fields b,
+.bb-song-page__settings-summary b {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  margin-right: 4px;
+}
+.bb-song-page__metadata-description { grid-column: 1 / -1; display: grid; gap: 4px; }
+.bb-song-page__metadata-description [data-metadata-value] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.bb-song-page__settings-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.bb-song-page__settings-heading .bb-song-page__label { margin: 0; }
+.bb-song-page__settings-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; }
+/* Reserved edit-form class names — 124/132 land their in-place forms on these
+ * without restyling (spec 133 plan decision 7). */
+.bb-song-page__metadata-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.bb-song-page__settings-form { display: grid; gap: 8px; max-inline-size: 720px; margin-block-start: 10px; }
+
+/* ── Sections row (mockup 02 .secbtn vocabulary) ── */
 .bb-song-page__sections, .bb-song-page__form { display: flex; flex-wrap: wrap; gap: 6px; }
-.bb-song-page__section, .bb-song-page__form-clip, .bb-song-page__empty button, .bb-song-page__menu button {
-  border: 1px solid #3a3f52;
+.bb-song-page__section, .bb-song-page__form-clip, .bb-song-page__empty-action, .bb-song-page__menu button {
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
   border-radius: 6px;
-  background: #242733;
+  background: var(--bb-color-surface-raised, #252526);
   color: inherit;
   padding: 8px 12px;
   cursor: pointer;
   font: inherit;
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35);
 }
-.bb-song-page__section { min-width: 92px; text-align: center; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
-.bb-song-page__section small { display: block; margin-top: 2px; color: var(--bb-muted, #9d9d9d); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.bb-song-page__section {
+  min-width: 92px;
+  padding: 10px 12px;
+  text-align: center;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.bb-song-page__section small {
+  display: block;
+  margin-top: 2px;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
 .bb-song-page__section--active {
-  border-color: #fff;
-  outline: 2px solid #fff;
+  border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  outline: 2px solid var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
   outline-offset: 1px;
-  background: #2e3344;
+  background: var(--bb-color-surface-active, #37373d);
 }
-.bb-song-page__section--add { color: var(--bb-muted, #9d9d9d); border-style: dashed; font-weight: 500; text-transform: none; box-shadow: none; }
-.bb-song-page__form-clip { padding: 5px 9px; border-radius: 4px; background: #1c1e27; font-size: 11px; box-shadow: none; cursor: grab; }
-.bb-song-page__form-clip.is-current { border-color: #fff; }
-.bb-song-page__block--lanes { min-height: 0; }
-.bb-song-page__timeline { overflow-x: auto; padding-bottom: 8px; }
-.bb-song-page__ruler { position: relative; height: 18px; color: #6d7280; font-size: 10px; }
-.bb-song-page__ruler span { position: absolute; top: 2px; }
-.bb-song-page__lane {
-  display: grid;
-  grid-template-columns: 120px max-content;
-  align-items: stretch;
-  height: 58px;
-  margin-bottom: 4px;
+.bb-song-page__section--add {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  border-style: dashed;
+  font-weight: 500;
+  text-transform: none;
+  box-shadow: none;
 }
-.bb-song-page__lane-name {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 0 10px;
-  background: #242733;
-  border: 1px solid #3a3f52;
-  border-right: 0;
-  border-radius: 6px 0 0 6px;
-  color: var(--ch, #569cd6);
-}
-.bb-song-page__lane-name b { font-weight: 700; text-transform: lowercase; }
-.bb-song-page__lane-name small { color: #6d7280; font-size: 10px; }
-.bb-song-page__lane-track {
-  position: relative;
-  height: 58px;
-  background-color: #1b1d26;
-  background-image: repeating-linear-gradient(90deg, transparent 0 175px, rgba(255, 255, 255, 0.05) 175px 176px);
-  border: 1px solid #3a3f52;
-  border-radius: 0 6px 6px 0;
-}
-.bb-song-page__insert {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: #fff;
-  border-radius: 2px;
-  z-index: 4;
-  pointer-events: none;
-}
-.bb-song-page__clip {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: 2px 6px;
-  padding: 3px 16px 3px 6px;
-  border-radius: 5px;
-  overflow: hidden;
+.bb-song-page__form-clip {
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: var(--bb-color-surface-overlay, #2d2d30);
+  font-size: 11px;
+  box-shadow: none;
   cursor: grab;
-  color: inherit;
-  background: color-mix(in srgb, var(--ch, #569cd6) 22%, #1b1d26);
-  border: 1px solid color-mix(in srgb, var(--ch, #569cd6) 60%, #000);
 }
-.bb-song-page__clip.is-seq { background: color-mix(in srgb, var(--ch, #569cd6) 35%, #1b1d26); }
-.bb-song-page__clip.is-selected { border-color: #fff; box-shadow: inset 0 0 0 1px #fff; cursor: pointer; }
-.bb-song-page__clip:focus-visible { outline: 1px solid var(--ch, #569cd6); outline-offset: 1px; }
+.bb-song-page__form-clip.is-current { border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4)); }
 .bb-song-page__rename {
   min-width: 92px;
   padding: 5px 9px;
-  border: 1px solid #fff;
+  border: 1px solid var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
   border-radius: 4px;
-  background: #1c1e27;
+  background: var(--bb-color-surface-overlay, #2d2d30);
   color: inherit;
   font: inherit;
   font-weight: 700;
@@ -453,48 +463,149 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
-.bb-song-page__clip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: 11px; }
-.bb-song-page__clip-len { color: #9aa0ae; font-size: 10px; }
-.bb-song-page__roll {
-  position: absolute;
-  left: 4px;
-  right: 14px;
-  bottom: 3px;
-  height: 16px;
-  display: flex;
-  align-items: flex-end;
-  gap: 1px;
-  opacity: 0.85;
-  pointer-events: none;
+
+/* ── Role cards grid (spec 133 T010, decision 5 — replaces timeline lanes) ── */
+.bb-song-page__role-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(280px, 1fr));
+  gap: 10px;
 }
-.bb-song-page__roll i { flex: 1 1 0; min-width: 0; background: var(--ch, #569cd6); border-radius: 1px 1px 0 0; }
-.bb-song-page__clip-remove {
-  position: absolute;
-  top: 0;
-  right: 0;
+.bb-song-page__role-card {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 74px;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 8px;
+  background: var(--bb-color-surface-panel, var(--panel-bg, #1e1e1e));
+}
+.bb-song-page__role-card--needs-conversion {
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+.bb-song-page__role-card-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+.bb-song-page__role-card-name b { color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4)); }
+.bb-song-page__channel-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--bb-channel, #569cd6);
+  color: color-mix(in srgb, black 78%, transparent);
+  font-weight: 800;
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+.bb-song-page__sequence-ref { display: grid; gap: 4px; min-width: 0; }
+.bb-song-page__sequence-ref b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-song-page__sequence-ref small {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-size: 10px;
+}
+.bb-song-page__instrument-label {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-size: 10px;
+  font-style: italic;
+}
+.bb-song-page__edit-sequence {
+  padding: 2px 7px;
+  font-size: 11px;
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 6px;
+  background: var(--bb-color-surface-raised, #252526);
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.bb-song-page__edit-sequence:hover { background: var(--bb-color-surface-hover, #2a2d2e); }
+.bb-song-page__needs-conversion-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  background: var(--bb-color-status-warning-subtle, rgba(204, 167, 0, 0.15));
+  color: var(--bb-color-status-warning, #cca700);
+}
+
+/* ── Needs-conversion card item chips (keep data-song-clip-* selectors) ── */
+.bb-song-page__item-chips { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }
+.bb-song-page__item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: grab;
+  color: inherit;
+  font-size: 11px;
+  background: color-mix(in srgb, var(--bb-channel, #569cd6) 22%, var(--bb-color-surface-panel, #1e1e1e));
+  border: 1px solid color-mix(in srgb, var(--bb-channel, #569cd6) 60%, transparent);
+}
+.bb-song-page__item-chip.is-seq {
+  background: color-mix(in srgb, var(--bb-channel, #569cd6) 35%, var(--bb-color-surface-panel, #1e1e1e));
+}
+.bb-song-page__item-chip.is-selected {
+  border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  box-shadow: inset 0 0 0 1px var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  cursor: pointer;
+}
+.bb-song-page__item-chip:focus-visible {
+  outline: 1px solid var(--bb-channel, #569cd6);
+  outline-offset: 1px;
+}
+.bb-song-page__item-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+.bb-song-page__item-chip-len {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-size: 10px;
+}
+.bb-song-page__item-chip-remove {
   border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 0 2px;
   font: inherit;
   opacity: 0.7;
 }
-.bb-song-page__clip-remove:hover { opacity: 1; }
-.bb-song-page__code {
-  margin: 0;
-  padding: 10px 12px;
+.bb-song-page__item-chip-remove:hover { opacity: 1; }
+
+/* ── Classic empty state (mockup 02 classic-empty notice panel) ── */
+.bb-song-page__empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.bb-song-page__empty-notice {
+  max-width: 760px;
+  padding: 12px 14px;
   border-radius: 8px;
-  background: #0b0c10;
-  border: 1px solid #3a3f52;
-  color: #c9cbd6;
-  white-space: pre;
-  font-size: 12px;
-  overflow: auto;
+  background: var(--bb-color-status-info-subtle, rgba(117, 190, 255, 0.15));
+  border: 1px solid var(--bb-color-status-info, #75beff);
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  line-height: 1.45;
 }
-.bb-song-page__empty { max-width: 560px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.bb-song-page__empty p { margin: 0; line-height: 1.45; }
-.bb-song-page__notice { margin: 0; color: #f5a623; }
+.bb-song-page__empty-icon { font-size: 20px; flex: 0 0 auto; }
+.bb-song-page__empty-action { flex: 0 0 auto; white-space: nowrap; }
+.bb-song-page__notice { margin: 0; color: var(--bb-color-status-warning, #f5a623); }
 .bb-song-page__menu {
   position: fixed;
   z-index: 50;
@@ -502,9 +613,18 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  background: #1b1e25;
-  border: 1px solid #3a3f4b;
+  background: var(--bb-color-surface-overlay, #1b1e25);
+  border: 1px solid var(--bb-color-border, #3a3f4b);
   border-radius: 8px;
+}
+
+/* ── Responsive (FR-007): 1024×700 min, breakpoints 1100/1440 only ── */
+@media (max-width: 1099px) {
+  .bb-song-page__role-cards { grid-template-columns: 1fr; }
+  .bb-song-page__metadata-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1440px) {
+  .bb-song-page__role-cards { grid-template-columns: repeat(3, minmax(280px, 1fr)); }
 }
 .bb-bank-drawer__hint {
   margin: 4px 8px 8px;

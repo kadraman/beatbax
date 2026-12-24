@@ -481,6 +481,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let isolatedPatternPreview = false;
   songPage = createDesktopSongPage(songPageHost, {
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
+    // Spec 133 T015: Edit sequence button → 126's shipped openSequenceWithContext.
+    // Closure resolves the binding at call time (defined at :1219).
+    onEditSequence: (info) => openSequenceWithContext(info),
   });
   bankDrawer = createDesktopBankDrawer(bankDrawerHost, {
     initialPage: currentVisualPage,

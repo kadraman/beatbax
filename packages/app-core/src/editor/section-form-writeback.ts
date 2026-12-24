@@ -9,6 +9,7 @@ import type { AST, SequenceItem } from '@beatbax/engine';
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
 import { suggestClonePatternName } from './pattern-naming.js';
+import { insertSeqDefinition } from './arrangement-transaction.js';
 
 /** Minimal source span used by section/form AST nodes. */
 export interface SourceSpan {
@@ -643,6 +644,95 @@ export function rewriteSectionRoleItems(
     nextItems.map((it) => ({ name: it.name, modifiers: [...it.modifiers] })));
   if (mutated.error || !mutated.roles) return failRole(source, model, mutated.error ?? 'Rewrite failed.');
   return rewriteSectionRoles(source, model, mutated.roles);
+}
+
+/**
+ * All definition names that could collide with a new `<pattern>_seq` wrapper:
+ * authored pats, authored seqs, and generated `<section>_<role>` names
+ * (spec 133 T003 — extends `suggestFreeSeqName`'s taken set).
+ */
+function allTakenDefinitionNames(source: string, ast: AST): Set<string> {
+  const taken = new Set<string>();
+  for (const span of listStatementSpans(source)) {
+    if (span.kind === 'pat' || span.kind === 'seq') taken.add(span.name);
+  }
+  for (const [sectionName, section] of Object.entries(ast.sections ?? {})) {
+    for (const role of section.roles ?? []) {
+      taken.add(`${sectionName}_${role.role}`);
+    }
+  }
+  return taken;
+}
+
+/**
+ * Suggest a collision-free `<pattern>_seq` wrapper name (spec 133 T003,
+ * decision 4): smallest available numeric suffix, avoiding authored pats,
+ * authored seqs, and generated `<section>_<role>` names.
+ */
+function suggestWrapperSeqName(patternName: string, source: string, ast: AST): string {
+  const base = `${patternName}_seq`;
+  const taken = allTakenDefinitionNames(source, ast);
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 10000; n++) {
+    const candidate = `${base}${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}_copy`;
+}
+
+export interface AssignBankDropResult extends SectionRoleEditResult {
+  /** Name of the `<pattern>_seq` wrapper created for a pattern drop. */
+  newSeqName?: string;
+}
+
+/**
+ * Assign a bank drop to a section role (spec 133 T003, decision 4 / FR-002):
+ * the role's item list becomes exactly the dropped reference — a sequence drop
+ * assigns that sequence; a pattern drop first creates a one-pattern
+ * `<pattern>_seq` wrapper, then assigns it. Replaced items' definitions are
+ * never deleted. All changes compose into ONE `nextSource` (one undoable edit).
+ */
+export function assignBankDropToRole(
+  source: string,
+  ast: AST,
+  model: SectionRoleEditorModel,
+  payload: { item: 'pat' | 'seq'; name: string },
+): AssignBankDropResult {
+  if (model.readOnly) return failRole(source, model, model.readOnlyReason ?? 'Section role is read-only.');
+  const name = payload.name.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) {
+    return failRole(source, model, 'Item name must start with a letter or underscore.');
+  }
+  if (!isDefinedArrangementItem(source, name)) {
+    return failRole(source, model, `Pattern or sequence '${name}' is not defined.`);
+  }
+
+  let assignedName = name;
+  let newSeqName: string | undefined;
+  let workingSource = source;
+
+  if (payload.item === 'pat') {
+    const wrapperName = suggestWrapperSeqName(name, source, ast);
+    workingSource = insertSeqDefinition(source, wrapperName, name);
+    assignedName = wrapperName;
+    newSeqName = wrapperName;
+    // Re-parse so the role model reflects the updated source.
+    let nextAst: AST;
+    try {
+      nextAst = parse(workingSource);
+    } catch {
+      return failRole(source, model, 'Wrapper insertion produced invalid source.');
+    }
+    const freshModel = inspectSectionRoleTarget(workingSource, nextAst, model.sectionName, model.role);
+    if (freshModel.readOnly) return failRole(source, model, freshModel.readOnlyReason ?? 'Section role is read-only.');
+    const rewritten = rewriteSectionRoleItems(workingSource, freshModel, [{ name: assignedName, modifiers: [] }]);
+    if (!rewritten.ok) return { ...rewritten, newSeqName };
+    return { ...rewritten, newSeqName };
+  }
+
+  const rewritten = rewriteSectionRoleItems(workingSource, model, [{ name: assignedName, modifiers: [] }]);
+  if (!rewritten.ok) return rewritten;
+  return { ...rewritten, newSeqName };
 }
 
 function extractPatRhs(source: string, patternName: string): string | null {

@@ -2,6 +2,7 @@ jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/p
 
 import { parse } from '@beatbax/engine/parser';
 import {
+  assignBankDropToRole,
   cloneSectionInForm,
   cloneSectionRoleItem,
   createFirstSectionScaffold,
@@ -224,6 +225,197 @@ describe('section-form-writeback', () => {
     expect(res.nextSource).toContain('section verse { mel = a }');
     expect(res.nextSource).toContain('form main = verse > verse');
     expect(parse(res.nextSource).sections?.verse).toBeDefined();
+  });
+
+  // ── Spec 133 T003: assignBankDropToRole ────────────────────────────────
+
+  test('assignBankDropToRole: pattern drop creates <pat>_seq wrapper and assigns it in one edit', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'pat b = E4 F4',
+      'section intro {',
+      '  mel = a b',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'pat', name: 'a' });
+    expect(res.ok).toBe(true);
+    expect(res.newSeqName).toBe('a_seq');
+    // Wrapper seq definition created
+    expect(res.nextSource).toContain('seq a_seq = a');
+    // Role now references exactly the wrapper (prior items replaced)
+    expect(res.nextSource).toContain('mel = a_seq');
+    expect(res.nextSource).not.toContain('mel = a b');
+    // Original pattern definitions untouched
+    expect(res.nextSource).toContain('pat a = C4 D4');
+    expect(res.nextSource).toContain('pat b = E4 F4');
+    // Result parses cleanly
+    expect(() => parse(res.nextSource)).not.toThrow();
+  });
+
+  test('assignBankDropToRole: sequence drop assigns the sequence directly', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'seq hook = a a',
+      'section intro {',
+      '  mel = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'seq', name: 'hook' });
+    expect(res.ok).toBe(true);
+    expect(res.newSeqName).toBeUndefined();
+    expect(res.nextSource).toContain('mel = hook');
+    expect(res.nextSource).not.toContain('seq hook_seq');
+  });
+
+  test('assignBankDropToRole: assign replaces scaffold rest placeholders, definitions stay', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat intro_rest = .',
+      'pat a = C4',
+      'section intro {',
+      '  mel = intro_rest',
+      '  bass = intro_rest',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'pat', name: 'a' });
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('mel = a_seq');
+    // The rest pattern definition is NOT deleted
+    expect(res.nextSource).toContain('pat intro_rest = .');
+    // The other role is untouched
+    expect(res.nextSource).toContain('bass = intro_rest');
+  });
+
+  test('assignBankDropToRole: collision suffixes avoid authored pats, seqs, and generated names', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4',
+      'seq a_seq = a',       // a_seq already taken by an authored seq
+      'seq a_seq2 = a',      // a_seq2 also taken
+      'section intro {',
+      '  mel = a',           // generates intro_mel
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'pat', name: 'a' });
+    expect(res.ok).toBe(true);
+    expect(res.newSeqName).toBe('a_seq3');
+    expect(res.nextSource).toContain('seq a_seq3 = a');
+    expect(res.nextSource).toContain('mel = a_seq3');
+  });
+
+  test('assignBankDropToRole: collision avoids generated <section>_<role> names', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat intro = C4',
+      'section intro {',
+      '  mel = intro',       // generates intro_mel; pattern named "intro" → wrapper "intro_seq"
+      '',
+      '  bass = intro',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    // Pat named "mel" would generate wrapper "mel_seq"; but section "intro" role "mel"
+    // generates "intro_mel" — no collision there. Let's test a direct collision:
+    // pat "intro_mel" would want wrapper "intro_mel_seq", but let's test that
+    // a pat whose wrapper name collides with a generated name gets suffixed.
+    const src2 = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat x = C4',
+      'section intro {',
+      '  x_seq = x',         // role named "x_seq" in section "intro" generates "intro_x_seq"
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role x_seq form main',
+    ].join('\n');
+    const ast2 = parse(src2);
+    const model2 = inspectSectionRoleTarget(src2, ast2, 'intro', 'x_seq');
+    // Dropping pat "intro" would want wrapper "intro_seq" — no collision.
+    // Dropping pat "x" wants "x_seq" — but "x_seq" is not a defined pat/seq,
+    // it's a role name. The generated name is "intro_x_seq".
+    // Let's drop pat "intro" on this role: wrapper would be "intro_seq".
+    // But wait, we need a pat that generates a wrapper colliding with a generated name.
+    // Section "a" role "b" generates "a_b". Pat "a" → wrapper "a_seq". No collision.
+    // Pat "a_b" → wrapper "a_b_seq". Generated name from section "a_b" role "seq"? No.
+    // Simplest: section "foo" role "bar" generates "foo_bar". Pat "foo" → "foo_seq" (no collision).
+    // We need pat "foo_bar" → wrapper "foo_bar_seq", and a generated name "foo_bar_seq"
+    // from section "foo_bar" role "seq".
+    const src3 = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat foo_bar = C4',
+      'section foo_bar {',
+      '  seq = foo_bar',     // generates "foo_bar_seq" — collides with wrapper for pat "foo_bar"
+      '}',
+      'form main = foo_bar',
+      'channel 1 => inst lead role seq form main',
+    ].join('\n');
+    const ast3 = parse(src3);
+    const model3 = inspectSectionRoleTarget(src3, ast3, 'foo_bar', 'seq');
+    const res3 = assignBankDropToRole(src3, ast3, model3, { item: 'pat', name: 'foo_bar' });
+    expect(res3.ok).toBe(true);
+    // "foo_bar_seq" is taken by the generated name, so suffix to "foo_bar_seq2"
+    expect(res3.newSeqName).toBe('foo_bar_seq2');
+  });
+
+  test('assignBankDropToRole: refuses undefined names', () => {
+    const ast = parse(song);
+    const model = inspectSectionRoleTarget(song, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(song, ast, model, { item: 'pat', name: 'nonexistent' });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('not defined');
+  });
+
+  test('assignBankDropToRole: refuses read-only roles', () => {
+    const ast = parse(song);
+    const model = inspectSectionRoleTarget(song, ast, 'nonexistent_section', 'mel');
+    expect(model.readOnly).toBe(true);
+    const res = assignBankDropToRole(song, ast, model, { item: 'pat', name: 'mel_a' });
+    expect(res.ok).toBe(false);
+  });
+
+  test('assignBankDropToRole: CRLF line endings preserved', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4 D4',
+      'section intro {',
+      '  mel = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\r\n');
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'pat', name: 'a' });
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('\r\n');
+    expect(res.nextSource).not.toContain('\n\n'); // no bare LF
+    expect(() => parse(res.nextSource)).not.toThrow();
   });
 
 });
