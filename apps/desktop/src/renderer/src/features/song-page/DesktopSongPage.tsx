@@ -64,6 +64,25 @@ function gapIndex(track: HTMLElement, clientX: number): number {
   return clips.length;
 }
 
+/**
+ * Form chip-gap index from a drag event (spec 133 UX follow-up): walks the
+ * form chips row by row (flex-wrap) and returns the gap whose midpoint the
+ * pointer has not yet passed. Handles wrapped rows by checking both axes.
+ */
+function formGapIndex(container: HTMLElement, clientX: number, clientY: number): number {
+  const chips = [...container.querySelectorAll<HTMLElement>('[data-form-index]')];
+  for (let i = 0; i < chips.length; i++) {
+    const rect = chips[i]!.getBoundingClientRect();
+    const midX = rect.left + rect.width / 2;
+    const midY = rect.top + rect.height / 2;
+    // Same row: compare X. Pointer on a row above this chip's row: insert before.
+    if (clientY < rect.top) return i;
+    if (clientY <= rect.bottom && clientX < midX) return i;
+    if (clientY < midY && clientY >= rect.top) return i;
+  }
+  return chips.length;
+}
+
 const EMPTY_MODEL: SongPageModel = { sections: {}, forms: {}, roleChannels: {}, roleInstruments: {} };
 
 function DesktopSongPage({ songRef, onApplySource, onEditSequence }: DesktopSongPageProps): React.JSX.Element {
@@ -79,6 +98,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence }: DesktopSong
   modelRef.current = model;
   const localDrag = useRef<LocalDrag | null>(null);
   const [formMenu, setFormMenu] = useState<{ index: number; name: string; x: number; y: number } | null>(null);
+  const [formDropAt, setFormDropAt] = useState<number | null>(null);
   const [roleMenu, setRoleMenu] = useState<{ role: string; index: number; x: number; y: number } | null>(null);
   const [insertChooser, setInsertChooser] = useState<{ role: string; gapIndex: number; x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -705,8 +725,9 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence }: DesktopSong
                   setSectionMenu({ name, x: event.clientX, y: event.clientY });
                 }}
               >
+                {times > 1 ? <span className="bb-song-page__section-repeat-tag">×{times}</span> : null}
                 {name}
-                <small>{steps > 0 ? `${steps} st` : '—'}{times > 0 ? ` · ×${times}` : ''}</small>
+                <small>{steps > 0 ? `${steps} st` : '—'}</small>
               </button>
             );
           })}
@@ -734,34 +755,61 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence }: DesktopSong
       {formName ? (
         <div className="bb-song-page__block">
           <div className="bb-song-page__label">Form {formName} <span>the order the parts play. The same part can appear more than once. Drag to reorder · right-click to duplicate or remove.</span></div>
-          <div className="bb-song-page__form" aria-label={`Form ${formName}`}>
+          <div
+            className="bb-song-page__form"
+            aria-label={`Form ${formName}`}
+            onDragOver={(event) => {
+              if (localDrag.current?.kind !== 'form') return;
+              event.preventDefault();
+              setFormDropAt(formGapIndex(event.currentTarget, event.clientX, event.clientY));
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setFormDropAt(null);
+              }
+            }}
+          >
             {formSections.map((name, index) => (
-              <button
-                key={`${name}:${index}`}
-                type="button"
-                className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
-                data-form-index={index}
-                draggable
-                title={`${name}. Drag to reorder. Right-click to duplicate or remove.`}
-                onClick={() => { if (sections[name]) setSelectedSection(name); }}
-                onKeyDown={onFormClipKeyDown(index)}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setFormMenu({ index, name, x: event.clientX, y: event.clientY });
-                }}
-                onDragStart={() => { localDrag.current = { kind: 'form', index }; }}
-                onDragOver={(event) => { event.preventDefault(); }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const from = localDrag.current?.kind === 'form' ? localDrag.current.index : null;
-                  localDrag.current = null;
-                  if (from != null) reorderForm(from, index);
-                }}
-              >
-                {name}
-              </button>
+              <div key={`${name}:${index}`} className="bb-song-page__form-chip-wrap">
+                {formDropAt === index && localDrag.current?.kind === 'form' ? (
+                  <span className="bb-song-page__form-insert-marker" aria-hidden="true" />
+                ) : null}
+                <button
+                  type="button"
+                  className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
+                  data-form-index={index}
+                  draggable
+                  title={`${name}. Drag to reorder. Right-click to duplicate or remove.`}
+                  onClick={() => { if (sections[name]) setSelectedSection(name); }}
+                  onKeyDown={onFormClipKeyDown(index)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setFormMenu({ index, name, x: event.clientX, y: event.clientY });
+                  }}
+                  onDragStart={() => { localDrag.current = { kind: 'form', index }; }}
+                  onDragEnd={() => { localDrag.current = null; setFormDropAt(null); }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const from = localDrag.current?.kind === 'form' ? localDrag.current.index : null;
+                    const gap = formDropAt ?? index;
+                    localDrag.current = null;
+                    setFormDropAt(null);
+                    if (from != null) {
+                      // moveFormSection's toIndex is post-removal: a gap at or
+                      // after the source shifts down by one.
+                      const to = from < gap ? gap - 1 : gap;
+                      reorderForm(from, to);
+                    }
+                  }}
+                >
+                  {name}
+                </button>
+              </div>
             ))}
+            {formDropAt === formSections.length && localDrag.current?.kind === 'form' ? (
+              <span className="bb-song-page__form-insert-marker" aria-hidden="true" />
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -833,7 +881,6 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence }: DesktopSong
                   <div className="bb-song-page__role-card-name">
                     <span className="bb-song-page__channel-chip">{channel}</span>
                     <b>{role.role}</b>
-                    <span className="bb-song-page__needs-conversion-tag">needs conversion</span>
                   </div>
                   <div className="bb-song-page__item-chips">
                     {role.items.map((item, index) => (

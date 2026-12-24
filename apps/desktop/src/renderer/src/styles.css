@@ -413,12 +413,28 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35);
 }
 .bb-song-page__section {
+  position: relative;
   min-width: 92px;
   padding: 10px 12px;
   text-align: center;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+}
+.bb-song-page__section-repeat-tag {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--bb-radius-pill, 999px);
+  background: var(--bb-color-accent, #c8a227);
+  color: var(--bb-color-text-on-accent, #1e1e1e);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.4;
+  pointer-events: none;
 }
 .bb-song-page__section small {
   display: block;
@@ -450,6 +466,28 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   cursor: grab;
 }
 .bb-song-page__form-clip.is-current { border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4)); }
+.bb-song-page__form-chip-wrap { position: relative; display: inline-flex; align-items: center; }
+.bb-song-page__form-insert-marker {
+  display: inline-block;
+  width: 3px;
+  align-self: stretch;
+  min-height: 24px;
+  margin: 0 2px;
+  background: var(--bb-color-selection-outline, #fff);
+  border-radius: 2px;
+  box-shadow: 0 0 8px var(--bb-color-selection-outline, #fff);
+  pointer-events: none;
+  position: relative;
+}
+.bb-song-page__form-insert-marker::before,
+.bb-song-page__form-insert-marker::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  border: 5.5px solid transparent;
+}
+.bb-song-page__form-insert-marker::before { top: -5px; border-top-color: var(--bb-color-selection-outline, #fff); }
+.bb-song-page__form-insert-marker::after { bottom: -5px; border-bottom-color: var(--bb-color-selection-outline, #fff); }
 .bb-song-page__rename {
   min-width: 92px;
   padding: 5px 9px;
@@ -533,14 +571,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-family: inherit;
 }
 .bb-song-page__edit-sequence:hover { background: var(--bb-color-surface-hover, #2a2d2e); }
-.bb-song-page__needs-conversion-tag {
-  display: inline-block;
-  padding: 0 5px;
-  border-radius: 3px;
-  font-size: 10px;
-  background: var(--bb-color-status-warning-subtle, rgba(204, 167, 0, 0.15));
-  color: var(--bb-color-status-warning, #cca700);
-}
 
 /* ── Needs-conversion card item chips (keep data-song-clip-* selectors) ── */
 .bb-song-page__item-chips { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }

@@ -156,11 +156,13 @@ describe('DesktopSongPage chrome (spec 133)', () => {
     expect(card!.style.getPropertyValue('--bb-channel')).toBeTruthy();
   });
 
-  it('renders a needs-conversion card for legacy roles with item chips', async () => {
+  it('renders a needs-conversion card for legacy roles with item chips (no visible tag)', async () => {
     await open(META_SONG);
     const card = container.querySelector<HTMLElement>('.bb-song-page__role-card--needs-conversion[data-role="bass"]');
     expect(card).not.toBeNull();
-    expect(card!.querySelector('.bb-song-page__needs-conversion-tag')).not.toBeNull();
+    // The "needs conversion" tag was removed per UX feedback (issue #304) —
+    // the card layout stays but no editorializing label is shown.
+    expect(card!.querySelector('.bb-song-page__needs-conversion-tag')).toBeNull();
     // Item chips keep data-song-clip-* selectors
     const chips = card!.querySelectorAll('[data-song-clip-role="bass"]');
     expect(chips.length).toBe(2);
