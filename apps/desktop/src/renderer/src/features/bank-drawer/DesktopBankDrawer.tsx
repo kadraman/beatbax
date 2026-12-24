@@ -179,7 +179,8 @@ function DesktopBankDrawer({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState<BankDrawerFocus>(() => bankFocusForPage(initialPage));
-  const [showGenerated, setShowGenerated] = useState(false);
+  // Spec 133 T013: Song-focus segmented source control (mockup 02).
+  const [songSourceView, setSongSourceView] = useState<'sequences' | 'patterns'>('sequences');
   const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [] });
   // Spec 126 T012: pattern name → first-consumer channel colour (presentation
   // only; the model itself is untouched — spec decision 11).
@@ -333,20 +334,54 @@ function DesktopBankDrawer({
       <div className="bb-bank-drawer__controls">
         {focus === 'none' ? (
           <p className="bb-bank-drawer__empty">Instrument and Mix have no bank. Switch to Song, Sequence, or Pattern.</p>
-        ) : (
+        ) : focus === 'sequences' ? (
           <>
-            <div className="bb-bank-drawer__context">{focus === 'patterns' ? `Patterns · ${model.patterns.length}` : 'Song'}</div>
+            {/* Spec 133 T013: mockup-02 segmented source control (Song focus) */}
+            <div className="bb-bank-drawer__segmented" role="tablist" aria-label="Bank source">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={songSourceView === 'sequences'}
+                className={`bb-bank-drawer__segment${songSourceView === 'sequences' ? ' is-active' : ''}`}
+                onClick={() => setSongSourceView('sequences')}
+              >
+                Sequences · {model.sequences.length}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={songSourceView === 'patterns'}
+                className={`bb-bank-drawer__segment${songSourceView === 'patterns' ? ' is-active' : ''}`}
+                onClick={() => setSongSourceView('patterns')}
+              >
+                Patterns → sequence
+              </button>
+            </div>
+            <div className="bb-bank-drawer__hint-text">
+              Dropping a pattern onto a role creates a sequence; roles never contain bare patterns.
+            </div>
             <div className="bb-bank-drawer__search-row">
               <input
                 type="search"
-                placeholder={focus === 'patterns' ? 'Search patterns…' : 'Search…'}
+                placeholder={songSourceView === 'sequences' ? 'Search sequences…' : 'Search patterns…'}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label={focus === 'patterns' ? 'Search patterns' : 'Search the song bank'}
+                aria-label={songSourceView === 'sequences' ? 'Search sequences' : 'Search patterns'}
               />
-              {focus === 'patterns' ? (
-                <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
-              ) : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="bb-bank-drawer__context">{`Patterns · ${model.patterns.length}`}</div>
+            <div className="bb-bank-drawer__search-row">
+              <input
+                type="search"
+                placeholder="Search patterns…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="Search patterns"
+              />
+              <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
             </div>
             <div className="bb-bank-drawer__hint-text">
               {overlay ? 'Drop inserts between blocks. Escape or Close returns focus to Banks.' : 'Pinned — drag a pattern onto a lane.'}
@@ -363,15 +398,16 @@ function DesktopBankDrawer({
         </div>
       ) : null}
       <div className="bb-bank-drawer__list">
-        {focus === 'sequences' ? (
-          <p className="bb-bank-drawer__hint">
-            Drop a sequence or pattern onto a section role. Compiled role names are not a second arrangement.
-          </p>
+        {/* Spec 133 T013: Song focus — Authored group title (mockup 02) */}
+        {focus === 'sequences' && songSourceView === 'sequences' && filteredSequences.some((entry) => !entry.generated) ? (
+          <div className="bb-bank-drawer__group-title"><span>Authored</span></div>
         ) : null}
         {(focus === 'patterns'
           ? filteredPatterns
           : focus === 'sequences'
-            ? [...filteredSequences.filter((entry) => !entry.generated), ...filteredPatterns]
+            ? songSourceView === 'sequences'
+              ? filteredSequences.filter((entry) => !entry.generated)
+              : filteredPatterns
             : []).map((entry) => {
           const name = entry.name;
           const generated = entry.kind === 'sequence' && entry.generated;
@@ -440,16 +476,16 @@ function DesktopBankDrawer({
             </div>
           );
         })}
-        {focus === 'sequences' && filteredSequences.some((entry) => entry.generated) ? (
-          <button type="button" className="bb-bank-drawer__group" onClick={() => setShowGenerated((open) => !open)}>
-            {showGenerated ? 'Hide' : 'Show'} compiled role names ({filteredSequences.filter((entry) => entry.generated).length})
-          </button>
+        {/* Spec 133 T013: Generated-from-sections group (mockup 02) — always visible
+         * in Song focus sequences view, read-only tagged `generated`. */}
+        {focus === 'sequences' && songSourceView === 'sequences' && filteredSequences.some((entry) => entry.generated) ? (
+          <div className="bb-bank-drawer__group-title"><span>Generated from sections</span></div>
         ) : null}
-        {focus === 'sequences' && showGenerated ? filteredSequences.filter((entry) => entry.generated).map((entry) => (
-          <div key={`seq:${entry.name}`} className="bb-bank-drawer__item is-generated" title="Compiled from a section role">
-            <div className="bb-bank-drawer__item-main">
+        {focus === 'sequences' && songSourceView === 'sequences' ? filteredSequences.filter((entry) => entry.generated).map((entry) => (
+          <div key={`seq:${entry.name}`} className="bb-bank-drawer__item is-generated" title="Compiled from a section role — read-only">
+            <div className="bb-bank-drawer__item-row">
               <span className="bb-bank-drawer__item-name">{entry.name}</span>
-              <span className="bb-bank-drawer__generated">compiled</span>
+              <span className="bb-bank-drawer__item-tag">generated</span>
             </div>
           </div>
         )) : null}
