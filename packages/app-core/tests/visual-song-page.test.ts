@@ -3,6 +3,7 @@ jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/p
 import { parse } from '@beatbax/engine/parser';
 
 import {
+  assignBankDropToRole,
   cloneSectionInForm,
   createFirstSectionScaffold,
   deleteSection,
@@ -240,5 +241,97 @@ describe('T025 — US2 independent test end to end with undo', () => {
     // Undo walks back each gesture to the original song.
     while (history.length > 1) history.pop();
     expect(history[0]).toBe(STRUCTURED);
+  });
+});
+
+describe('T021 — spec 133 assign-on-drop end to end with undo', () => {
+  test('pattern drop creates <pat>_seq wrapper + assigns in one contiguous edit; undo restores', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C5 E5',
+      'pat b = C3 G3',
+      'section intro {',
+      '  mel = a b',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'pat', name: 'a' });
+
+    expect(res.ok).toBe(true);
+    expect(res.newSeqName).toBe('a_seq');
+    // One undoable edit: a single contiguous replacement.
+    expect(minimalTextEdit(src, res.nextSource)).not.toBeNull();
+    // Immediate parse after the edit.
+    const reparsed = parse(res.nextSource);
+    expect(reparsed.sequenceItems?.a_seq?.map((item) => item.name)).toEqual(['a']);
+    expect(reparsed.sections?.intro?.roles.find((r) => r.role === 'mel')?.items.map((i) => i.name)).toEqual(['a_seq']);
+    // Replaced items' definitions untouched.
+    expect(res.nextSource).toContain('pat a = C5 E5');
+    expect(res.nextSource).toContain('pat b = C3 G3');
+    // Undo restores the original source.
+    expect(src).toContain('mel = a b');
+    expect(src).not.toContain('a_seq');
+  });
+
+  test('sequence drop assigns directly in one contiguous edit; undo restores', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C5 E5',
+      'seq hook = a a',
+      'section intro {',
+      '  mel = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+
+    const ast = parse(src);
+    const model = inspectSectionRoleTarget(src, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(src, ast, model, { item: 'seq', name: 'hook' });
+
+    expect(res.ok).toBe(true);
+    expect(res.newSeqName).toBeUndefined();
+    expect(minimalTextEdit(src, res.nextSource)).not.toBeNull();
+    const reparsed = parse(res.nextSource);
+    expect(reparsed.sections?.intro?.roles.find((r) => r.role === 'mel')?.items.map((i) => i.name)).toEqual(['hook']);
+    // No wrapper created.
+    expect(res.nextSource).not.toContain('hook_seq');
+  });
+
+  test('assign replaces scaffold rest placeholders; definitions stay; one undo restores', () => {
+    // Simulate a scaffold-created section (117 US2.7) then assign over the rest placeholder.
+    const classic = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4',
+      'seq main = a',
+      'channel 1 => inst lead seq main',
+    ].join('\n');
+    const scaffold = createFirstSectionScaffold(classic, parse(classic));
+    expect(scaffold.ok).toBe(true);
+    const scaffoldSrc = scaffold.nextSource;
+    expect(scaffoldSrc).toContain('mel = intro_rest');
+
+    const ast = parse(scaffoldSrc);
+    const model = inspectSectionRoleTarget(scaffoldSrc, ast, 'intro', 'mel');
+    const res = assignBankDropToRole(scaffoldSrc, ast, model, { item: 'pat', name: 'a' });
+
+    expect(res.ok).toBe(true);
+    expect(minimalTextEdit(scaffoldSrc, res.nextSource)).not.toBeNull();
+    // Role now references the wrapper, not the rest placeholder.
+    expect(res.nextSource).toContain('mel = a_seq');
+    expect(res.nextSource).not.toContain('mel = intro_rest');
+    // The rest pattern definition is NOT deleted.
+    expect(res.nextSource).toContain('pat intro_rest = .');
+    // Other roles keep their rest placeholder.
+    expect(res.nextSource).toContain('harm = intro_rest');
+    // Undo restores the scaffold source.
+    expect(scaffoldSrc).toContain('mel = intro_rest');
   });
 });

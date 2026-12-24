@@ -21,7 +21,7 @@ patterns), one undoable edit (T003/T014).
 
 ## Phase 0: Foundation (blocks stories)
 
-- [ ] T001 [P] `apps/desktop/src/renderer/src/styles.css`: restyle the
+- [x] T001 [P] `apps/desktop/src/renderer/src/styles.css`: restyle the
   `bb-song-page` vocabulary section to mockup 02 values as reference
   (`specs/global/mockups/vocab.css`, `02-song-page.html`; 121/126
   precedent — never link the generated mockup stylesheet), dark + light:
@@ -35,7 +35,7 @@ patterns), one undoable edit (T003/T014).
   `bb-song-page__settings-form`) so they do not restyle (plan decisions
   6/7/10). Responsive per FR-007: 1024×700 min, layout breakpoints
   1100/1440 only; drawer push/overlay at 1280 px unchanged.
-- [ ] T002 [P] `packages/app-core/src/editor/song-page-model.ts`
+- [x] T002 [P] `packages/app-core/src/editor/song-page-model.ts`
   (additive): `SongPageRoleItem.patternCount` for `kind: 'seq'` items
   (pattern occurrences incl. repeat multipliers, nested sequences
   recursive, cycle-safe like `measure()`); `SongPageModel.roleInstruments`
@@ -45,7 +45,7 @@ patterns), one undoable edit (T003/T014).
   `packages/app-core/tests/song-page-model.test.ts`: counts (repeats,
   nested, cycles), instrument projection (AST + fallback, unbound
   omitted). Read-only projection; no write path (spec decision 3).
-- [ ] T003 [P] `packages/app-core/src/editor/section-form-writeback.ts`
+- [x] T003 [P] `packages/app-core/src/editor/section-form-writeback.ts`
   (additive): new exported `assignBankDropToRole(source, ast, model,
   payload: { item: 'pat' | 'seq'; name: string })` — validates the dropped
   name is defined + role writable; for `pat` computes the collision-free
@@ -68,7 +68,7 @@ tests green; `npm run mockups:check` untouched and green.
 
 ## Phase 1: User Story 1 — Song page reads like mockup 02 (P1)
 
-- [ ] T010 [US1] `apps/desktop/src/renderer/src/features/song-page/DesktopSongPage.tsx`:
+- [x] T010 [US1] `apps/desktop/src/renderer/src/features/song-page/DesktopSongPage.tsx`:
   replace the timeline block (ruler, lanes, positioned clips, contour
   strips) with the role-cards grid per selected section (spec decision
   5). Single-sequence roles (one item, `kind: 'seq'`): mockup-02 card —
@@ -89,7 +89,7 @@ tests green; `npm run mockups:check` untouched and green.
   undo restores). Do NOT add Wrap in sequence (spec decision 4 — gap
   note). Remove the "Song text" preview block (not in mockup 02; QA
   note). Styles from T001.
-- [ ] T011 [US1] Same file: restyle the Sections row and Form row to the
+- [x] T011 [US1] Same file: restyle the Sections row and Form row to the
   T001 `secbtn` / `.form .f` vocabulary — interactions unchanged (select,
   arrow keys, right-click rename/delete on sections, + New section, form
   drag-reorder, right-click duplicate/remove); both rows stay (spec
@@ -98,7 +98,7 @@ tests green; `npm run mockups:check` untouched and green.
   section** button (117 US2.7 scaffold unchanged; no convert action —
   spec 137). Update jsdom selectors in `apps/desktop/tests/desktop-song-page.test.ts`
   in the same PR for any renamed classes.
-- [ ] T012 [US1] Same file: new `song-overview` column at the top with
+- [x] T012 [US1] Same file: new `song-overview` column at the top with
   two display-state cards per mockup 02 (spec decision 6) — **Song
   metadata**: heading + Name / Artist / Tags row + full-length wrapping
   Description from `ast.metadata` (empty values when absent, layout
@@ -109,7 +109,7 @@ tests green; `npm run mockups:check` untouched and green.
   (124/132 land after and add button + in-place form + write-back onto
   T001's panel CSS). Tempo is display-only (editing routes to the
   transport popover per 132/125).
-- [ ] T013 [US1] `apps/desktop/src/renderer/src/features/bank-drawer/DesktopBankDrawer.tsx`:
+- [x] T013 [US1] `apps/desktop/src/renderer/src/features/bank-drawer/DesktopBankDrawer.tsx`:
   Song focus presented per mockup 02 on 126's shipped drawer classes —
   segmented source control (**Sequences** · N | **Patterns → sequence**),
   wrapper-only hint ("Dropping a pattern onto a role creates a sequence;
@@ -121,7 +121,7 @@ tests green; `npm run mockups:check` untouched and green.
   Drawer-head "+ New" / "Group into sequence" buttons: QA gap notes
   only, do not implement (plan decision 9, FR-006). Coordinate new class
   names with 131 (plan decision 10).
-- [ ] T014 [US1] `DesktopSongPage.tsx` drop handler: bank payloads (both
+- [x] T014 [US1] `DesktopSongPage.tsx` drop handler: bank payloads (both
   `pat` and `seq`) → T003's `assignBankDropToRole` — the role's item list
   becomes exactly the dropped reference (one `onApplySource` call = one
   undo; notice names the assigned sequence and the created wrapper for
@@ -130,7 +130,7 @@ tests green; `npm run mockups:check` untouched and green.
   keep their existing paths and chip-gap positioning (plan decision 8).
   The Sequence page's section-role drop path (127 FR-005) is out of
   scope.
-- [ ] T015 [US1] `DesktopSongPage.tsx` + `apps/desktop/src/renderer/src/lib/desktop-workspace.ts`:
+- [x] T015 [US1] `DesktopSongPage.tsx` + `apps/desktop/src/renderer/src/lib/desktop-workspace.ts`:
   **Edit sequence** button on single-sequence cards — new
   `createDesktopSongPage` option `onEditSequence?: (info: { section,
   role, sequence }) => void`, wired at the call site
@@ -138,7 +138,7 @@ tests green; `npm run mockups:check` untouched and green.
   (`:1219`). Button calls with the selected section, role name,
   sequence name. Thin caller only — no new context/return logic (126
   owns it).
-- [ ] T016 [US1] Tests: rewrite `apps/desktop/tests/desktop-song-page.test.ts`
+- [x] T016 [US1] Tests: rewrite `apps/desktop/tests/desktop-song-page.test.ts`
   lane assertions onto cards (selectors preserved via
   `data-song-clip-*`); sections/form rows render; single-seq card shows
   chip + ref counts + instrument label + Edit sequence; needs-conversion
@@ -168,7 +168,7 @@ tests green; `npm run mockups:check` untouched and green.
   card creates `<pat>_seq` and assigns it (prior items replaced,
   definitions untouched), and one undo reverts it. Run full `npm test`
   incl. `mockups:check`.
-- [ ] T021 [US2] `packages/app-core/tests/visual-song-page.test.ts`:
+- [x] T021 [US2] `packages/app-core/tests/visual-song-page.test.ts`:
   extend with the assign drop end-to-end — group/assign flow still one
   contiguous edit per gesture, undo walks back to the original source
   (117 T025 contract preserved, SC-002).
@@ -178,12 +178,12 @@ full suite green.
 
 ## Phase 3: Conformance and regression (SC-002)
 
-- [ ] T030 `apps/desktop/tests/channel-color-conformance.test.ts`:
+- [x] T030 `apps/desktop/tests/channel-color-conformance.test.ts`:
   extend so role cards and Song-focus bank items assert channel colour
   via class + `--bb-channel` custom property from `getChannelColor`
   (`@beatbax/ui-tokens/channel-meta`), not computed style (jsdom) — the
   Song-page lane assertion moves onto the cards.
-- [ ] T031 Full regression: `npm test` green including
+- [x] T031 Full regression: `npm test` green including
   `mockups:check`, `desktop-song-page.test.ts`,
   `desktop-sequence-page-chrome.test.ts` (drawer shared with 126),
   `arrangement-drag.test.ts`, and the app-core song/section suites.
@@ -192,7 +192,7 @@ full suite green.
 
 ## Polish
 
-- [ ] T900 `docs/qa/visual-composition-workspace.md`: SC-001
+- [x] T900 `docs/qa/visual-composition-workspace.md`: SC-001
   side-by-side checklist vs `specs/global/mockups/png/02-song-page-*.png`
   at 1024/1280/1920, both themes; record the gap notes — Wrap in
   sequence (117 US2.4) unimplemented → follow-up functional spec;

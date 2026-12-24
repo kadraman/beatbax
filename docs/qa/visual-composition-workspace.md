@@ -88,3 +88,31 @@ Side-by-side vs `specs/global/mockups/png/01-sequence-page-*.png` and `04-*.png`
 
 - **"Group into sequence"** — not applicable on the Sequence page (blocks here already live inside a sequence; the action lives on Song for grouping patterns into a wrapper). Not implemented.
 - **"Swap with next"** — gap: move left/right already cover reordering. Follow-up only if QA asks.
+
+## Song page chrome (spec 133, SC-001)
+
+Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920, both themes.
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Song metadata panel: heading + Name / Artist / Tags row + full-length wrapping Description from `ast.metadata`; empty values when absent | _ | 133 T012, mockup 02 |
+| Song Settings summary below metadata: Tempo, Steps per bar, Scale, Chip; Region only for NES/SMS (Game Boy shows none) | _ | 133 T012, `nes-region` / `sms-region` examples |
+| Sections row: `secbtn` vocabulary, `.on` selected outline, `.add` dashed "+ New section"; arrow-key navigation, right-click rename/delete | _ | 133 T011, mockup 02 |
+| Form row: `.f` chips, `.on` current section; drag to reorder, right-click duplicate/remove | _ | 133 T011, mockup 02 |
+| Single-sequence role cards: channel chip (`--bb-channel`), role name, sequence ref with "N patterns · M steps", read-only instrument label, Edit sequence button | _ | 133 T010, mockup 02 |
+| Needs-conversion role cards: visible "needs conversion" tag, item chips with selection / context menu / keyboard / drag reorder preserved | _ | 133 T010, 117 US2.4 |
+| Classic empty state: info notice panel with explanation + Create first section button (117 US2.7 scaffold unchanged) | _ | 133 T011, mockup 02 `classic-empty` |
+| Bank drawer (Song focus): segmented Sequences · N \| Patterns → sequence, wrapper-only hint, Authored group with used ×N / Unused tags, Generated-from-sections group read-only tagged `generated` | _ | 133 T013, mockup 02 |
+| Pattern drop on a role card: creates `<pattern>_seq` wrapper and assigns it (prior items replaced, definitions untouched) in one undoable edit | _ | 133 T014, decision 4 |
+| Sequence drop on a role card: assigns the sequence directly in one undoable edit | _ | 133 T014, decision 4 |
+| Edit sequence → Sequence page opens with "Opened from Song" context bar (section › role › sequence); ← Song returns with the same section selected | _ | 133 T015, US2 |
+| "Song text" preview block removed (not in mockup 02; same text visible in Code mode) | _ | 133 T010 |
+
+### Mockup-02 gap notes (spec 133 decisions)
+
+- **Wrap in sequence** (117 US2.4) — not implemented; gap-noted for a follow-up functional spec (decision 4).
+- **Sequence-page section-role drops** (127 FR-005) — still insert at gap, not assign; coordination follow-up (decision 4).
+- **Drawer-head "+ New" / "Group into sequence"** — no existing write path; QA gap notes only (plan decision 9).
+- **Edit metadata / Edit settings buttons + in-place forms** — land in 124/132 (decision 6); `metadata-edit` / `settings-edit` capture states pending.
+- **One-click classic-song convert to sections/form** — spec 137 (decision 1).
+- **Channel-instrument picker on role card** — follow-up functional spec extending 131 (decision 3); 133 ships the read-only label only.
