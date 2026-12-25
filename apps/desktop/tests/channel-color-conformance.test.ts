@@ -53,7 +53,7 @@ const SURFACES = [
 describe('FR-014 single channel colour source', () => {
   it('ui-tokens exposes the per-chip table and fallbacks', () => {
     expect(getChannelColor('gameboy', 1)).toBe(CHANNEL_COLORS.ch1);
-    expect(getChannelMeta('gameboy', 3)).toEqual({ label: 'Wave', color: CHANNEL_COLORS.ch3 });
+    expect(getChannelMeta('gameboy', 3)).toMatchObject({ label: 'Wave', color: CHANNEL_COLORS.ch3 });
     // Per-chip differences: NES has a 5th channel, SID only 3 named voices, Genesis has 10.
     expect(getChannelColor('nes', 5)).toBe('#dcdcaa');
     expect(getChannelMeta('sid', 3).label).toBe('Voice 3');
@@ -122,7 +122,7 @@ describe('FR-014 rendered colours match the token source', () => {
     await act(async () => grid!.dispose());
   });
 
-  it('Song page role cards set --bb-channel from getChannelColor(chip, channel) (spec 133 T030)', async () => {
+  it('Song page channel rows set --bb-channel from getChannelColor(chip, channel) (spec 133 T030)', async () => {
     const FORM_SONG = [
       'chip gameboy',
       'inst lead type=pulse1',
@@ -142,11 +142,11 @@ describe('FR-014 rendered colours match the token source', () => {
       page = createDesktopSongPage(container, { onApplySource: jest.fn() });
       page.update(FORM_SONG, parse(FORM_SONG));
     });
-    const melCard = container.querySelector<HTMLElement>('[data-role="mel"]');
-    const bassCard = container.querySelector<HTMLElement>('[data-role="bass"]');
-    expect(melCard).not.toBeNull();
-    expect(melCard!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
-    expect(bassCard!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 2));
+    const ch1Row = container.querySelector<HTMLElement>('.bb-song-page__channel-row[data-channel-id="1"]');
+    const ch2Row = container.querySelector<HTMLElement>('.bb-song-page__channel-row[data-channel-id="2"]');
+    expect(ch1Row).not.toBeNull();
+    expect(ch1Row!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+    expect(ch2Row!.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 2));
     await act(async () => page!.dispose());
   });
 

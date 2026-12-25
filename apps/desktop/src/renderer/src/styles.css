@@ -357,44 +357,53 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 10px;
-  letter-spacing: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
 }
-.bb-song-page__label span { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.bb-song-page__label span { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; }
 
-/* ── Overview column: metadata + settings panels (spec 133 T012, decision 6) ── */
-.bb-song-page__overview { display: grid; gap: 8px; max-inline-size: 960px; }
+/* ── Overview: metadata + settings (spec 133 T012, decision 6) ──
+ * Flat blocks matching Sections/Form/Channels — no panel borders. */
+.bb-song-page__overview { display: grid; gap: 14px; }
 .bb-song-page__metadata-panel,
 .bb-song-page__settings-panel {
-  border: 1px solid var(--bb-color-border, var(--border-color, #444));
-  border-radius: 8px;
-  background: var(--bb-color-surface-panel, var(--panel-bg, #1e1e1e));
-  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.bb-song-page__panel-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bb-song-page__panel-heading { display: flex; align-items: center; gap: 8px; }
 .bb-song-page__panel-heading .bb-song-page__label { margin-bottom: 0; }
 .bb-song-page__metadata-fields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 18px;
-  font-size: 11px;
+  gap: 8px 24px;
+  font-size: 13px;
 }
 .bb-song-page__metadata-fields b,
 .bb-song-page__settings-summary b {
+  display: block;
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
   color: var(--bb-color-text-secondary, var(--text-muted, #858585));
-  margin-right: 4px;
+  margin-bottom: 2px;
 }
-.bb-song-page__metadata-description { grid-column: 1 / -1; display: grid; gap: 4px; }
+.bb-song-page__metadata-fields span[data-metadata-value],
+.bb-song-page__settings-summary span[data-setting-value] {
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+}
+.bb-song-page__metadata-description { grid-column: 1 / -1; }
 .bb-song-page__metadata-description [data-metadata-value] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
-.bb-song-page__settings-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.bb-song-page__settings-heading .bb-song-page__label { margin: 0; }
-.bb-song-page__settings-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; }
+.bb-song-page__settings-summary { display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 13px; }
+.bb-song-page__settings-summary > span { display: flex; flex-direction: column; }
 /* Reserved edit-form class names — 124/132 land their in-place forms on these
  * without restyling (spec 133 plan decision 7). */
 .bb-song-page__metadata-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
@@ -402,7 +411,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 /* ── Sections row (mockup 02 .secbtn vocabulary) ── */
 .bb-song-page__sections, .bb-song-page__form { display: flex; flex-wrap: wrap; gap: 6px; }
-.bb-song-page__section, .bb-song-page__form-clip, .bb-song-page__empty-action, .bb-song-page__menu button {
+.bb-song-page__section, .bb-song-page__form-clip, .bb-song-page__empty-action {
   border: 1px solid var(--bb-color-border, var(--border-color, #444));
   border-radius: 6px;
   background: var(--bb-color-surface-raised, #252526);
@@ -457,6 +466,20 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   text-transform: none;
   box-shadow: none;
 }
+.bb-song-page__section--toggle-form {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  border-color: transparent;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+  box-shadow: none;
+  padding: 8px 8px;
+}
+.bb-song-page__section--toggle-form:hover {
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  border-color: var(--bb-color-border, var(--border-color, #444));
+}
 .bb-song-page__form-clip {
   padding: 5px 9px;
   border-radius: 4px;
@@ -488,50 +511,98 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-song-page__form-insert-marker::before { top: -5px; border-top-color: var(--bb-color-selection-outline, #fff); }
 .bb-song-page__form-insert-marker::after { bottom: -5px; border-bottom-color: var(--bb-color-selection-outline, #fff); }
-.bb-song-page__rename {
-  min-width: 92px;
-  padding: 5px 9px;
-  border: 1px solid var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
-  border-radius: 4px;
-  background: var(--bb-color-surface-overlay, #2d2d30);
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
 
-/* ── Role cards grid (spec 133 T010, decision 5 — replaces timeline lanes) ── */
-.bb-song-page__role-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(280px, 1fr));
-  gap: 10px;
+/* ── Channel list (spec 133 decision 14 — vertical, all hardware channels) ── */
+.bb-song-page__channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.bb-song-page__role-card {
+.bb-song-page__channel-row {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
+  grid-template-columns: 28px 200px 160px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  min-height: 74px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 8px 12px;
   border: 1px solid var(--bb-color-border, var(--border-color, #444));
   border-radius: 8px;
   background: var(--bb-color-surface-panel, var(--panel-bg, #1e1e1e));
 }
-.bb-song-page__role-card--needs-conversion {
-  grid-template-columns: 1fr;
-  align-items: start;
+.bb-song-page__channel-row--unbound { opacity: 0.45; }
+.bb-song-page__channel-hw {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
-.bb-song-page__role-card-name {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+.bb-song-page__channel-hw b {
+  font-size: 12px;
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+}
+.bb-song-page__channel-hw small {
+  font-size: 10px;
+  line-height: 1.35;
   color: var(--bb-color-text-secondary, var(--text-muted, #858585));
-  font-size: 11px;
-  flex-wrap: wrap;
+  overflow-wrap: break-word;
 }
-.bb-song-page__role-card-name b { color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4)); }
+.bb-song-page__channel-default-inst {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bb-song-page__channel-field-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+}
+.bb-song-page__channel-plays {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.bb-song-page__channel-pattern-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.bb-song-page__pattern-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--bb-channel, #569cd6);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bb-channel, #569cd6) 18%, transparent);
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.bb-song-page__pattern-chip:hover {
+  background: color-mix(in srgb, var(--bb-channel, #569cd6) 32%, transparent);
+}
+.bb-song-page__channel-plays small {
+  font-size: 10px;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+}
+.bb-song-page__channel-role-tag {
+  font-size: 10px;
+  font-style: italic;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+}
+.bb-song-page__instrument-select {
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 6px;
+  background: var(--bb-color-surface-raised, #252526);
+  color: inherit;
+  min-width: 100px;
+  width: 100%;
+  font-family: inherit;
+  cursor: pointer;
+}
 .bb-song-page__channel-chip {
   display: inline-grid;
   place-items: center;
@@ -544,80 +615,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   font-size: 11px;
   flex: 0 0 auto;
 }
-.bb-song-page__sequence-ref { display: grid; gap: 4px; min-width: 0; }
-.bb-song-page__sequence-ref b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bb-song-page__sequence-ref small {
-  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
-  font-size: 10px;
-}
-.bb-song-page__instrument-label {
-  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
-  font-size: 10px;
-  font-style: italic;
-}
-.bb-song-page__edit-sequence {
-  padding: 2px 7px;
-  font-size: 11px;
-  border: 1px solid var(--bb-color-border, var(--border-color, #444));
-  border-radius: 6px;
-  background: var(--bb-color-surface-raised, #252526);
-  color: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  font-family: inherit;
-}
-.bb-song-page__edit-sequence:hover { background: var(--bb-color-surface-hover, #2a2d2e); }
-
-/* ── Needs-conversion card item chips (keep data-song-clip-* selectors) ── */
-.bb-song-page__item-chips { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }
-.bb-song-page__item-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 5px;
-  cursor: grab;
-  color: inherit;
-  font-size: 11px;
-  background: color-mix(in srgb, var(--bb-channel, #569cd6) 22%, var(--bb-color-surface-panel, #1e1e1e));
-  border: 1px solid color-mix(in srgb, var(--bb-channel, #569cd6) 60%, transparent);
-}
-.bb-song-page__item-chip.is-seq {
-  background: color-mix(in srgb, var(--bb-channel, #569cd6) 35%, var(--bb-color-surface-panel, #1e1e1e));
-}
-.bb-song-page__item-chip.is-selected {
-  border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
-  box-shadow: inset 0 0 0 1px var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
-  cursor: pointer;
-}
-.bb-song-page__item-chip:focus-visible {
-  outline: 1px solid var(--bb-channel, #569cd6);
-  outline-offset: 1px;
-}
-.bb-song-page__item-chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 200px;
-}
-.bb-song-page__item-chip-len {
-  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
-  font-size: 10px;
-}
-.bb-song-page__item-chip-remove {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  padding: 0 2px;
-  font: inherit;
-  opacity: 0.7;
-}
-.bb-song-page__item-chip-remove:hover { opacity: 1; }
 
 /* ── Classic empty state (mockup 02 classic-empty notice panel) ── */
 .bb-song-page__empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -636,60 +633,55 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-song-page__empty-icon { font-size: 20px; flex: 0 0 auto; }
 .bb-song-page__empty-action { flex: 0 0 auto; white-space: nowrap; }
 .bb-song-page__notice { margin: 0; color: var(--bb-color-status-warning, #f5a623); }
-.bb-song-page__menu {
-  position: fixed;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  background: var(--bb-color-surface-overlay, #1b1e25);
-  border: 1px solid var(--bb-color-border, #3a3f4b);
-  border-radius: 8px;
-}
-
-/* ── Responsive (FR-007): 1024×700 min, breakpoints 1100/1440 only ── */
-@media (max-width: 1099px) {
-  .bb-song-page__role-cards { grid-template-columns: 1fr; }
-  .bb-song-page__metadata-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 1440px) {
-  .bb-song-page__role-cards { grid-template-columns: repeat(3, minmax(280px, 1fr)); }
-}
-/* ── Bank drawer Song focus (spec 133 T013, mockup 02) ─────────────────── */
-.bb-bank-drawer__segmented {
+/* ── Info icon (spec 133 UX review: replaces long helper text) ── */
+.bb-song-page__info-icon {
   display: inline-flex;
-  border: 1px solid var(--bb-color-border, var(--border-color, #444));
-  border-radius: 6px;
-  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: var(--bb-color-text-secondary, #8f8f8f);
+  font-size: 10px;
+  cursor: help;
+  flex-shrink: 0;
 }
-.bb-bank-drawer__segment {
-  padding: 5px 10px;
-  background: var(--bb-color-surface-raised, #252526);
-  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
-  border: 0;
-  border-right: 1px solid var(--bb-color-border, var(--border-color, #444));
-  white-space: nowrap;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.bb-bank-drawer__segment:last-child { border-right: 0; }
-.bb-bank-drawer__segment.is-active {
-  background: var(--bb-color-surface-overlay, #2d2d30);
-  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
-  box-shadow: inset 0 -2px 0 var(--bb-accent, #c8a227);
-}
-.bb-bank-drawer__group-title {
-  padding: 8px 10px 4px;
-  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+.bb-song-page__info-icon:hover { color: var(--bb-color-text-primary, #d4d4d4); }
+
+/* ── Form row: inline name prefix + chips (spec 133 decision 9) ── */
+.bb-song-page__form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bb-song-page__form-name {
+  color: var(--bb-color-text-secondary, #8f8f8f);
   text-transform: uppercase;
   font-size: 10px;
   letter-spacing: 1px;
-  display: flex;
-  justify-content: space-between;
+  font-weight: 700;
+  flex-shrink: 0;
+  min-width: 48px;
 }
 
+/* ── Inline rename (spec 133 UX review: in-place, not box-at-end) ── */
+.bb-song-page__rename {
+  border: 1px solid var(--bb-color-border, #444);
+  border-radius: 6px;
+  background: var(--bb-color-surface-raised, #252526);
+  color: inherit;
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 700;
+  min-width: 92px;
+  text-align: center;
+  outline: 2px solid var(--bb-color-accent, #4a9eff);
+  outline-offset: -1px;
+}
+
+/* Context menus use the shared bb-pgrid__context-menu vocabulary (spec 133 UX review). */
+
+/* ── Responsive (FR-007): 1024×700 min, breakpoints 1100/1440 only ── */
+@media (max-width: 1099px) {
+  .bb-song-page__channel-row { grid-template-columns: 28px 160px 140px minmax(0, 1fr); }
+  .bb-song-page__metadata-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .bb-mode-visual.bb-visual-page-mix #bb-three-pane-host {
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -6671,8 +6663,9 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
+  border-left: 3px solid var(--bb-color-accent, #4a9eff);
   border-radius: 6px;
   background: var(--panel-bg, #1b1d24);
   font-size: 11px;
@@ -6680,29 +6673,34 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-pgrid__context-bar-tag {
   display: inline-block;
-  padding: 0 5px;
+  padding: 1px 7px;
   border-radius: 3px;
   font-size: 10px;
-  background: var(--bb-toolbar-dropdown-bg, #2d2d30);
-  color: var(--bb-muted, #9d9d9d);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  background: var(--bb-color-accent, #4a9eff);
+  color: var(--bb-color-accent-contrast, #fff);
 }
 .bb-pgrid__context-bar-trail { color: var(--bb-muted, #9d9d9d); }
-.bb-pgrid__context-bar-name { font-weight: 700; }
+.bb-pgrid__context-bar-name { font-weight: 700; color: var(--bb-fg, #d4d4d4); }
 .bb-pgrid__context-bar-return {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 7px;
+  padding: 3px 10px;
   border: 1px solid var(--bb-toolbar-separator, #3c3c3c);
   border-radius: 6px;
   background: var(--bb-toolbar-btn-hover-bg, #22242c);
   color: var(--bb-fg, #d4d4d4);
   font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   font-family: inherit;
+  transition: background 0.12s ease;
 }
-.bb-pgrid__context-bar-return:hover { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); }
+.bb-pgrid__context-bar-return:hover { background: var(--bb-toolbar-btn-hover-bg, #2a2d2e); border-color: var(--bb-color-accent, #4a9eff); }
 
 /* Context menu additions per mockup 04 .menu vocabulary (T020). All values
  * map to semantic tokens so both themes flip automatically: .sep is a 1px
@@ -6829,8 +6827,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   background: var(--panel-bg, #f8f8f8);
 }
 [data-theme=light] .bb-pgrid__context-bar-tag {
-  background: var(--bb-toolbar-dropdown-bg, #ffffff);
-  color: var(--bb-toolbar-label-fg, #666);
+  background: var(--bb-color-accent, #4a9eff);
+  color: var(--bb-color-accent-contrast, #fff);
 }
 [data-theme=light] .bb-pgrid__context-bar-trail { color: var(--bb-toolbar-label-fg, #666); }
 [data-theme=light] .bb-pgrid__context-bar-return {
@@ -6838,7 +6836,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   background: var(--bb-toolbar-btn-hover-bg, #e4e4e4);
   color: var(--bb-toolbar-fg, #333);
 }
-[data-theme=light] .bb-pgrid__context-bar-return:hover { background: var(--bb-toolbar-btn-hover-bg, #d8d8d8); }
+[data-theme=light] .bb-pgrid__context-bar-return:hover { background: var(--bb-toolbar-btn-hover-bg, #d8d8d8); border-color: var(--bb-color-accent, #4a9eff); }
 [data-theme=light] .bb-pgrid__drag-tooltip {
   background: var(--bb-toolbar-dropdown-bg, #ffffff);
   border-color: var(--bb-toolbar-border, #ccc);
