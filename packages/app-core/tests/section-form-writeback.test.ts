@@ -3,6 +3,7 @@ jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/p
 import { parse } from '@beatbax/engine/parser';
 import {
   assignBankDropToRole,
+  assignInstrumentToChannel,
   cloneSectionInForm,
   cloneSectionRoleItem,
   createFirstSectionScaffold,
@@ -440,5 +441,81 @@ describe('review #290: renameSection touches only form RHS reference tokens', ()
     expect(res.nextSource).toContain('section intro-alt { mel = a }');
     expect(res.nextSource).toContain('channel 1 => inst lead role mel form intro');
     expect(parse(res.nextSource).forms?.intro?.sectionNames).toEqual(['verse', 'intro-alt']);
+  });
+});
+
+describe('spec 133 decision 14: assignInstrumentToChannel', () => {
+  const SONG = [
+    'chip gameboy',
+    'inst lead type=pulse1',
+    'inst bass type=wave',
+    'pat a = C4',
+    'section intro { mel = a }',
+    'form main = intro',
+    'channel 1 => inst lead role mel form main',
+    '',
+  ].join('\n');
+
+  test('changes the instrument on an existing channel statement', () => {
+    const res = assignInstrumentToChannel(SONG, parse(SONG), 1, 'bass');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('channel 1 => inst bass role mel form main');
+    expect(() => parse(res.nextSource)).not.toThrow();
+  });
+
+  test('appends a new channel statement after the last existing one', () => {
+    const res = assignInstrumentToChannel(SONG, parse(SONG), 2, 'bass');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('channel 1 => inst lead role mel form main');
+    expect(res.nextSource).toContain('channel 2 => inst bass');
+    // New line goes after the existing channel statement
+    const lines = res.nextSource.split('\n');
+    const ch1 = lines.findIndex((l) => l.includes('channel 1 =>'));
+    const ch2 = lines.findIndex((l) => l.includes('channel 2 =>'));
+    expect(ch2).toBe(ch1 + 1);
+    expect(() => parse(res.nextSource)).not.toThrow();
+  });
+
+  test('appends at end of source when no channel statements exist', () => {
+    const src = ['chip gameboy', 'inst lead type=pulse1', 'pat a = C4', ''].join('\n');
+    const res = assignInstrumentToChannel(src, parse(src), 1, 'lead');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('channel 1 => inst lead');
+    expect(() => parse(res.nextSource)).not.toThrow();
+  });
+
+  test('removes the inst token when given an empty name', () => {
+    const res = assignInstrumentToChannel(SONG, parse(SONG), 1, '');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('channel 1 => role mel form main');
+    // The channel line no longer has an inst token (the inst definition line is untouched)
+    const channelLine = res.nextSource.split('\n').find((l) => l.includes('channel 1 =>'));
+    expect(channelLine).not.toContain('inst');
+    expect(() => parse(res.nextSource)).not.toThrow();
+  });
+
+  test('preserves trailing comments on the channel line', () => {
+    const src = SONG.replace('channel 1 => inst lead role mel form main', 'channel 1 => inst lead role mel form main # lead channel');
+    const res = assignInstrumentToChannel(src, parse(src), 1, 'bass');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('channel 1 => inst bass role mel form main # lead channel');
+  });
+
+  test('rejects an undefined instrument name', () => {
+    const res = assignInstrumentToChannel(SONG, parse(SONG), 1, 'nonexistent');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('not defined');
+  });
+
+  test('rejects an invalid instrument name', () => {
+    const res = assignInstrumentToChannel(SONG, parse(SONG), 1, '123bad');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('must start with a letter');
+  });
+
+  test('refuses to clear a channel that has no statement', () => {
+    const res = assignInstrumentToChannel(SONG, parse(SONG), 3, '');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('no statement to clear');
   });
 });

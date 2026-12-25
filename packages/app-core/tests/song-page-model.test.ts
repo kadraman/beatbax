@@ -108,4 +108,84 @@ describe('readSongPageModel', () => {
     expect(model.roleInstruments.mel).toBe('lead');
     expect(model.roleInstruments.harm).toBeUndefined();
   });
+
+  // ── Spec 133 decision 14: channel-keyed projections ──────────────────
+
+  test('channelInstruments maps channel id to bound instrument name', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst drum type=noise',
+      'pat a = C4',
+      'section intro { mel = a }',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+      'channel 4 => inst drum',
+    ].join('\n');
+    const model = readSongPageModel(src, parse(src));
+    expect(model.channelInstruments[1]).toBe('lead');
+    expect(model.channelInstruments[4]).toBe('drum');
+    expect(model.channelInstruments[2]).toBeUndefined();
+  });
+
+  test('channelInstruments falls back to source regex when AST has no channels array', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4',
+      'section intro { mel = a }',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+    ].join('\n');
+    const model = readSongPageModel(src, { channels: [] });
+    expect(model.channelInstruments[1]).toBe('lead');
+  });
+
+  test('channelRoles maps channel id to bound role name (inverse of roleChannels)', () => {
+    const src = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4',
+      'section intro {',
+      '  mel = a',
+      '  bass = a',
+      '}',
+      'form main = intro',
+      'channel 1 => inst lead role mel form main',
+      'channel 2 => inst lead role bass form main',
+    ].join('\n');
+    const model = readSongPageModel(src, parse(src));
+    expect(model.channelRoles[1]).toBe('mel');
+    expect(model.channelRoles[2]).toBe('bass');
+    expect(model.channelRoles[3]).toBeUndefined();
+    // Inverse consistency with roleChannels
+    expect(model.roleChannels[model.channelRoles[1]!]).toBe(1);
+    expect(model.roleChannels[model.channelRoles[2]!]).toBe(2);
+  });
+
+  test('instrumentNames lists all authored instrument names sorted', () => {
+    const src = [
+      'chip gameboy',
+      'inst zebra type=pulse1',
+      'inst alpha type=wave',
+      'inst mid type=noise',
+      'pat a = C4',
+      'section intro { mel = a }',
+      'form main = intro',
+      'channel 1 => inst alpha role mel form main',
+    ].join('\n');
+    const model = readSongPageModel(src, parse(src));
+    expect(model.instrumentNames).toEqual(['alpha', 'mid', 'zebra']);
+  });
+
+  test('instrumentNames is empty when no instruments are defined', () => {
+    const src = [
+      'chip gameboy',
+      'pat a = C4',
+      'section intro { mel = a }',
+      'form main = intro',
+    ].join('\n');
+    const model = readSongPageModel(src, parse(src));
+    expect(model.instrumentNames).toEqual([]);
+  });
 });

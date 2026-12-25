@@ -1026,3 +1026,90 @@ export function deleteSection(
 
   return { ok: true, nextSource, sectionName, removedFromForms };
 }
+
+export interface ChannelInstrumentResult {
+  ok: boolean;
+  reason?: string;
+  nextSource: string;
+}
+
+/**
+ * Assign (or change) the instrument on a `channel N => …` statement
+ * (spec 133 decision 14 — instrument dropdown on the Song page's vertical
+ * channel list). When the channel statement exists, the `inst X` token is
+ * replaced in place (or inserted when missing). When no statement exists for
+ * the channel, a new `channel N => inst X` line is appended after the last
+ * existing channel statement (or at the end of the source). Passing an empty
+ * instrument name removes the `inst X` token.
+ */
+export function assignInstrumentToChannel(
+  source: string,
+  ast: AST,
+  channelId: number,
+  instrumentName: string,
+): ChannelInstrumentResult {
+  const clean = instrumentName.trim();
+  if (clean && !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(clean)) {
+    return { ok: false, reason: 'Instrument name must start with a letter or underscore.', nextSource: source };
+  }
+  if (clean && !Object.keys(ast.insts ?? {}).includes(clean)) {
+    return { ok: false, reason: `Instrument '${clean}' is not defined.`, nextSource: source };
+  }
+
+  const lines = splitLines(source);
+  const newline = newlineOf(source);
+  const channelRe = new RegExp(`^(\\s*channel\\s+${channelId}\\s*=>)(.*)$`);
+
+  // Find the existing channel statement line.
+  let targetLine = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (channelRe.test(lines[i]!)) {
+      targetLine = i;
+      break;
+    }
+  }
+
+  if (targetLine >= 0) {
+    const line = lines[targetLine]!;
+    const match = line.match(channelRe)!;
+    const prefix = match[1]!;
+    let rhs = match[2]!;
+
+    // Strip comment for editing, preserve it for reattachment.
+    const commentAt = rhs.search(/#|\/\//);
+    const code = commentAt >= 0 ? rhs.slice(0, commentAt) : rhs;
+    const comment = commentAt >= 0 ? rhs.slice(commentAt) : '';
+
+    const instRe = /(\s|^)inst\s+[A-Za-z_][A-Za-z0-9_-]*/;
+    const instMatch = code.match(instRe);
+    let nextCode: string;
+    if (clean) {
+      nextCode = instMatch
+        ? code.replace(instRe, `$1inst ${clean}`)
+        : code.replace(/\s*$/, '') + ` inst ${clean}`;
+    } else {
+      nextCode = instMatch ? code.replace(instRe, '') : code;
+    }
+    lines[targetLine] = prefix + nextCode.replace(/\s+$/, '') + (comment ? ' ' + comment.replace(/^\s+/, '') : '');
+    return { ok: true, nextSource: lines.join(newline) };
+  }
+
+  // No existing statement — append after the last channel statement, or at
+  // the end of the source when there are none.
+  if (!clean) {
+    return { ok: false, reason: `Channel ${channelId} has no statement to clear.`, nextSource: source };
+  }
+  let lastChannelLine = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*channel\s+\d+\s*=>/.test(lines[i]!)) lastChannelLine = i;
+  }
+  const newLine = `channel ${channelId} => inst ${clean}`;
+  if (lastChannelLine >= 0) {
+    lines.splice(lastChannelLine + 1, 0, newLine);
+  } else {
+    // Append at the end, ensuring a trailing newline before the new line.
+    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+    lines.push(newLine);
+  }
+  return { ok: true, nextSource: lines.join(newline) };
+}
