@@ -32,7 +32,7 @@ describe('visual-page', () => {
   });
 
   test('bankFocusForPage follows the arranging page', () => {
-    expect(bankFocusForPage('song')).toBe('sequences');
+    expect(bankFocusForPage('song')).toBe('none');
     expect(bankFocusForPage('sequence')).toBe('patterns');
     expect(bankFocusForPage('pattern')).toBe('patterns');
     expect(bankFocusForPage('instrument')).toBe('none');

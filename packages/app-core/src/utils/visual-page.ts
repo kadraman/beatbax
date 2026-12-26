@@ -54,11 +54,10 @@ export function visualInstrumentPresentation(
   return mode === 'visual' && page === 'instrument' ? 'page' : 'modal';
 }
 
-/** Which bank the drawer lists for a page. Instrument and Mix have neither. */
-export type BankDrawerFocus = 'patterns' | 'sequences' | 'none';
+/** Which bank the drawer lists for a page. Song, Instrument and Mix have none. */
+export type BankDrawerFocus = 'patterns' | 'none';
 
 export function bankFocusForPage(page: VisualPage): BankDrawerFocus {
-  if (page === 'song') return 'sequences';
   if (page === 'sequence' || page === 'pattern') return 'patterns';
   return 'none';
 }

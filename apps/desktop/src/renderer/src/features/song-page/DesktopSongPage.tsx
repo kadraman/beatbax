@@ -1,25 +1,20 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { parse, listStatementSpans } from '@beatbax/engine/parser';
+import { parse } from '@beatbax/engine/parser';
+import type { AST } from '@beatbax/engine';
 import {
+  assignInstrumentToChannel,
   cloneSectionInForm,
   createFirstSectionScaffold,
   deleteFormSection,
-  deleteSectionRoleItem,
   duplicateFormSection,
-  insertSectionRoleItem,
   inspectFormTarget,
-  inspectSectionRoleTarget,
   moveFormSection,
-  moveSectionRoleItem,
   renameSection,
   deleteSection,
 } from '@beatbax/app-core/editor/section-form-writeback';
-import { readSongPageModel, type SongPageModel, type SongPageRole } from '@beatbax/app-core/editor/song-page-model';
-import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
-import { VisualSelection } from '@beatbax/app-core/editor/visual-selection';
-import { groupSelectedBlocksIntoSequence, type LaneBlockSelection } from '@beatbax/app-core/editor/group-selection';
-import { readArrangeDrag, type ArrangeDragEvent } from '../../lib/arrangement-drag';
+import { readSongPageModel, type SongPageModel } from '@beatbax/app-core/editor/song-page-model';
+import { getAllChannelMeta, getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
 export interface DesktopSongPageHandle {
@@ -27,9 +22,20 @@ export interface DesktopSongPageHandle {
   dispose: () => void;
 }
 
+export interface EditSequenceInfo {
+  section: string;
+  role: string;
+  sequence: string;
+}
+
 interface DesktopSongPageProps {
   songRef: Ref<DesktopSongPageHandle>;
   onApplySource: (next: string, previous: string) => boolean | void;
+  onEditSequence?: (info: EditSequenceInfo) => void;
+  /** Click a pattern chip: switch to the Pattern page and select that pattern. */
+  onEditPattern?: (patternName: string) => void;
+  /** Double-click a section/form chip: switch to Sequence page and focus that section. */
+  onNavigateToSection?: (sectionName: string) => void;
 }
 
 function parseQuiet(source: string): ReturnType<typeof parse> | null {
@@ -40,28 +46,49 @@ function parseQuiet(source: string): ReturnType<typeof parse> | null {
   }
 }
 
-type LocalDrag = { kind: 'form'; index: number } | { kind: 'role'; role: string; index: number };
+type LocalDrag = { kind: 'form'; index: number };
 
-const STEP_PX = 11;
-const STEPS_PER_BAR = 16;
-
-function roleSteps(role: SongPageRole): number {
-  return role.items.reduce((sum, item) => sum + Math.max(1, item.steps || 1), 0);
-}
-
-function gapIndex(track: HTMLElement, clientX: number): number {
-  const clips = [...track.querySelectorAll<HTMLElement>('[data-song-clip]')];
-  for (let i = 0; i < clips.length; i++) {
-    const rect = clips[i]!.getBoundingClientRect();
-    if (clientX < rect.left + rect.width / 2) return i;
+/**
+ * Form chip-gap index from a drag event (spec 133 UX follow-up): walks the
+ * form chips row by row (flex-wrap), skips rows above the pointer, and
+ * returns the gap before the first chip in the pointer's row whose
+ * horizontal midpoint the pointer has not yet passed.
+ */
+function formGapIndex(container: HTMLElement, clientX: number, clientY: number): number {
+  const chips = [...container.querySelectorAll<HTMLElement>('[data-form-index]')];
+  for (let i = 0; i < chips.length; i++) {
+    const rect = chips[i]!.getBoundingClientRect();
+    const midX = rect.left + rect.width / 2;
+    if (clientY < rect.top) return i;
+    if (clientY <= rect.bottom && clientX < midX) return i;
   }
-  return clips.length;
+  return chips.length;
 }
 
-function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): React.JSX.Element {
+const EMPTY_MODEL: SongPageModel = {
+  sections: {},
+  forms: {},
+  roleChannels: {},
+  roleInstruments: {},
+  channelInstruments: {},
+  channelRoles: {},
+  instrumentNames: [],
+};
+
+/** Info icon with hover tooltip — replaces long inline helper text (spec 133 UX review). */
+function InfoIcon({ text }: { text: string }): React.JSX.Element {
+  return (
+    <span className="bb-song-page__info-icon" title={text} aria-label={text} role="img">
+      ⓘ
+    </span>
+  );
+}
+
+function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern, onNavigateToSection }: DesktopSongPageProps): React.JSX.Element {
   const [source, setSource] = useState('');
   const [chip, setChip] = useState('gameboy');
-  const [model, setModel] = useState<SongPageModel>({ sections: {}, forms: {}, roleChannels: {} });
+  const [model, setModel] = useState<SongPageModel>(EMPTY_MODEL);
+  const [ast, setAst] = useState<AST | null>(null);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const sourceRef = useRef(source);
@@ -69,42 +96,35 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
   const modelRef = useRef(model);
   modelRef.current = model;
   const localDrag = useRef<LocalDrag | null>(null);
-  const [dropAt, setDropAt] = useState<{ role: string; index: number; name?: string } | null>(null);
   const [formMenu, setFormMenu] = useState<{ index: number; name: string; x: number; y: number } | null>(null);
-  const [roleMenu, setRoleMenu] = useState<{ role: string; index: number; x: number; y: number } | null>(null);
-  const [insertChooser, setInsertChooser] = useState<{ role: string; gapIndex: number; x: number; y: number } | null>(null);
+  const [formDropAt, setFormDropAt] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const selectionsRef = useRef<Map<string, VisualSelection>>(new Map());
-  const [, setSelTick] = useState(0);
   const [sectionMenu, setSectionMenu] = useState<{ name: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const renamingRef = useRef<string | null>(null);
   renamingRef.current = renaming;
+  /** UX review: manual override to reveal the Form row when it would otherwise collapse. */
+  const [showForm, setShowForm] = useState(false);
 
   const update = useCallback((nextSource: string, nextAst: unknown) => {
     if (!nextSource.trim()) {
-      // Authoritative empty document (cleared or closed file): reset the page
-      // instead of keeping stale sections, clips and selection.
-      selectionsRef.current.clear();
       setSource(nextSource);
       setChip('gameboy');
-      setModel({ sections: {}, forms: {}, roleChannels: {} });
+      setModel(EMPTY_MODEL);
+      setAst(null);
       setSelectedSection(null);
       return;
     }
-    // Retain the last good model only when the document does not parse at all.
-    // A valid document with zero sections (classic song, or all sections removed
-    // in Code mode) must update the model and source.
     const parsed = parseQuiet(nextSource);
     if (!parsed && Object.keys(modelRef.current.sections).length > 0) {
       return;
     }
     const next = readSongPageModel(nextSource, parsed ?? nextAst);
-    selectionsRef.current.clear();
     setSource(nextSource);
     setChip(parsed?.chip ?? (nextAst as { chip?: string } | null)?.chip ?? 'gameboy');
     setModel(next);
+    setAst(parsed ?? (nextAst as AST | null) ?? null);
     setSelectedSection((current) => {
       if (current && next.sections[current]) return current;
       const order = Object.values(next.forms)[0]?.sectionNames ?? [];
@@ -127,14 +147,21 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
   const repeats = new Map<string, number>();
   for (const name of formSections) repeats.set(name, (repeats.get(name) ?? 0) + 1);
 
+  // T017 (FR-008, decision 8): the Form row is redundant when it lists every
+  // section exactly once, in declaration order — identical to the Sections row.
+  const declarationOrder = Object.keys(sections);
+  const formIsRedundant = formName !== null &&
+    formSections.length === declarationOrder.length &&
+    formSections.every((name, i) => name === declarationOrder[i]);
+
   const commit = (next: string) => {
     if (onApplySource(next, sourceRef.current) === false) {
       setNotice('The text changed; parse and try again.');
       return;
     }
-    selectionsRef.current.clear();
     setSource(next);
     setModel(readSongPageModel(next, null));
+    setAst(parseQuiet(next));
     setNotice(null);
   };
 
@@ -168,6 +195,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     }
     setSource(res.nextSource);
     setModel(readSongPageModel(res.nextSource, null));
+    setAst(parseQuiet(res.nextSource));
     setSelectedSection(res.sectionName ?? null);
     setNotice(null);
   };
@@ -200,109 +228,6 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     commit(res.nextSource);
   };
 
-  const editRole = (_role: SongPageRole, edit: (source: string, ast: NonNullable<ReturnType<typeof parseQuiet>>) => { ok: boolean; reason?: string; nextSource: string } | null) => {
-    if (!selectedSection) return;
-    const ast = withAst();
-    if (!ast) return;
-    const res = edit(sourceRef.current, ast);
-    if (!res) return;
-    if (!res.ok) {
-      setNotice(res.reason ?? 'Could not edit the role.');
-      return;
-    }
-    commit(res.nextSource);
-  };
-
-  const insertOnRole = (role: SongPageRole, name: string, index: number) => {
-    editRole(role, (source, ast) => {
-      const target = inspectSectionRoleTarget(source, ast, selectedSection!, role.role);
-      const inserted = insertSectionRoleItem(source, target, name, null);
-      if (!inserted.ok || index >= target.items.length) return inserted;
-      const nextAst = parseQuiet(inserted.nextSource);
-      if (!nextAst) return { ok: false, reason: 'Could not place the item.', nextSource: source };
-      const movedTarget = inspectSectionRoleTarget(inserted.nextSource, nextAst, selectedSection!, role.role);
-      return moveSectionRoleItem(inserted.nextSource, movedTarget, movedTarget.items.length - 1, index);
-    });
-  };
-
-  const moveOnRole = (role: SongPageRole, from: number, to: number) => {
-    if (from === to) return;
-    editRole(role, (source, ast) => {
-      const target = inspectSectionRoleTarget(source, ast, selectedSection!, role.role);
-      const dest = from < to ? to - 1 : to;
-      if (dest === from) return null;
-      return moveSectionRoleItem(source, target, from, dest);
-    });
-  };
-
-  const deleteOnRole = (role: SongPageRole, index: number) => {
-    editRole(role, (source, ast) => {
-      const target = inspectSectionRoleTarget(source, ast, selectedSection!, role.role);
-      return deleteSectionRoleItem(source, target, index);
-    });
-  };
-
-  const selKey = (role: string) => `${selectedSection ?? ''}/${role}`;
-  const readSel = (role: string): VisualSelection | undefined => selectionsRef.current.get(selKey(role));
-  const selectionFor = (role: string): VisualSelection => {
-    const key = selKey(role);
-    let sel = selectionsRef.current.get(key);
-    if (!sel) {
-      sel = new VisualSelection();
-      selectionsRef.current.set(key, sel);
-    }
-    return sel;
-  };
-  const isClipSelected = (role: string, index: number): boolean => readSel(role)?.has(index) ?? false;
-  const bumpSelection = () => setSelTick((tick) => tick + 1);
-
-  const onClipClick = (role: string, index: number, event: ReactMouseEvent) => {
-    event.stopPropagation();
-    const sel = selectionFor(role);
-    if (event.shiftKey) sel.extend(index);
-    else if (event.ctrlKey || event.metaKey) sel.toggle(index);
-    else {
-      selectionsRef.current.forEach((other) => other.clear());
-      sel.select(index);
-    }
-    bumpSelection();
-  };
-
-  /** Group the current clip selection into a new seq (117 T022/T023). */
-  const groupIntoSequence = () => {
-    if (!selectedSection) return;
-    const ast = withAst();
-    if (!ast) return;
-    const active = modelRef.current.sections[selectedSection];
-    if (!active) return;
-    const lanes: LaneBlockSelection[] = active.roles.map((role) => ({
-      target: { kind: 'role', sectionName: selectedSection, role: role.role },
-      selection: selectionFor(role.role),
-    }));
-    let base = 'group';
-    for (const lane of lanes) {
-      if (lane.selection.size === 0) continue;
-      const target = lane.target as { kind: 'role'; role: string };
-      const first = lane.selection.indices()[0]!;
-      const item = active.roles.find((entry) => entry.role === target.role)?.items[first];
-      if (item?.name) base = `${item.name}_seq`;
-      break;
-    }
-    const res = groupSelectedBlocksIntoSequence(sourceRef.current, ast, lanes, base);
-    if (!res.ok) {
-      setNotice(res.reason ?? 'Could not group the selection.');
-      return;
-    }
-    if (onApplySource(res.nextSource, sourceRef.current) === false) {
-      setNotice('The text changed; parse and try again.');
-      return;
-    }
-    selectionsRef.current.clear();
-    setSource(res.nextSource);
-    setModel(readSongPageModel(res.nextSource, null));
-    setNotice(`Grouped into seq ${res.newSeqName}. It is listed in the Sequence Bank; rename it there.`);
-  };
-
   const deleteSectionByName = (name: string) => {
     const ast = withAst();
     if (!ast) return;
@@ -318,6 +243,7 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     const next = readSongPageModel(res.nextSource, null);
     setSource(res.nextSource);
     setModel(next);
+    setAst(parseQuiet(res.nextSource));
     setSelectedSection((current) => (current === name ? (Object.keys(next.sections)[0] ?? null) : current));
     const from = res.removedFromForms ?? [];
     setNotice(`Deleted section ${name}${from.length > 0 ? ` (removed from ${from.map((entry) => `${entry.formName} ×${entry.count}`).join(', ')})` : ''}.`);
@@ -341,84 +267,39 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     }
     setSource(res.nextSource);
     setModel(readSongPageModel(res.nextSource, null));
+    setAst(parseQuiet(res.nextSource));
     setSelectedSection((prev) => (prev === current ? renameValue.trim() : prev));
     setNotice(null);
   };
 
+  /**
+   * Instrument dropdown change (spec 133 decision 14): assign or change the
+   * instrument on a channel. Writes `channel N => inst X` via the app-core
+   * write-back — the one approved write path on the Song page.
+   */
+  const assignInstrument = (channelId: number, instrumentName: string) => {
+    const ast = withAst();
+    if (!ast) return;
+    const res = assignInstrumentToChannel(sourceRef.current, ast, channelId, instrumentName);
+    if (!res.ok) {
+      setNotice(res.reason ?? 'Could not assign the instrument.');
+      return;
+    }
+    commit(res.nextSource);
+  };
+
   // Close any open menu on outside click.
   useEffect(() => {
-    if (!formMenu && !roleMenu && !insertChooser && !sectionMenu) return;
+    if (!formMenu && !sectionMenu) return;
     const onDown = (event: MouseEvent) => {
-      if (!(event.target as Element | null)?.closest?.('.bb-song-page__menu')) {
+      if (!(event.target as Element | null)?.closest?.('.bb-pgrid__context-menu')) {
         setFormMenu(null);
-        setRoleMenu(null);
-        setInsertChooser(null);
         setSectionMenu(null);
       }
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [formMenu, roleMenu, insertChooser, sectionMenu]);
-
-  /** Move an item to a concrete item index within its own role (keyboard semantics). */
-  const moveRoleItem = (role: SongPageRole, from: number, to: number) => {
-    editRole(role, (source, ast) => {
-      const target = inspectSectionRoleTarget(source, ast, selectedSection!, role.role);
-      if (from < 0 || from >= target.items.length || to < 0 || to >= target.items.length || from === to) {
-        return null;
-      }
-      return moveSectionRoleItem(source, target, from, to);
-    });
-  };
-
-  /**
-   * Move an item from one role to another in a single source edit. Returns the
-   * destination index (or null when refused). `toIndex` is a desired item index;
-   * values at or beyond the destination length append to the end.
-   */
-  const transferRoleItem = (fromRole: string, fromIndex: number, toRole: string, toIndex: number): number | null => {
-    if (!selectedSection) return null;
-    const ast = withAst();
-    if (!ast) return null;
-    const name = modelRef.current.sections[selectedSection]?.roles
-      .find((entry) => entry.role === fromRole)?.items[fromIndex]?.name;
-    if (!name) return null;
-    const removed = deleteSectionRoleItem(
-      sourceRef.current,
-      inspectSectionRoleTarget(sourceRef.current, ast, selectedSection, fromRole),
-      fromIndex,
-    );
-    if (!removed.ok) {
-      setNotice(removed.reason ?? 'Could not move the item.');
-      return null;
-    }
-    const nextAst = parseQuiet(removed.nextSource);
-    if (!nextAst) {
-      setNotice('Could not place the item.');
-      return null;
-    }
-    const dest = inspectSectionRoleTarget(removed.nextSource, nextAst, selectedSection, toRole);
-    const preLength = dest.items.length;
-    let inserted = insertSectionRoleItem(removed.nextSource, dest, name, null);
-    let destIndex = preLength;
-    if (inserted.ok && toIndex >= 0 && toIndex < preLength) {
-      const placedAst = parseQuiet(inserted.nextSource);
-      if (placedAst) {
-        const placed = inspectSectionRoleTarget(inserted.nextSource, placedAst, selectedSection, toRole);
-        const moved = moveSectionRoleItem(inserted.nextSource, placed, preLength, toIndex);
-        if (moved.ok) {
-          inserted = moved;
-          destIndex = toIndex;
-        }
-      }
-    }
-    if (!inserted.ok) {
-      setNotice(inserted.reason ?? 'Could not move the item.');
-      return null;
-    }
-    commit(inserted.nextSource);
-    return destIndex;
-  };
+  }, [formMenu, sectionMenu]);
 
   const addSection = () => {
     if (!formName || !selectedSection) return;
@@ -444,37 +325,40 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     }
     setSource(res.nextSource);
     setModel(next);
+    setAst(parseQuiet(res.nextSource));
     if (added) setSelectedSection(added);
     setNotice(null);
   };
 
-  const onLaneDrop = (role: SongPageRole) => (event: ReactDragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setDropAt(null);
-    const index = gapIndex(event.currentTarget, event.clientX);
-    const local = localDrag.current;
-    localDrag.current = null;
-    if (local?.kind === 'role' && local.role === role.role) {
-      moveOnRole(role, local.index, index);
-      return;
-    }
-    if (local?.kind === 'role' && selectedSection) {
-      transferRoleItem(local.role, local.index, role.role, index);
-      return;
-    }
-    const payload = readArrangeDrag(event as unknown as ArrangeDragEvent);
-    if (payload?.kind === 'bank') insertOnRole(role, payload.name, index);
-  };
-
   const onSectionKeyDown = (index: number) => (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const delta = event.key === 'ArrowLeft' ? -1 : 1;
-    const next = (index + delta + sectionNames.length) % sectionNames.length;
-    const name = sectionNames[next];
+    const name = sectionNames[index];
     if (!name) return;
-    setSelectedSection(name);
-    focusClip(`[data-section-name="${name}"]`);
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const delta = event.key === 'ArrowLeft' ? -1 : 1;
+      const next = (index + delta + sectionNames.length) % sectionNames.length;
+      const nextName = sectionNames[next];
+      if (!nextName) return;
+      setSelectedSection(nextName);
+      focusClip(`[data-section-name="${nextName}"]`);
+      return;
+    }
+    if (event.key === 'F2') {
+      event.preventDefault();
+      setRenaming(name);
+      setRenameValue(name);
+      return;
+    }
+    if (event.key === 'Delete') {
+      event.preventDefault();
+      deleteSectionByName(name);
+      return;
+    }
+    if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') {
+      event.preventDefault();
+      const rect = event.currentTarget.getBoundingClientRect();
+      setSectionMenu({ name, x: rect.left, y: rect.bottom });
+    }
   };
 
   const onFormClipKeyDown = (index: number) => (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -513,53 +397,67 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
     }
   };
 
-  const onRoleClipKeyDown = (role: SongPageRole, index: number) => (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      if (index > 0) {
-        moveRoleItem(role, index, index - 1);
-        focusClip(`[data-song-clip-role="${role.role}"][data-song-clip-index="${index - 1}"]`);
-      }
-      return;
-    }
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      if (index < role.items.length - 1) {
-        moveRoleItem(role, index, index + 1);
-        focusClip(`[data-song-clip-role="${role.role}"][data-song-clip-index="${index + 1}"]`);
-      }
-      return;
-    }
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      const roles = selectedSection ? sections[selectedSection]?.roles ?? [] : [];
-      const roleIndex = roles.findIndex((entry) => entry.role === role.role);
-      const target = event.key === 'ArrowUp' ? roles[roleIndex - 1] : roles[roleIndex + 1];
-      if (!target) return;
-      const destIndex = transferRoleItem(role.role, index, target.role, index);
-      if (destIndex != null) focusClip(`[data-song-clip-role="${target.role}"][data-song-clip-index="${destIndex}"]`);
-      return;
-    }
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault();
-      const willDelete = role.items.length > 1;
-      deleteOnRole(role, index);
-      if (willDelete) focusClip(`[data-song-clip-role="${role.role}"][data-song-clip-index="${Math.min(index, role.items.length - 2)}"]`);
-      return;
-    }
-    if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') {
-      event.preventDefault();
-      const rect = event.currentTarget.getBoundingClientRect();
-      setRoleMenu({ role: role.role, index, x: rect.left, y: rect.bottom });
-    }
-  };
+  // ── Metadata + settings panel data (spec 133 T012, decision 6 — display only) ──
+  const metadata = ast?.metadata;
+  const metaName = metadata?.name ?? '';
+  const metaArtist = metadata?.artist ?? '';
+  const metaTags = (metadata?.tags ?? []).join(', ');
+  const metaDescription = metadata?.description ?? '';
+  const settingBpm = ast?.bpm;
+  const settingStepsPerBar = ast?.stepsPerBar;
+  const settingScale = ast?.scale;
+  const settingChip = ast?.chip ?? chip;
+  const settingRegion = ast?.chipRegion;
+  const chipLower = (settingChip ?? '').toLowerCase();
+  const showRegion = chipLower === 'nes' || chipLower === 'sms';
+
+  /** Overview column: metadata + settings (display state, spec 133 decision 6). */
+  const overviewPanels = (
+    <div className="bb-song-page__overview">
+      <section className="bb-song-page__metadata-panel" aria-label="Metadata">
+        <div className="bb-song-page__panel-heading">
+          <div className="bb-song-page__label">Metadata</div>
+        </div>
+        <div className="bb-song-page__metadata-fields">
+          <span><b>Name</b> <span data-metadata-value="name">{metaName}</span></span>
+          <span><b>Artist</b> <span data-metadata-value="artist">{metaArtist}</span></span>
+          <span><b>Tags</b> <span data-metadata-value="tags">{metaTags}</span></span>
+          <span className="bb-song-page__metadata-description">
+            <b>Description</b>
+            <span data-metadata-value="description">{metaDescription}</span>
+          </span>
+        </div>
+      </section>
+      <section className="bb-song-page__settings-panel" aria-label="Settings">
+        <div className="bb-song-page__panel-heading">
+          <div className="bb-song-page__label" id="bb-song-settings-title">Settings</div>
+        </div>
+        <div className="bb-song-page__settings-summary">
+          {settingBpm != null ? <span><b>Tempo</b> {settingBpm} BPM</span> : null}
+          {settingStepsPerBar != null ? <span><b>Steps per bar</b> <span data-setting-value="steps">{settingStepsPerBar}</span></span> : null}
+          {settingScale ? (
+            <span><b>Scale</b> <span data-setting-value="scale">{settingScale.root} {settingScale.mode} ({settingScale.enforcement})</span></span>
+          ) : null}
+          <span><b>Chip</b> {settingChip}</span>
+          {showRegion && settingRegion ? (
+            <span><b>Region</b> <span data-setting-value="region">{settingRegion.toUpperCase()}</span></span>
+          ) : null}
+        </div>
+      </section>
+    </div>
+  );
 
   if (sectionNames.length === 0) {
     return (
-      <div className="bb-song-page">
+      <div className="bb-song-page" ref={rootRef}>
+        {overviewPanels}
         <div className="bb-song-page__empty">
-          <p>This song arranges patterns per channel and has no sections yet. Sections group what every channel plays into named parts. Nothing is converted automatically.</p>
-          <button type="button" onClick={createFirstSection}>Create first section</button>
+          <div className="bb-song-page__label">Classic song without sections</div>
+          <div className="bb-song-page__empty-notice" role="note">
+            <span className="bb-song-page__empty-icon" aria-hidden="true">ⓘ</span>
+            <span>This song arranges patterns per channel and has no sections yet. Sections group what every channel plays into named parts such as Verse and Chorus. Nothing is converted automatically.</span>
+            <button type="button" className="bb-song-page__empty-action" onClick={createFirstSection}>Create first section</button>
+          </div>
           {notice ? <p className="bb-song-page__notice">{notice}</p> : null}
         </div>
       </div>
@@ -567,17 +465,31 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
   }
 
   const active = selectedSection && sections[selectedSection] ? sections[selectedSection] : null;
-  const timelineSteps = Math.max(STEPS_PER_BAR, ...(active?.roles.map(roleSteps) ?? [0]));
-  const barCount = Math.ceil(timelineSteps / STEPS_PER_BAR);
-  const pendingName = dropAt?.name;
 
   return (
     <div className="bb-song-page" ref={rootRef}>
+      {overviewPanels}
       <div className="bb-song-page__block">
-        <div className="bb-song-page__label">Sections <span>the parts of this song. Pick one to see what every channel plays in it.</span></div>
+        <div className="bb-song-page__label">Sections <InfoIcon text="The parts of this song. Pick one to see what every channel plays in it. Double-click to open in the Sequence page." /></div>
         <div className="bb-song-page__sections" role="tablist" aria-label="Sections">
           {sectionNames.map((name, index) => {
-            const steps = sections[name] ? Math.max(0, ...sections[name].roles.map(roleSteps)) : 0;
+            if (renaming === name) {
+              return (
+                <input
+                  key={name}
+                  className="bb-song-page__rename"
+                  autoFocus
+                  value={renameValue}
+                  aria-label={`Rename section ${renaming}`}
+                  onChange={(event) => setRenameValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') commitSectionRename();
+                    if (event.key === 'Escape') { renamingRef.current = null; setRenaming(null); }
+                  }}
+                  onBlur={commitSectionRename}
+                />
+              );
+            }
             const times = repeats.get(name) ?? 0;
             return (
               <button
@@ -588,174 +500,179 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
                 tabIndex={selectedSection === name ? 0 : -1}
                 data-section-name={name}
                 className={`bb-song-page__section${selectedSection === name ? ' bb-song-page__section--active' : ''}`}
-                onClick={() => { selectionsRef.current.clear(); setSelectedSection(name); }}
+                onClick={() => setSelectedSection(name)}
+                onDoubleClick={() => onNavigateToSection?.(name)}
                 onKeyDown={onSectionKeyDown(index)}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   setSectionMenu({ name, x: event.clientX, y: event.clientY });
                 }}
               >
+                {times > 1 ? <span className="bb-song-page__section-repeat-tag">×{times}</span> : null}
                 {name}
-                <small>{steps > 0 ? `${steps} st` : '—'}{times > 0 ? ` · ×${times}` : ''}</small>
               </button>
             );
           })}
-          {renaming && sectionNames.includes(renaming) ? (
-            <input
-              className="bb-song-page__rename"
-              autoFocus
-              value={renameValue}
-              aria-label={`Rename section ${renaming}`}
-              onChange={(event) => setRenameValue(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') commitSectionRename();
-                if (event.key === 'Escape') { renamingRef.current = null; setRenaming(null); }
-              }}
-              onBlur={commitSectionRename}
-            />
-          ) : null}
           {formName ? (
             <button type="button" className="bb-song-page__section bb-song-page__section--add" onClick={addSection} title="Copy the selected section and place that copy next in the form">
               + New section
             </button>
           ) : null}
+          {formName && formIsRedundant ? (
+            <button
+              type="button"
+              className="bb-song-page__section bb-song-page__section--toggle-form"
+              onClick={() => setShowForm((v) => !v)}
+              title={showForm ? 'Hide the form row' : 'Show the form row to add repeated sections'}
+              aria-expanded={showForm}
+            >
+              {showForm ? '− Hide form' : '+ Show form'}
+            </button>
+          ) : null}
         </div>
       </div>
-      {formName ? (
+      {formName && (!formIsRedundant || showForm) ? (
         <div className="bb-song-page__block">
-          <div className="bb-song-page__label">Form {formName} <span>the order the parts play. The same part can appear more than once. Drag to reorder · right-click to duplicate or remove.</span></div>
-          <div className="bb-song-page__form" aria-label={`Form ${formName}`}>
-            {formSections.map((name, index) => (
-              <button
-                key={`${name}:${index}`}
-                type="button"
-                className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
-                data-form-index={index}
-                draggable
-                title={`${name}. Drag to reorder. Right-click to duplicate or remove.`}
-                onClick={() => { if (sections[name]) setSelectedSection(name); }}
-                onKeyDown={onFormClipKeyDown(index)}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setFormMenu({ index, name, x: event.clientX, y: event.clientY });
-                }}
-                onDragStart={() => { localDrag.current = { kind: 'form', index }; }}
-                onDragOver={(event) => { event.preventDefault(); }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const from = localDrag.current?.kind === 'form' ? localDrag.current.index : null;
-                  localDrag.current = null;
-                  if (from != null) reorderForm(from, index);
-                }}
-              >
-                {name}
-              </button>
-            ))}
+          <div className="bb-song-page__label">Form <InfoIcon text="The order the parts play. The same part can appear more than once. Drag to reorder · right-click to duplicate or remove · double-click to open in the Sequence page." /></div>
+          <div className="bb-song-page__form-row">
+            <span className="bb-song-page__form-name">{formName}</span>
+            <div
+              className="bb-song-page__form"
+              aria-label={`Form ${formName}`}
+              onDragOver={(event) => {
+                if (localDrag.current?.kind !== 'form') return;
+                event.preventDefault();
+                setFormDropAt(formGapIndex(event.currentTarget, event.clientX, event.clientY));
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setFormDropAt(null);
+                }
+              }}
+            >
+              {formSections.map((name, index) => (
+                <div key={`${name}:${index}`} className="bb-song-page__form-chip-wrap">
+                  {formDropAt === index && localDrag.current?.kind === 'form' ? (
+                    <span className="bb-song-page__form-insert-marker" aria-hidden="true" />
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
+                    data-form-index={index}
+                    draggable
+                    title={`${name}. Drag to reorder. Right-click to duplicate or remove. Double-click to open in the Sequence page.`}
+                    onClick={() => { if (sections[name]) setSelectedSection(name); }}
+                    onDoubleClick={() => onNavigateToSection?.(name)}
+                    onKeyDown={onFormClipKeyDown(index)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setFormMenu({ index, name, x: event.clientX, y: event.clientY });
+                    }}
+                    onDragStart={() => { localDrag.current = { kind: 'form', index }; }}
+                    onDragEnd={() => { localDrag.current = null; setFormDropAt(null); }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const from = localDrag.current?.kind === 'form' ? localDrag.current.index : null;
+                      const gap = formDropAt ?? index;
+                      localDrag.current = null;
+                      setFormDropAt(null);
+                      if (from != null) {
+                        const to = from < gap ? gap - 1 : gap;
+                        reorderForm(from, to);
+                      }
+                    }}
+                  >
+                    {name}
+                  </button>
+                </div>
+              ))}
+              {formDropAt === formSections.length && localDrag.current?.kind === 'form' ? (
+                <span className="bb-song-page__form-insert-marker" aria-hidden="true" />
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}
       {active && selectedSection ? (
-        <div className="bb-song-page__block bb-song-page__block--lanes">
+        <div className="bb-song-page__block">
           <div className="bb-song-page__label">
-            Section {selectedSection} · role lanes
-            <span>time runs left to right. One row per channel. Drop a pattern or sequence from Banks. Click clips to select (Shift range, Ctrl/Cmd toggle); right-click for Group into sequence.</span>
+            Channels
+            <InfoIcon text="Every hardware channel for this chip. Select an instrument to bind or change it. Shows what each channel plays in the selected section. Edit sequence opens the Sequence page." />
           </div>
-          <div className="bb-song-page__timeline">
-            <div className="bb-song-page__ruler" style={{ width: 120 + timelineSteps * STEP_PX }}>
-              {Array.from({ length: barCount }, (_, bar) => (
-                <span key={bar} style={{ left: 120 + bar * STEPS_PER_BAR * STEP_PX }}>{bar + 1}</span>
-              ))}
-            </div>
-            {active.roles.map((role, roleIndex) => {
-              const channel = model.roleChannels[role.role] ?? roleIndex + 1;
-              // FR-014: single per-chip channel colour source.
-              const color = getChannelColor(chip, channel);
-              let cursor = 0;
-              const marker = dropAt?.role === role.role
-                ? role.items.slice(0, dropAt.index).reduce((sum, item) => sum + Math.max(1, item.steps || 1), 0) * STEP_PX
-                : null;
+          <div className="bb-song-page__channel-list">
+            {getAllChannelMeta(chip).map((hw, idx) => {
+              const channelId = idx + 1;
+              const color = getChannelColor(chip, channelId);
+              const instrument = model.channelInstruments[channelId];
+
+              // Resolve which role this channel plays in the selected section.
+              // Fallback chain: explicit channel→role binding, then inverse of
+              // roleChannels (role→channel), then positional (Nth role → ch N).
+              let roleName = model.channelRoles[channelId];
+              if (!roleName) {
+                for (const [role, ch] of Object.entries(model.roleChannels)) {
+                  if (ch === channelId) { roleName = role; break; }
+                }
+              }
+              const role = roleName
+                ? active.roles.find((r) => r.role === roleName)
+                : active.roles[channelId - 1];
+              if (!roleName && role) roleName = role.role;
+
+              const unbound = !roleName && !instrument;
+
               return (
-                <div key={role.role} className="bb-song-page__lane" data-role={role.role} style={{ ['--ch' as string]: color }}>
-                  <div className="bb-song-page__lane-name">
-                    <b>{role.role}</b>
-                    <small>ch {channel}</small>
+                <div
+                  key={channelId}
+                  className={`bb-song-page__channel-row${unbound ? ' bb-song-page__channel-row--unbound' : ''}`}
+                  data-channel-id={channelId}
+                  style={{ ['--bb-channel' as string]: color }}
+                >
+                  <span className="bb-song-page__channel-chip">{channelId}</span>
+                  <div className="bb-song-page__channel-hw">
+                    <b>{hw.label}</b>
+                    {hw.description ? <small>{hw.description}</small> : null}
                   </div>
-                  <div
-                    className="bb-song-page__lane-track"
-                    style={{ width: timelineSteps * STEP_PX }}
-                    onDragOver={(event) => {
-                      event.preventDefault();
-                      const index = gapIndex(event.currentTarget, event.clientX);
-                      const local = localDrag.current;
-                      const payload = readArrangeDrag(event as unknown as ArrangeDragEvent);
-                      const fromBank = payload?.kind === 'bank' ? payload.name : undefined;
-                      const fromOther = local?.kind === 'role' && local.role !== role.role
-                        ? active.roles.find((entry) => entry.role === local.role)?.items[local.index]?.name
-                        : undefined;
-                      setDropAt({ role: role.role, index, name: fromBank ?? fromOther });
-                    }}
-                    onDrop={onLaneDrop(role)}
-                  >
-                    {marker != null ? <span className="bb-song-page__insert" style={{ left: marker }} /> : null}
-                    {role.items.map((item, index) => {
-                      const left = cursor * STEP_PX;
-                      const width = Math.max(1, item.steps || 1) * STEP_PX - 4;
-                      cursor += Math.max(1, item.steps || 1);
-                      return (
-                        <div
-                          key={`${item.name}:${index}`}
-                          data-song-clip=""
-                          data-song-clip-role={role.role}
-                          data-song-clip-index={index}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${item.name} · ${item.steps} steps in ${role.role}`}
-                          aria-selected={isClipSelected(role.role, index)}
-                          className={`bb-song-page__clip${item.kind === 'seq' ? ' is-seq' : ''}${isClipSelected(role.role, index) ? ' is-selected' : ''}`}
-                          style={{ left, width }}
-                          draggable
-                          title={`${item.name} · ${item.steps} st. Drag along the lane. Click to select · Shift+click for a range · Ctrl/Cmd+click to toggle · right-click for actions.`}
-                          onClick={(event) => onClipClick(role.role, index, event)}
-                          onDragStart={(event) => {
-                            event.stopPropagation();
-                            localDrag.current = { kind: 'role', role: role.role, index };
-                          }}
-                          onDragEnd={() => { localDrag.current = null; setDropAt(null); }}
-                          onKeyDown={onRoleClipKeyDown(role, index)}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
-                            const sel = selectionFor(role.role);
-                            if (!sel.has(index)) {
-                              selectionsRef.current.forEach((other) => other.clear());
-                              sel.select(index);
-                              bumpSelection();
-                            }
-                            setRoleMenu({ role: role.role, index, x: event.clientX, y: event.clientY });
-                          }}
-                        >
-                          <span className="bb-song-page__clip-name">{item.name}</span>
-                          <span className="bb-song-page__clip-len">{item.steps} st</span>
-                          {item.contour.length > 0 ? (
-                            <span className="bb-song-page__roll" aria-hidden="true">
-                              {item.contour.map((sample, sampleIndex) => (
-                                <i key={sampleIndex} style={{ height: sample < 0 ? 0 : `${Math.max(15, Math.round(sample * 100))}%` }} />
-                              ))}
-                            </span>
-                          ) : null}
-                          {role.items.length > 1 ? (
-                            <button
-                              type="button"
-                              className="bb-song-page__clip-remove"
-                              aria-label={`Remove ${item.name} from ${role.role}`}
-                              onClick={() => deleteOnRole(role, index)}
-                            >
-                              ×
-                            </button>
-                          ) : null}
-                        </div>
-                      );
-                    })}
+                  <div className="bb-song-page__channel-default-inst">
+                    <span className="bb-song-page__channel-field-label">Default Instrument</span>
+                    <select
+                      className="bb-song-page__instrument-select"
+                      aria-label={`Default instrument for ${hw.label}`}
+                      value={instrument ?? ''}
+                      onChange={(event) => assignInstrument(channelId, event.target.value)}
+                    >
+                      <option value="">— none —</option>
+                      {model.instrumentNames.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="bb-song-page__channel-plays">
+                    {roleName ? <span className="bb-song-page__channel-role-tag">{roleName}</span> : null}
+                    {role && role.items.length > 0 ? (
+                      <div className="bb-song-page__channel-pattern-chips">
+                        {role.items.map((item) => (
+                          <button
+                            key={item.name}
+                            type="button"
+                            className="bb-song-page__pattern-chip"
+                            title={item.kind === 'seq' ? `Open sequence ${item.name}` : `Edit pattern ${item.name}`}
+                            onClick={() => {
+                              if (item.kind === 'seq') {
+                                onEditSequence?.({ section: selectedSection, role: roleName!, sequence: item.name });
+                              } else {
+                                onEditPattern?.(item.name);
+                              }
+                            }}
+                          >
+                            {item.name}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <small>Not bound to this section</small>
+                    )}
                   </div>
                 </div>
               );
@@ -763,87 +680,25 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
           </div>
         </div>
       ) : null}
-      {active && selectedSection ? (
-        <div className="bb-song-page__block">
-          <div className="bb-song-page__label">Song text <span>the lanes are this section. The form underneath is the play order.</span></div>
-          <pre className="bb-song-page__code">{`section ${selectedSection} {\n${active.roles.map((role) => {
-            const names = role.items.map((item) => item.name);
-            if (dropAt?.role === role.role && pendingName) names.splice(Math.min(dropAt.index, names.length), 0, pendingName);
-            return `  ${role.role} = ${names.join(' ')}`;
-          }).join('\n')}\n}${(() => {
-            const formLine = sourceRef.current.split('\n').find((line) => /^\s*form\s+/.test(line))?.trim();
-            return formLine ? `\n${formLine}` : '';
-          })()}`}</pre>
-        </div>
-      ) : null}
       {notice ? <p className="bb-song-page__notice">{notice}</p> : null}
       {formMenu ? (
-        <div className="bb-song-page__menu" style={{ left: formMenu.x, top: formMenu.y }} role="menu">
-          <button type="button" onClick={() => { onFormMenu(formMenu.index, 'dup'); setFormMenu(null); }}>Duplicate</button>
-          <button type="button" onClick={() => { onFormMenu(formMenu.index, 'del'); setFormMenu(null); }}>Remove</button>
-          <button type="button" onClick={() => setFormMenu(null)}>Cancel</button>
+        <div className="bb-pgrid__context-menu" style={{ left: formMenu.x, top: formMenu.y }} role="menu">
+          <button type="button" role="menuitem" className="bb-pgrid__context-menu-item" onClick={() => { onFormMenu(formMenu.index, 'dup'); setFormMenu(null); }}>
+            Duplicate
+            <span className="bb-pgrid__context-menu-shortcut">Ctrl+D</span>
+          </button>
+          <button type="button" role="menuitem" className="bb-pgrid__context-menu-item bb-pgrid__context-menu-item--danger" onClick={() => { onFormMenu(formMenu.index, 'del'); setFormMenu(null); }}>
+            Remove
+            <span className="bb-pgrid__context-menu-shortcut">Del</span>
+          </button>
         </div>
       ) : null}
-      {roleMenu && active ? (() => {
-        const menuRole = active.roles.find((entry) => entry.role === roleMenu.role);
-        if (!menuRole) return null;
-        const atStart = roleMenu.index === 0;
-        const atEnd = roleMenu.index === menuRole.items.length - 1;
-        return (
-          <div className="bb-song-page__menu" style={{ left: roleMenu.x, top: roleMenu.y }} role="menu">
-            <button
-              type="button"
-              title="Create a new seq from a contiguous selection in one lane (refused across lanes or on cycles)"
-              onClick={() => { groupIntoSequence(); setRoleMenu(null); }}
-            >
-              Group into sequence
-            </button>
-            <button type="button" onClick={() => { setInsertChooser({ role: roleMenu.role, gapIndex: roleMenu.index, x: roleMenu.x, y: roleMenu.y }); setRoleMenu(null); }}>Insert before…</button>
-            <button type="button" onClick={() => { setInsertChooser({ role: roleMenu.role, gapIndex: roleMenu.index + 1, x: roleMenu.x, y: roleMenu.y }); setRoleMenu(null); }}>Insert after…</button>
-            <button type="button" disabled={atStart} onClick={() => { moveRoleItem(menuRole, roleMenu.index, roleMenu.index - 1); setRoleMenu(null); }}>Move left</button>
-            <button type="button" disabled={atEnd} onClick={() => { moveRoleItem(menuRole, roleMenu.index, roleMenu.index + 1); setRoleMenu(null); }}>Move right</button>
-            <button type="button" disabled={menuRole.items.length <= 1} onClick={() => { deleteOnRole(menuRole, roleMenu.index); setRoleMenu(null); }}>Remove</button>
-            <button type="button" onClick={() => setRoleMenu(null)}>Cancel</button>
-          </div>
-        );
-      })() : null}
-      {insertChooser && active ? (() => {
-        const menuRole = active.roles.find((entry) => entry.role === insertChooser.role);
-        if (!menuRole) return null;
-        let chooserItems: Array<{ name: string; kind: 'pat' | 'seq' }> = [];
-        try {
-          chooserItems = listStatementSpans(source)
-            .filter((span) => span.kind === 'pat' || span.kind === 'seq')
-            .map((span) => ({ name: span.name, kind: span.kind as 'pat' | 'seq' }));
-        } catch {
-          chooserItems = [];
-        }
-        return (
-          <div className="bb-song-page__menu" style={{ left: insertChooser.x, top: insertChooser.y }} role="dialog" aria-label="Insert into role">
-            <select
-              autoFocus
-              aria-label="Insert pattern or sequence"
-              value=""
-              onChange={(event) => {
-                const name = event.currentTarget.value;
-                if (!name) return;
-                insertOnRole(menuRole, name, insertChooser.gapIndex);
-                setInsertChooser(null);
-              }}
-            >
-              <option value="">Insert pattern or sequence…</option>
-              {chooserItems.map((item) => (
-                <option key={item.name} value={item.name}>{item.name}{item.kind === 'seq' ? ' (sequence)' : ''}</option>
-              ))}
-            </select>
-            <button type="button" onClick={() => setInsertChooser(null)}>Cancel</button>
-          </div>
-        );
-      })() : null}
       {sectionMenu ? (
-        <div className="bb-song-page__menu" style={{ left: sectionMenu.x, top: sectionMenu.y }} role="menu">
+        <div className="bb-pgrid__context-menu" style={{ left: sectionMenu.x, top: sectionMenu.y }} role="menu">
           <button
             type="button"
+            role="menuitem"
+            className="bb-pgrid__context-menu-item"
             onClick={() => {
               setRenaming(sectionMenu.name);
               setRenameValue(sectionMenu.name);
@@ -851,15 +706,18 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
             }}
           >
             Rename…
+            <span className="bb-pgrid__context-menu-shortcut">F2</span>
           </button>
           <button
             type="button"
+            role="menuitem"
+            className="bb-pgrid__context-menu-item bb-pgrid__context-menu-item--danger"
             title="Delete the section definition and every form reference (refused when it is a form's last section)"
             onClick={() => { deleteSectionByName(sectionMenu.name); setSectionMenu(null); }}
           >
             Delete
+            <span className="bb-pgrid__context-menu-shortcut">Del</span>
           </button>
-          <button type="button" onClick={() => setSectionMenu(null)}>Cancel</button>
         </div>
       ) : null}
     </div>
@@ -868,7 +726,12 @@ function DesktopSongPage({ songRef, onApplySource }: DesktopSongPageProps): Reac
 
 export function createDesktopSongPage(
   container: HTMLElement,
-  options: { onApplySource: (next: string, previous: string) => boolean | void },
+  options: {
+    onApplySource: (next: string, previous: string) => boolean | void;
+    onEditSequence?: (info: EditSequenceInfo) => void;
+    onEditPattern?: (patternName: string) => void;
+    onNavigateToSection?: (sectionName: string) => void;
+  },
 ): DesktopSongPageHandle {
   const handleRef: { current: DesktopSongPageHandle | null } = { current: null };
   const root = mountReactRoot(container);
@@ -877,6 +740,9 @@ export function createDesktopSongPage(
       <DesktopSongPage
         songRef={(handle) => { handleRef.current = handle; }}
         onApplySource={options.onApplySource}
+        onEditSequence={options.onEditSequence}
+        onEditPattern={options.onEditPattern}
+        onNavigateToSection={options.onNavigateToSection}
       />,
     );
   });

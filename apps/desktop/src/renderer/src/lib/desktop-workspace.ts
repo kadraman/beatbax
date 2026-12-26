@@ -481,6 +481,26 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let isolatedPatternPreview = false;
   songPage = createDesktopSongPage(songPageHost, {
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
+    // Spec 133 T015: Edit sequence button → 126's shipped openSequenceWithContext.
+    // Closure resolves the binding at call time (defined at :1219).
+    onEditSequence: (info) => openSequenceWithContext(info),
+    // Spec 133 UX review: pattern chip click → Pattern page with pattern selected.
+    onEditPattern: (name) => {
+      if (currentEditingMode !== 'visual') applyEditingMode('visual');
+      applyVisualPage('pattern');
+      trackerPanel?.setSectionWindow(null);
+      if (!patternGrid?.selectFirstBlockOf(name)) trackerPanel?.setBlockAnchor(null);
+      trackerPanel?.selectPattern(name);
+      patternNavFlash.setPat(name);
+      trackerPanel?.show();
+    },
+    // Spec 133 UX review: double-click section/form chip → Sequence page with
+    // section focus (same highlight as clicking the form row in Sequence view).
+    onNavigateToSection: (sectionName) => {
+      if (currentEditingMode !== 'visual') applyEditingMode('visual');
+      requestVisualPage('sequence');
+      sectionFocusController?.focusAtName(sectionName, { play: false });
+    },
   });
   bankDrawer = createDesktopBankDrawer(bankDrawerHost, {
     initialPage: currentVisualPage,

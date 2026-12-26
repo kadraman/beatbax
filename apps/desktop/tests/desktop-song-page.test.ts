@@ -27,7 +27,7 @@ describe('DesktopSongPage', () => {
     '  mel = d',
     '  bass = c',
     '}',
-    'form main = verse, chorus',
+    'form main = verse, chorus, verse',
     'channel 1 => inst lead role mel form main',
     '',
   ].join('\n');
@@ -52,10 +52,6 @@ describe('DesktopSongPage', () => {
     });
   }
 
-  function chip(role: string, index: number): HTMLElement | null {
-    return container.querySelector(`[data-song-clip-role="${role}"][data-song-clip-index="${index}"]`);
-  }
-
   async function keyDown(target: HTMLElement | null, key: string, init: KeyboardEventInit = {}): Promise<void> {
     expect(target).not.toBeNull();
     await act(async () => {
@@ -67,14 +63,21 @@ describe('DesktopSongPage', () => {
     return Array.from(container.querySelectorAll('button')).find((el) => el.textContent === text);
   }
 
-  it('renders sections, form and role lanes', async () => {
+  it('renders sections, form and the vertical channel list', async () => {
     await open(FORM_SONG);
     expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
     expect(container.querySelector('[data-section-name="chorus"]')).not.toBeNull();
     expect(container.querySelector('.bb-song-page__form')?.textContent).toContain('verse');
-    expect(chip('mel', 0)?.textContent).toContain('a');
-    expect(chip('mel', 1)?.textContent).toContain('b');
-    expect(chip('bass', 0)?.textContent).toContain('c');
+    // Channel list: all 4 Game Boy hardware channels shown as rows
+    const rows = container.querySelectorAll('.bb-song-page__channel-row');
+    expect(rows.length).toBe(4);
+    // Channel 1 is bound explicitly (role mel + instrument lead).
+    // Channel 2 picks up role "bass" positionally (2nd role in section verse).
+    // Channels 3-4 have no role and no instrument — unbound.
+    expect(container.querySelector('.bb-song-page__channel-row[data-channel-id="1"]')).not.toBeNull();
+    expect(container.querySelectorAll('.bb-song-page__channel-row--unbound').length).toBe(2);
+    // No item-level editing chips
+    expect(container.querySelector('[data-song-clip-role]')).toBeNull();
   });
 
   it('creates a rest-backed first section on a classic song without converting channels', async () => {
@@ -107,50 +110,44 @@ describe('DesktopSongPage', () => {
     expect(next).toContain('form main = verse, verse_copy, chorus');
   });
 
-  it('moves a role item left/right with arrow keys (one edit each)', async () => {
-    await open(FORM_SONG);
-    // mel = a b → move index 0 right → b a
-    await keyDown(chip('mel', 0), 'ArrowRight');
-    expect(applySource).toHaveBeenCalledTimes(1);
-    expect(applySource.mock.calls[0][0]).toContain('mel = b a');
-
-    // At the start now, ArrowLeft is a no-op; moving index 1 left restores a b.
-    await keyDown(chip('mel', 0), 'ArrowLeft');
-    expect(applySource).toHaveBeenCalledTimes(1);
-    await keyDown(chip('mel', 1), 'ArrowLeft');
-    expect(applySource).toHaveBeenCalledTimes(2);
-    expect(applySource.mock.calls[1][0]).toContain('mel = a b');
-  });
-
-  it('removes a role item with Delete and refuses the last item', async () => {
-    await open(FORM_SONG);
-    await keyDown(chip('mel', 0), 'Delete');
-    expect(applySource).toHaveBeenCalledTimes(1);
-    expect(applySource.mock.calls[0][0]).toContain('mel = b');
-
-    // bass has a single item — Delete must be refused (no edit).
-    applySource.mockClear();
-    await keyDown(chip('bass', 0), 'Delete');
-    expect(applySource).toHaveBeenCalledTimes(0);
-    expect(container.textContent).toContain('Cannot delete the last item');
-  });
-
-  it('moves an item across roles with ArrowDown (single edit)', async () => {
-    await open(FORM_SONG);
-    // Move `a` from mel[0] down to bass at the same index → mel = b, bass = a c
-    await keyDown(chip('mel', 0), 'ArrowDown');
-    expect(applySource).toHaveBeenCalledTimes(1);
-    const next = applySource.mock.calls[0][0] as string;
-    expect(next).toContain('mel = b');
-    expect(next).toContain('bass = a c');
-  });
-
   it('reorders the form with arrow keys', async () => {
     await open(FORM_SONG);
     const formChip = container.querySelector<HTMLElement>('[data-form-index="0"]');
     await keyDown(formChip, 'ArrowRight');
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('form main = chorus, verse');
+  });
+
+  it('resolves form drop gaps by horizontal position, not vertical half', async () => {
+    await open(FORM_SONG);
+    const form = container.querySelector<HTMLElement>('.bb-song-page__form');
+    expect(form).not.toBeNull();
+    const chips = Array.from(form!.querySelectorAll<HTMLElement>('[data-form-index]'));
+    expect(chips.length).toBe(3);
+    // One flex row: every chip shares the same vertical band (top 0, bottom 40).
+    chips.forEach((chip, i) => {
+      chip.getBoundingClientRect = () =>
+        ({ left: i * 110, width: 100, top: 0, height: 40, right: i * 110 + 100, bottom: 40, x: i * 110, y: 0, toJSON: () => ({}) }) as DOMRect;
+    });
+    // Drag chip 0 and hover the UPPER half of the row over chip 2's left half.
+    await act(async () => {
+      chips[0]!.dispatchEvent(new MouseEvent('dragstart', { bubbles: true }));
+    });
+    await act(async () => {
+      form!.dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 250, clientY: 10 }));
+    });
+    // The gap must resolve before chip 2 (index 2) — the old upper-half match
+    // returned index 0 regardless of horizontal position.
+    const wraps = form!.querySelectorAll('.bb-song-page__form-chip-wrap');
+    expect(wraps[0]!.querySelector('.bb-song-page__form-insert-marker')).toBeNull();
+    expect(wraps[2]!.querySelector('.bb-song-page__form-insert-marker')).not.toBeNull();
+    // Dropping moves chip 0 to gap 2: verse, chorus, verse → chorus, verse, verse.
+    await act(async () => {
+      form!.querySelector<HTMLElement>('[data-form-index="2"]')!
+        .dispatchEvent(new MouseEvent('drop', { bubbles: true, cancelable: true, clientX: 250, clientY: 10 }));
+    });
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('form main = chorus, verse, verse');
   });
 
   it('duplicates and removes form entries from the keyboard', async () => {
@@ -171,95 +168,71 @@ describe('DesktopSongPage', () => {
     const tab = container.querySelector<HTMLElement>('[data-section-name="verse"]');
     await keyDown(tab, 'ArrowRight');
     expect(container.querySelector('[data-section-name="chorus"]')?.getAttribute('aria-selected')).toBe('true');
-    expect(chip('mel', 0)?.textContent).toContain('d');
   });
 
-  it('opens a role context menu with Shift+F10 and removes the item', async () => {
+  it('F2 on a section tab starts inline rename; Enter commits', async () => {
     await open(FORM_SONG);
-    const melChip = chip('mel', 0);
-    await keyDown(melChip, 'F10', { shiftKey: true });
-    const remove = Array.from(container.querySelectorAll<HTMLElement>('[role="menu"] button'))
-      .find((el) => el.textContent === 'Remove');
-    expect(remove).toBeDefined();
-    await act(async () => remove!.click());
-    expect(applySource).toHaveBeenCalledTimes(1);
-    expect(applySource.mock.calls[0][0]).toContain('mel = b');
-  });
+    const tab = container.querySelector<HTMLElement>('[data-section-name="verse"]');
+    await keyDown(tab, 'F2');
+    const input = container.querySelector<HTMLInputElement>('.bb-song-page__rename');
+    expect(input).not.toBeNull();
 
-  it('inserts a pattern or sequence into a role via the chooser', async () => {
-    const song = [
-      'chip gameboy',
-      'inst lead type=pulse1',
-      'pat a = C4',
-      'pat b = D4',
-      'seq fill = a b',
-      'section verse {',
-      '  mel = a',
-      '  bass = b',
-      '}',
-      'form main = verse',
-      'channel 1 => inst lead role mel form main',
-      '',
-    ].join('\n');
-    await open(song);
-
-    await keyDown(chip('mel', 0), 'F10', { shiftKey: true });
-    const insertAfter = Array.from(container.querySelectorAll<HTMLElement>('[role="menu"] button'))
-      .find((el) => el.textContent === 'Insert after…');
-    expect(insertAfter).toBeDefined();
-    await act(async () => insertAfter!.click());
-
-    const select = container.querySelector<HTMLSelectElement>('select[aria-label="Insert pattern or sequence"]');
-    expect(select).not.toBeNull();
-    const optionValues = Array.from(select!.options).map((option) => option.value);
-    expect(optionValues).toContain('a');
-    expect(optionValues).toContain('fill'); // sequences are listed too
-
-    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
     await act(async () => {
-      setter!.call(select, 'fill');
-      select!.dispatchEvent(new Event('change', { bubbles: true }));
+      setter!.call(input, 'intro');
+      input!.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    await keyDown(input, 'Enter');
     expect(applySource).toHaveBeenCalledTimes(1);
-    expect(applySource.mock.calls[0][0]).toContain('mel = a fill');
+    expect(applySource.mock.calls[0][0]).toContain('section intro {');
   });
 
-  it('inserts at the front of a role with Insert before…', async () => {
+  it('Escape cancels inline rename without changes', async () => {
     await open(FORM_SONG);
-    await keyDown(chip('mel', 0), 'F10', { shiftKey: true });
-    const insertBefore = Array.from(container.querySelectorAll<HTMLElement>('[role="menu"] button'))
-      .find((el) => el.textContent === 'Insert before…');
-    expect(insertBefore).toBeDefined();
-    await act(async () => insertBefore!.click());
-
-    const select = container.querySelector<HTMLSelectElement>('select[aria-label="Insert pattern or sequence"]')!;
-    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
-    await act(async () => {
-      setter!.call(select, 'c');
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(applySource).toHaveBeenCalledTimes(1);
-    expect(applySource.mock.calls[0][0]).toContain('mel = c a b');
+    const tab = container.querySelector<HTMLElement>('[data-section-name="verse"]');
+    await keyDown(tab, 'F2');
+    const input = container.querySelector<HTMLInputElement>('.bb-song-page__rename');
+    await keyDown(input, 'Escape');
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__rename')).toBeNull();
+    expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
   });
 
-  it('clears sections, clips and selection when the document is emptied (review #290 finding 5)', async () => {
+  it('Delete key on a section tab deletes the section', async () => {
+    await open(FORM_SONG);
+    const tab = container.querySelector<HTMLElement>('[data-section-name="chorus"]');
+    await keyDown(tab, 'Delete');
+    expect(applySource).toHaveBeenCalledTimes(1);
+    const next = applySource.mock.calls[0][0] as string;
+    expect(next).not.toContain('section chorus {');
+    expect(next).toContain('form main = verse');
+  });
+
+  it('opens section context menu with Shift+F10', async () => {
+    await open(FORM_SONG);
+    const tab = container.querySelector<HTMLElement>('[data-section-name="verse"]');
+    await keyDown(tab, 'F10', { shiftKey: true });
+    const menu = container.querySelector('.bb-pgrid__context-menu');
+    expect(menu).not.toBeNull();
+    expect(menu!.textContent).toContain('Rename');
+    expect(menu!.textContent).toContain('Delete');
+  });
+
+  it('clears sections and shows empty state when the document is emptied (review #290 finding 5)', async () => {
     await open(FORM_SONG);
     expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
-    expect(chip('mel', 0)).not.toBeNull();
 
     await act(async () => {
       songPage.update('', null);
     });
 
     expect(container.querySelector('[data-section-name="verse"]')).toBeNull();
-    expect(container.querySelector('[data-song-clip-role]')).toBeNull();
     expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
   });
 
-  it('accepts a valid section-free document after a section song without stale clips (review #290)', async () => {
+  it('accepts a valid section-free document after a section song without stale content (review #290)', async () => {
     await open(FORM_SONG);
     expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
-    expect(chip('mel', 0)).not.toBeNull();
 
     const classic = [
       'chip gameboy',
@@ -271,9 +244,7 @@ describe('DesktopSongPage', () => {
     ].join('\n');
     await open(classic);
 
-    // Model and source both switch to the section-free document.
     expect(container.querySelector('[data-section-name="verse"]')).toBeNull();
-    expect(container.querySelector('[data-song-clip-role]')).toBeNull();
     expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
 
     // A subsequent source-backed edit does not restore stale content.
@@ -288,6 +259,5 @@ describe('DesktopSongPage', () => {
       songPage.update('section verse {', null); // unparseable mid-edit
     });
     expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
-    expect(chip('mel', 0)).not.toBeNull();
   });
 });

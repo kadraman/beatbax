@@ -88,3 +88,31 @@ Side-by-side vs `specs/global/mockups/png/01-sequence-page-*.png` and `04-*.png`
 
 - **"Group into sequence"** — not applicable on the Sequence page (blocks here already live inside a sequence; the action lives on Song for grouping patterns into a wrapper). Not implemented.
 - **"Swap with next"** — gap: move left/right already cover reordering. Follow-up only if QA asks.
+
+## Song page chrome (spec 133, SC-001)
+
+Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920, both themes.
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Song metadata panel: heading + Name / Artist / Tags row + full-length wrapping Description from `ast.metadata`; empty values when absent | _ | 133 T012, mockup 02 |
+| Song Settings summary below metadata: Tempo, Steps per bar, Scale, Chip; Region only for NES/SMS (Game Boy shows none) | _ | 133 T012, `nes-region` / `sms-region` examples |
+| Sections row: `secbtn` vocabulary, `.on` selected outline, `.add` dashed "+ New section"; arrow-key navigation, right-click rename/delete | _ | 133 T011, mockup 02 |
+| Form row: `.f` chips, `.on` current section; drag to reorder, right-click duplicate/remove | _ | 133 T011, mockup 02 |
+| Vertical channel list (decision 14): one row per hardware channel for the chip — channel number chip (`--bb-channel`), hardware name + capability description, bound role tag, and what the channel plays in the selected section | _ | 133 decision 14, mockup 02 |
+| Instrument dropdown on every channel row: "— none —" plus all defined instruments; changing it writes `channel N => inst X` (the one approved Song-page write path); unbound channels shown greyed out | _ | 133 decision 14 |
+| Pattern chips are navigation-only: click opens the Sequence page (seq items) or Pattern page (pat items); no item-level editing on the Song page (no item chips, context menu, keyboard moves, drag reorder, group-into-sequence) | _ | 133 decisions 5, 14 |
+| Classic empty state: info notice panel with explanation + Create first section button (117 US2.7 scaffold unchanged) | _ | 133 T011, mockup 02 `classic-empty` |
+| No bank drawer on the Song page: `bankFocusForPage('song')` returns `'none'`; the drawer serves the Sequence and Pattern pages only | _ | 133 decision 7 |
+| No drop-assign on the Song page (assign-on-drop reverted): dropping patterns/sequences creates no wrappers and assigns nothing; item-level arrangement editing lives exclusively on the Sequence page | _ | 133 decision 4 |
+| Sequence navigation (pattern chip) → Sequence page opens with "Opened from Song" context bar (section › role › sequence); ← Song returns with the same section selected | _ | 133 T015, US2 |
+| "Song text" preview block removed (not in mockup 02; same text visible in Code mode) | _ | 133 T010 |
+
+### Mockup-02 gap notes (spec 133 decisions)
+
+- **Wrap in sequence** (117 US2.4) — not implemented; gap-noted for a follow-up functional spec (decision 4).
+- **Sequence-page section-role drops** (127 FR-005) — still insert at gap, not assign; coordination follow-up (decision 4).
+- **Drawer-head "+ New" / "Group into sequence"** — no existing write path; QA gap notes only (plan decision 9).
+- **Edit metadata / Edit settings buttons + in-place forms** — land in 124/132 (decision 6); `metadata-edit` / `settings-edit` capture states pending.
+- **One-click classic-song convert to sections/form** — spec 137 (decision 1).
+- **Channel-instrument picker on role card** — superseded by decision 14: the vertical channel list ships an instrument dropdown on every channel row (writes `channel N => inst X`); the earlier read-only label (decision 3) is no longer the shipped design.

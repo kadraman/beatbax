@@ -64,7 +64,7 @@ Rules:
 Current mockups:
 
 - `01-sequence-page` — Sequence page (1024/1280/1920 px); Pattern-only drawer, channel pattern lanes, step editor, and Song → section → role sequence context
-- `02-song-page` — Song page; editable metadata, compact Song Settings summary below metadata with an in-place editor, section/form overview with one sequence assigned per role, Sequence Bank, wrapper-only Pattern source, Edit sequence paths, and a separate classic-song empty state
+- `02-song-page` — Song page (simplified per issue #304 amendment: overview + navigation, no bank drawer, no item-level editing); display-state metadata, compact Song Settings summary below metadata (display only — edit lands in 132), section/form overview with read-only channel cards (single-sequence cards with Edit sequence navigation; legacy channels as read-only item lists), section ×N corner tags, form drag insertion marker, conditional Sections/Form collapse, and a separate classic-song empty state. Examples: `?collapsed=1` (form hidden when identical to sections), `?legacy=1` (read-only legacy channel cards)
 - `03-step-editor-scopes` — step editor: Alone / Together, pages of 16
 - `04-context-menu-drag` — context menu, bank drag, refused drop, keyboard path
 - `05-silence` — silence styling on grid, banks, step editor
