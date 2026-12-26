@@ -50,18 +50,17 @@ type LocalDrag = { kind: 'form'; index: number };
 
 /**
  * Form chip-gap index from a drag event (spec 133 UX follow-up): walks the
- * form chips row by row (flex-wrap) and returns the gap whose midpoint the
- * pointer has not yet passed. Handles wrapped rows by checking both axes.
+ * form chips row by row (flex-wrap), skips rows above the pointer, and
+ * returns the gap before the first chip in the pointer's row whose
+ * horizontal midpoint the pointer has not yet passed.
  */
 function formGapIndex(container: HTMLElement, clientX: number, clientY: number): number {
   const chips = [...container.querySelectorAll<HTMLElement>('[data-form-index]')];
   for (let i = 0; i < chips.length; i++) {
     const rect = chips[i]!.getBoundingClientRect();
     const midX = rect.left + rect.width / 2;
-    const midY = rect.top + rect.height / 2;
     if (clientY < rect.top) return i;
     if (clientY <= rect.bottom && clientX < midX) return i;
-    if (clientY < midY && clientY >= rect.top) return i;
   }
   return chips.length;
 }

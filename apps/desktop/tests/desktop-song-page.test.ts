@@ -118,6 +118,38 @@ describe('DesktopSongPage', () => {
     expect(applySource.mock.calls[0][0]).toContain('form main = chorus, verse');
   });
 
+  it('resolves form drop gaps by horizontal position, not vertical half', async () => {
+    await open(FORM_SONG);
+    const form = container.querySelector<HTMLElement>('.bb-song-page__form');
+    expect(form).not.toBeNull();
+    const chips = Array.from(form!.querySelectorAll<HTMLElement>('[data-form-index]'));
+    expect(chips.length).toBe(3);
+    // One flex row: every chip shares the same vertical band (top 0, bottom 40).
+    chips.forEach((chip, i) => {
+      chip.getBoundingClientRect = () =>
+        ({ left: i * 110, width: 100, top: 0, height: 40, right: i * 110 + 100, bottom: 40, x: i * 110, y: 0, toJSON: () => ({}) }) as DOMRect;
+    });
+    // Drag chip 0 and hover the UPPER half of the row over chip 2's left half.
+    await act(async () => {
+      chips[0]!.dispatchEvent(new MouseEvent('dragstart', { bubbles: true }));
+    });
+    await act(async () => {
+      form!.dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 250, clientY: 10 }));
+    });
+    // The gap must resolve before chip 2 (index 2) — the old upper-half match
+    // returned index 0 regardless of horizontal position.
+    const wraps = form!.querySelectorAll('.bb-song-page__form-chip-wrap');
+    expect(wraps[0]!.querySelector('.bb-song-page__form-insert-marker')).toBeNull();
+    expect(wraps[2]!.querySelector('.bb-song-page__form-insert-marker')).not.toBeNull();
+    // Dropping moves chip 0 to gap 2: verse, chorus, verse → chorus, verse, verse.
+    await act(async () => {
+      form!.querySelector<HTMLElement>('[data-form-index="2"]')!
+        .dispatchEvent(new MouseEvent('drop', { bubbles: true, cancelable: true, clientX: 250, clientY: 10 }));
+    });
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('form main = chorus, verse, verse');
+  });
+
   it('duplicates and removes form entries from the keyboard', async () => {
     await open(FORM_SONG);
     const formChip = container.querySelector<HTMLElement>('[data-form-index="0"]');
