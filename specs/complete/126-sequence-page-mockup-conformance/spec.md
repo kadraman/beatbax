@@ -12,7 +12,7 @@ area: desktop
 related:
   - "specs/archive/119-sequence-view-editing/spec.md (absorbed into this spec 2026-12-21)"
   - "specs/complete/127-pattern-grid-mockup-conformance/spec.md"
-  - "specs/features/133-song-page-mockup-conformance/spec.md"
+  - "specs/complete/133-song-page-mockup-conformance/spec.md"
   - "specs/complete/113-hybrid-arranger-step-workspace/"
   - "specs/complete/117-visual-composition-workspace/"
   - "specs/complete/118-visual-groovebox-controls/ (FR-011 window cap, FR-014 channel colours)"
@@ -250,7 +250,7 @@ decision 9 (API-first; 126 lands before 133).
 - Mockups: `specs/global/mockups/01-sequence-page.html`, `04-context-menu-drag.html`
 - `specs/archive/119-sequence-view-editing/spec.md` (absorbed)
 - `specs/complete/127-pattern-grid-mockup-conformance/spec.md`
-- `specs/features/133-song-page-mockup-conformance/spec.md`
+- `specs/complete/133-song-page-mockup-conformance/spec.md`
 - `apps/desktop/src/renderer/src/features/pattern-grid/DesktopPatternGrid.tsx`
 - `apps/desktop/src/renderer/src/features/tracker/DesktopTrackerPanel.tsx`
 - `apps/desktop/src/renderer/src/features/bank-drawer/DesktopBankDrawer.tsx`

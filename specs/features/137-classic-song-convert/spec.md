@@ -10,7 +10,7 @@ updated: "2026-12-24"
 issue: "TBD"
 area: desktop
 related:
-  - "specs/features/133-song-page-mockup-conformance/spec.md"
+  - "specs/complete/133-song-page-mockup-conformance/spec.md"
   - "specs/complete/117-visual-composition-workspace/spec.md"
   - "specs/complete/008-song-composition-abstractions/spec.md"
 ---

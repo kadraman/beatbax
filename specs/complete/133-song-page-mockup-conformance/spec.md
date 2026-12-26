@@ -2,11 +2,11 @@
 title: "Song page mockup conformance (Desktop): mockup 02 simplified Song page"
 id: 133
 slug: "song-page-mockup-conformance"
-status: planned
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-15"
-updated: "2026-12-24"
+updated: "2026-12-26"
 issue: "https://github.com/kadraman/beatbax/issues/304"
 area: desktop
 related:
@@ -21,7 +21,7 @@ related:
 
 # Feature Specification: Song page mockup conformance (Desktop)
 
-> **Status: planned (2026-12-24, amended 2026-12-24).** Opened 2026-12-15 during
+> **Status: complete (shipped in #322, 2026-12-26; amended 2026-12-24).** Opened 2026-12-15 during
 > the Desktop UX redesign review. **Amended same day** after first implementation
 > review (issue #304): the Song page is simplified to **overview + navigation**,
 > not item-level editing. The original draft gave the Song page a full editing
