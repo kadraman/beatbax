@@ -6,7 +6,7 @@
  */
 
 import type { AST, SequenceItem } from '@beatbax/engine';
-import { listStatementSpans, parse } from '@beatbax/engine/parser';
+import { listStatementSpans, normalizeLock, parse } from '@beatbax/engine/parser';
 import { extractStatementText, insertPatternDefinition, lineColToOffset } from './pattern-editor-model.js';
 import { suggestClonePatternName } from './pattern-naming.js';
 import { insertSeqDefinition } from './arrangement-transaction.js';
@@ -1034,6 +1034,53 @@ export interface ChannelInstrumentResult {
 }
 
 /**
+ * Locate the `inst X` clause in a channel statement RHS using the same clause
+ * walk as the engine parser (parseChannelRhs): keyword tokens consume their
+ * value tokens, so an `inst` that appears as a clause *value* — e.g. the role
+ * name in `role inst form main` — is not an instrument clause. Returns the
+ * character range of the `inst` keyword through its value token within
+ * `code`, or null when the RHS has no instrument clause.
+ */
+function findChannelInstClause(code: string): { start: number; end: number } | null {
+  const tokens = [...code.matchAll(/\S+/g)].map((m) => ({
+    text: m[0],
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  const texts = tokens.map((t) => t.text);
+  // Mirror of the engine's isChannelSeqPatBoundary.
+  const isBoundary = (index: number): boolean => {
+    const t = texts[index];
+    if (t === undefined) return false;
+    if (t === 'inst' || t === 'pat' || t === 'seq' || t === 'bpm' || t === 'speed' || t === 'role' || t === 'form') {
+      return true;
+    }
+    if (t.startsWith('bpm=') || t.startsWith('speed=') || t.startsWith('lock=')) return true;
+    if (t === 'lock') {
+      const next = texts[index + 1];
+      return next !== undefined && normalizeLock(next.replace(/^=/, '').trim()) !== undefined;
+    }
+    return false;
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const t = texts[i]!;
+    if (t === 'inst' && texts[i + 1] !== undefined) {
+      return { start: tokens[i]!.start, end: tokens[i + 1]!.end };
+    }
+    if ((t === 'role' || t === 'form') && texts[i + 1] !== undefined) {
+      i++;
+    } else if ((t === 'pat' || t === 'seq') && texts[i + 1] !== undefined) {
+      while (i + 1 < tokens.length && !isBoundary(i + 1)) i++;
+    } else if (t === 'speed' && texts[i + 1] !== undefined) {
+      if (!isNaN(parseFloat(texts[i + 1]!.replace(/x$/i, '')))) i++;
+    } else if (t === 'lock' && texts[i + 1] !== undefined) {
+      if (normalizeLock(texts[i + 1]!.replace(/^=/, '').trim()) !== undefined) i++;
+    }
+  }
+  return null;
+}
+
+/**
  * Assign (or change) the instrument on a `channel N => …` statement
  * (spec 133 decision 14 — instrument dropdown on the Song page's vertical
  * channel list). When the channel statement exists, the `inst X` token is
@@ -1080,15 +1127,19 @@ export function assignInstrumentToChannel(
     const code = commentAt >= 0 ? rhs.slice(0, commentAt) : rhs;
     const comment = commentAt >= 0 ? rhs.slice(commentAt) : '';
 
-    const instRe = /(\s|^)inst\s+[A-Za-z_][A-Za-z0-9_-]*/;
-    const instMatch = code.match(instRe);
+    const instClause = findChannelInstClause(code);
     let nextCode: string;
     if (clean) {
-      nextCode = instMatch
-        ? code.replace(instRe, `$1inst ${clean}`)
+      nextCode = instClause
+        ? code.slice(0, instClause.start) + `inst ${clean}` + code.slice(instClause.end)
         : code.replace(/\s*$/, '') + ` inst ${clean}`;
+    } else if (instClause) {
+      // Remove the clause plus one preceding whitespace, as the old regex did.
+      const removeStart =
+        instClause.start > 0 && /\s/.test(code[instClause.start - 1]!) ? instClause.start - 1 : instClause.start;
+      nextCode = code.slice(0, removeStart) + code.slice(instClause.end);
     } else {
-      nextCode = instMatch ? code.replace(instRe, '') : code;
+      nextCode = code;
     }
     lines[targetLine] = prefix + nextCode.replace(/\s+$/, '') + (comment ? ' ' + comment.replace(/^\s+/, '') : '');
     return { ok: true, nextSource: lines.join(newline) };

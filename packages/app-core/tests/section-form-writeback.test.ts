@@ -518,4 +518,62 @@ describe('spec 133 decision 14: assignInstrumentToChannel', () => {
     expect(res.ok).toBe(false);
     expect(res.reason).toContain('no statement to clear');
   });
+
+  describe('channel with a role named `inst` (review finding: clause-aware matching)', () => {
+    const ROLE_INST_SONG = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=wave',
+      'pat a = C4',
+      'section intro { inst = a }',
+      'form main = intro',
+      'channel 1 => role inst form main',
+      '',
+    ].join('\n');
+
+    test('assigns without corrupting the role/form binding', () => {
+      const res = assignInstrumentToChannel(ROLE_INST_SONG, parse(ROLE_INST_SONG), 1, 'lead');
+      expect(res.ok).toBe(true);
+      // The `inst` in `role inst` is a clause value, not an instrument clause:
+      // the instrument clause is appended, leaving `role inst form main` intact.
+      expect(res.nextSource).toContain('channel 1 => role inst form main inst lead');
+      expect(() => parse(res.nextSource)).not.toThrow();
+      // Semantics preserved: instrument bound and the role still resolves to
+      // its generated sequence (intro_inst), not a corrupted clause.
+      const channel = parse(res.nextSource).channels.find((c) => c.id === 1);
+      expect(channel?.inst).toBe('lead');
+      expect(channel?.pat).toBe('intro_inst');
+    });
+
+    test('replaces the real instrument clause when it follows `role inst`', () => {
+      const src = ROLE_INST_SONG.replace(
+        'channel 1 => role inst form main',
+        'channel 1 => role inst form main inst lead',
+      );
+      const res = assignInstrumentToChannel(src, parse(src), 1, 'bass');
+      expect(res.ok).toBe(true);
+      expect(res.nextSource).toContain('channel 1 => role inst form main inst bass');
+      expect(() => parse(res.nextSource)).not.toThrow();
+    });
+
+    test('clears only the real instrument clause, in either position', () => {
+      const clauseFirst = ROLE_INST_SONG.replace(
+        'channel 1 => role inst form main',
+        'channel 1 => inst lead role inst form main',
+      );
+      const resFirst = assignInstrumentToChannel(clauseFirst, parse(clauseFirst), 1, '');
+      expect(resFirst.ok).toBe(true);
+      expect(resFirst.nextSource).toContain('channel 1 => role inst form main');
+      expect(resFirst.nextSource).not.toContain('inst lead role');
+
+      const clauseLast = ROLE_INST_SONG.replace(
+        'channel 1 => role inst form main',
+        'channel 1 => role inst form main inst lead',
+      );
+      const resLast = assignInstrumentToChannel(clauseLast, parse(clauseLast), 1, '');
+      expect(resLast.ok).toBe(true);
+      expect(resLast.nextSource).toContain('channel 1 => role inst form main');
+      expect(() => parse(resLast.nextSource)).not.toThrow();
+    });
+  });
 });
