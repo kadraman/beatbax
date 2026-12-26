@@ -17,7 +17,7 @@ import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 
 export interface DesktopBankDrawerHandle {
   update: (source: string, ast: unknown) => void;
-  /** Song lists sequences; Sequence and Pattern list patterns. */
+  /** Sequence and Pattern list patterns; Song, Instrument and Mix have no bank. */
   setContext: (page: VisualPage) => void;
   open: () => void;
   close: () => void;
@@ -179,7 +179,6 @@ function DesktopBankDrawer({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState<BankDrawerFocus>(() => bankFocusForPage(initialPage));
-  const [showGenerated, setShowGenerated] = useState(false);
   const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [] });
   // Spec 126 T012: pattern name → first-consumer channel colour (presentation
   // only; the model itself is untouched — spec decision 11).
@@ -292,7 +291,6 @@ function DesktopBankDrawer({
   };
 
   const filteredPatterns = model.patterns.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()));
-  const filteredSequences = model.sequences.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()));
 
   useImperativeHandle(drawerRef, () => ({
     update,
@@ -332,21 +330,19 @@ function DesktopBankDrawer({
       </div>
       <div className="bb-bank-drawer__controls">
         {focus === 'none' ? (
-          <p className="bb-bank-drawer__empty">Instrument and Mix have no bank. Switch to Song, Sequence, or Pattern.</p>
+          <p className="bb-bank-drawer__empty">Song, Instrument and Mix have no bank. Switch to Sequence or Pattern.</p>
         ) : (
           <>
-            <div className="bb-bank-drawer__context">{focus === 'patterns' ? `Patterns · ${model.patterns.length}` : 'Song'}</div>
+            <div className="bb-bank-drawer__context">{`Patterns · ${model.patterns.length}`}</div>
             <div className="bb-bank-drawer__search-row">
               <input
                 type="search"
-                placeholder={focus === 'patterns' ? 'Search patterns…' : 'Search…'}
+                placeholder="Search patterns…"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label={focus === 'patterns' ? 'Search patterns' : 'Search the song bank'}
+                aria-label="Search patterns"
               />
-              {focus === 'patterns' ? (
-                <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
-              ) : null}
+              <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
             </div>
             <div className="bb-bank-drawer__hint-text">
               {overlay ? 'Drop inserts between blocks. Escape or Close returns focus to Banks.' : 'Pinned — drag a pattern onto a lane.'}
@@ -363,35 +359,23 @@ function DesktopBankDrawer({
         </div>
       ) : null}
       <div className="bb-bank-drawer__list">
-        {focus === 'sequences' ? (
-          <p className="bb-bank-drawer__hint">
-            Drop a sequence or pattern onto a section role. Compiled role names are not a second arrangement.
-          </p>
-        ) : null}
-        {(focus === 'patterns'
-          ? filteredPatterns
-          : focus === 'sequences'
-            ? [...filteredSequences.filter((entry) => !entry.generated), ...filteredPatterns]
-            : []).map((entry) => {
+        {(focus === 'patterns' ? filteredPatterns : []).map((entry) => {
           const name = entry.name;
-          const generated = entry.kind === 'sequence' && entry.generated;
-          const silence = entry.kind === 'pattern' && entry.silence;
-          const kind = entry.kind === 'pattern' ? 'pat' : 'seq';
-          const channelColor = entry.kind === 'pattern' ? patternChannelColor.get(name) : undefined;
+          const silence = entry.silence;
+          const channelColor = patternChannelColor.get(name);
           return (
             <div
-              key={`${entry.kind}:${name}`}
-              className={`bb-bank-drawer__item${silence ? ' is-silence' : ''}${generated ? ' is-generated' : ''}`}
+              key={`pat:${name}`}
+              className={`bb-bank-drawer__item${silence ? ' is-silence' : ''}`}
               style={channelColor ? { ['--bb-channel' as string]: channelColor } : undefined}
-              draggable={!generated && !(renaming?.kind === kind && renaming.name === name)}
-              title={generated ? 'Generated sequence' : entry.kind === 'pattern' ? 'Drag onto a lane · double-click to edit' : 'Drag onto a Song page role'}
-              onDoubleClick={() => { if (entry.kind === 'pattern') onOpenPattern(name); }}
+              draggable={!(renaming?.kind === 'pat' && renaming.name === name)}
+              title="Drag onto a lane · double-click to edit"
+              onDoubleClick={() => onOpenPattern(name)}
               onDragStart={(event: ArrangeDragEvent) => {
-                if (generated) return;
-                setArrangeDrag(event, { kind: 'bank', item: entry.kind === 'pattern' ? 'pat' : 'seq', name });
+                setArrangeDrag(event, { kind: 'bank', item: 'pat', name });
               }}
             >
-              {renaming?.kind === kind && renaming.name === name ? (
+              {renaming?.kind === 'pat' && renaming.name === name ? (
                 <div className="bb-bank-drawer__rename">
                   <input
                     value={renameValue}
@@ -410,29 +394,21 @@ function DesktopBankDrawer({
                 <>
                   <div className="bb-bank-drawer__item-row">
                     <span className="bb-bank-drawer__item-name">{name}</span>
-                    {focus === 'sequences' ? (
-                      <span className="bb-bank-drawer__item-tag">{entry.kind === 'pattern' ? 'pat' : 'seq'}</span>
-                    ) : null}
                     {silence ? <span className="bb-bank-drawer__item-tag">silence</span> : null}
-                    {generated ? <span className="bb-bank-drawer__item-tag">generated</span> : null}
                     {entry.usageCount === 0 ? (
                       <span className="bb-bank-drawer__item-tag bb-bank-drawer__item-tag--unused">Unused</span>
                     ) : null}
                     <span className="bb-bank-drawer__item-meta">
-                      {entry.kind === 'pattern' && entry.lengthSteps > 0 ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
+                      {entry.lengthSteps > 0 ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
                     </span>
                     <div className="bb-bank-drawer__item-actions">
                       <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
-                      {generated ? null : (
-                        <>
-                          <BankIconButton label="Rename" name="pencil" onClick={() => { setRenaming({ kind, name }); setRenameValue(name); }} />
-                          <BankIconButton label="Duplicate" name="document-duplicate" onClick={() => doDuplicate(kind, name)} />
-                          <BankIconButton label="Delete" name="trash" onClick={() => doDelete(kind, name, entry.usageCount)} />
-                        </>
-                      )}
+                      <BankIconButton label="Rename" name="pencil" onClick={() => { setRenaming({ kind: 'pat', name }); setRenameValue(name); }} />
+                      <BankIconButton label="Duplicate" name="document-duplicate" onClick={() => doDuplicate('pat', name)} />
+                      <BankIconButton label="Delete" name="trash" onClick={() => doDelete('pat', name, entry.usageCount)} />
                     </div>
                   </div>
-                  {entry.kind === 'pattern' && entry.lengthSteps > 0 ? (
+                  {entry.lengthSteps > 0 ? (
                     <MiniStrip ast={authoredAst()} patternName={name} />
                   ) : null}
                 </>
@@ -440,19 +416,6 @@ function DesktopBankDrawer({
             </div>
           );
         })}
-        {focus === 'sequences' && filteredSequences.some((entry) => entry.generated) ? (
-          <button type="button" className="bb-bank-drawer__group" onClick={() => setShowGenerated((open) => !open)}>
-            {showGenerated ? 'Hide' : 'Show'} compiled role names ({filteredSequences.filter((entry) => entry.generated).length})
-          </button>
-        ) : null}
-        {focus === 'sequences' && showGenerated ? filteredSequences.filter((entry) => entry.generated).map((entry) => (
-          <div key={`seq:${entry.name}`} className="bb-bank-drawer__item is-generated" title="Compiled from a section role">
-            <div className="bb-bank-drawer__item-main">
-              <span className="bb-bank-drawer__item-name">{entry.name}</span>
-              <span className="bb-bank-drawer__generated">compiled</span>
-            </div>
-          </div>
-        )) : null}
       </div>
       </div>
       ) : (

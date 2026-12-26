@@ -3,6 +3,8 @@ export interface ChannelMeta {
   label: string;
   /** CSS hex colour used for level bars, waveforms, and pattern blocks. */
   color: string;
+  /** Human-readable description of the channel's synthesis capabilities. */
+  description?: string;
 }
 
 export const CHANNEL_COLORS = {
@@ -18,20 +20,29 @@ export const CHANNEL_COLORS = {
 
 const CHIP_CHANNEL_META: Record<string, ChannelMeta[]> = {
   gameboy: [
-    { label: 'Pulse 1', color: CHANNEL_COLORS.ch1 },
-    { label: 'Pulse 2', color: CHANNEL_COLORS.ch2 },
-    { label: 'Wave', color: CHANNEL_COLORS.ch3 },
-    { label: 'Noise', color: CHANNEL_COLORS.ch4 },
+    { label: 'Pulse 1', color: CHANNEL_COLORS.ch1, description: 'Square wave with frequency sweep · lead melodies, harmonies' },
+    { label: 'Pulse 2', color: CHANNEL_COLORS.ch2, description: 'Square wave (no sweep) · counterpoint, arpeggios' },
+    { label: 'Wave', color: CHANNEL_COLORS.ch3, description: '32-sample wavetable · bass lines, sampled instruments' },
+    { label: 'Noise', color: CHANNEL_COLORS.ch4, description: 'LFSR noise generator · percussion, sound effects' },
   ],
   gb: [],
   dmg: [],
-  nes: [
-    { label: 'Pulse 1', color: CHANNEL_COLORS.ch1 },
-    { label: 'Pulse 2', color: CHANNEL_COLORS.ch2 },
-    { label: 'Triangle', color: CHANNEL_COLORS.ch3 },
-    { label: 'Noise', color: CHANNEL_COLORS.ch4 },
-    { label: 'DMC', color: CHANNEL_COLORS.ch5 },
+  sms: [
+    { label: 'Tone 1', color: CHANNEL_COLORS.ch1, description: 'Square wave · lead melodies' },
+    { label: 'Tone 2', color: CHANNEL_COLORS.ch2, description: 'Square wave · harmony' },
+    { label: 'Tone 3', color: CHANNEL_COLORS.ch3, description: 'Square wave · bass lines' },
+    { label: 'Noise', color: CHANNEL_COLORS.ch4, description: 'LFSR noise · percussion, effects' },
   ],
+  gg: [],
+  gamegear: [],
+  nes: [
+    { label: 'Pulse 1', color: CHANNEL_COLORS.ch1, description: 'Square + sweep · lead melodies' },
+    { label: 'Pulse 2', color: CHANNEL_COLORS.ch2, description: 'Square · harmony, arpeggios' },
+    { label: 'Triangle', color: CHANNEL_COLORS.ch3, description: 'Triangle wave · bass lines' },
+    { label: 'Noise', color: CHANNEL_COLORS.ch4, description: 'LFSR noise · percussion' },
+    { label: 'DMC', color: CHANNEL_COLORS.ch5, description: 'Delta modulation samples · drums, voices' },
+  ],
+  famicom: [],
   sid: [
     { label: 'Voice 1', color: CHANNEL_COLORS.ch1 },
     { label: 'Voice 2', color: CHANNEL_COLORS.ch2 },
@@ -63,6 +74,9 @@ const CHIP_CHANNEL_META: Record<string, ChannelMeta[]> = {
 
 CHIP_CHANNEL_META.gb = CHIP_CHANNEL_META.gameboy;
 CHIP_CHANNEL_META.dmg = CHIP_CHANNEL_META.gameboy;
+CHIP_CHANNEL_META.gg = CHIP_CHANNEL_META.sms;
+CHIP_CHANNEL_META.gamegear = CHIP_CHANNEL_META.sms;
+CHIP_CHANNEL_META.famicom = CHIP_CHANNEL_META.nes;
 
 const FALLBACK_COLOR_PALETTE: readonly string[] = [
   CHANNEL_COLORS.ch1, CHANNEL_COLORS.ch2, CHANNEL_COLORS.ch3, CHANNEL_COLORS.ch4,
@@ -74,8 +88,12 @@ function fallbackColor(channelId: number): string {
   return FALLBACK_COLOR_PALETTE[(channelId - 1) % FALLBACK_COLOR_PALETTE.length] ?? CHANNEL_COLORS.ch1;
 }
 
+function normalizeChip(chip: string): string {
+  return (chip ?? 'gameboy').toLowerCase();
+}
+
 export function getChannelMeta(chip: string, channelId: number): ChannelMeta {
-  const chipKey = (chip ?? 'gameboy').toLowerCase();
+  const chipKey = normalizeChip(chip);
   const list = CHIP_CHANNEL_META[chipKey];
   if (list && list.length > 0) {
     const entry = list[channelId - 1];
@@ -86,4 +104,13 @@ export function getChannelMeta(chip: string, channelId: number): ChannelMeta {
 
 export function getChannelColor(chip: string, channelId: number): string {
   return getChannelMeta(chip, channelId).color;
+}
+
+/**
+ * All hardware channels for a chip (spec 133 decision 14 — vertical channel
+ * list on the Song page). Returns empty array for unknown chips.
+ */
+export function getAllChannelMeta(chip: string): ChannelMeta[] {
+  const chipKey = normalizeChip(chip);
+  return CHIP_CHANNEL_META[chipKey] ?? [];
 }
