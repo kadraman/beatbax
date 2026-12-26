@@ -1,0 +1,154 @@
+---
+title: "Song page playback visualisation (Desktop)"
+id: 139
+slug: "song-page-playback-visualisation"
+status: draft
+authors:
+  - "kadraman"
+created: "2026-12-26"
+updated: "2026-12-26"
+issue: "https://github.com/kadraman/beatbax/issues/321"
+area: desktop
+related:
+  - "specs/complete/133-song-page-mockup-conformance/spec.md"
+  - "specs/complete/126-sequence-page-mockup-conformance/spec.md"
+  - "specs/features/138-song-page-multi-form/spec.md"
+  - "specs/global/ux/ux-standard.md"
+---
+
+# Feature Specification: Song page playback visualisation (Desktop)
+
+> **Status: draft — semantics proposed, not yet reviewed.** Opened 2026-12-26
+> from issue #321 (follow-up filed from PR #322 / spec 133). Display-only: no
+> `.bax` write path, no language change. Depends on 133's vertical channel
+> list (shipped) and on existing playhead progress plumbing.
+
+## Summary
+
+When the song is playing, the Song page shows live position: the playing
+section's button gets a visual indicator, the current chip in the form row is
+highlighted as playback moves through the arrangement, and each vertical
+channel row (133 decision 14) indicates the pattern actually sounding.
+Display-only, driven by the existing playhead progress plumbing
+(`patternGrid?.setGlobalProgress(...)`, `desktop-workspace.ts:1659`) and the
+section-focus controller; respects auto-follow/focus settings and the 122
+reduced-motion standard.
+
+## Problem
+
+- The Song page is static during playback: nothing shows which section, form
+  position, or pattern is sounding, unlike the Pattern Grid playhead and the
+  Sequence page follow behavior.
+- 133 shipped the channel rows and section/form rows without any playback
+  state binding.
+
+## User scenarios
+
+### User Story 1 — See the playing section and form position (Priority: P1)
+
+**Independent test**: play a song with a repeated section; the section button
+and the current form chip update as playback crosses section boundaries;
+stopping clears the indicators.
+
+**Acceptance scenarios**:
+
+1. **Given** a playing song, **When** playback enters a section, **Then**
+   that section's `secbtn` shows the playing indicator (proposed: accent
+   outline/fill; exact style per mockup amendment + 122 tokens).
+2. **Given** a form row, **When** playback moves to the next section in the
+   form, **Then** the corresponding `.f` chip shows the current-position
+   highlight.
+3. **Given** a playing song, **When** the transport stops, **Then** all
+   indicators clear.
+
+### User Story 2 — See the playing pattern per channel row (Priority: P2)
+
+**Independent test**: play a section whose role sequence contains two
+patterns; the channel row indicates which pattern is sounding as the sequence
+advances.
+
+**Acceptance scenarios** (PROPOSED):
+
+1. **Given** a channel row bound to a role whose sequence references multiple
+   patterns, **When** playback advances from one pattern to the next,
+   **Then** the row's pattern chips indicate the sounding one (proposed:
+   highlight on the active chip; a per-row playhead is an alternative — open
+   question).
+2. **Given** an unbound (greyed-out) channel row, **When** playback runs,
+   **Then** no indicator is shown on that row.
+
+### Edge cases
+
+- What happens when the user manually focuses a different section while
+  playing (follow vs focus precedence)?
+- What happens when the playing section is not in the currently selected
+  section view?
+- What happens on parse error (135 banner state) during playback?
+
+## Requirements
+
+### Functional requirements (PROPOSED)
+
+- **FR-001**: Indicators MUST be derived from existing playback
+  progress/position data (the same plumbing that feeds `setGlobalProgress`
+  and the section-focus controller); no new audio-engine APIs.
+- **FR-002**: Display-only — MUST NOT write `.bax` source, change
+  AST/ISM/scheduler, or alter transport behavior.
+- **FR-003**: Indicators MUST respect existing auto-follow/focus settings
+  (118 auto-follow; section-focus controller) — manual section focus
+  precedence per the existing controller rules (confirm in plan).
+- **FR-004**: Animation MUST respect the 122 reduced-motion standard (no
+  pulsing under reduced motion; static accent instead).
+- **FR-005**: Styling MUST use `@beatbax/ui-tokens` semantic tokens only
+  (122: zero hardcoded colours), light + dark.
+- **FR-006**: Update frequency MUST NOT re-render the page per audio callback;
+  throttle to animation frames (plan to define).
+
+### Non-goals
+
+- Per-step playhead inside pattern chips (the Pattern page owns note-level
+  position).
+- Changing which form drives playback (spec 138 open question).
+- Oscilloscopes/level meters on the Song page (Mix page spec 130 owns
+  meters).
+- Web-lite (deferred with 123).
+
+## Success criteria
+
+- **SC-001**: Playing a demo song shows section + form-chip + channel-pattern
+  indicators updating at section/pattern boundaries, both themes.
+- **SC-002**: Reduced-motion and manual-focus interactions verified per the
+  122 WCAG 2.2 AA checklist.
+- **SC-003**: Full `npm test` green incl. `mockups:check`; new desktop tests
+  for indicator rendering; no coverage reduced.
+
+## Assumptions
+
+- The playhead position data exposed to the pattern grid is sufficient to
+  derive section/form/pattern position on the Song page (confirm exact shape
+  in plan; issue #321 notes `section-focus-controller.ts` already tracks the
+  playing section window).
+- 133's channel rows expose the role's pattern chips needed for the per-row
+  indicator.
+
+## Open questions
+
+1. Indicator style: accent outline/fill vs pulsing (reduced-motion
+   constraints) — needs a mockup 02 amendment per the 122 FR-015
+   regeneration flow.
+2. Per-channel pattern indication: highlight the active pattern chip vs a
+   separate playhead element on the row?
+3. Interaction with 138: when multiple forms exist, which form row shows
+   position (depends on 138's playback-form open question)?
+4. Behavior when the user manually focuses a different section while playing
+   (follow vs focus precedence) — confirm against section-focus-controller
+   rules.
+
+## References
+
+- Issue #321 (parent #304); PR #322
+- Spec 133 (vertical channel list, section/form rows) — `specs/complete/133-song-page-mockup-conformance/`
+- Spec 126 (Sequence page follow/playhead vocabulary); spec 118 (auto-follow)
+- Spec 122 / `specs/global/ux/` (tokens, reduced motion, WCAG 2.2 AA)
+- `apps/desktop/src/renderer/src/lib/desktop-workspace.ts:1659` (`patternGrid?.setGlobalProgress(...)`)
+- `apps/desktop/src/renderer/src/lib/section-focus-controller.ts`

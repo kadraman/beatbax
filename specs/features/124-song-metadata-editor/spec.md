@@ -6,20 +6,26 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-20"
+updated: "2026-12-26"
 issue: "https://github.com/kadraman/beatbax/issues/295"
 area: desktop
 related:
   - "specs/complete/066-new-song-wizard/spec.md"
+  - "specs/complete/133-song-page-mockup-conformance/spec.md"
   - "packages/engine/src/parser/peggy/grammar.peggy (SongMetaStmt)"
   - "specs/global/mockups/02-song-page.html"
 ---
 
 # Feature Specification: Song metadata editor (Desktop)
 
-> **Status: draft.** Opened 2026-12-14 during the Desktop UX redesign review.
-> Desktop app only. The `.bax` grammar already supports metadata; this feature
-> adds the missing UI.
+> **Status: draft (rebase note 2026-12-26).** Opened 2026-12-14 during the
+> Desktop UX redesign review. Desktop app only. The `.bax` grammar already
+> supports metadata; this feature adds the missing UI. **Rebase:** spec 133
+> shipped 2026-12-26 (PR #322) — the read-only Metadata panel
+> (`bb-song-page__metadata-panel`, 133 decision 6 / T012) and the shared
+> edit-form CSS (`bb-song-page__metadata-form`, 133 T001) are already live in
+> flat mockup-02 style. This spec now owns only the **Edit metadata** action,
+> the in-place form, the write-back, and FR-004.
 
 ## Summary
 
@@ -131,7 +137,8 @@ through the UI to the source and back.
    132 keeps the Song view uncluttered; a modal would hide the arrangement
    context. FR-006's in-place wording stands. FR-004 scope: window title bar
    + app-bar file chip prefer `song name`; status bar stays file-based.
-   Ordering: 124 lands after 133 (Song page restyle). See
+   Ordering: 133 shipped 2026-12-26 (PR #322); 124 builds on the shipped
+display panel + form CSS — see the plan.md rebase note. See
    [plan.md](plan.md).*
 
 ## References

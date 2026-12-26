@@ -1,6 +1,6 @@
 # Implementation Plan: Song metadata editor (Desktop)
 
-**Spec**: [spec.md](spec.md) | **Date**: 2026-12-20 | **Branch**: `feat/124-song-metadata-editor`
+**Spec**: [spec.md](spec.md) | **Date**: 2026-12-20 (rebase note 2026-12-26) | **Branch**: `feat/124-song-metadata-editor`
 
 ## Summary
 
@@ -13,6 +13,33 @@ prefer `song name` over the file basename (FR-004); the status bar stays
 file-based. The panel stacks with 132's Song Settings panel in the Song page
 overview: metadata on top, settings directly below, one shared in-place
 pattern so the Song view stays uncluttered.
+
+## Rebase note (2026-12-26) — 133 shipped (PR #322)
+
+Spec 133 shipped 2026-12-26 with the Song page restyle, including the
+UX-review amendments (flat blocks, full width). Already live and reused by
+this spec — do not re-style:
+
+- Read-only Metadata panel in `DesktopSongPage.tsx:414-429`:
+  `bb-song-page__overview` → `bb-song-page__metadata-panel` →
+  `bb-song-page__panel-heading` (`bb-song-page__label` "Metadata") →
+  `bb-song-page__metadata-fields` (Name/Artist/Tags via `data-metadata-value`)
+  + `bb-song-page__metadata-description` (full-width wrapping Description).
+  Values from `ast.metadata` (lines 401-405). Display only (133 decision 6 /
+  T012).
+- Shared edit-form CSS already shipped in `styles.css:368-410`:
+  `.bb-song-page__metadata-form` (3-column grid, line 409) and
+  `.bb-song-page__settings-form` (line 410), plus the flat panel/label/value
+  rules (133 amendment 3: no borders, 11px bold bright block headers, 9px
+  semibold muted labels stacked above 13px primary values, full width).
+
+Scope after rebase: the **Edit metadata** action + in-place form markup on
+the shipped panel (using the shipped `bb-song-page__*` classes), the app-core
+write-back helper, FR-004 labels, and tests. Class names mentioned below
+(`.song-metadata` card, `.song-settings`, `.song-form-actions`) are
+superseded by the shipped `bb-song-page__*` vocabulary — map to the shipped
+classes during implementation; add only what is missing (e.g. form actions
+row, focus states), token-only.
 
 ## Resolved decisions (2026-12-20)
 

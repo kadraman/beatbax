@@ -176,6 +176,8 @@ tests green; `npm run mockups:check` untouched and green.
   the "Opened from Song" context bar (section › role › sequence, 126 US1
   scenario 5) → **← Song** returns to the Song page. Run full
   `npm test` incl. `mockups:check`.
+  **Status**: deferred post-ship follow-up — spec shipped in #322
+  (2026-12-26) with this task open.
 - [x] T021 [US2] `packages/app-core/tests/visual-song-page.test.ts`:
   assign drop end-to-end tests remain (the helper stays in app-core).
   **Note**: these test the helper in isolation, not the Song page wiring
@@ -206,11 +208,15 @@ full suite green.
   Song page (amendment decision 7); metadata/settings edit UI pending 124/132
   (decision 6, SC-003 — mockup variants to be added by those specs); convert
   action pending spec 137 (decision 1); instrument picker pending its own
-  functional spec (decision 3). **Branch status**: needs updating to
-  reflect the amendment.
+  functional spec (decision 3). **Status**: checklist section written;
+  manual side-by-side sign-off vs mockup PNGs still pending — deferred
+  post-ship follow-up (shipped in #322, 2026-12-26).
 - [ ] T901 `docs/features/visual-composition-workspace.md`: update
   composer-facing descriptions for the simplified Song page.
-- [ ] T902 When shipped: move this folder to
+  **Status**: deferred post-ship follow-up (shipped in #322, 2026-12-26).
+- [x] T902 When shipped: move this folder to
   `specs/complete/133-song-page-mockup-conformance/`, update
   `specs/STATUS.md` (133 → complete; 137 stays draft in features/), and
   link spec.md/plan.md/tasks.md from the implementation PR (issue #304).
+  **Done 2026-12-26**: folder moved to `specs/complete/`, STATUS.md
+  updated; PR #322 body already links spec.md/plan.md/tasks.md.
