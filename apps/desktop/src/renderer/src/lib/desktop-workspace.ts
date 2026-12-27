@@ -1554,6 +1554,15 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
           || 'gameboy';
         toolbar.setChip(chipName);
         menuBar?.setChip(chipName);
+        // Spec 124 FR-004: menu-bar title prefers `song name` over file basename.
+        {
+          type MetaAst = { metadata?: { name?: string } };
+          const metaName = (layoutAst as MetaAst | undefined)?.metadata?.name
+            ?? (resolvedAst as MetaAst | undefined)?.metadata?.name
+            ?? (ast as MetaAst | undefined)?.metadata?.name;
+          const fallbackName = storage.get(StorageKey.LOADED_FILENAME, 'untitled.bax') ?? 'untitled.bax';
+          menuBar?.setSongName(metaName?.trim() ? metaName : fallbackName);
+        }
         if (!isParseSuccessValid({ valid })) {
           patternGrid?.invalidateSource(getSource());
           trackerPanel?.setParseState(getSource(), null);
