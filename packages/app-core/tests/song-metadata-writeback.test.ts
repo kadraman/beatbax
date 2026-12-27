@@ -147,10 +147,19 @@ describe('song metadata writeback', () => {
     expect(parse(res.nextSource).metadata?.description).toBe('Single line.');
   });
 
-  test('upsert falls back to JSON.stringify when value contains triple quotes', () => {
-    // TripleString cannot represent values containing """ — fall back to
-    // JSON.stringify. Newlines in such values would be corrupted on parse
-    // (pre-existing grammar limitation), but single-line values are safe.
+  test('upsert rejects multiline values containing triple quotes', () => {
+    // TripleString cannot represent values containing """, and JSON.stringify
+    // would corrupt newlines (parser drops backslashes). The write-back must
+    // fail so the form retains the draft instead of silently corrupting.
+    const res = upsertSongMeta(HEADER_ONLY, 'description', 'Line one\nHas """ inside');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/not supported/);
+    expect(res.nextSource).toBe(HEADER_ONLY);
+  });
+
+  test('upsert accepts single-line values containing triple quotes', () => {
+    // Single-line values with """ are safe via JSON.stringify (no newlines
+    // to corrupt).
     const res = upsertSongMeta(HEADER_ONLY, 'description', 'Has """ inside');
     expect(res.ok).toBe(true);
     expect(res.nextSource).toContain('song description "Has \\"\\"\\" inside"');

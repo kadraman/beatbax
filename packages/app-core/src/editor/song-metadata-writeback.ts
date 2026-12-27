@@ -62,13 +62,24 @@ function findHeaderEndIndex(lines: string[]): number {
   return idx;
 }
 
-function quoteValue(value: string): string {
+/**
+ * Serialize a metadata value for the `song <key> <value>` line.
+ * Returns null when the value cannot be represented in the grammar:
+ * multiline values containing `"""` cannot use TripleString, and
+ * JSON.stringify newlines are corrupted by the parser's DoubleChar rule.
+ */
+function quoteValue(value: string): string | null {
   // The grammar's DoubleChar rule drops backslashes without interpreting
   // escape sequences, so JSON.stringify's \n would be parsed as literal 'n'.
   // For multiline values, use the grammar's TripleString ("""...""") which
-  // preserves raw newlines. TripleString cannot represent values containing
-  // """ — those fall back to JSON.stringify (single-line safe).
-  if (value.includes('\n') && !value.includes('"""')) {
+  // preserves raw newlines.
+  if (value.includes('\n')) {
+    if (value.includes('"""')) {
+      // TripleString cannot represent values containing """, and
+      // JSON.stringify would corrupt the newlines. Reject instead of
+      // silently corrupting the saved value.
+      return null;
+    }
     return `"""${value}"""`;
   }
   return JSON.stringify(value);
@@ -111,7 +122,15 @@ export function upsertSongMeta(
     return { ok: true, nextSource: lines.join(eol) };
   }
 
-  const newLine = `song ${key} ${quoteValue(formatted)}`;
+  const quoted = quoteValue(formatted);
+  if (quoted === null) {
+    return {
+      ok: false,
+      reason: `Cannot save ${key}: multiline values containing triple quotes (""") are not supported by the grammar`,
+      nextSource: source,
+    };
+  }
+  const newLine = `song ${key} ${quoted}`;
 
   if (existing) {
     // No-op when the value is unchanged.

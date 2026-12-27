@@ -424,4 +424,20 @@ describe('DesktopSongPage', () => {
     expect((container.querySelector('[data-metadata-field="name"]') as HTMLInputElement).value).toBe('First Change');
     expect((container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement).value).toBe('Second Change');
   });
+
+  it('retains the draft when the value cannot be represented in the grammar', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    // Multiline value containing """ cannot be serialized — upsertSongMeta
+    // returns ok:false, and the form must retain the draft.
+    setInputValue(container.querySelector('[data-metadata-field="description"]') as HTMLTextAreaElement, 'Line one\nHas """ inside');
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Form stays open with the draft intact and an error notice.
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+    expect((container.querySelector('[data-metadata-field="description"]') as HTMLTextAreaElement).value).toBe('Line one\nHas """ inside');
+    expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('not supported');
+    expect(applySource).toHaveBeenCalledTimes(0);
+  });
 });
