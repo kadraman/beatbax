@@ -211,3 +211,4 @@ songs/covers/
 packages/engine/dist-parity/
 packages/engine/tests/fixtures/parity/_baselines/
 
+.codefence/
