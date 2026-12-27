@@ -127,9 +127,13 @@ export function playNoise(ctx: BaseAudioContext | any, start: number, dur: numbe
         g.setValueAtTime(gainAtDur, start + playDur);
         g.linearRampToValueAtTime(0.0001, start + playDur + 0.005);
       } catch (e) {
-        g.setValueAtTime(vals[0], start);
-        g.setValueAtTime(gainAtDur, start + playDur);
-        g.linearRampToValueAtTime(0.0001, start + playDur + 0.005);
+        // The curve may have already been scheduled before a later call threw
+        // (e.g. late-scheduled note clamping setValueAtTime into the curve window).
+        // Cancel it before the flat fallback so the fallback does not overlap.
+        try { (g as any).cancelScheduledValues(start); } catch (_) {}
+        try { g.setValueAtTime(vals[0], start); } catch (_) {}
+        try { g.setValueAtTime(gainAtDur, start + playDur); } catch (_) {}
+        try { g.linearRampToValueAtTime(0.0001, start + playDur + 0.005); } catch (_) {}
       }
     } else {
       const hold = Math.max(0.0001, initialVol);
