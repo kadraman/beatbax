@@ -165,6 +165,94 @@ describe('song metadata writeback', () => {
     expect(res.nextSource).toContain('song description "Has \\"\\"\\" inside"');
   });
 
+  // ── Multiline span handling ──
+
+  const MULTILINE_SRC = `chip gameboy
+song name "My Song"
+song description """Line one
+Line two
+Line three"""
+song tags "a, b"
+pat a = C4
+`;
+
+  test('upsert replaces the full span of an existing multiline description', () => {
+    const res = upsertSongMeta(MULTILINE_SRC, 'description', 'New single line.');
+    expect(res.ok).toBe(true);
+    // The old multiline span (3 lines) must be fully replaced.
+    expect(res.nextSource).not.toContain('Line one');
+    expect(res.nextSource).not.toContain('Line two');
+    expect(res.nextSource).not.toContain('Line three');
+    expect(res.nextSource).toContain('song description "New single line."');
+    // Other metadata lines are untouched.
+    expect(res.nextSource).toContain('song name "My Song"');
+    expect(res.nextSource).toContain('song tags "a, b"');
+    // Round-trips through the parser.
+    expect(parse(res.nextSource).metadata?.description).toBe('New single line.');
+  });
+
+  test('upsert replaces a single-line description with a multiline one', () => {
+    const src = `chip gameboy
+song description "Old value."
+pat a = C4
+`;
+    const res = upsertSongMeta(src, 'description', 'Line one\nLine two');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).not.toContain('Old value.');
+    expect(res.nextSource).toContain('song description """Line one\nLine two"""');
+    expect(parse(res.nextSource).metadata?.description).toBe('Line one\nLine two');
+  });
+
+  test('upsert replaces a multiline description with another multiline one', () => {
+    const res = upsertSongMeta(MULTILINE_SRC, 'description', 'Alpha\nBeta');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).not.toContain('Line one');
+    expect(res.nextSource).not.toContain('Line two');
+    expect(res.nextSource).not.toContain('Line three');
+    expect(res.nextSource).toContain('song description """Alpha\nBeta"""');
+    expect(parse(res.nextSource).metadata?.description).toBe('Alpha\nBeta');
+  });
+
+  test('removeSongMeta removes the full span of a multiline description', () => {
+    const res = removeSongMeta(MULTILINE_SRC, 'description');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).not.toContain('song description');
+    expect(res.nextSource).not.toContain('Line one');
+    expect(res.nextSource).not.toContain('Line two');
+    expect(res.nextSource).not.toContain('Line three');
+    // Other lines intact.
+    expect(res.nextSource).toContain('song name "My Song"');
+    expect(res.nextSource).toContain('song tags "a, b"');
+    expect(res.nextSource).toContain('pat a = C4');
+  });
+
+  test('upsert empties a multiline description by removing its full span', () => {
+    const res = upsertSongMeta(MULTILINE_SRC, 'description', '');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).not.toContain('song description');
+    expect(res.nextSource).not.toContain('Line one');
+    expect(res.nextSource).not.toContain('Line two');
+    expect(res.nextSource).not.toContain('Line three');
+  });
+
+  test('upsert inserts a new field after the end of a multiline description', () => {
+    // The multiline description is the last metadata statement. A new field
+    // must be inserted after its closing """, not inside the string.
+    const src = `chip gameboy
+song description """Line one
+Line two"""
+pat a = C4
+`;
+    const res = upsertSongMeta(src, 'name', 'New Name');
+    expect(res.ok).toBe(true);
+    const lines = res.nextSource.split('\n');
+    const descEndIdx = lines.findIndex((l) => l.includes('Line two"""'));
+    const nameIdx = lines.findIndex((l) => l.startsWith('song name'));
+    expect(nameIdx).toBe(descEndIdx + 1);
+    expect(parse(res.nextSource).metadata?.name).toBe('New Name');
+    expect(parse(res.nextSource).metadata?.description).toBe('Line one\nLine two');
+  });
+
   // ── Tag normalization ──
 
   test('upsert normalizes tags: comma-split, trim, join with ", "', () => {

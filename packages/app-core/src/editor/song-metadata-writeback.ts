@@ -5,6 +5,10 @@
  * missing key: after the last existing `song` line if one exists, else right
  * after the leading header block (comment + `chip`/`bpm`/… directives) —
  * exactly where the wizard emits metadata lines.
+ *
+ * Multiline triple-quoted values (`"""..."""`) span multiple physical lines.
+ * The scanner below tracks complete statement spans so replace/remove/insert
+ * operate on the full span, not just the first line.
  */
 
 export type SongMetaKey = 'name' | 'artist' | 'description' | 'tags';
@@ -25,21 +29,63 @@ function splitLines(source: string): string[] {
   return source.split(/\r\n|\r|\n/);
 }
 
-/** Match a `song <key> "<value>"` line. Captures the key. */
+/** Match a `song <key>` statement start. Captures indent and key. */
 const SONG_META_RE = /^(\s*)song\s+([A-Za-z_][A-Za-z0-9_-]*)\s+/;
 
-interface SongMetaLine {
-  lineIndex: number;
+interface SongMetaSpan {
+  /** First physical line of the statement. */
+  startLine: number;
+  /** Last physical line of the statement (inclusive). */
+  endLine: number;
   key: string;
+  /** Leading whitespace of the first line. */
+  indent: string;
 }
 
-function findSongMetaLines(lines: string[]): SongMetaLine[] {
-  const out: SongMetaLine[] = [];
-  for (let i = 0; i < lines.length; i++) {
+/**
+ * Scan lines for `song <key>` statements, tracking complete spans.
+ * Triple-quoted values (`"""..."""`) may span multiple physical lines;
+ * the scanner advances to the closing `"""` before continuing.
+ */
+function findSongMetaSpans(lines: string[]): SongMetaSpan[] {
+  const out: SongMetaSpan[] = [];
+  let i = 0;
+  while (i < lines.length) {
     const m = SONG_META_RE.exec(lines[i]!);
-    if (m && SONG_META_KEYS.has(m[2]!)) {
-      out.push({ lineIndex: i, key: m[2]! });
+    if (!m || !SONG_META_KEYS.has(m[2]!)) {
+      i++;
+      continue;
     }
+    const indent = m[1]!;
+    const key = m[2]!;
+    const rest = lines[i]!.slice(m[0].length);
+
+    // Determine the end line by inspecting the value quoting style.
+    let endLine = i;
+    const trimmedRest = rest.trimStart();
+    if (trimmedRest.startsWith('"""')) {
+      // Triple-quoted: scan forward for the closing """.
+      // The opening """ is on this line; the closing may be on the same
+      // line or a later line.
+      const afterOpen = trimmedRest.slice(3);
+      if (afterOpen.includes('"""')) {
+        // Closes on the same line.
+        endLine = i;
+      } else {
+        // Scan forward for the closing """.
+        for (let j = i + 1; j < lines.length; j++) {
+          if (lines[j]!.includes('"""')) {
+            endLine = j;
+            break;
+          }
+          endLine = j;
+        }
+      }
+    }
+    // Single/double-quoted values are always single-line.
+
+    out.push({ startLine: i, endLine, key, indent });
+    i = endLine + 1;
   }
   return out;
 }
@@ -69,15 +115,8 @@ function findHeaderEndIndex(lines: string[]): number {
  * JSON.stringify newlines are corrupted by the parser's DoubleChar rule.
  */
 function quoteValue(value: string): string | null {
-  // The grammar's DoubleChar rule drops backslashes without interpreting
-  // escape sequences, so JSON.stringify's \n would be parsed as literal 'n'.
-  // For multiline values, use the grammar's TripleString ("""...""") which
-  // preserves raw newlines.
   if (value.includes('\n')) {
     if (value.includes('"""')) {
-      // TripleString cannot represent values containing """, and
-      // JSON.stringify would corrupt the newlines. Reject instead of
-      // silently corrupting the saved value.
       return null;
     }
     return `"""${value}"""`;
@@ -98,8 +137,9 @@ function formatValue(key: SongMetaKey, value: string): string {
 }
 
 /**
- * Insert or replace a `song <key> "<value>"` line. When `value` is empty
- * (after tag normalization for `tags`), the line is removed instead (FR-003).
+ * Insert or replace a `song <key> "<value>"` statement. When `value` is empty
+ * (after tag normalization for `tags`), the statement is removed (FR-003).
+ * Multiline triple-quoted statements are replaced/removed as full spans.
  */
 export function upsertSongMeta(
   source: string,
@@ -112,13 +152,13 @@ export function upsertSongMeta(
   const eol = newlineOf(source);
   const lines = splitLines(source);
   const formatted = formatValue(key, value);
-  const metaLines = findSongMetaLines(lines);
-  const existing = metaLines.find((m) => m.key === key);
+  const spans = findSongMetaSpans(lines);
+  const existing = spans.find((s) => s.key === key);
 
-  // FR-003: empty value removes the line.
+  // FR-003: empty value removes the statement (full span).
   if (formatted === '') {
     if (!existing) return { ok: true, nextSource: source };
-    lines.splice(existing.lineIndex, 1);
+    lines.splice(existing.startLine, existing.endLine - existing.startLine + 1);
     return { ok: true, nextSource: lines.join(eol) };
   }
 
@@ -133,36 +173,41 @@ export function upsertSongMeta(
   const newLine = `song ${key} ${quoted}`;
 
   if (existing) {
-    // No-op when the value is unchanged.
-    const current = lines[existing.lineIndex]!.trim();
-    if (current === newLine) return { ok: true, nextSource: source };
-    // Preserve leading whitespace of the original line.
-    const indent = SONG_META_RE.exec(lines[existing.lineIndex]!)?.[1] ?? '';
-    lines[existing.lineIndex] = `${indent}${newLine}`;
+    // No-op when the value is unchanged (compare full span text).
+    const currentSpan = lines.slice(existing.startLine, existing.endLine + 1).join(eol).trim();
+    if (currentSpan === newLine) return { ok: true, nextSource: source };
+    // Replace the entire span (may be multiline) with the new single line.
+    // The new value may itself be multiline (triple-quoted), in which case
+    // newLine contains embedded newlines and splice handles it correctly
+    // since we join with eol afterward.
+    const newLines = `${existing.indent}${newLine}`.split('\n');
+    lines.splice(existing.startLine, existing.endLine - existing.startLine + 1, ...newLines);
     return { ok: true, nextSource: lines.join(eol) };
   }
 
-  // Insert after the last existing song line, or after the header block.
+  // Insert after the last existing song statement's end line, or after the
+  // header block.
   let insertAt: number;
-  if (metaLines.length > 0) {
-    insertAt = Math.max(...metaLines.map((m) => m.lineIndex)) + 1;
+  if (spans.length > 0) {
+    insertAt = Math.max(...spans.map((s) => s.endLine)) + 1;
   } else {
     insertAt = findHeaderEndIndex(lines);
   }
-  lines.splice(insertAt, 0, newLine);
+  const newLines = newLine.split('\n');
+  lines.splice(insertAt, 0, ...newLines);
   return { ok: true, nextSource: lines.join(eol) };
 }
 
-/** Remove a `song <key>` line if present. No-op when absent. */
+/** Remove a `song <key>` statement (full span) if present. No-op when absent. */
 export function removeSongMeta(source: string, key: SongMetaKey): SongMetaWriteResult {
   if (!SONG_META_KEYS.has(key)) {
     return { ok: false, reason: `Unknown metadata key: ${key}`, nextSource: source };
   }
   const eol = newlineOf(source);
   const lines = splitLines(source);
-  const metaLines = findSongMetaLines(lines);
-  const existing = metaLines.find((m) => m.key === key);
+  const spans = findSongMetaSpans(lines);
+  const existing = spans.find((s) => s.key === key);
   if (!existing) return { ok: true, nextSource: source };
-  lines.splice(existing.lineIndex, 1);
+  lines.splice(existing.startLine, existing.endLine - existing.startLine + 1);
   return { ok: true, nextSource: lines.join(eol) };
 }
