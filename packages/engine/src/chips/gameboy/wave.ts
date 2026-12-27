@@ -161,9 +161,13 @@ export function playWavetable(ctx: BaseAudioContext | any, freq: number, table: 
         g.setValueAtTime(vals[vals.length - 1], start + dur);
         g.linearRampToValueAtTime(0.0001, start + dur + 0.005);
       } catch (e) {
-        g.setValueAtTime(vals[0], start);
-        g.setValueAtTime(vals[vals.length - 1], start + dur);
-        g.linearRampToValueAtTime(0.0001, start + dur + 0.005);
+        // The curve may have already been scheduled before a later call threw
+        // (e.g. late-scheduled note clamping setValueAtTime into the curve window).
+        // Cancel it before the flat fallback so the fallback does not overlap.
+        try { (g as any).cancelScheduledValues(start); } catch (_) {}
+        try { g.setValueAtTime(vals[0], start); } catch (_) {}
+        try { g.setValueAtTime(vals[vals.length - 1], start + dur); } catch (_) {}
+        try { g.linearRampToValueAtTime(0.0001, start + dur + 0.005); } catch (_) {}
       }
     } else {
       primeGain(ctx, g, baseGain, start);

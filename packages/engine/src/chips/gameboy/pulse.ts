@@ -361,8 +361,8 @@ export function playPulse(ctx: BaseAudioContext, freq: number, duty: number, sta
           try { (g as any).setValueCurveAtTime(curve, start, curveDuration); } catch (_) {
             try { g.setValueAtTime(vals[0], start); } catch (_) {}
           }
-          g.setValueAtTime(vals[vals.length - 1], start + dur);
-          g.linearRampToValueAtTime(0.0001, start + dur + 0.005);
+          try { g.setValueAtTime(vals[vals.length - 1], start + dur); } catch (_) {}
+          try { g.linearRampToValueAtTime(0.0001, start + dur + 0.005); } catch (_) {}
         } else {
           const hold = Math.max(0.0001, initialVol);
           g.setValueAtTime(hold, start);
