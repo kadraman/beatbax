@@ -390,4 +390,38 @@ describe('DesktopSongPage', () => {
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('song tags "rock, pop"');
   });
+
+  it('retains the draft and keeps the form open when onApplySource fails', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'Should Persist');
+
+    // Make onApplySource reject the edit.
+    applySource.mockReturnValue(false);
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Form stays open with the draft intact.
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+    expect((container.querySelector('[data-metadata-field="name"]') as HTMLInputElement).value).toBe('Should Persist');
+    // Notice is shown.
+    expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('text changed');
+  });
+
+  it('retains remaining unsaved fields when a later write fails', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'First Change');
+    setInputValue(container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement, 'Second Change');
+
+    // First call succeeds, second fails.
+    applySource.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Form stays open — the user can retry the remaining fields.
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+    expect((container.querySelector('[data-metadata-field="name"]') as HTMLInputElement).value).toBe('First Change');
+    expect((container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement).value).toBe('Second Change');
+  });
 });

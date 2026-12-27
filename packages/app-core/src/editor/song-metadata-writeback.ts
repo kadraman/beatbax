@@ -63,6 +63,14 @@ function findHeaderEndIndex(lines: string[]): number {
 }
 
 function quoteValue(value: string): string {
+  // The grammar's DoubleChar rule drops backslashes without interpreting
+  // escape sequences, so JSON.stringify's \n would be parsed as literal 'n'.
+  // For multiline values, use the grammar's TripleString ("""...""") which
+  // preserves raw newlines. TripleString cannot represent values containing
+  // """ — those fall back to JSON.stringify (single-line safe).
+  if (value.includes('\n') && !value.includes('"""')) {
+    return `"""${value}"""`;
+  }
   return JSON.stringify(value);
 }
 

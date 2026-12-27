@@ -129,14 +129,31 @@ describe('song metadata writeback', () => {
     expect(parse(res.nextSource).metadata?.name).toBe('He said "hello"');
   });
 
-  test('upsert handles newlines in description values (parser drops backslash escapes)', () => {
-    // Note: the grammar's DoubleChar rule drops backslashes without interpreting
-    // escape sequences, so JSON.stringify's \n becomes literal 'n' on parse.
-    // This matches the wizard's existing behavior — not a regression from this spec.
+  test('upsert preserves multiline descriptions via triple-quoted strings', () => {
     const res = upsertSongMeta(HEADER_ONLY, 'description', 'Line one\nLine two');
     expect(res.ok).toBe(true);
-    // The source contains the JSON-escaped form.
-    expect(res.nextSource).toContain('song description "Line one\\nLine two"');
+    // Multiline values use the grammar's TripleString ("""...""") which
+    // preserves raw newlines — JSON.stringify would corrupt them since the
+    // parser's DoubleChar rule drops backslashes.
+    expect(res.nextSource).toContain('song description """Line one\nLine two"""');
+    // Round-trip: the parser must read back the exact original value.
+    expect(parse(res.nextSource).metadata?.description).toBe('Line one\nLine two');
+  });
+
+  test('upsert uses JSON.stringify for single-line values', () => {
+    const res = upsertSongMeta(HEADER_ONLY, 'description', 'Single line.');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('song description "Single line."');
+    expect(parse(res.nextSource).metadata?.description).toBe('Single line.');
+  });
+
+  test('upsert falls back to JSON.stringify when value contains triple quotes', () => {
+    // TripleString cannot represent values containing """ — fall back to
+    // JSON.stringify. Newlines in such values would be corrupted on parse
+    // (pre-existing grammar limitation), but single-line values are safe.
+    const res = upsertSongMeta(HEADER_ONLY, 'description', 'Has """ inside');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toContain('song description "Has \\"\\"\\" inside"');
   });
 
   // ── Tag normalization ──

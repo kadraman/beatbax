@@ -330,10 +330,8 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     let next = sourceRef.current;
     let anyApplied = false;
 
-    setMetadataEditing(false);
-    setMetaDraft({ name: '', artist: '', description: '', tags: '' });
-
     // FR-006/SC-002: each changed field is one onApplySource call = one undo step.
+    // On failure, keep the form open and retain the draft so the user can retry.
     for (const key of fields) {
       const draftVal = draft[key].trim();
       const curVal = current[key].trim();
@@ -353,6 +351,10 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
         anyApplied = true;
       }
     }
+
+    // All writes succeeded — close the form and clear the draft.
+    setMetadataEditing(false);
+    setMetaDraft({ name: '', artist: '', description: '', tags: '' });
 
     if (anyApplied) {
       setSource(next);
