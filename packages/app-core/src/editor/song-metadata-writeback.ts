@@ -40,12 +40,15 @@ interface SongMetaSpan {
   key: string;
   /** Leading whitespace of the first line. */
   indent: string;
+  /** False when a triple-quoted value has no closing """ (unterminated). */
+  terminated: boolean;
 }
 
 /**
  * Scan lines for `song <key>` statements, tracking complete spans.
  * Triple-quoted values (`"""..."""`) may span multiple physical lines;
  * the scanner advances to the closing `"""` before continuing.
+ * Unterminated triple-quoted values are flagged with `terminated: false`.
  */
 function findSongMetaSpans(lines: string[]): SongMetaSpan[] {
   const out: SongMetaSpan[] = [];
@@ -62,29 +65,35 @@ function findSongMetaSpans(lines: string[]): SongMetaSpan[] {
 
     // Determine the end line by inspecting the value quoting style.
     let endLine = i;
+    let terminated = true;
     const trimmedRest = rest.trimStart();
     if (trimmedRest.startsWith('"""')) {
       // Triple-quoted: scan forward for the closing """.
-      // The opening """ is on this line; the closing may be on the same
-      // line or a later line.
       const afterOpen = trimmedRest.slice(3);
       if (afterOpen.includes('"""')) {
         // Closes on the same line.
         endLine = i;
       } else {
         // Scan forward for the closing """.
+        let found = false;
         for (let j = i + 1; j < lines.length; j++) {
           if (lines[j]!.includes('"""')) {
             endLine = j;
+            found = true;
             break;
           }
-          endLine = j;
+        }
+        if (!found) {
+          // Unterminated triple-quote — do not extend the span to EOF.
+          // Mark as unterminated so callers can reject the operation.
+          terminated = false;
+          endLine = i;
         }
       }
     }
     // Single/double-quoted values are always single-line.
 
-    out.push({ startLine: i, endLine, key, indent });
+    out.push({ startLine: i, endLine, key, indent, terminated });
     i = endLine + 1;
   }
   return out;
@@ -153,6 +162,17 @@ export function upsertSongMeta(
   const lines = splitLines(source);
   const formatted = formatValue(key, value);
   const spans = findSongMetaSpans(lines);
+
+  // Reject if any span is unterminated — editing would corrupt the document.
+  const unterminated = spans.find((s) => !s.terminated);
+  if (unterminated) {
+    return {
+      ok: false,
+      reason: `Cannot edit metadata: song ${unterminated.key} has an unterminated triple-quoted value`,
+      nextSource: source,
+    };
+  }
+
   const existing = spans.find((s) => s.key === key);
 
   // FR-003: empty value removes the statement (full span).
@@ -176,11 +196,10 @@ export function upsertSongMeta(
     // No-op when the value is unchanged (compare full span text).
     const currentSpan = lines.slice(existing.startLine, existing.endLine + 1).join(eol).trim();
     if (currentSpan === newLine) return { ok: true, nextSource: source };
-    // Replace the entire span (may be multiline) with the new single line.
-    // The new value may itself be multiline (triple-quoted), in which case
-    // newLine contains embedded newlines and splice handles it correctly
-    // since we join with eol afterward.
-    const newLines = `${existing.indent}${newLine}`.split('\n');
+    // Replace the entire span (may be multiline) with the new value.
+    // Use splitLines for CRLF safety — .split('\n') would leave \r on
+    // fragments, and join(eol) would then double the carriage returns.
+    const newLines = splitLines(`${existing.indent}${newLine}`);
     lines.splice(existing.startLine, existing.endLine - existing.startLine + 1, ...newLines);
     return { ok: true, nextSource: lines.join(eol) };
   }
@@ -193,7 +212,7 @@ export function upsertSongMeta(
   } else {
     insertAt = findHeaderEndIndex(lines);
   }
-  const newLines = newLine.split('\n');
+  const newLines = splitLines(newLine);
   lines.splice(insertAt, 0, ...newLines);
   return { ok: true, nextSource: lines.join(eol) };
 }
@@ -206,6 +225,17 @@ export function removeSongMeta(source: string, key: SongMetaKey): SongMetaWriteR
   const eol = newlineOf(source);
   const lines = splitLines(source);
   const spans = findSongMetaSpans(lines);
+
+  // Reject if any span is unterminated — removal would corrupt the document.
+  const unterminated = spans.find((s) => !s.terminated);
+  if (unterminated) {
+    return {
+      ok: false,
+      reason: `Cannot edit metadata: song ${unterminated.key} has an unterminated triple-quoted value`,
+      nextSource: source,
+    };
+  }
+
   const existing = spans.find((s) => s.key === key);
   if (!existing) return { ok: true, nextSource: source };
   lines.splice(existing.startLine, existing.endLine - existing.startLine + 1);

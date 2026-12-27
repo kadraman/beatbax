@@ -253,6 +253,66 @@ pat a = C4
     expect(parse(res.nextSource).metadata?.description).toBe('Line one\nLine two');
   });
 
+  // ── Unterminated triple-quote rejection ──
+
+  const UNTERMINATED_SRC = `chip gameboy
+song description """Line one
+Line two
+pat a = C4
+pat b = D4
+channel 1 => pat a
+`;
+
+  test('upsert rejects when any triple-quoted value is unterminated', () => {
+    const res = upsertSongMeta(UNTERMINATED_SRC, 'name', 'New Name');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/unterminated/);
+    // Source is unchanged — trailing song code survives.
+    expect(res.nextSource).toBe(UNTERMINATED_SRC);
+    expect(res.nextSource).toContain('pat a = C4');
+    expect(res.nextSource).toContain('pat b = D4');
+    expect(res.nextSource).toContain('channel 1 => pat a');
+  });
+
+  test('removeSongMeta rejects when any triple-quoted value is unterminated', () => {
+    const res = removeSongMeta(UNTERMINATED_SRC, 'description');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/unterminated/);
+    expect(res.nextSource).toBe(UNTERMINATED_SRC);
+    expect(res.nextSource).toContain('pat a = C4');
+  });
+
+  test('upsert on a different key also rejects when any span is unterminated', () => {
+    // Even editing a different key is rejected because the document is
+    // already corrupt — the scanner cannot reliably find span boundaries.
+    const res = upsertSongMeta(UNTERMINATED_SRC, 'tags', 'a, b');
+    expect(res.ok).toBe(false);
+    expect(res.reason).toMatch(/unterminated/);
+  });
+
+  // ── CRLF multiline round-trip ──
+
+  test('upsert preserves CRLF in multiline values without doubling \r', () => {
+    const crlfSrc = 'chip gameboy\r\nsong name "Test"\r\npat a = C4\r\n';
+    const res = upsertSongMeta(crlfSrc, 'description', 'Line one\nLine two');
+    expect(res.ok).toBe(true);
+    // No \r\r\n anywhere in the output.
+    expect(res.nextSource).not.toContain('\r\r\n');
+    // The multiline value is correctly serialized.
+    expect(res.nextSource).toContain('"""Line one');
+    expect(res.nextSource).toContain('Line two"""');
+  });
+
+  test('upsert replaces a multiline value in a CRLF source without doubling \r', () => {
+    const crlfSrc = 'chip gameboy\r\nsong description """Old line one\r\nOld line two"""\r\npat a = C4\r\n';
+    const res = upsertSongMeta(crlfSrc, 'description', 'New line one\nNew line two');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).not.toContain('\r\r\n');
+    expect(res.nextSource).not.toContain('Old line');
+    expect(res.nextSource).toContain('New line one');
+    expect(res.nextSource).toContain('New line two');
+  });
+
   // ── Tag normalization ──
 
   test('upsert normalizes tags: comma-split, trim, join with ", "', () => {
