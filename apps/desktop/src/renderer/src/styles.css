@@ -409,6 +409,78 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-song-page__metadata-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
 .bb-song-page__settings-form { display: grid; gap: 8px; max-inline-size: 720px; margin-block-start: 10px; }
 
+/* ── Spec 124: metadata edit form additions ── */
+.bb-song-page__panel-edit-btn {
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.bb-song-page__panel-edit-btn:hover {
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  border-color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+}
+.bb-song-page__panel-edit-btn:focus-visible {
+  outline: 2px solid var(--bb-color-accent, #007acc);
+  outline-offset: 1px;
+}
+.bb-song-page__form-field { display: flex; flex-direction: column; gap: 4px; }
+.bb-song-page__form-field--full { grid-column: 1 / -1; }
+.bb-song-page__form-label {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+}
+.bb-song-page__form-label small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bb-song-page__form-input,
+.bb-song-page__form-textarea {
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 4px;
+  background: var(--bb-color-surface, var(--bg-color, #1e1e1e));
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  font-size: 13px;
+  font-family: inherit;
+  padding: 6px 8px;
+}
+.bb-song-page__form-input:focus,
+.bb-song-page__form-textarea:focus {
+  outline: 2px solid var(--bb-color-accent, #007acc);
+  outline-offset: -1px;
+}
+.bb-song-page__form-textarea { resize: vertical; min-height: 96px; line-height: 1.45; }
+.bb-song-page__form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+.bb-song-page__form-btn {
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 4px;
+  background: var(--bb-color-surface-raised, #252526);
+  color: inherit;
+  font-size: 12px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.bb-song-page__form-btn:hover { border-color: var(--bb-color-text-secondary, var(--text-muted, #858585)); }
+.bb-song-page__form-btn--primary {
+  background: var(--bb-color-accent, #007acc);
+  border-color: var(--bb-color-accent, #007acc);
+  color: #fff;
+}
+.bb-song-page__form-btn--primary:hover { filter: brightness(1.1); }
+.bb-song-page__not-set {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  font-style: italic;
+  font-size: 12px;
+}
+
 /* ── Sections row (mockup 02 .secbtn vocabulary) ── */
 .bb-song-page__sections, .bb-song-page__form { display: flex; flex-wrap: wrap; gap: 6px; }
 .bb-song-page__section, .bb-song-page__form-clip, .bb-song-page__empty-action {

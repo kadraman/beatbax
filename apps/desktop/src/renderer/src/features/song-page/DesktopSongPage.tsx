@@ -13,6 +13,7 @@ import {
   renameSection,
   deleteSection,
 } from '@beatbax/app-core/editor/section-form-writeback';
+import { upsertSongMeta, type SongMetaKey } from '@beatbax/app-core/editor/song-metadata-writeback';
 import { readSongPageModel, type SongPageModel } from '@beatbax/app-core/editor/song-page-model';
 import { getAllChannelMeta, getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
@@ -106,6 +107,10 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   renamingRef.current = renaming;
   /** UX review: manual override to reveal the Form row when it would otherwise collapse. */
   const [showForm, setShowForm] = useState(false);
+  /** Spec 124: in-place metadata edit form state. */
+  const [metadataEditing, setMetadataEditing] = useState(false);
+  const [metaDraft, setMetaDraft] = useState({ name: '', artist: '', description: '', tags: '' });
+  const editMetadataBtnRef = useRef<HTMLButtonElement>(null);
 
   const update = useCallback((nextSource: string, nextAst: unknown) => {
     if (!nextSource.trim()) {
@@ -288,6 +293,83 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     commit(res.nextSource);
   };
 
+  // ── Metadata editing (spec 124) ──
+
+  const openMetadataEdit = () => {
+    const md = ast?.metadata;
+    setMetaDraft({
+      name: md?.name ?? '',
+      artist: md?.artist ?? '',
+      description: md?.description ?? '',
+      tags: (md?.tags ?? []).join(', '),
+    });
+    setMetadataEditing(true);
+  };
+
+  const cancelMetadataEdit = () => {
+    setMetadataEditing(false);
+    setMetaDraft({ name: '', artist: '', description: '', tags: '' });
+    // Return focus to the Edit button.
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => editMetadataBtnRef.current?.focus());
+    } else {
+      editMetadataBtnRef.current?.focus();
+    }
+  };
+
+  const saveMetadataEdit = () => {
+    const md = ast?.metadata;
+    const current = {
+      name: md?.name ?? '',
+      artist: md?.artist ?? '',
+      description: md?.description ?? '',
+      tags: (md?.tags ?? []).join(', '),
+    };
+    const fields: SongMetaKey[] = ['name', 'artist', 'description', 'tags'];
+    const draft = { ...metaDraft };
+    let next = sourceRef.current;
+    let anyApplied = false;
+
+    // FR-006/SC-002: each changed field is one onApplySource call = one undo step.
+    // On failure, keep the form open and retain the draft so the user can retry.
+    for (const key of fields) {
+      const draftVal = draft[key].trim();
+      const curVal = current[key].trim();
+      if (draftVal === curVal) continue;
+      const res = upsertSongMeta(next, key, draftVal);
+      if (!res.ok) {
+        setNotice(res.reason ?? `Could not save ${key}.`);
+        return;
+      }
+      if (res.nextSource !== next) {
+        const prev = next;
+        next = res.nextSource;
+        if (onApplySource(next, prev) === false) {
+          setNotice('The text changed; parse and try again.');
+          return;
+        }
+        anyApplied = true;
+      }
+    }
+
+    // All writes succeeded — close the form and clear the draft.
+    setMetadataEditing(false);
+    setMetaDraft({ name: '', artist: '', description: '', tags: '' });
+
+    if (anyApplied) {
+      setSource(next);
+      setModel(readSongPageModel(next, null));
+      setAst(parseQuiet(next));
+      setNotice(null);
+    }
+    // Return focus to the Edit button.
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => editMetadataBtnRef.current?.focus());
+    } else {
+      editMetadataBtnRef.current?.focus();
+    }
+  };
+
   // Close any open menu on outside click.
   useEffect(() => {
     if (!formMenu && !sectionMenu) return;
@@ -417,16 +499,89 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
       <section className="bb-song-page__metadata-panel" aria-label="Metadata">
         <div className="bb-song-page__panel-heading">
           <div className="bb-song-page__label">Metadata</div>
+          {!metadataEditing ? (
+            <button
+              type="button"
+              ref={editMetadataBtnRef}
+              className="bb-song-page__panel-edit-btn"
+              onClick={openMetadataEdit}
+              aria-label="Edit metadata"
+            >
+              Edit
+            </button>
+          ) : null}
         </div>
-        <div className="bb-song-page__metadata-fields">
-          <span><b>Name</b> <span data-metadata-value="name">{metaName}</span></span>
-          <span><b>Artist</b> <span data-metadata-value="artist">{metaArtist}</span></span>
-          <span><b>Tags</b> <span data-metadata-value="tags">{metaTags}</span></span>
-          <span className="bb-song-page__metadata-description">
-            <b>Description</b>
-            <span data-metadata-value="description">{metaDescription}</span>
-          </span>
-        </div>
+        {metadataEditing ? (
+          <div className="bb-song-page__metadata-form" role="form" aria-label="Edit metadata">
+            <label className="bb-song-page__form-field">
+              <span className="bb-song-page__form-label">Name</span>
+              <input
+                type="text"
+                className="bb-song-page__form-input"
+                data-metadata-field="name"
+                value={metaDraft.name}
+                onChange={(e) => setMetaDraft((d) => ({ ...d, name: e.target.value }))}
+                autoFocus
+              />
+            </label>
+            <label className="bb-song-page__form-field">
+              <span className="bb-song-page__form-label">Artist</span>
+              <input
+                type="text"
+                className="bb-song-page__form-input"
+                data-metadata-field="artist"
+                value={metaDraft.artist}
+                onChange={(e) => setMetaDraft((d) => ({ ...d, artist: e.target.value }))}
+              />
+            </label>
+            <label className="bb-song-page__form-field">
+              <span className="bb-song-page__form-label">Tags <small>(comma-separated)</small></span>
+              <input
+                type="text"
+                className="bb-song-page__form-input"
+                data-metadata-field="tags"
+                value={metaDraft.tags}
+                onChange={(e) => setMetaDraft((d) => ({ ...d, tags: e.target.value }))}
+              />
+            </label>
+            <label className="bb-song-page__form-field bb-song-page__form-field--full">
+              <span className="bb-song-page__form-label">Description</span>
+              <textarea
+                className="bb-song-page__form-textarea"
+                data-metadata-field="description"
+                value={metaDraft.description}
+                onChange={(e) => setMetaDraft((d) => ({ ...d, description: e.target.value }))}
+                rows={4}
+              />
+            </label>
+            <div className="bb-song-page__form-actions">
+              <button
+                type="button"
+                className="bb-song-page__form-btn bb-song-page__form-btn--primary"
+                onClick={saveMetadataEdit}
+              >
+                Save changes
+              </button>
+              <button
+                type="button"
+                className="bb-song-page__form-btn"
+                onClick={cancelMetadataEdit}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="bb-song-page__metadata-fields">
+            <span><b>Name</b> <span data-metadata-value="name">{metaName || <em className="bb-song-page__not-set">not set</em>}</span></span>
+            <span><b>Artist</b> <span data-metadata-value="artist">{metaArtist || <em className="bb-song-page__not-set">not set</em>}</span></span>
+            <span><b>Tags</b> <span data-metadata-value="tags">{metaTags || <em className="bb-song-page__not-set">not set</em>}</span></span>
+            <span className="bb-song-page__metadata-description">
+              <b>Description</b>
+              <span data-metadata-value="description">{metaDescription || <em className="bb-song-page__not-set">not set</em>}</span>
+            </span>
+          </div>
+        )}
       </section>
       <section className="bb-song-page__settings-panel" aria-label="Settings">
         <div className="bb-song-page__panel-heading">
