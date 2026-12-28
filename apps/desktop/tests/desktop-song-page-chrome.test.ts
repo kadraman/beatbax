@@ -255,7 +255,11 @@ describe('DesktopSongPage chrome (spec 133)', () => {
     const icons = container.querySelectorAll('.bb-song-page__info-icon');
     expect(icons.length).toBeGreaterThanOrEqual(3); // Sections, Form, Channels
     const sectionsIcon = icons[0]!;
-    expect(sectionsIcon.getAttribute('title')).toContain('parts of this song');
+    // Help text lives on the design-system Tooltip trigger (aria-label); the
+    // native title attribute is intentionally absent (unreliable in Electron
+    // on macOS) — the Tooltip component renders the popup on hover.
+    expect(sectionsIcon.getAttribute('aria-label')).toContain('parts of this song');
+    expect(sectionsIcon.getAttribute('title')).toBeNull();
   });
 
   // ── UX review: FORM title + inline form name ───────────────────────────

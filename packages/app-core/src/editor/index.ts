@@ -328,3 +328,15 @@ export type {
   SongMetaKey,
   SongMetaWriteResult,
 } from './song-metadata-writeback.js'
+export {
+  setStepsPerBarDirective,
+  setScaleDirective,
+  setChipRegionDirective,
+  setVolumeDirective,
+} from './song-settings-writeback.js';
+export type {
+  SongSettingsWriteResult,
+  ScaleDirectiveValue,
+  ScaleEnforcementValue,
+  ChipRegionValue,
+} from './song-settings-writeback.js'

@@ -481,6 +481,9 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let isolatedPatternPreview = false;
   songPage = createDesktopSongPage(songPageHost, {
     onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
+    // Spec 132 FR-002: Song Settings routes tempo edits to the transport
+    // strip's BPM popover (the single tempo editing path).
+    onEditTempo: () => transportBar.openTempoEditor(),
     // Spec 133 T015: Edit sequence button → 126's shipped openSequenceWithContext.
     // Closure resolves the binding at call time (defined at :1219).
     onEditSequence: (info) => openSequenceWithContext(info),
@@ -807,6 +810,20 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       inlineContainer: inlineMixerContainer,
       eventBus,
       playbackManager,
+      // Spec 132 US3: the mixer's saved Song Volume writes the `volume`
+      // directive through the shared undoable edit path (both modes);
+      // Master Output stays source-independent.
+      getSource: () => getEditor()?.getValue() ?? '',
+      onApplySource: (next, previous) => {
+        const monacoEditor = getEditor()?.editor;
+        if (!monacoEditor || monacoEditor.getValue() !== previous) return false;
+        const scrollTop = monacoEditor.getScrollTop();
+        const position = monacoEditor.getPosition();
+        const ok = applyUndoableReplace(monacoEditor, 'song-settings', next);
+        monacoEditor.setScrollTop(scrollTop);
+        if (position) monacoEditor.setPosition(position);
+        return ok;
+      },
     });
     channelMixerRef.current = channelMixer;
     settingShowChannelMixer.set(shouldShowChannelMixer(capabilities));

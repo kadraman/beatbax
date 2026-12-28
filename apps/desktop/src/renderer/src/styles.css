@@ -404,10 +404,19 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-song-page__settings-summary { display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 13px; }
 .bb-song-page__settings-summary > span { display: flex; flex-direction: column; }
-/* Reserved edit-form class names — 124/132 land their in-place forms on these
- * without restyling (spec 133 plan decision 7). */
-.bb-song-page__metadata-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
-.bb-song-page__settings-form { display: grid; gap: 8px; max-inline-size: 720px; margin-block-start: 10px; }
+/* In-place edit forms (124 metadata, 132 settings) — fields as side-by-side
+ * wrapping cells (label above control) per maintainer review 2026-12-28,
+ * mirroring the read-view summaries; supersedes spec 133 plan decision 7's
+ * reserved-no-restyle note. */
+.bb-song-page__metadata-form,
+.bb-song-page__settings-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 28px;
+  max-inline-size: 720px;
+}
+.bb-song-page__settings-form { margin-block-start: 10px; }
 
 /* ── Spec 124: metadata edit form additions ── */
 .bb-song-page__panel-edit-btn {
@@ -427,16 +436,16 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: 2px solid var(--bb-color-accent, #007acc);
   outline-offset: 1px;
 }
-.bb-song-page__form-field { display: flex; flex-direction: column; gap: 4px; }
-.bb-song-page__form-field--full { grid-column: 1 / -1; }
 .bb-song-page__form-label {
   font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.8px;
   color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.bb-song-page__form-label small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .bb-song-page__form-input,
 .bb-song-page__form-textarea {
   border: 1px solid var(--bb-color-border, var(--border-color, #444));
@@ -452,9 +461,22 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   outline: 2px solid var(--bb-color-accent, #007acc);
   outline-offset: -1px;
 }
+select.bb-song-page__form-input {
+  appearance: auto;
+  padding: 4px 6px;
+}
 .bb-song-page__form-textarea { resize: vertical; min-height: 96px; line-height: 1.45; }
+/* Spec 132: settings edit cells + helper text; shared with the 124
+ * metadata form (bb-song-page__edit-cell) per maintainer review 2026-12-28. */
+.bb-song-page__edit-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
+.bb-song-page__edit-cell--grow { flex: 1 1 180px; }
+.bb-song-page__edit-cell--full { flex: 1 1 100%; }
+.bb-song-page__edit-cell--grow .bb-song-page__form-input,
+.bb-song-page__edit-cell--full .bb-song-page__form-textarea { inline-size: 100%; box-sizing: border-box; }
+.bb-song-page__edit-cell-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.bb-song-page__settings-number { inline-size: 76px; flex-shrink: 0; }
 .bb-song-page__form-actions {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
   display: flex;
   gap: 8px;
   margin-block-start: 4px;
@@ -702,7 +724,8 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   align-items: center;
   line-height: 1.45;
 }
-.bb-song-page__empty-icon { font-size: 20px; flex: 0 0 auto; }
+.bb-song-page__empty-icon { width: 20px; height: 20px; flex: 0 0 auto; }
+.bb-song-page__empty-icon svg { width: 20px; height: 20px; display: block; }
 .bb-song-page__empty-action { flex: 0 0 auto; white-space: nowrap; }
 .bb-song-page__notice { margin: 0; color: var(--bb-color-status-warning, #f5a623); }
 /* ── Info icon (spec 133 UX review: replaces long helper text) ── */
@@ -714,10 +737,10 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   height: 14px;
   border-radius: 50%;
   color: var(--bb-color-text-secondary, #8f8f8f);
-  font-size: 10px;
   cursor: help;
   flex-shrink: 0;
 }
+.bb-song-page__info-icon-svg { width: 14px; height: 14px; display: block; }
 .bb-song-page__info-icon:hover { color: var(--bb-color-text-primary, #d4d4d4); }
 
 /* ── Form row: inline name prefix + chips (spec 133 decision 9) ── */
@@ -8973,6 +8996,40 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex-shrink: 0;
 }
 
+/* ── Song Volume strip (spec 132 US3/FR-006) ────────────────────────────────
+ * Saved `volume` directive — visually distinct from the gold Master Output
+ * strip: info-blue accent, SAVED caption vs the master's LIVE caption. */
+.bb-channel-mixer__strip--song-volume {
+  flex: 0 0 84px;
+  min-width: 84px;
+  max-width: 84px;
+  background-color: #23262b;
+  background-image: linear-gradient(to bottom, #2b2f36 0%, #1e2126 100%);
+  border-color: rgba(111,159,216,0.28) rgba(0,0,0,0.58) rgba(0,0,0,0.58) rgba(111,159,216,0.16);
+}
+.bb-channel-mixer__accent--song-volume {
+  background: linear-gradient(to right, #2c4a73 0%, var(--bb-color-status-info, #6f9fd8) 50%, #2c4a73 100%);
+}
+.bb-channel-mixer__label--song-volume {
+  color: var(--bb-color-status-info, #9dc3ef);
+}
+.bb-channel-mixer__song-volume-range {
+  width: 100%;
+  margin: 2px 0;
+  accent-color: var(--bb-color-status-info, #6f9fd8);
+  cursor: pointer;
+}
+.bb-channel-mixer__song-volume-range:disabled { cursor: default; opacity: 0.5; }
+.bb-channel-mixer__song-volume-readout {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--bb-color-status-info, #9dc3ef);
+}
+.bb-channel-mixer__song-volume-caption {
+  color: var(--bb-color-text-secondary, rgba(157,195,239,0.68));
+}
+
 /* Colour accent bar — channel ID stripe at the top of the module face */
 .bb-channel-mixer__accent {
   width: 100%;
@@ -9391,6 +9448,19 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 
 [data-theme="light"] .bb-channel-mixer__master-caption {
   color: rgba(80,58,8,0.70);
+}
+
+[data-theme="light"] .bb-channel-mixer__strip--song-volume {
+  background-color: #c2ccd8;
+  background-image: linear-gradient(to bottom, #d4dce6 0%, #aeb9c6 100%);
+  border-color: rgba(255,255,255,0.70) rgba(44,74,115,0.28) rgba(44,74,115,0.35) rgba(111,159,216,0.35);
+}
+[data-theme="light"] .bb-channel-mixer__label--song-volume,
+[data-theme="light"] .bb-channel-mixer__song-volume-readout {
+  color: #2c4a73;
+}
+[data-theme="light"] .bb-channel-mixer__song-volume-caption {
+  color: rgba(44,74,115,0.70);
 }
 
 [data-theme="light"] .bb-channel-mixer__label {
