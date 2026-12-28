@@ -320,3 +320,11 @@ export type {
   CreatePatternOnChannelResult,
   PatternCreateNotice,
 } from './tracker-new-pattern.js';
+export {
+  upsertSongMeta,
+  removeSongMeta,
+} from './song-metadata-writeback.js';
+export type {
+  SongMetaKey,
+  SongMetaWriteResult,
+} from './song-metadata-writeback.js'

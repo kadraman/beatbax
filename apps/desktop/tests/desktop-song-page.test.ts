@@ -260,4 +260,184 @@ describe('DesktopSongPage', () => {
     });
     expect(container.querySelector('[data-section-name="verse"]')).not.toBeNull();
   });
+
+  // ── Spec 124: Song metadata editor ──
+
+  const META_SONG = [
+    'chip gameboy',
+    'song name "Grassland Dash"',
+    'song artist "The BeatBax Team"',
+    'song tags "original, platformer"',
+    'song description "An upbeat theme."',
+    'inst lead type=pulse1',
+    'pat a = C4',
+    'section verse {',
+    '  mel = a',
+    '}',
+    'form main = verse',
+    'channel 1 => inst lead role mel form main',
+    '',
+  ].join('\n');
+
+  function setInputValue(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+    const proto = input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    setter!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  it('renders metadata values from ast.metadata in the read view', async () => {
+    await open(META_SONG);
+    expect(container.querySelector('[data-metadata-value="name"]')?.textContent).toBe('Grassland Dash');
+    expect(container.querySelector('[data-metadata-value="artist"]')?.textContent).toBe('The BeatBax Team');
+    expect(container.querySelector('[data-metadata-value="tags"]')?.textContent).toBe('original, platformer');
+    expect(container.querySelector('[data-metadata-value="description"]')?.textContent).toBe('An upbeat theme.');
+  });
+
+  it('shows "not set" for absent metadata fields', async () => {
+    await open(FORM_SONG);
+    const notSet = container.querySelectorAll('.bb-song-page__not-set');
+    expect(notSet.length).toBeGreaterThan(0);
+  });
+
+  it('Edit button opens the in-place form with all four fields', async () => {
+    await open(META_SONG);
+    const editBtn = container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn');
+    expect(editBtn).not.toBeNull();
+    await act(async () => editBtn!.click());
+
+    expect(container.querySelector('[data-metadata-field="name"]')).not.toBeNull();
+    expect(container.querySelector('[data-metadata-field="artist"]')).not.toBeNull();
+    expect(container.querySelector('[data-metadata-field="tags"]')).not.toBeNull();
+    expect(container.querySelector('[data-metadata-field="description"]')).not.toBeNull();
+    // Form is pre-filled with current values.
+    expect((container.querySelector('[data-metadata-field="name"]') as HTMLInputElement).value).toBe('Grassland Dash');
+    // Read view is hidden while editing.
+    expect(container.querySelector('.bb-song-page__metadata-fields')).toBeNull();
+  });
+
+  it('Save commits each changed field as a separate onApplySource call (one undo per field)', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'New Title');
+    setInputValue(container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement, 'New Artist');
+
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Two changed fields = two onApplySource calls = two undo steps.
+    expect(applySource).toHaveBeenCalledTimes(2);
+    expect(applySource.mock.calls[0][0]).toContain('song name "New Title"');
+    expect(applySource.mock.calls[1][0]).toContain('song artist "New Artist"');
+    // Form closed after save.
+    expect(container.querySelector('.bb-song-page__metadata-form')).toBeNull();
+  });
+
+  it('Save with no changes does not call onApplySource', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+    await act(async () => buttonByText('Save changes')!.click());
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__metadata-form')).toBeNull();
+  });
+
+  it('Cancel discards pending edits without calling onApplySource', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'Discarded');
+    await act(async () => buttonByText('Cancel')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__metadata-form')).toBeNull();
+    // Read view restored with original values.
+    expect(container.querySelector('[data-metadata-value="name"]')?.textContent).toBe('Grassland Dash');
+  });
+
+  it('Saving an emptied field removes its song line (FR-003)', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement, '');
+    await act(async () => buttonByText('Save changes')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(1);
+    const next = applySource.mock.calls[0][0] as string;
+    expect(next).not.toContain('song artist');
+    expect(next).toContain('song name "Grassland Dash"');
+  });
+
+  it('Saving a previously-absent key inserts a new song line', async () => {
+    await open(FORM_SONG); // no metadata lines
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'Brand New');
+    await act(async () => buttonByText('Save changes')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('song name "Brand New"');
+  });
+
+  it('Tags field normalizes comma-separated input on save', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="tags"]') as HTMLInputElement, '  rock ,  pop ,,');
+    await act(async () => buttonByText('Save changes')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('song tags "rock, pop"');
+  });
+
+  it('retains the draft and keeps the form open when onApplySource fails', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'Should Persist');
+
+    // Make onApplySource reject the edit.
+    applySource.mockReturnValue(false);
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Form stays open with the draft intact.
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+    expect((container.querySelector('[data-metadata-field="name"]') as HTMLInputElement).value).toBe('Should Persist');
+    // Notice is shown.
+    expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('text changed');
+  });
+
+  it('retains remaining unsaved fields when a later write fails', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'First Change');
+    setInputValue(container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement, 'Second Change');
+
+    // First call succeeds, second fails.
+    applySource.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Form stays open — the user can retry the remaining fields.
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+    expect((container.querySelector('[data-metadata-field="name"]') as HTMLInputElement).value).toBe('First Change');
+    expect((container.querySelector('[data-metadata-field="artist"]') as HTMLInputElement).value).toBe('Second Change');
+  });
+
+  it('retains the draft when the value cannot be represented in the grammar', async () => {
+    await open(META_SONG);
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+
+    // Multiline value containing """ cannot be serialized — upsertSongMeta
+    // returns ok:false, and the form must retain the draft.
+    setInputValue(container.querySelector('[data-metadata-field="description"]') as HTMLTextAreaElement, 'Line one\nHas """ inside');
+    await act(async () => buttonByText('Save changes')!.click());
+
+    // Form stays open with the draft intact and an error notice.
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+    expect((container.querySelector('[data-metadata-field="description"]') as HTMLTextAreaElement).value).toBe('Line one\nHas """ inside');
+    expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('not supported');
+    expect(applySource).toHaveBeenCalledTimes(0);
+  });
 });
