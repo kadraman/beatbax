@@ -734,12 +734,16 @@ describe('DesktopSongPage', () => {
     expect(summaryBar().querySelector('.bb-song-page__summary-name')?.textContent).toBe('Untitled');
   });
 
-  it('shows muted "no scale" when no scale is declared', async () => {
+  it('shows "none" for the scale value when no scale is declared, styled like the other values', async () => {
     await open(FORM_SONG);
-    const muted = summaryBar().querySelector<HTMLElement>('.bb-song-page__summary-muted');
-    expect(muted).not.toBeNull();
-    expect(muted!.textContent).toContain('no scale');
-    expect(muted!.querySelector('b')?.textContent).toBe('Scale');
+    const bar = summaryBar();
+    const scaleItem = Array.from(bar.querySelectorAll<HTMLElement>('.bb-song-page__summary-item'))
+      .find((el) => el.querySelector('b')?.textContent === 'Scale');
+    expect(scaleItem).toBeDefined();
+    expect(scaleItem!.textContent).toContain('none');
+    expect(scaleItem!.textContent).not.toContain('no scale');
+    // Maintainer UX review: no muted styling — the value matches the other entries.
+    expect(bar.querySelector('.bb-song-page__summary-muted')).toBeNull();
   });
 
   it('omits tempo from the summary bar when no bpm directive is present', async () => {

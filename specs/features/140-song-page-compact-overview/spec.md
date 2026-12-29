@@ -64,7 +64,7 @@ without scrolling.
 1. **Given** a song with metadata and settings, **When** the Song page
    opens, **Then** a single compact row shows: song name (or "Untitled"),
    tempo (e.g. "150 BPM"), chip (e.g. "gameboy"), and scale (e.g. "C major"
-   or "no scale").
+   or "none").
 2. **Given** the summary bar, **When** the window is at minimum width
    (1024px), **Then** all summary items remain visible (truncation with
    ellipsis for long song names, never wrapping to a second row).
@@ -119,7 +119,11 @@ are visible between the summary bar and Sections.
   visible in the expanded Metadata panel and via tooltip on hover.
 - **Missing metadata**: Show "Untitled" for missing name, omit missing
   fields from the summary bar rather than showing "not set" for each.
-- **No scale declared**: Show "no scale" (muted) in the summary bar.
+- **No scale declared**: Show "none" in the summary bar, styled like the
+  other values (maintainer UX review 2026-12-29: the original muted
+  "no scale" treatment looked inconsistent next to the other entries;
+  "none" matches the "— none —" vocabulary of the page's instrument
+  dropdowns).
 - **Classic songs**: Summary bar renders above the classic empty state;
   chevron still expands Metadata/Settings below the bar.
 - **Edit mode active when collapsing**: If a panel is in edit mode and the
@@ -131,7 +135,7 @@ are visible between the summary bar and Sections.
 
 - **FR-001**: The Song page MUST render a compact summary bar at the top
   containing: song name (truncated with ellipsis if long), tempo (BPM),
-  chip name, and scale (root + mode, or "no scale" when undeclared).
+  chip name, and scale (root + mode, or "none" when undeclared).
 - **FR-002**: The summary bar MUST include a chevron toggle button that
   expands/collapses the full Metadata and Settings panels.
 - **FR-003**: When collapsed (default), the vertical order MUST be:

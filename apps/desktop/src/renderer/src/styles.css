@@ -406,7 +406,6 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
   flex-shrink: 0;
   user-select: none;
 }
-.bb-song-page__summary-muted { color: var(--bb-color-text-secondary, var(--text-muted, #858585)); }
 .bb-song-page__summary-chevron {
   margin-left: auto;
   flex-shrink: 0;

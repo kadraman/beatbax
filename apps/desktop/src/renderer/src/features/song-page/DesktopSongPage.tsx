@@ -680,15 +680,17 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   };
 
   /** Spec 140 FR-001: summary bar fields. Missing values are omitted (tempo)
-   *  rather than shown as "not set"; an undeclared scale shows muted "no scale". */
+   *  rather than shown as "not set"; an undeclared scale shows "none" with
+   *  the same styling as the other values (maintainer UX review — matches
+   *  the "— none —" vocabulary of the instrument dropdowns on this page). */
   const summaryName = metaName || 'Untitled';
-  const summaryFields: { key: string; label: string | null; value: string; muted?: boolean; title?: string }[] = [
+  const summaryFields: { key: string; label: string | null; value: string; title?: string }[] = [
     { key: 'name', label: null, value: summaryName, title: summaryName },
     ...(settingBpm != null ? [{ key: 'tempo', label: 'Tempo', value: `${settingBpm} BPM` }] : []),
     { key: 'chip', label: 'Chip', value: settingChip },
     settingScale
       ? { key: 'scale', label: 'Scale', value: `${settingScale.root} ${settingScale.mode}` }
-      : { key: 'scale', label: 'Scale', value: 'no scale', muted: true },
+      : { key: 'scale', label: 'Scale', value: 'none' },
   ];
 
   /** Spec 140: compact summary bar + collapsible overview detail. The panels
@@ -701,7 +703,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
           <Fragment key={field.key}>
             {index > 0 ? <span className="bb-song-page__summary-sep" aria-hidden="true">·</span> : null}
             <span
-              className={`bb-song-page__summary-item${field.key === 'name' ? ' bb-song-page__summary-name' : ''}${field.muted ? ' bb-song-page__summary-muted' : ''}`}
+              className={`bb-song-page__summary-item${field.key === 'name' ? ' bb-song-page__summary-name' : ''}`}
               title={field.title}
             >
               {field.label ? <b>{field.label}</b> : null}

@@ -24,12 +24,13 @@
   Key: `beatbax:song-page:overview-expanded`. Default: collapsed.
 - [x] T011 [US1] Render compact summary bar above `overviewPanels` in
   `DesktopSongPage.tsx`: song name (ellipsis truncate), tempo, chip, scale
-  (or "no scale" muted). Single row, no wrap at 1024px.
+  (or "none" — amended per maintainer UX review, was muted "no scale").
+  Single row, no wrap at 1024px.
 - [x] T012 [US1] Add summary bar styles in
   `apps/desktop/src/renderer/src/styles.css`: `.bb-song-page__summary-bar`,
   `__summary-item`, `__summary-sep`, `__summary-chevron`. Use design tokens.
 - [x] T013 [US1] Unit tests in `apps/desktop/tests/desktop-song-page.test.ts`:
-  summary bar content, "Untitled" fallback, "no scale" muted, truncation.
+  summary bar content, "Untitled" fallback, undeclared-scale "none", truncation.
 
 **Checkpoint**: summary bar renders correctly at all widths and themes.
 
@@ -81,5 +82,8 @@
   misaligned); expanded overview region separated from Sections/Form/Channels
   by a bottom border + padding (`.bb-song-page__overview:not(--collapsed)`).
   Verified visually via screenshots at 1024×700, collapsed and expanded.
+- [x] T911 UX follow-up (maintainer review): undeclared scale now shows
+  "none" with standard value styling instead of muted "no scale" (removed
+  `__summary-muted`); matches the "— none —" instrument-dropdown vocabulary.
 - [ ] T902 Move this folder to `specs/complete/140-song-page-compact-overview/`
   and update `specs/STATUS.md` when shipped.

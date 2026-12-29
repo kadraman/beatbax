@@ -75,7 +75,8 @@ None.
    - Song name (from `metaName`, fallback "Untitled", truncated with ellipsis)
    - Tempo (from `settingBpm`, e.g. "150 BPM")
    - Chip (from `settingChip`)
-   - Scale (from `settingScale`, e.g. "C major" or "no scale" muted)
+   - Scale (from `settingScale`, e.g. "C major" or "none" — amended per
+     maintainer UX review: standard value styling, not muted)
    - Chevron button (right-aligned) that toggles `overviewExpanded`
 3. Wrap the existing `overviewPanels` in a conditionally-rendered container:
    only render when `overviewExpanded` is true.
@@ -106,7 +107,8 @@ None.
 - `desktop-song-page.test.ts`:
   - Summary bar renders name, tempo, chip, scale
   - Summary bar shows "Untitled" for missing name
-  - Summary bar shows "no scale" for undeclared scale
+  - Summary bar shows "none" for undeclared scale (amended per maintainer
+    UX review — was muted "no scale")
   - Chevron toggles expanded state
   - localStorage persistence (set → reload → restored)
   - Collapsing while editing discards draft
