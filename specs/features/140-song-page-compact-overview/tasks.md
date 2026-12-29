@@ -12,8 +12,8 @@
 - [x] T001 Update mockup source `specs/global/mockups/src/pages/02-song-page.mjs`
   with compact summary bar, chevron toggle, and expanded variant; regenerate
   HTML + PNGs; `npm run mockups:check` green.
-- [ ] T002 File GitHub issue for this spec; update `issue:` in `spec.md`
-  frontmatter from "TBD" to the issue URL.
+- [x] T002 File GitHub issue for this spec; update `issue:` in `spec.md`
+  frontmatter from "TBD" to the issue URL. (Done: issue #329)
 
 **Checkpoint**: mockup reviewed and approved; issue filed.
 
