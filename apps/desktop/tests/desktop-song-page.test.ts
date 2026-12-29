@@ -666,4 +666,195 @@ describe('DesktopSongPage', () => {
     expect(applySource).toHaveBeenCalledTimes(1);
     expect(applySource.mock.calls[0][0]).toContain('stepsPerBar 3');
   });
+
+  // ── Spec 140: Song page compact overview ──
+
+  const OVERVIEW_KEY = 'beatbax:song-page:overview-expanded';
+
+  const OVERVIEW_SONG = [
+    'chip nes ntsc',
+    'song name "Grassland Dash"',
+    'bpm 150',
+    'scale C major warn',
+    'inst lead type=pulse1',
+    'pat a = C4',
+    'section verse {',
+    '  mel = a',
+    '}',
+    'form main = verse',
+    'channel 1 => inst lead role mel form main',
+    '',
+  ].join('\n');
+
+  function summaryBar(): HTMLElement {
+    const bar = container.querySelector<HTMLElement>('.bb-song-page__summary-bar');
+    expect(bar).not.toBeNull();
+    return bar!;
+  }
+
+  function chevron(): HTMLButtonElement {
+    const btn = container.querySelector<HTMLButtonElement>('.bb-song-page__summary-chevron');
+    expect(btn).not.toBeNull();
+    return btn!;
+  }
+
+  function overviewDiv(): HTMLElement {
+    const div = container.querySelector<HTMLElement>('#bb-song-page-overview');
+    expect(div).not.toBeNull();
+    return div!;
+  }
+
+  async function clickChevron(): Promise<void> {
+    await act(async () => chevron().click());
+  }
+
+  afterEach(() => {
+    localStorage.removeItem(OVERVIEW_KEY);
+  });
+
+  it('renders name, tempo, chip and scale in the summary bar (FR-001)', async () => {
+    await open(OVERVIEW_SONG);
+    const bar = summaryBar();
+    const items = bar.querySelectorAll('.bb-song-page__summary-item');
+    expect(items.length).toBe(4);
+    // Song name leads, bold, with the full name as hover tooltip.
+    const name = bar.querySelector<HTMLElement>('.bb-song-page__summary-name')!;
+    expect(name.textContent).toBe('Grassland Dash');
+    expect(name.title).toBe('Grassland Dash');
+    expect(bar.textContent).toContain('150 BPM');
+    expect(bar.textContent).toContain('nes');
+    expect(bar.textContent).toContain('C major');
+    // Field labels are the small uppercase tags.
+    const labels = Array.from(bar.querySelectorAll('.bb-song-page__summary-item b')).map((b) => b.textContent);
+    expect(labels).toEqual(['Tempo', 'Chip', 'Scale']);
+  });
+
+  it('shows "Untitled" when the song has no name', async () => {
+    await open(FORM_SONG);
+    expect(summaryBar().querySelector('.bb-song-page__summary-name')?.textContent).toBe('Untitled');
+  });
+
+  it('shows "none" for the scale value when no scale is declared, styled like the other values', async () => {
+    await open(FORM_SONG);
+    const bar = summaryBar();
+    const scaleItem = Array.from(bar.querySelectorAll<HTMLElement>('.bb-song-page__summary-item'))
+      .find((el) => el.querySelector('b')?.textContent === 'Scale');
+    expect(scaleItem).toBeDefined();
+    expect(scaleItem!.textContent).toContain('none');
+    expect(scaleItem!.textContent).not.toContain('no scale');
+    // Maintainer UX review: no muted styling — the value matches the other entries.
+    expect(bar.querySelector('.bb-song-page__summary-muted')).toBeNull();
+  });
+
+  it('omits tempo from the summary bar when no bpm directive is present', async () => {
+    await open(FORM_SONG);
+    const bar = summaryBar();
+    expect(bar.textContent).not.toContain('BPM');
+    // name · chip · scale remain.
+    expect(bar.querySelectorAll('.bb-song-page__summary-item').length).toBe(3);
+  });
+
+  it('defaults to collapsed with the chevron reflecting state (FR-003, FR-006)', async () => {
+    await open(OVERVIEW_SONG);
+    expect(overviewDiv().className).toContain('bb-song-page__overview--collapsed');
+    expect(chevron().getAttribute('aria-expanded')).toBe('false');
+    expect(localStorage.getItem(OVERVIEW_KEY)).toBeNull();
+    // Sections lead directly below the summary bar in the collapsed order.
+    const children = Array.from(container.querySelector('.bb-song-page')!.children).map((el) => el.className);
+    expect(children[0]).toContain('bb-song-page__summary-bar');
+    expect(children[1]).toContain('bb-song-page__overview--collapsed');
+    expect(children[2]).toContain('bb-song-page__block');
+  });
+
+  it('chevron expands and collapses the panels, persisting each state (FR-002, FR-006)', async () => {
+    await open(OVERVIEW_SONG);
+    await clickChevron();
+    expect(overviewDiv().className).not.toContain('bb-song-page__overview--collapsed');
+    expect(chevron().getAttribute('aria-expanded')).toBe('true');
+    expect(localStorage.getItem(OVERVIEW_KEY)).toBe('true');
+
+    await clickChevron();
+    expect(overviewDiv().className).toContain('bb-song-page__overview--collapsed');
+    expect(chevron().getAttribute('aria-expanded')).toBe('false');
+    expect(localStorage.getItem(OVERVIEW_KEY)).toBe('false');
+  });
+
+  it('restores the expanded state from localStorage on mount (FR-006)', async () => {
+    localStorage.setItem(OVERVIEW_KEY, 'true');
+    const c2 = document.createElement('div');
+    document.body.appendChild(c2);
+    let page2: DesktopSongPageHandle | null = null;
+    await act(async () => {
+      page2 = createDesktopSongPage(c2, { onApplySource: jest.fn() });
+    });
+    await act(async () => {
+      page2!.update(OVERVIEW_SONG, parse(OVERVIEW_SONG));
+    });
+    expect(c2.querySelector('#bb-song-page-overview')!.className).not.toContain('bb-song-page__overview--collapsed');
+    expect(c2.querySelector('.bb-song-page__summary-chevron')!.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => page2!.dispose());
+    c2.remove();
+  });
+
+  it('collapsing during metadata edit discards the draft (FR-008)', async () => {
+    await open(META_SONG);
+    await clickChevron(); // expand
+    await act(async () => container.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click());
+    setInputValue(container.querySelector('[data-metadata-field="name"]') as HTMLInputElement, 'Discarded');
+    expect(container.querySelector('.bb-song-page__metadata-form')).not.toBeNull();
+
+    await clickChevron(); // collapse mid-edit
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__metadata-form')).toBeNull();
+
+    // Re-expanding shows the untouched read view.
+    await clickChevron();
+    expect(container.querySelector('[data-metadata-value="name"]')?.textContent).toBe('Grassland Dash');
+  });
+
+  it('collapsing during settings edit discards the draft (FR-008)', async () => {
+    await open(SETTINGS_SONG);
+    await clickChevron(); // expand
+    await openSettingsForm();
+    await setStepsInput('7');
+    expect(container.querySelector('.bb-song-page__settings-form')).not.toBeNull();
+
+    await clickChevron(); // collapse mid-edit
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__settings-form')).toBeNull();
+
+    await clickChevron(); // re-expand
+    expect(settingsPanel().querySelector('[data-setting-value="steps"]')?.textContent).toBe('4');
+  });
+
+  it('chevron is a native button with an accessible name (FR-009)', async () => {
+    await open(OVERVIEW_SONG);
+    const btn = chevron();
+    // Native buttons activate on Enter/Space in the browser; e2e covers the
+    // actual key presses (jsdom does not implement key activation behavior).
+    expect(btn.tagName).toBe('BUTTON');
+    expect(btn.type).toBe('button');
+    expect(btn.getAttribute('aria-label')).toBe('Expand metadata and settings');
+    expect(btn.getAttribute('aria-controls')).toBe('bb-song-page-overview');
+    await clickChevron();
+    expect(btn.getAttribute('aria-label')).toBe('Collapse metadata and settings');
+  });
+
+  it('renders the summary bar above the classic empty state', async () => {
+    const classic = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = C4',
+      'seq main = a',
+      'channel 1 => seq main',
+      '',
+    ].join('\n');
+    await open(classic);
+    expect(container.querySelector('.bb-song-page__empty')).not.toBeNull();
+    const children = Array.from(container.querySelector('.bb-song-page')!.children).map((el) => el.className);
+    expect(children[0]).toContain('bb-song-page__summary-bar');
+    // The chevron still expands Metadata/Settings below the bar.
+    await clickChevron();
+    expect(container.querySelector('#bb-song-page-overview')!.className).not.toContain('bb-song-page__overview--collapsed');
+  });
 });
