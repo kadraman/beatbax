@@ -2,7 +2,7 @@
 title: "Song page compact overview (Desktop): collapsible Metadata/Settings summary bar"
 id: 140
 slug: "song-page-compact-overview"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-29"
@@ -18,12 +18,13 @@ related:
 
 # Feature Specification: Song page compact overview (Desktop)
 
-> **Status: draft.** Opened 2026-12-29 from maintainer UX review. The Metadata
-> and Settings panels (shipped in 133, editable via 124/132) occupy significant
-> vertical space at the top of the Song page, pushing the primary content —
-> Sections, Form, Channels — below the fold. This spec introduces a compact
-> summary bar with a collapsible detail area so arrangement content leads the
-> page. Presentation only; no `.bax` syntax, AST, or write-back changes.
+> **Status: complete** (shipped in #330). Opened 2026-12-29 from maintainer UX
+> review. The Metadata and Settings panels (shipped in 133, editable via
+> 124/132) occupied significant vertical space at the top of the Song page,
+> pushing the primary content — Sections, Form, Channels — below the fold.
+> This spec introduced a compact summary bar with a collapsible detail area so
+> arrangement content leads the page. Presentation only; no `.bax` syntax, AST,
+> or write-back changes.
 
 ## Summary
 
@@ -189,19 +190,22 @@ are visible between the summary bar and Sections.
 - The summary bar fields (name, tempo, chip, scale) are already projected
   in `song-page-model.ts` or directly from the AST.
 
-## Open questions
+## Decisions (open questions resolved at ship time)
 
-1. **Summary bar fields**: Is name/tempo/chip/scale the right set? Should
-   artist or steps-per-bar be included? (Proposed: keep minimal — name,
-   tempo, chip, scale.)
-2. **Chevron placement**: Right edge of the summary bar (proposed) vs.
-   left edge before the song name?
-3. **Default state**: Collapsed (proposed) vs. remembering the last state
-   with collapsed as first-run default?
+1. **Summary bar fields**: kept minimal — name, tempo, chip, scale. Tempo is
+   omitted when no `bpm` directive exists rather than shown as "not set";
+   an undeclared scale shows "none" with standard value styling (maintainer
+   UX review amended the original muted "no scale").
+2. **Chevron placement**: right edge of the summary bar (`margin-left: auto`),
+   as proposed.
+3. **Default state**: collapsed on first run, and the last state is remembered
+   via localStorage (`beatbax:song-page:overview-expanded`) — both proposed
+   behaviors combined.
 
 ## References
 
-- Mockups: `specs/global/mockups/02-song-page.html` (to be updated)
+- Mockups: `specs/global/mockups/02-song-page.html` (updated with collapsed
+  and expanded variants, T001)
 - `specs/complete/133-song-page-mockup-conformance/spec.md` (decision 6:
   Metadata/Settings panels)
 - `specs/complete/124-song-metadata-editor/spec.md` (metadata edit form)

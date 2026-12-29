@@ -85,5 +85,5 @@
 - [x] T911 UX follow-up (maintainer review): undeclared scale now shows
   "none" with standard value styling instead of muted "no scale" (removed
   `__summary-muted`); matches the "— none —" instrument-dropdown vocabulary.
-- [ ] T902 Move this folder to `specs/complete/140-song-page-compact-overview/`
-  and update `specs/STATUS.md` when shipped.
+- [x] T902 Move this folder to `specs/complete/140-song-page-compact-overview/`
+  and update `specs/STATUS.md` when shipped. (Done: shipped in #330.)
