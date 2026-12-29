@@ -2,20 +2,24 @@
 // Simplified per issue #304 amendment: Song page is overview + navigation,
 // not item-level editing. No bank drawer. Vertical channel list shows all
 // hardware channels (bound + unbound greyed out) with instrument picker.
-// Metadata and Settings are display-only (edit lands in specs 124/132).
 // Pattern chips are clickable — pat → Pattern page, seq → Sequence page.
+// Spec 140: compact summary bar (name · tempo · chip · scale) with chevron
+// toggle that expands/collapses the full Metadata + Settings panels.
 
 // Inline SVG info icon (Heroicons v2 information-circle, MIT) — replaces the
 // ⓘ codepoint, which macOS font fallback renders as a question mark. Sized by
 // CSS (.info-icon svg / .notice-info svg), matching the Desktop app's
 // design-system Icon.
 const INFO_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>';
+// Chevron-down (Heroicons v2, MIT) — rotates 180° when expanded via CSS.
+const CHEVRON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>';
 
 export default {
   slug: '02-song-page',
   title: 'Desktop Mockup 02 - Song Page',
   widths: ['1024', '1280', '1920'],
   variants: [
+    { suffix: 'overview-expanded', query: { expanded: '1' }, widths: ['1920'] },
     { suffix: 'classic-empty', query: { view: 'classic' }, widths: ['1920'] },
     { suffix: 'nes-region', query: { chip: 'nes' }, widths: ['1920'] },
     { suffix: 'sms-region', query: { chip: 'sms' }, widths: ['1920'] },
@@ -26,8 +30,20 @@ export default {
   .song { padding: 14px 16px; display: grid; gap: 14px; align-content: start; position: relative; }
   /* Block headers: bold, bright, larger — distinct from field labels */
   .h { color: var(--text); text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
-  /* Flat overview — no panel borders, full width */
-  .song-overview { display: grid; gap: 14px; }
+  /* Spec 140: compact summary bar — single row, no wrap, chevron toggle */
+  .summary-bar { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); font-size: 13px; min-height: 36px; }
+  .summary-bar .summary-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .summary-bar .summary-item b { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); flex-shrink: 0; }
+  .summary-bar .summary-name { font-weight: 700; flex-shrink: 1; }
+  .summary-bar .summary-sep { color: var(--muted); flex-shrink: 0; user-select: none; }
+  .summary-bar .summary-muted { color: var(--muted); }
+  .summary-bar .chevron-btn { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--edge); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
+  .summary-bar .chevron-btn:hover { color: var(--text); border-color: var(--muted); }
+  .summary-bar .chevron-btn svg { width: 16px; height: 16px; display: block; transition: transform 0.15s ease; }
+  .song.expanded .summary-bar .chevron-btn svg { transform: rotate(180deg); }
+  /* Spec 140: collapsible overview detail — hidden when collapsed */
+  .song-overview { display: none; }
+  .song.expanded .song-overview { display: grid; gap: 14px; }
   .song-metadata, .song-settings { display: flex; flex-direction: column; gap: 8px; }
   /* Field labels: small, uppercase, muted, stacked above values */
   .metadata-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; font-size: 13px; }
@@ -85,6 +101,7 @@ const width = Number(query.get('w') || 1920);
 const height = ({ 1024: 700, 1280: 900, 1920: 1080 })[width] || 1080;
 const classic = query.get('view') === 'classic';
 const collapsed = query.get('collapsed') === '1';
+const expanded = query.get('expanded') === '1';
 const legacy = query.get('legacy') === '1';
 const isNes = query.get('chip') === 'nes';
 const isSms = query.get('chip') === 'sms';
@@ -222,7 +239,17 @@ document.getElementById('root').innerHTML = \`
   <div class="app">
     \${BB.topbar('Song', { chip, channels: isNes ? nesChannels : isSms ? smsChannels : undefined })}
     <div class="body">
-      <div class="\${classic ? 'song classic' : ''}\${collapsed ? ' collapsed' : ''} song">
+      <div class="\${classic ? 'song classic' : ''}\${collapsed ? ' collapsed' : ''}\${expanded ? ' expanded' : ''} song">
+        <div class="summary-bar">
+          <span class="summary-item summary-name" title="Grassland Dash">Grassland Dash</span>
+          <span class="summary-sep">·</span>
+          <span class="summary-item"><b>Tempo</b>150 BPM</span>
+          <span class="summary-sep">·</span>
+          <span class="summary-item"><b>Chip</b>gameboy</span>
+          <span class="summary-sep">·</span>
+          <span class="summary-item summary-muted"><b>Scale</b>C major</span>
+          <button type="button" class="chevron-btn" aria-label="\${expanded ? 'Collapse' : 'Expand'} metadata and settings" title="\${expanded ? 'Collapse' : 'Expand'} metadata and settings">${CHEVRON_SVG}</button>
+        </div>
         <div class="song-overview">
           <section class="song-metadata">
             <div class="metadata-heading">
@@ -278,14 +305,15 @@ document.getElementById('root').innerHTML = \`
 </div>
 \${BB.caption('02 Song page · ' + width + ' × ' + height, [
   'Overview and navigation — item-level editing lives on the Sequence and Pattern pages.',
+  'Spec 140: compact summary bar (name · tempo · chip · scale) with chevron toggle; Metadata/Settings panels are collapsed by default so Sections lead the page.',
+  \`\<a href="\${variants({ expanded: '1' })}"\>Expanded example\</a\> · chevron reveals full Metadata + Settings panels above Sections.\`,
   'Sections select the arrangement shown below; ×N tags show form repeats. Info icons show help on hover.',
   'Form shows the play order as an inline name prefix + chips; drag to reorder with insertion feedback.',
   'Double-click a section or form chip to open it in the Sequence page.',
   'Channels lists every hardware channel — default instrument dropdown, capability description, and clickable pattern chips. Unbound channels are greyed out.',
   'Click a pattern chip to edit it on the Pattern page; click a sequence chip to open it on the Sequence page.',
-  \`<a href="\${variants({ collapsed: '1' })}">Collapsed example</a> · when every section appears once in order, the Form row is hidden.\`,
+  \`<a href="\${variants({ collapsed: '1' })}">Collapsed form example</a> · when every section appears once in order, the Form row is hidden.\`,
   \`<a href="\${variants({ legacy: '1' })}">Legacy channels example</a> · channels with bare patterns show pattern chips.\`,
-  'Metadata and Settings are display-only here; edit interactions land in specs 124/132.',
   \`<a href="\${variants({ chip: 'nes' })}">NES</a> · <a href="\${variants({ chip: 'sms' })}">SMS</a> region examples · Game Boy does not use a region setting.\`,
 ])}\`;
 `,
