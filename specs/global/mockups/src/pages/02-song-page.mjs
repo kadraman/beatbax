@@ -4,6 +4,13 @@
 // hardware channels (bound + unbound greyed out) with instrument picker.
 // Metadata and Settings are display-only (edit lands in specs 124/132).
 // Pattern chips are clickable — pat → Pattern page, seq → Sequence page.
+
+// Inline SVG info icon (Heroicons v2 information-circle, MIT) — replaces the
+// ⓘ codepoint, which macOS font fallback renders as a question mark. Sized by
+// CSS (.info-icon svg / .notice-info svg), matching the Desktop app's
+// design-system Icon.
+const INFO_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>';
+
 export default {
   slug: '02-song-page',
   title: 'Desktop Mockup 02 - Song Page',
@@ -59,8 +66,11 @@ export default {
   .form { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .form-name { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: 1px; font-weight: 700; flex-shrink: 0; min-width: 48px; }
-  .info-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; color: var(--muted); font-size: 10px; cursor: help; flex-shrink: 0; }
+  .info-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; color: var(--muted); cursor: help; flex-shrink: 0; }
+  .info-icon svg { width: 14px; height: 14px; display: block; }
   .info-icon:hover { color: var(--text); }
+  .notice-info { width: 20px; height: 20px; flex: 0 0 auto; }
+  .notice-info svg { width: 20px; height: 20px; display: block; }
   .form .insert-marker { display: inline-block; width: 3px; align-self: stretch; min-height: 24px; margin: 0 2px; background: var(--sel); border-radius: 2px; box-shadow: 0 0 8px var(--sel); position: relative; vertical-align: middle; }
   .form .insert-marker::before, .form .insert-marker::after { content: ""; position: absolute; left: -4px; border: 5.5px solid transparent; }
   .form .insert-marker::before { top: -5px; border-top-color: var(--sel); }
@@ -237,14 +247,14 @@ document.getElementById('root').innerHTML = \`
           </section>
         </div>
         <div class="structured-only">
-          <div class="h">Sections <span class="info-icon" title="The parts of this song. Pick one to see what every channel plays in it. Double-click to open in the Sequence page.">&#9432;</span> \${co(1, 'position:static')}</div>
+          <div class="h">Sections <span class="info-icon" title="The parts of this song. Pick one to see what every channel plays in it. Double-click to open in the Sequence page.">${INFO_SVG}</span> \${co(1, 'position:static')}</div>
           <div class="sections">
             \${sectionButtons}
             <div class="secbtn add">+ New section</div>
           </div>
         </div>
         <div class="structured-only form-block">
-          <div class="h">Form <span class="info-icon" title="The order the parts play. The same part can appear more than once. Drag to reorder · right-click to duplicate or remove · double-click to open in the Sequence page.">&#9432;</span> \${co(2, 'position:static')}</div>
+          <div class="h">Form <span class="info-icon" title="The order the parts play. The same part can appear more than once. Drag to reorder · right-click to duplicate or remove · double-click to open in the Sequence page.">${INFO_SVG}</span> \${co(2, 'position:static')}</div>
           <div class="form-row">
             <span class="form-name">Main</span>
             <div class="form">
@@ -253,12 +263,12 @@ document.getElementById('root').innerHTML = \`
           </div>
         </div>
         <div class="role-overview structured-only">
-          <div class="h">Channels <span class="info-icon" title="Every hardware channel for this chip. Select a default instrument. Click a pattern chip to edit it on the Pattern page.">&#9432;</span> \${co(3, 'position:static')}</div>
+          <div class="h">Channels <span class="info-icon" title="Every hardware channel for this chip. Select a default instrument. Click a pattern chip to edit it on the Pattern page.">${INFO_SVG}</span> \${co(3, 'position:static')}</div>
           <div class="channel-list">\${channelRows}</div>
         </div>
         <div class="empty-state">
           <div class="h">Classic song without sections \${co(4, 'position:static')}</div>
-          <div class="notice" style="max-width:760px"><span style="font-size:20px">&#9432;</span>
+          <div class="notice" style="max-width:760px"><span class="notice-info">${INFO_SVG}</span>
             <span>This song arranges patterns per channel and has no sections yet. Sections group what every channel plays into named parts such as Verse and Chorus. Nothing is converted automatically.</span>
             <span class="btn">Create first section</span></div>
         </div>
@@ -268,7 +278,7 @@ document.getElementById('root').innerHTML = \`
 </div>
 \${BB.caption('02 Song page · ' + width + ' × ' + height, [
   'Overview and navigation — item-level editing lives on the Sequence and Pattern pages.',
-  'Sections select the arrangement shown below; ×N tags show form repeats. ⓘ icons show help on hover.',
+  'Sections select the arrangement shown below; ×N tags show form repeats. Info icons show help on hover.',
   'Form shows the play order as an inline name prefix + chips; drag to reorder with insertion feedback.',
   'Double-click a section or form chip to open it in the Sequence page.',
   'Channels lists every hardware channel — default instrument dropdown, capability description, and clickable pattern chips. Unbound channels are greyed out.',

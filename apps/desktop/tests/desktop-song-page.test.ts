@@ -440,4 +440,230 @@ describe('DesktopSongPage', () => {
     expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('not supported');
     expect(applySource).toHaveBeenCalledTimes(0);
   });
+
+  // ── Spec 132: Song settings editor ──
+
+  const SETTINGS_SONG = [
+    'chip nes ntsc',
+    'bpm 140',
+    'stepsPerBar 4',
+    'scale C major warn',
+    'inst lead type=pulse1',
+    'pat a = C4',
+    'section verse {',
+    '  mel = a',
+    '}',
+    'form main = verse',
+    'channel 1 => inst lead role mel form main',
+    '',
+  ].join('\n');
+
+  function settingsPanel(): HTMLElement {
+    const panel = container.querySelector<HTMLElement>('.bb-song-page__settings-panel');
+    expect(panel).not.toBeNull();
+    return panel!;
+  }
+
+  async function openSettingsForm(): Promise<void> {
+    await act(async () => {
+      settingsPanel().querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click();
+    });
+  }
+
+  function setSelectValue(select: HTMLSelectElement, value: string): void {
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    setter!.call(select, value);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  async function setStepsInput(value: string): Promise<void> {
+    await act(async () => {
+      setInputValue(settingsPanel().querySelector('[data-setting-field="stepsPerBar"]') as HTMLInputElement, value);
+    });
+  }
+
+  async function setSettingSelect(field: string, value: string): Promise<void> {
+    await act(async () => {
+      setSelectValue(settingsPanel().querySelector(`[data-setting-field="${field}"]`) as HTMLSelectElement, value);
+    });
+  }
+
+  it('summarizes current directive values below metadata', async () => {
+    await open(SETTINGS_SONG);
+    const panel = settingsPanel();
+    expect(panel.querySelector('[data-setting-value="steps"]')?.textContent).toBe('4');
+    expect(panel.querySelector('[data-setting-value="scale"]')?.textContent).toBe('C major (warn)');
+    expect(panel.querySelector('[data-setting-value="region"]')?.textContent).toBe('NTSC');
+    expect(panel.textContent).toContain('140');
+    expect(panel.textContent).toContain('nes');
+    // No fields open by default.
+    expect(panel.querySelector('.bb-song-page__settings-form')).toBeNull();
+  });
+
+  it('shows the effective steps-per-bar default in the summary when the directive is absent', async () => {
+    await open(FORM_SONG); // no stepsPerBar line
+    // Summary always shows steps per bar (parser default 4), not only when set.
+    expect(settingsPanel().querySelector('[data-setting-value="steps"]')?.textContent).toBe('4');
+  });
+
+  it('Edit settings opens the in-place form pre-filled from the AST', async () => {
+    await open(SETTINGS_SONG);
+    await openSettingsForm();
+    const panel = settingsPanel();
+    expect(panel.querySelector('.bb-song-page__settings-summary')).toBeNull();
+    expect((panel.querySelector('[data-setting-field="stepsPerBar"]') as HTMLInputElement).value).toBe('4');
+    expect((panel.querySelector('[data-setting-field="scaleRoot"]') as HTMLSelectElement).value).toBe('C');
+    expect((panel.querySelector('[data-setting-field="scaleMode"]') as HTMLSelectElement).value).toBe('major');
+    expect((panel.querySelector('[data-setting-field="scaleEnforcement"]') as HTMLSelectElement).value).toBe('warn');
+    expect((panel.querySelector('[data-setting-field="region"]') as HTMLSelectElement).value).toBe('ntsc');
+    expect(panel.querySelector('[data-setting-field="tempo"]')?.textContent).toBe('140 BPM');
+    // Chip identity is read-only (FR-005) — explained via the label's info tooltip.
+    expect(panel.querySelector('[data-setting-field="chip"]')?.textContent).toBe('nes');
+    expect(panel.querySelector('select[data-setting-field="chip"]')).toBeNull();
+    expect(panel.querySelector('.bb-song-page__info-icon[aria-label*="read-only"]')).not.toBeNull();
+  });
+
+  it('shows a not-set root placeholder instead of scale controls when the song has no scale', async () => {
+    await open(FORM_SONG);
+    // Summary shows the scale as not set.
+    expect(settingsPanel().querySelector('[data-setting-value="scale"]')?.textContent).toBe('not set');
+    await openSettingsForm();
+    const panel = settingsPanel();
+    expect(panel.querySelector('[data-setting-field="region"]')).toBeNull();
+    // The root select itself carries the opt-in: a "not set" placeholder.
+    const root = panel.querySelector<HTMLSelectElement>('[data-setting-field="scaleRoot"]');
+    expect(root).not.toBeNull();
+    expect(root!.value).toBe('');
+    expect(root!.querySelector('option[value=""]')?.textContent).toBe('not set');
+    // Mode/enforcement stay hidden until a root is picked.
+    expect(panel.querySelector('[data-setting-field="scaleMode"]')).toBeNull();
+    expect(panel.querySelector('[data-setting-field="scaleEnforcement"]')).toBeNull();
+    await setSettingSelect('scaleRoot', 'C');
+    expect((panel.querySelector('[data-setting-field="scaleMode"]') as HTMLSelectElement).value).toBe('major');
+    expect((panel.querySelector('[data-setting-field="scaleEnforcement"]') as HTMLSelectElement).value).toBe('warn');
+    // Steps per bar still edits (effective default 4).
+    expect((panel.querySelector('[data-setting-field="stepsPerBar"]') as HTMLInputElement).value).toBe('4');
+  });
+
+  it('adds a scale directive from visual mode in the same undoable save', async () => {
+    await open(FORM_SONG);
+    await openSettingsForm();
+    await setSettingSelect('scaleRoot', 'C');
+    await setSettingSelect('scaleMode', 'minor');
+    await act(async () => buttonByText('Save settings')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(1);
+    const next = applySource.mock.calls[0][0] as string;
+    expect(next).toContain('scale C minor');
+    // Summary refreshes from the new source.
+    expect(settingsPanel().querySelector('[data-setting-value="scale"]')?.textContent).toBe('C minor (warn)');
+  });
+
+  it('does not write a scale when the root stays not set', async () => {
+    await open(FORM_SONG);
+    await openSettingsForm();
+    await act(async () => buttonByText('Save settings')!.click());
+    expect(applySource).toHaveBeenCalledTimes(0);
+  });
+
+  it('routes tempo edits to onEditTempo instead of a duplicate bpm field', async () => {
+    const onEditTempo = jest.fn();
+    const c2 = document.createElement('div');
+    document.body.appendChild(c2);
+    let page2: DesktopSongPageHandle | null = null;
+    await act(async () => {
+      page2 = createDesktopSongPage(c2, { onApplySource: jest.fn(), onEditTempo });
+    });
+    await act(async () => {
+      page2!.update(SETTINGS_SONG, parse(SETTINGS_SONG));
+    });
+    const panel = c2.querySelector<HTMLElement>('.bb-song-page__settings-panel')!;
+    await act(async () => {
+      panel.querySelector<HTMLButtonElement>('.bb-song-page__panel-edit-btn')!.click();
+    });
+    // No bpm input inside the settings form (FR-002).
+    expect(panel.querySelector('input[data-setting-field="bpm"]')).toBeNull();
+    await act(async () => {
+      panel.querySelector<HTMLButtonElement>('[data-setting-action="edit-tempo"]')!.click();
+    });
+    expect(onEditTempo).toHaveBeenCalledTimes(1);
+    await act(async () => page2!.dispose());
+    c2.remove();
+  });
+
+  it('saves changed directives in one undoable edit', async () => {
+    await open(SETTINGS_SONG);
+    await openSettingsForm();
+
+    await setStepsInput('3');
+    await setSettingSelect('scaleEnforcement', 'error');
+    await setSettingSelect('region', 'pal');
+
+    await act(async () => buttonByText('Save settings')!.click());
+
+    // FR-009: one onApplySource call for the whole save.
+    expect(applySource).toHaveBeenCalledTimes(1);
+    const next = applySource.mock.calls[0][0] as string;
+    expect(next).toContain('stepsPerBar 3');
+    expect(next).toContain('scale C major error');
+    expect(next).toContain('chip nes pal');
+    expect(next).toContain('bpm 140');
+    // Form closed, summary refreshed from the new source.
+    expect(container.querySelector('.bb-song-page__settings-form')).toBeNull();
+    expect(settingsPanel().querySelector('[data-setting-value="steps"]')?.textContent).toBe('3');
+    expect(settingsPanel().querySelector('[data-setting-value="region"]')?.textContent).toBe('PAL');
+  });
+
+  it('Save with no changes does not call onApplySource', async () => {
+    await open(SETTINGS_SONG);
+    await openSettingsForm();
+    await act(async () => buttonByText('Save settings')!.click());
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__settings-form')).toBeNull();
+  });
+
+  it('Cancel discards the draft without writing to source', async () => {
+    await open(SETTINGS_SONG);
+    await openSettingsForm();
+    await setStepsInput('7');
+    await act(async () => buttonByText('Cancel')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__settings-form')).toBeNull();
+    expect(settingsPanel().querySelector('[data-setting-value="steps"]')?.textContent).toBe('4');
+  });
+
+  it('rejects an invalid stepsPerBar value and keeps the form open', async () => {
+    await open(SETTINGS_SONG);
+    await openSettingsForm();
+    await setStepsInput('0');
+    await act(async () => buttonByText('Save settings')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(0);
+    expect(container.querySelector('.bb-song-page__settings-form')).not.toBeNull();
+    expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('positive integer');
+  });
+
+  it('retains the draft and keeps the form open when onApplySource fails', async () => {
+    await open(SETTINGS_SONG);
+    await openSettingsForm();
+    await setStepsInput('6');
+
+    applySource.mockReturnValue(false);
+    await act(async () => buttonByText('Save settings')!.click());
+
+    expect(container.querySelector('.bb-song-page__settings-form')).not.toBeNull();
+    expect((settingsPanel().querySelector('[data-setting-field="stepsPerBar"]') as HTMLInputElement).value).toBe('6');
+    expect(container.querySelector('.bb-song-page__notice')?.textContent).toContain('text changed');
+  });
+
+  it('inserts a stepsPerBar directive when the song has none', async () => {
+    await open(FORM_SONG); // no stepsPerBar line
+    await openSettingsForm();
+    await setStepsInput('3');
+    await act(async () => buttonByText('Save settings')!.click());
+
+    expect(applySource).toHaveBeenCalledTimes(1);
+    expect(applySource.mock.calls[0][0]).toContain('stepsPerBar 3');
+  });
 });
