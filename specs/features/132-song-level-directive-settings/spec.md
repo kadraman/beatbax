@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-15"
-updated: "2026-12-20"
+updated: "2026-12-28"
 issue: "https://github.com/kadraman/beatbax/issues/313"
 area: desktop
 related:
@@ -28,9 +28,11 @@ related:
 > (`openTempoEditor()`); the legacy ±1 runtime nudge buttons are gone.
 >
 > **Pending decisions** (2026-12-20, revisit before implementation):
-> 1. **Editor placement (with spec 124)**: in-place form on the Song page
->    (current FR-001, mockup 02) vs a dialog modal. Decide one pattern for both
->    Song Metadata (124) and Song Settings (132).
+> 1. **Editor placement (with spec 124)** — *resolved 2026-12-28 per maintainer
+>    review*: both Song Metadata (124) and Song Settings (132) use in-place
+>    forms on the Song page with side-by-side wrapping field cells, label above
+>    control, mirroring the read-view summaries (no dialog, no
+>    one-setting-per-line stack).
 > 2. **Tempo (FR-002)** — resolved by shipped spec 125: the Transport BPM
 >    button opens the tempo popover (numeric, clamped 20–300, writes the saved
 >    `bpm` directive in one undoable edit). Song Settings displays the saved
@@ -79,6 +81,11 @@ saving updates both values and the diagnostics, and one undo reverts that save.
    supported mode, or enforcement, **Then** the existing `scale` directive is updated,
    and parser diagnostics follow the existing `warn`, `error`, or `off`
    behavior. `chromatic` remains an existing supported mode.
+5. **Given** a song without a `scale` directive, **When** the user picks a root
+   from the scale select (which offers a **not set** placeholder) and saves,
+   **Then** a new `scale` line is written in the same undoable edit and the
+   summary shows the declared scale. *(Added 2026-12-28 per maintainer review;
+   placeholder-select opt-in replaces the earlier Add scale checkbox, same day.)*
 
 ### User Story 2 — Understand chip and region constraints (Priority: P1)
 
@@ -122,8 +129,9 @@ for an offline render.
 - **FR-001**: The Visual Song page MUST show a compact Song Settings summary
   directly below Song Metadata. **Edit settings** MUST reveal the controls
   in place. Save updates the summary; Cancel discards the draft. Both return
-  to the summary and restore focus to **Edit settings**. *(In-place vs dialog is
-  pending decision 1.)*
+  to the summary and restore focus to **Edit settings**. *(Decision 1 resolved
+  2026-12-28: in-place forms with side-by-side wrapping field cells, shared
+  with the 124 metadata form.)*
 - **FR-002**: Song Settings MUST display the saved BPM and direct tempo edits
   to the existing Transport BPM editor; it MUST NOT duplicate tempo editing.
   *(Decision 2, resolved by shipped spec 125: routes to the transport-strip
@@ -133,8 +141,13 @@ for an offline render.
   and numbering, not note duration. The UI MUST use existing parser
   validation and MUST NOT invent a new range or timing interpretation.
 - **FR-004**: Song Settings MUST edit the existing `scale` root, supported mode,
-  and `warn` / `error` / `off` enforcement values. It MUST preserve existing
-  parser diagnostics and scale-lock semantics.
+  and `warn` / `error` / `off` enforcement values, and MUST offer to declare a
+  `scale` directive when the song has none (the root select carries a **not set**
+  placeholder; picking a root reveals the mode/enforcement selects, written in
+  the same undoable save). It MUST preserve existing parser diagnostics and
+  scale-lock semantics. *(Amended 2026-12-28 per maintainer review: visual-mode
+  scale creation — previously edit-only; placeholder-select opt-in replaces the
+  first Add scale checkbox iteration.)*
 - **FR-005**: For existing songs, chip identity MUST be displayed read-only.
   The UI MUST explain that chip changes may invalidate instruments and channel
   assignments. Region MUST be configurable only for NES and SMS, with NTSC and

@@ -756,7 +756,8 @@ test('channel mixer renders desktop React UI and toggles channel state', async (
   await expect(page.locator('.status-document-name')).toHaveText('sample.bax', { timeout: 15_000 });
 
   await expect(page.locator('#bb-channel-mixer')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.bb-channel-mixer__strip')).toHaveCount(5);
+  // 4 channel strips + 1 master strip + 1 song-volume strip (spec 132)
+  await expect(page.locator('.bb-channel-mixer__strip')).toHaveCount(6);
   await expect(page.locator('#bb-channel-mixer-master-strip')).toBeVisible();
   await expect(page.locator('#bb-channel-mixer-master-volume-readout')).toContainText('100%');
   await expect(page.locator('#bb-channel-mixer-unmute-all')).toHaveAttribute('aria-disabled', 'true');

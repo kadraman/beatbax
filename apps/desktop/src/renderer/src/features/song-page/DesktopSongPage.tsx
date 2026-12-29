@@ -14,8 +14,16 @@ import {
   deleteSection,
 } from '@beatbax/app-core/editor/section-form-writeback';
 import { upsertSongMeta, type SongMetaKey } from '@beatbax/app-core/editor/song-metadata-writeback';
+import {
+  setChipRegionDirective,
+  setScaleDirective,
+  setStepsPerBarDirective,
+  type ChipRegionValue,
+  type ScaleEnforcementValue,
+} from '@beatbax/app-core/editor/song-settings-writeback';
 import { readSongPageModel, type SongPageModel } from '@beatbax/app-core/editor/song-page-model';
 import { getAllChannelMeta, getChannelColor } from '@beatbax/ui-tokens/channel-meta';
+import { Icon, Tooltip } from '../../design-system';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
 export interface DesktopSongPageHandle {
@@ -37,6 +45,8 @@ interface DesktopSongPageProps {
   onEditPattern?: (patternName: string) => void;
   /** Double-click a section/form chip: switch to Sequence page and focus that section. */
   onNavigateToSection?: (sectionName: string) => void;
+  /** Spec 132 FR-002: route tempo edits to the transport strip's BPM editor. */
+  onEditTempo?: () => void;
 }
 
 function parseQuiet(source: string): ReturnType<typeof parse> | null {
@@ -76,16 +86,39 @@ const EMPTY_MODEL: SongPageModel = {
   instrumentNames: [],
 };
 
-/** Info icon with hover tooltip — replaces long inline helper text (spec 133 UX review). */
+/** Info icon with hover tooltip — replaces long inline helper text (spec 133 UX review).
+ *  Rendered as an inline SVG (design-system Icon), not the ⓘ codepoint: macOS
+ *  font fallback in Electron substitutes a question mark for U+24D8. The help
+ *  text uses the design-system Tooltip rather than a native title attribute:
+ *  native title tooltips do not reliably appear in Electron on macOS. */
 function InfoIcon({ text }: { text: string }): React.JSX.Element {
   return (
-    <span className="bb-song-page__info-icon" title={text} aria-label={text} role="img">
-      ⓘ
-    </span>
+    <Tooltip content={text}>
+      <span className="bb-song-page__info-icon" aria-label={text} role="img">
+        <Icon name="information-circle" className="bb-song-page__info-icon-svg" />
+      </span>
+    </Tooltip>
   );
 }
 
-function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern, onNavigateToSection }: DesktopSongPageProps): React.JSX.Element {
+/**
+ * Scale editor options (spec 132 FR-004). Mirrors the parser's own tables
+ * (packages/engine/src/parser/scale-awareness.ts SCALE_MODES and the
+ * canonical sharp roots) — the parser remains the authority; these lists
+ * only populate the select options. A current value outside the list is
+ * prepended so existing directives round-trip unchanged.
+ */
+const SCALE_ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SCALE_MODES = [
+  'major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian',
+  'pentatonic_major', 'pentatonic_minor', 'blues', 'chromatic',
+];
+
+function withCurrent(list: string[], current: string | undefined): string[] {
+  return current && !list.includes(current) ? [current, ...list] : list;
+}
+
+function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern, onNavigateToSection, onEditTempo }: DesktopSongPageProps): React.JSX.Element {
   const [source, setSource] = useState('');
   const [chip, setChip] = useState('gameboy');
   const [model, setModel] = useState<SongPageModel>(EMPTY_MODEL);
@@ -111,6 +144,18 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   const [metadataEditing, setMetadataEditing] = useState(false);
   const [metaDraft, setMetaDraft] = useState({ name: '', artist: '', description: '', tags: '' });
   const editMetadataBtnRef = useRef<HTMLButtonElement>(null);
+  /** Spec 132: in-place song settings edit form state. */
+  const [settingsEditing, setSettingsEditing] = useState(false);
+  const [settingsDraft, setSettingsDraft] = useState({
+    stepsPerBar: '4',
+    // '' = no scale chosen yet (the root select's "not set" placeholder);
+    // picking a root is what declares a scale — no separate checkbox.
+    scaleRoot: '',
+    scaleMode: 'major',
+    scaleEnforcement: 'warn',
+    region: 'ntsc',
+  });
+  const editSettingsBtnRef = useRef<HTMLButtonElement>(null);
 
   const update = useCallback((nextSource: string, nextAst: unknown) => {
     if (!nextSource.trim()) {
@@ -370,6 +415,116 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     }
   };
 
+  // ── Settings editing (spec 132) ──
+
+  const focusSoon = (ref: React.RefObject<HTMLButtonElement | null>) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => ref.current?.focus());
+    } else {
+      ref.current?.focus();
+    }
+  };
+
+  const openSettingsEdit = () => {
+    const scale = ast?.scale;
+    setSettingsDraft({
+      stepsPerBar: String(ast?.stepsPerBar ?? ast?.time ?? 4),
+      scaleRoot: scale?.root ?? '',
+      scaleMode: scale?.mode ?? 'major',
+      scaleEnforcement: scale?.enforcement ?? 'warn',
+      region: (ast?.chipRegion ?? 'ntsc').toLowerCase(),
+    });
+    setSettingsEditing(true);
+  };
+
+  const cancelSettingsEdit = () => {
+    setSettingsEditing(false);
+    setSettingsDraft({ stepsPerBar: '4', scaleRoot: '', scaleMode: 'major', scaleEnforcement: 'warn', region: 'ntsc' });
+    focusSoon(editSettingsBtnRef);
+  };
+
+  const saveSettingsEdit = () => {
+    const current = ast;
+    let next = sourceRef.current;
+    let changed = false;
+
+    const draftSteps = Number(settingsDraft.stepsPerBar);
+    if (!Number.isInteger(draftSteps) || draftSteps < 1) {
+      setNotice('Steps per bar must be a positive integer.');
+      return;
+    }
+    const currentSteps = current?.stepsPerBar ?? current?.time ?? 4;
+    if (draftSteps !== currentSteps) {
+      const res = setStepsPerBarDirective(next, draftSteps);
+      if (!res.ok) {
+        setNotice(res.reason ?? 'Could not save steps per bar.');
+        return;
+      }
+      if (res.nextSource !== next) { next = res.nextSource; changed = true; }
+    }
+
+    const scale = current?.scale;
+    if (scale) {
+      const enforcement = settingsDraft.scaleEnforcement as ScaleEnforcementValue;
+      if (settingsDraft.scaleRoot !== scale.root
+        || settingsDraft.scaleMode !== scale.mode
+        || enforcement !== scale.enforcement) {
+        const res = setScaleDirective(next, {
+          root: settingsDraft.scaleRoot,
+          mode: settingsDraft.scaleMode,
+          enforcement,
+        });
+        if (!res.ok) {
+          setNotice(res.reason ?? 'Could not save the scale.');
+          return;
+        }
+        if (res.nextSource !== next) { next = res.nextSource; changed = true; }
+      }
+    } else if (settingsDraft.scaleRoot !== '') {
+      // No scale directive yet — picking a root in the select is itself the
+      // change, so the draft values are written even when they equal defaults.
+      const res = setScaleDirective(next, {
+        root: settingsDraft.scaleRoot,
+        mode: settingsDraft.scaleMode,
+        enforcement: settingsDraft.scaleEnforcement as ScaleEnforcementValue,
+      });
+      if (!res.ok) {
+        setNotice(res.reason ?? 'Could not save the scale.');
+        return;
+      }
+      if (res.nextSource !== next) { next = res.nextSource; changed = true; }
+    }
+
+    const chipLower = ((current?.chip ?? chip) ?? '').toLowerCase();
+    const regionEditable = chipLower === 'nes' || chipLower === 'sms';
+    if (regionEditable) {
+      const currentRegion = (current?.chipRegion ?? 'ntsc').toLowerCase();
+      if (settingsDraft.region !== currentRegion) {
+        const res = setChipRegionDirective(next, settingsDraft.region as ChipRegionValue);
+        if (!res.ok) {
+          setNotice(res.reason ?? 'Could not save the region.');
+          return;
+        }
+        if (res.nextSource !== next) { next = res.nextSource; changed = true; }
+      }
+    }
+
+    if (changed) {
+      // FR-009: the whole save applies as one undoable edit; on failure the
+      // form stays open with the draft so the user can retry.
+      if (onApplySource(next, sourceRef.current) === false) {
+        setNotice('The text changed; parse and try again.');
+        return;
+      }
+      setSource(next);
+      setModel(readSongPageModel(next, null));
+      setAst(parseQuiet(next));
+    }
+    setSettingsEditing(false);
+    setNotice(null);
+    focusSoon(editSettingsBtnRef);
+  };
+
   // Close any open menu on outside click.
   useEffect(() => {
     if (!formMenu && !sectionMenu) return;
@@ -513,7 +668,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
         </div>
         {metadataEditing ? (
           <div className="bb-song-page__metadata-form" role="form" aria-label="Edit metadata">
-            <label className="bb-song-page__form-field">
+            <label className="bb-song-page__edit-cell bb-song-page__edit-cell--grow">
               <span className="bb-song-page__form-label">Name</span>
               <input
                 type="text"
@@ -524,7 +679,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                 autoFocus
               />
             </label>
-            <label className="bb-song-page__form-field">
+            <label className="bb-song-page__edit-cell bb-song-page__edit-cell--grow">
               <span className="bb-song-page__form-label">Artist</span>
               <input
                 type="text"
@@ -534,8 +689,10 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                 onChange={(e) => setMetaDraft((d) => ({ ...d, artist: e.target.value }))}
               />
             </label>
-            <label className="bb-song-page__form-field">
-              <span className="bb-song-page__form-label">Tags <small>(comma-separated)</small></span>
+            <label className="bb-song-page__edit-cell bb-song-page__edit-cell--grow">
+              <span className="bb-song-page__form-label">
+                Tags <InfoIcon text="Comma-separated; saved as one quoted tag list." />
+              </span>
               <input
                 type="text"
                 className="bb-song-page__form-input"
@@ -544,7 +701,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                 onChange={(e) => setMetaDraft((d) => ({ ...d, tags: e.target.value }))}
               />
             </label>
-            <label className="bb-song-page__form-field bb-song-page__form-field--full">
+            <label className="bb-song-page__edit-cell bb-song-page__edit-cell--full">
               <span className="bb-song-page__form-label">Description</span>
               <textarea
                 className="bb-song-page__form-textarea"
@@ -586,18 +743,147 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
       <section className="bb-song-page__settings-panel" aria-label="Settings">
         <div className="bb-song-page__panel-heading">
           <div className="bb-song-page__label" id="bb-song-settings-title">Settings</div>
-        </div>
-        <div className="bb-song-page__settings-summary">
-          {settingBpm != null ? <span><b>Tempo</b> {settingBpm} BPM</span> : null}
-          {settingStepsPerBar != null ? <span><b>Steps per bar</b> <span data-setting-value="steps">{settingStepsPerBar}</span></span> : null}
-          {settingScale ? (
-            <span><b>Scale</b> <span data-setting-value="scale">{settingScale.root} {settingScale.mode} ({settingScale.enforcement})</span></span>
+          {!settingsEditing ? (
+            <button
+              type="button"
+              ref={editSettingsBtnRef}
+              className="bb-song-page__panel-edit-btn"
+              onClick={openSettingsEdit}
+              aria-label="Edit settings"
+            >
+              Edit
+            </button>
           ) : null}
-          <span><b>Chip</b> {settingChip}</span>
-          {showRegion && settingRegion ? (
-            <span><b>Region</b> <span data-setting-value="region">{settingRegion.toUpperCase()}</span></span>
-          ) : null}
         </div>
+        {settingsEditing ? (
+          <div className="bb-song-page__settings-form" role="form" aria-label="Edit settings">
+            <div className="bb-song-page__edit-cell">
+              <span className="bb-song-page__form-label">
+                Tempo <InfoIcon text="Tempo is edited from the transport bar's BPM control — the single tempo editor." />
+              </span>
+              <div className="bb-song-page__edit-cell-row">
+                <span data-setting-field="tempo">{settingBpm != null ? `${settingBpm} BPM` : 'not set'}</span>
+                <button
+                  type="button"
+                  className="bb-song-page__form-btn"
+                  data-setting-action="edit-tempo"
+                  onClick={() => onEditTempo?.()}
+                >
+                  Edit tempo…
+                </button>
+              </div>
+            </div>
+            <label className="bb-song-page__edit-cell">
+              <span className="bb-song-page__form-label">
+                Steps per bar <InfoIcon text="Bar grouping and numbering only — does not change note duration." />
+              </span>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                className="bb-song-page__form-input bb-song-page__settings-number"
+                data-setting-field="stepsPerBar"
+                value={settingsDraft.stepsPerBar}
+                onChange={(e) => setSettingsDraft((d) => ({ ...d, stepsPerBar: e.target.value }))}
+              />
+            </label>
+            <div className="bb-song-page__edit-cell">
+              <span className="bb-song-page__form-label">
+                Scale <InfoIcon text="Song scale for parser diagnostics (warn / error / off). Channel locks are unchanged." />
+              </span>
+              <div className="bb-song-page__edit-cell-row">
+                <select
+                  className="bb-song-page__form-input"
+                  data-setting-field="scaleRoot"
+                  aria-label="Scale root"
+                  value={settingsDraft.scaleRoot}
+                  onChange={(e) => setSettingsDraft((d) => ({ ...d, scaleRoot: e.target.value }))}
+                >
+                  {settingScale == null ? <option value="">not set</option> : null}
+                  {withCurrent(SCALE_ROOTS, settingsDraft.scaleRoot || undefined).map((root) => (
+                    <option key={root} value={root}>{root}</option>
+                  ))}
+                </select>
+                {settingScale != null || settingsDraft.scaleRoot !== '' ? (
+                  <>
+                    <select
+                      className="bb-song-page__form-input"
+                      data-setting-field="scaleMode"
+                      aria-label="Scale mode"
+                      value={settingsDraft.scaleMode}
+                      onChange={(e) => setSettingsDraft((d) => ({ ...d, scaleMode: e.target.value }))}
+                    >
+                      {withCurrent(SCALE_MODES, settingsDraft.scaleMode).map((mode) => (
+                        <option key={mode} value={mode}>{mode}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="bb-song-page__form-input"
+                      data-setting-field="scaleEnforcement"
+                      aria-label="Scale enforcement"
+                      value={settingsDraft.scaleEnforcement}
+                      onChange={(e) => setSettingsDraft((d) => ({ ...d, scaleEnforcement: e.target.value }))}
+                    >
+                      <option value="warn">warn</option>
+                      <option value="error">error</option>
+                      <option value="off">off</option>
+                    </select>
+                  </>
+                ) : null}
+              </div>
+            </div>
+            <div className="bb-song-page__edit-cell">
+              <span className="bb-song-page__form-label">
+                Chip <InfoIcon text="Chip identity is read-only here — changing it may invalidate instruments and channel assignments." />
+              </span>
+              <span data-setting-field="chip">{settingChip}</span>
+            </div>
+            {showRegion ? (
+              <label className="bb-song-page__edit-cell">
+                <span className="bb-song-page__form-label">Region</span>
+                <select
+                  className="bb-song-page__form-input"
+                  data-setting-field="region"
+                  value={settingsDraft.region}
+                  onChange={(e) => setSettingsDraft((d) => ({ ...d, region: e.target.value }))}
+                >
+                  <option value="ntsc">NTSC</option>
+                  <option value="pal">PAL</option>
+                </select>
+              </label>
+            ) : null}
+            <div className="bb-song-page__form-actions">
+              <button
+                type="button"
+                className="bb-song-page__form-btn bb-song-page__form-btn--primary"
+                onClick={saveSettingsEdit}
+              >
+                Save settings
+              </button>
+              <button
+                type="button"
+                className="bb-song-page__form-btn"
+                onClick={cancelSettingsEdit}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="bb-song-page__settings-summary">
+            {settingBpm != null ? <span><b>Tempo</b> {settingBpm} BPM</span> : null}
+            <span><b>Steps per bar</b> <span data-setting-value="steps">{settingStepsPerBar ?? 4}</span></span>
+            {settingScale ? (
+              <span><b>Scale</b> <span data-setting-value="scale">{settingScale.root} {settingScale.mode} ({settingScale.enforcement})</span></span>
+            ) : (
+              <span><b>Scale</b> <span data-setting-value="scale"><em className="bb-song-page__not-set">not set</em></span></span>
+            )}
+            <span><b>Chip</b> {settingChip}</span>
+            {showRegion && settingRegion ? (
+              <span><b>Region</b> <span data-setting-value="region">{settingRegion.toUpperCase()}</span></span>
+            ) : null}
+          </div>
+        )}
       </section>
     </div>
   );
@@ -609,7 +895,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
         <div className="bb-song-page__empty">
           <div className="bb-song-page__label">Classic song without sections</div>
           <div className="bb-song-page__empty-notice" role="note">
-            <span className="bb-song-page__empty-icon" aria-hidden="true">ⓘ</span>
+            <span className="bb-song-page__empty-icon" aria-hidden="true"><Icon name="information-circle" /></span>
             <span>This song arranges patterns per channel and has no sections yet. Sections group what every channel plays into named parts such as Verse and Chorus. Nothing is converted automatically.</span>
             <button type="button" className="bb-song-page__empty-action" onClick={createFirstSection}>Create first section</button>
           </div>
@@ -886,6 +1172,7 @@ export function createDesktopSongPage(
     onEditSequence?: (info: EditSequenceInfo) => void;
     onEditPattern?: (patternName: string) => void;
     onNavigateToSection?: (sectionName: string) => void;
+    onEditTempo?: () => void;
   },
 ): DesktopSongPageHandle {
   const handleRef: { current: DesktopSongPageHandle | null } = { current: null };
@@ -898,6 +1185,7 @@ export function createDesktopSongPage(
         onEditSequence={options.onEditSequence}
         onEditPattern={options.onEditPattern}
         onNavigateToSection={options.onNavigateToSection}
+        onEditTempo={options.onEditTempo}
       />,
     );
   });

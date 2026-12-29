@@ -24,6 +24,7 @@ import {
   type ChannelInfo,
 } from '@beatbax/app-core/stores/channel.store';
 import { settingFeaturePerChannelAnalyser } from '@beatbax/app-core/stores/settings.store';
+import { setVolumeDirective } from '@beatbax/app-core/editor/song-settings-writeback';
 import { FeatureFlag, isFeatureEnabled } from '@beatbax/app-core/utils/feature-flags';
 import { storage, StorageKey } from '@beatbax/app-core/utils/local-storage';
 import { chipRegistry } from '@beatbax/engine/chips';
@@ -47,6 +48,9 @@ interface DesktopChannelMixerOptions {
   inlineContainer?: HTMLElement;
   eventBus: EventBus;
   playbackManager?: PlaybackManager;
+  /** Spec 132 US3: source access + undoable write path for the saved `volume` directive. */
+  getSource?: () => string;
+  onApplySource?: (next: string, previous: string) => boolean | void;
 }
 
 interface DesktopChannelMixerProps extends Omit<DesktopChannelMixerOptions, 'container' | 'inlineContainer'> {
@@ -186,6 +190,8 @@ function DesktopChannelMixer({
   eventBus,
   playbackManager = undefined,
   onDockModeChanged,
+  getSource,
+  onApplySource,
 }: DesktopChannelMixerProps): React.JSX.Element {
   const [ast, setAst] = useState<any>(null);
   const [channelInfo, setChannelInfo] = useState<Record<number, ChannelInfo>>({ ...channelStates.get() });
@@ -196,6 +202,8 @@ function DesktopChannelMixer({
   const [dockMode, setDockModeState] = useState<MixerDockMode>(readInitialDockMode);
   const [analyserEnabled, setAnalyserEnabled] = useState(settingFeaturePerChannelAnalyser.get());
   const [masterVolumePct, setMasterVolumePct] = useState(readInitialMasterVolume);
+  /** Spec 132 US3: pending Song Volume draft (null = show the saved value). */
+  const [songVolumeDraft, setSongVolumeDraft] = useState<number | null>(null);
   const visibleRef = useRef(visible);
   const dockModeRef = useRef(dockMode);
   const astRef = useRef<any>(ast);
@@ -209,6 +217,35 @@ function DesktopChannelMixer({
 
   const channels = ast?.channels ?? [];
   const activeChip = (ast?.chip ?? 'gameboy').toLowerCase();
+
+  // Spec 132 US3/FR-006: saved Song Volume (the `volume` directive, default
+  // 1.0) shown next to — and distinct from — live Master Output.
+  const savedSongVolume = typeof ast?.volume === 'number' ? ast.volume : 1;
+  const shownSongVolume = songVolumeDraft ?? savedSongVolume;
+  const songVolumeEditable = typeof getSource === 'function' && typeof onApplySource === 'function';
+
+  // A reparse that changes the saved value (a commit landing, an external
+  // edit, or a song load) retires any pending draft.
+  useEffect(() => { setSongVolumeDraft(null); }, [savedSongVolume]);
+
+  const commitSongVolume = () => {
+    if (songVolumeDraft == null) return;
+    const draft = Math.max(0, Math.min(1, Math.round(songVolumeDraft * 100) / 100));
+    if (draft === savedSongVolume || !songVolumeEditable) {
+      setSongVolumeDraft(null);
+      return;
+    }
+    const previous = getSource!();
+    const res = setVolumeDirective(previous, draft);
+    if (!res.ok || res.nextSource === previous) {
+      setSongVolumeDraft(null);
+      return;
+    }
+    // FR-009: one undoable edit. On success the draft stays until the
+    // reparse lands and savedSongVolume catches up (effect above); on
+    // rejection the display reverts to the saved value.
+    if (onApplySource!(res.nextSource, previous) === false) setSongVolumeDraft(null);
+  };
 
   useEffect(() => { visibleRef.current = visible; }, [visible]);
   useEffect(() => { dockModeRef.current = dockMode; }, [dockMode]);
@@ -532,26 +569,86 @@ function DesktopChannelMixer({
       <div className="bb-channel-mixer__strips">
         {channels.length === 0 ? (
           <div className="bb-channel-mixer__empty">No channels defined - parse a song to see channels</div>
-        ) : channels.map((ch: any) => (
-          <ChannelStrip
-            activeChip={activeChip}
-            ast={ast}
-            channel={ch}
-            channelInfo={channelInfo}
-            key={ch.id}
-            onFaderPointerDown={handleFaderPointerDown}
-            onMute={(channelId) => runChannelStateAction(() => toggleChannelMuted(channelId))}
-            onSolo={(channelId) => runChannelStateAction(() => toggleChannelSoloed(channelId))}
-            position={positions[ch.id]}
-          />
-        ))}
-        {channels.length > 0 ? (
-          <MasterStrip
-            onFaderPointerDown={handleMasterFaderPointerDown}
-            volumePct={masterVolumePct}
-          />
-        ) : null}
+        ) : (
+          <>
+            <SongVolumeStrip
+              volume={shownSongVolume}
+              disabled={!songVolumeEditable}
+              onDraftChange={(v) => setSongVolumeDraft(v)}
+              onCommit={commitSongVolume}
+            />
+            {channels.map((ch: any) => (
+              <ChannelStrip
+                activeChip={activeChip}
+                ast={ast}
+                channel={ch}
+                channelInfo={channelInfo}
+                key={ch.id}
+                onFaderPointerDown={handleFaderPointerDown}
+                onMute={(channelId) => runChannelStateAction(() => toggleChannelMuted(channelId))}
+                onSolo={(channelId) => runChannelStateAction(() => toggleChannelSoloed(channelId))}
+                position={positions[ch.id]}
+              />
+            ))}
+            <MasterStrip
+              onFaderPointerDown={handleMasterFaderPointerDown}
+              volumePct={masterVolumePct}
+            />
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Saved Song Volume strip (spec 132 US3/FR-006) — backed by the top-level
+ * `volume` directive and committed as one undoable source edit. Deliberately
+ * distinct from the Master Output strip: this value is saved with the song,
+ * Master Output is live monitoring gain only.
+ */
+function SongVolumeStrip({
+  volume,
+  disabled,
+  onDraftChange,
+  onCommit,
+}: {
+  volume: number;
+  disabled: boolean;
+  onDraftChange: (value: number) => void;
+  onCommit: () => void;
+}): React.JSX.Element {
+  return (
+    <div
+      className="bb-channel-mixer__strip bb-channel-mixer__strip--song-volume"
+      id="bb-channel-mixer-song-volume-strip"
+      title={'Song Volume — saved with the song (volume directive). Separate from live Master Output.'}
+    >
+      <div className="bb-channel-mixer__accent bb-channel-mixer__accent--song-volume" />
+      <div className="bb-channel-mixer__label bb-channel-mixer__label--song-volume">SONG VOL</div>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        className="bb-channel-mixer__song-volume-range"
+        data-song-volume-range
+        aria-label="Song volume (saved with the song)"
+        value={volume}
+        disabled={disabled}
+        onChange={(event) => onDraftChange(Number(event.target.value))}
+        onPointerUp={onCommit}
+        onKeyUp={onCommit}
+        onBlur={onCommit}
+      />
+      <div
+        className="bb-channel-mixer__song-volume-readout"
+        data-song-volume-readout
+        title="Saved song gain, 0.0 to 1.0"
+      >
+        {volume.toFixed(2)}
+      </div>
+      <div className="bb-channel-mixer__master-caption bb-channel-mixer__song-volume-caption">SAVED</div>
     </div>
   );
 }
@@ -566,11 +663,12 @@ function MasterStrip({
   return (
     <>
       <div className="bb-channel-mixer__master-separator" aria-hidden="true" />
-      <div className="bb-channel-mixer__strip bb-channel-mixer__strip--master" id="bb-channel-mixer-master-strip">
+      <div className="bb-channel-mixer__strip bb-channel-mixer__strip--master" id="bb-channel-mixer-master-strip"
+        title="Master Output — live monitoring gain. Not saved to the song.">
         <div className="bb-channel-mixer__accent bb-channel-mixer__accent--master" />
-        <div className="bb-channel-mixer__label bb-channel-mixer__label--master">MASTER</div>
+        <div className="bb-channel-mixer__label bb-channel-mixer__label--master">MASTER OUT</div>
         <div className="bb-channel-mixer__mid bb-channel-mixer__mid--master">
-          <div className="bb-channel-mixer__fader-col bb-channel-mixer__fader-col--master" title="Master output volume">
+          <div className="bb-channel-mixer__fader-col bb-channel-mixer__fader-col--master" title="Master output volume (live monitoring — not saved to the song)">
             <div
               aria-label="Master volume"
               aria-valuemax={100}
@@ -611,7 +709,7 @@ function MasterStrip({
         <div className="bb-channel-mixer__inst bb-channel-mixer__inst--master" id="bb-channel-mixer-master-volume-readout">
           {String(volumePct).padStart(3, ' ')}%
         </div>
-        <div className="bb-channel-mixer__master-caption">OUT</div>
+        <div className="bb-channel-mixer__master-caption">LIVE</div>
       </div>
     </>
   );
@@ -780,6 +878,8 @@ export function createDesktopChannelMixer(options: DesktopChannelMixerOptions): 
         root?.render(
           <DesktopChannelMixer
             eventBus={options.eventBus}
+            getSource={options.getSource}
+            onApplySource={options.onApplySource}
             mixerRef={(handle) => {
               handleRef.current = handle;
               // flushSync does not always attach the imperative handle before

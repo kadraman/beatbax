@@ -43,6 +43,18 @@ Channel locks restrict notes on a per-channel basis when `scale` is declared:
 
 `lock` is optional per channel. If a lock is used without `scale`, the parser emits an error.
 
+### Editing these directives in BeatBax Desktop
+
+The Visual **Song** page summarizes these directives below Song Metadata, and **Settings → Edit settings** edits them in place (one undoable edit per save; Cancel writes nothing):
+
+- **Tempo** — displayed in Song Settings; editing routes to the transport strip's **BPM** button (the single tempo editor).
+- **Steps per bar** — numeric field; changes bar grouping/numbering only, never note duration.
+- **Scale** — root, mode, and `warn`/`error`/`off` enforcement selects. When the song has no `scale` directive, the root select shows a **not set** placeholder; picking a root declares one in the same save. Parser diagnostics and channel `lock` semantics are unchanged.
+- **Chip** — read-only (changing chip identity may invalidate instruments and channel assignments). **Region** (NTSC/PAL) is editable only for NES and SMS songs.
+- **Song metadata** (`song name`/`artist`/`description`/`tags`) — edited from the Song page's **Metadata → Edit** form.
+
+On the **Mix** page, **Song Volume** (SAVED strip) edits the `volume` directive and is saved with the song; **Master Output** (LIVE strip) is monitoring gain only and never writes to the `.bax` source.
+
 ### Example
 
 ```
