@@ -36,7 +36,7 @@ None of these have a plugin yet. Order is impact against effort.
 | [IBM PC](https://en.wikipedia.org/wiki/IBM_Personal_Computer) ([AdLib](https://en.wikipedia.org/wiki/Ad_Lib,_Inc.) / [YM3812](https://en.wikipedia.org/wiki/Yamaha_YM3812)) | Medium | Planned | — | OPL2 patches and operators |
 | [Sega Mega Drive / Genesis](https://en.wikipedia.org/wiki/Sega_Genesis) ([YM2612](https://en.wikipedia.org/wiki/Yamaha_YM2612) + [SN76489](https://en.wikipedia.org/wiki/Texas_Instruments_SN76489)) | High | Planned | — | [Spec 023](specs/features/023-sega-mega-drive-chip-plugin/spec.md) — `@beatbax/plugin-chip-genesis` |
 | <a id="chip-c64"></a>[Commodore 64](https://en.wikipedia.org/wiki/Commodore_64) ([SID 6581/8580](https://en.wikipedia.org/wiki/MOS_Technology_SID)) | High | Planned | [GoatTracker](#goattracker) | [Spec 009](specs/features/009-c64-sid-chip-plugin/spec.md) — `@beatbax/plugin-chip-sid` |
-| [Atari 8-bit](https://en.wikipedia.org/wiki/Atari_8-bit_computers) ([POKEY](https://en.wikipedia.org/wiki/POKEY)) | Medium | Planned | — | Four voices with distortion and noise |
+| [Atari 8-bit](https://en.wikipedia.org/wiki/Atari_8-bit_computers) ([POKEY](https://en.wikipedia.org/wiki/POKEY)) | Medium | Planned | — | [Spec 141](specs/features/141-atari-pokey-chip-plugin/spec.md) — `@beatbax/plugin-chip-pokey`; four voices with distortion and noise |
 | [PC Engine / TurboGrafx-16](https://en.wikipedia.org/wiki/TurboGrafx-16) (HuC6280) | Medium | Planned | — | Six waveform channels |
 | [SAM Coupé](https://en.wikipedia.org/wiki/SAM_Coup%C3%A9) ([SAA1099](https://en.wikipedia.org/wiki/Philips_SAA1099)) | Medium | Planned | — | Stereo PSG |
 
