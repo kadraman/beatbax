@@ -36,16 +36,20 @@ function splitLines(source: string): string[] {
 
 /**
  * Split a directive line into its code part and trailing comment (the
- * grammar allows `#`/`//` comments after a directive value). Directive
- * values are identifiers/numbers — never quoted — so the first `#` or
- * `//` starts the comment.
+ * grammar allows `#`/`//` comments after a directive value). A `#` or `//`
+ * only starts a comment when it appears at line start (after optional
+ * whitespace) or is preceded by whitespace — an embedded `#` (as in a
+ * sharp-root scale like `F#`) is part of the value, not a comment.
  */
 function splitTrailingComment(line: string): [code: string, comment: string] {
   let idx = -1;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
-    if (ch === '#') { idx = i; break; }
-    if (ch === '/' && line[i + 1] === '/') { idx = i; break; }
+    // A comment marker must be at line start or preceded by whitespace;
+    // otherwise it is part of the value (e.g. the `#` in `F#`).
+    const prevIsBoundary = i === 0 || line[i - 1] === ' ' || line[i - 1] === '\t';
+    if (ch === '#' && prevIsBoundary) { idx = i; break; }
+    if (ch === '/' && line[i + 1] === '/' && prevIsBoundary) { idx = i; break; }
   }
   if (idx < 0) return [line, ''];
   // Keep the whitespace before the comment with the comment so the code
@@ -56,13 +60,49 @@ function splitTrailingComment(line: string): [code: string, comment: string] {
 }
 
 /**
+ * Compute the set of line indices that are continuation lines of a
+ * multiline triple-quoted `song` metadata value (`"""..."""`). These
+ * lines must be excluded from directive scanning: their content is
+ * freeform text, not top-level directives. The opening line (the `song`
+ * directive itself) is not included — only lines after it up to and
+ * including the closing `"""` line.
+ */
+function findMultilineMetadataLines(lines: string[]): Set<number> {
+  const skip = new Set<number>();
+  const SONG_META_RE = /^(\s*)song\s+([A-Za-z_][A-Za-z0-9_-]*)\s+/;
+  let i = 0;
+  while (i < lines.length) {
+    const m = SONG_META_RE.exec(lines[i]!);
+    if (!m) { i++; continue; }
+    const rest = lines[i]!.slice(m[0].length).trimStart();
+    if (!rest.startsWith('"""')) { i++; continue; }
+    const afterOpen = rest.slice(3);
+    if (afterOpen.includes('"""')) { i++; continue; }
+    // Multiline: scan forward for the closing `"""`, marking continuation
+    // lines as skippable. Continue scanning after the closing line.
+    let endLine = i;
+    for (let j = i + 1; j < lines.length; j++) {
+      skip.add(j);
+      endLine = j;
+      if (lines[j]!.includes('"""')) break;
+    }
+    i = endLine + 1;
+  }
+  return skip;
+}
+
+/**
  * Insertion line index for a new top-level directive: right after the
  * leading header block (blank lines, comments, and existing header
- * directives including `song` metadata lines).
+ * directives including `song` metadata lines). Continuation lines of
+ * multiline triple-quoted `song` values are skipped — they are freeform
+ * text, not header directives.
  */
 function findHeaderEndIndex(lines: string[]): number {
+  const skip = findMultilineMetadataLines(lines);
   let idx = 0;
   for (let i = 0; i < lines.length; i++) {
+    if (skip.has(i)) { idx = i + 1; continue; }
     const trimmed = lines[i]!.trim();
     if (trimmed === '') continue;
     if (trimmed.startsWith('#') || trimmed.startsWith('//')) { idx = i + 1; continue; }
@@ -89,7 +129,9 @@ function replaceDirectiveValue(
 ): { nextSource: string; matched: boolean } {
   const eol = newlineOf(source);
   const lines = splitLines(source);
+  const skip = findMultilineMetadataLines(lines);
   for (let i = 0; i < lines.length; i++) {
+    if (skip.has(i)) continue;
     const [code, comment] = splitTrailingComment(lines[i]!);
     const m = re.exec(code);
     if (!m) continue;
@@ -166,8 +208,10 @@ export function setChipRegionDirective(source: string, region: ChipRegionValue):
   }
   const eol = newlineOf(source);
   const lines = splitLines(source);
+  const skip = findMultilineMetadataLines(lines);
   const chipRe = /^([ \t]*chip[ \t]+)([A-Za-z_][A-Za-z0-9_-]*)(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?[ \t]*$/;
   for (let i = 0; i < lines.length; i++) {
+    if (skip.has(i)) continue;
     const [code, comment] = splitTrailingComment(lines[i]!);
     const m = chipRe.exec(code);
     if (!m) continue;

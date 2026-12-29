@@ -154,4 +154,66 @@ describe('song-settings-writeback (spec 132)', () => {
   it('rejects non-finite volumes', () => {
     expect(setVolumeDirective('chip gameboy\n', NaN).ok).toBe(false);
   });
+
+  // ── multiline metadata exclusion (review finding 1) ──
+
+  it('does not match directive-like lines inside multiline song descriptions', () => {
+    const src = 'song description """\nvolume 0.5\nsome text\n"""\nvolume 0.8\n';
+    const res = setVolumeDirective(src, 0.3);
+    expect(res.ok).toBe(true);
+    // The volume inside the description must be unchanged; the real
+    // volume directive is updated.
+    expect(res.nextSource).toBe('song description """\nvolume 0.5\nsome text\n"""\nvolume 0.3\n');
+  });
+
+  it('does not match scale-like lines inside multiline song descriptions', () => {
+    const src = 'song description """\nscale C major\n"""\nscale D minor\n';
+    const res = setScaleDirective(src, { root: 'E', mode: 'dorian', enforcement: 'warn' });
+    expect(res.nextSource).toBe('song description """\nscale C major\n"""\nscale E dorian\n');
+  });
+
+  it('does not match chip-like lines inside multiline song descriptions', () => {
+    const src = 'song description """\nchip nes\n"""\nchip gameboy\n';
+    const res = setChipRegionDirective(src, 'pal');
+    expect(res.ok).toBe(true);
+    expect(res.nextSource).toBe('song description """\nchip nes\n"""\nchip gameboy pal\n');
+  });
+
+  it('inserts new directives after multiline song descriptions, not inside them', () => {
+    const src = 'song description """\nline one\nline two\n"""\nchip gameboy\ninst lead type=pulse1\n';
+    const res = setVolumeDirective(src, 0.75);
+    expect(res.nextSource).toBe('song description """\nline one\nline two\n"""\nchip gameboy\nvolume 0.75\ninst lead type=pulse1\n');
+  });
+
+  it('inserts new directives after multiline song tags', () => {
+    const src = 'song tags """demo\nmetadata"""\nchip gameboy\ninst lead type=pulse1\n';
+    const res = setStepsPerBarDirective(src, 4);
+    expect(res.nextSource).toBe('song tags """demo\nmetadata"""\nchip gameboy\nstepsPerBar 4\ninst lead type=pulse1\n');
+  });
+
+  // ── sharp-root scale comment handling (review finding 2) ──
+
+  it('round-trips sharp-root scales without trailing comments', () => {
+    const src = 'chip gameboy\nscale F# major\n';
+    const res = setScaleDirective(src, { root: 'D', mode: 'minor', enforcement: 'warn' });
+    expect(res.nextSource).toBe('chip gameboy\nscale D minor\n');
+  });
+
+  it('round-trips sharp-root scales with trailing comments', () => {
+    const src = 'chip gameboy\nscale F# major # upbeat\n';
+    const res = setScaleDirective(src, { root: 'D', mode: 'minor', enforcement: 'warn' });
+    expect(res.nextSource).toBe('chip gameboy\nscale D minor # upbeat\n');
+  });
+
+  it('round-trips flat-root scales with trailing comments', () => {
+    const src = 'chip gameboy\nscale Bb major # warm\n';
+    const res = setScaleDirective(src, { root: 'F#', mode: 'dorian', enforcement: 'error' });
+    expect(res.nextSource).toBe('chip gameboy\nscale F# dorian error # warm\n');
+  });
+
+  it('preserves sharp-root scale when only enforcement changes', () => {
+    const src = 'chip gameboy\nscale C# minor\n';
+    const res = setScaleDirective(src, { root: 'C#', mode: 'minor', enforcement: 'off' });
+    expect(res.nextSource).toBe('chip gameboy\nscale C# minor off\n');
+  });
 });
