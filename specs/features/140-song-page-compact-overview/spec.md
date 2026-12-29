@@ -7,7 +7,7 @@ authors:
   - "kadraman"
 created: "2026-12-29"
 updated: "2026-12-29"
-issue: "TBD"
+issue: "https://github.com/kadraman/beatbax/issues/329"
 area: desktop
 related:
   - "specs/complete/133-song-page-mockup-conformance/spec.md"
@@ -194,7 +194,6 @@ are visible between the summary bar and Sections.
    left edge before the song name?
 3. **Default state**: Collapsed (proposed) vs. remembering the last state
    with collapsed as first-run default?
-4. **GitHub issue**: Needs an issue filed before implementation.
 
 ## References
 
