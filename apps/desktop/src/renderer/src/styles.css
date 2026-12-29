@@ -368,6 +368,71 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 /* ── Overview: metadata + settings (spec 133 T012, decision 6) ──
  * Flat blocks matching Sections/Form/Channels — no panel borders. */
 .bb-song-page__overview { display: grid; gap: 14px; }
+
+/* ── Spec 140: compact summary bar + collapsible overview ──
+ * Single row, never wraps (FR-007); long values truncate with ellipsis.
+ * The detail panels stay mounted and toggle via --collapsed (display: none). */
+.bb-song-page__summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 8px;
+  background: var(--bb-color-surface, var(--bg-color, #1e1e1e));
+  font-size: 13px;
+  min-height: 36px;
+}
+.bb-song-page__summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.bb-song-page__summary-item b {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  flex-shrink: 0;
+}
+.bb-song-page__summary-name { font-weight: 700; flex-shrink: 1; }
+.bb-song-page__summary-sep {
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  flex-shrink: 0;
+  user-select: none;
+}
+.bb-song-page__summary-muted { color: var(--bb-color-text-secondary, var(--text-muted, #858585)); }
+.bb-song-page__summary-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--bb-color-border, var(--border-color, #444));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+  cursor: pointer;
+  padding: 0;
+}
+.bb-song-page__summary-chevron:hover {
+  color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4));
+  border-color: var(--bb-color-text-secondary, var(--text-muted, #858585));
+}
+.bb-song-page__summary-chevron:focus-visible {
+  outline: 2px solid var(--bb-color-accent, #007acc);
+  outline-offset: 1px;
+}
+.bb-song-page__summary-chevron-svg { width: 16px; height: 16px; display: block; transition: transform 0.15s ease; }
+.bb-song-page__summary-chevron[aria-expanded='true'] .bb-song-page__summary-chevron-svg { transform: rotate(180deg); }
+.bb-song-page__overview--collapsed { display: none; }
 .bb-song-page__metadata-panel,
 .bb-song-page__settings-panel {
   display: flex;

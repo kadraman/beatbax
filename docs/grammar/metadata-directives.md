@@ -45,7 +45,9 @@ Channel locks restrict notes on a per-channel basis when `scale` is declared:
 
 ### Editing these directives in BeatBax Desktop
 
-The Visual **Song** page summarizes these directives below Song Metadata, and **Settings → Edit settings** edits them in place (one undoable edit per save; Cancel writes nothing):
+The Visual **Song** page shows a compact summary bar (song name · tempo · chip · scale) at the top. The full Song Metadata and Song Settings panels are collapsed by default; the bar's chevron button expands/collapses them, and the last state is remembered across sessions. Sections, Form, and Channels lead the page while collapsed.
+
+The panels summarize these directives below the summary bar, and **Settings → Edit settings** edits them in place (one undoable edit per save; Cancel writes nothing). Collapsing the panels while an edit form is open discards the draft, same as Cancel:
 
 - **Tempo** — displayed in Song Settings; editing routes to the transport strip's **BPM** button (the single tempo editor).
 - **Steps per bar** — numeric field; changes bar grouping/numbering only, never note duration.

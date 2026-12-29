@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import type { AST } from '@beatbax/engine';
@@ -86,6 +86,9 @@ const EMPTY_MODEL: SongPageModel = {
   instrumentNames: [],
 };
 
+/** Spec 140 FR-006: overview collapse state persistence key. Absent = collapsed (default). */
+const OVERVIEW_EXPANDED_KEY = 'beatbax:song-page:overview-expanded';
+
 /** Info icon with hover tooltip — replaces long inline helper text (spec 133 UX review).
  *  Rendered as an inline SVG (design-system Icon), not the ⓘ codepoint: macOS
  *  font fallback in Electron substitutes a question mark for U+24D8. The help
@@ -140,6 +143,14 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   renamingRef.current = renaming;
   /** UX review: manual override to reveal the Form row when it would otherwise collapse. */
   const [showForm, setShowForm] = useState(false);
+  /** Spec 140: Metadata/Settings detail panels expanded (default collapsed, FR-006). */
+  const [overviewExpanded, setOverviewExpanded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(OVERVIEW_EXPANDED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   /** Spec 124: in-place metadata edit form state. */
   const [metadataEditing, setMetadataEditing] = useState(false);
   const [metaDraft, setMetaDraft] = useState({ name: '', artist: '', description: '', tags: '' });
@@ -648,9 +659,72 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   const chipLower = (settingChip ?? '').toLowerCase();
   const showRegion = chipLower === 'nes' || chipLower === 'sms';
 
-  /** Overview column: metadata + settings (display state, spec 133 decision 6). */
+  /**
+   * Spec 140 FR-002/FR-008: toggle the Metadata/Settings detail panels.
+   * Collapsing while an edit form is open discards the draft (equivalent to
+   * Cancel); the cancel handlers' focus restore is a no-op on the now-hidden
+   * Edit buttons, so focus stays on the chevron.
+   */
+  const toggleOverview = () => {
+    const next = !overviewExpanded;
+    if (!next) {
+      if (metadataEditing) cancelMetadataEdit();
+      if (settingsEditing) cancelSettingsEdit();
+    }
+    setOverviewExpanded(next);
+    try {
+      localStorage.setItem(OVERVIEW_EXPANDED_KEY, next ? 'true' : 'false');
+    } catch {
+      // localStorage unavailable — the toggle still works for this session.
+    }
+  };
+
+  /** Spec 140 FR-001: summary bar fields. Missing values are omitted (tempo)
+   *  rather than shown as "not set"; an undeclared scale shows muted "no scale". */
+  const summaryName = metaName || 'Untitled';
+  const summaryFields: { key: string; label: string | null; value: string; muted?: boolean; title?: string }[] = [
+    { key: 'name', label: null, value: summaryName, title: summaryName },
+    ...(settingBpm != null ? [{ key: 'tempo', label: 'Tempo', value: `${settingBpm} BPM` }] : []),
+    { key: 'chip', label: 'Chip', value: settingChip },
+    settingScale
+      ? { key: 'scale', label: 'Scale', value: `${settingScale.root} ${settingScale.mode}` }
+      : { key: 'scale', label: 'Scale', value: 'no scale', muted: true },
+  ];
+
+  /** Spec 140: compact summary bar + collapsible overview detail. The panels
+   *  stay mounted and toggle via the --collapsed class (display: none) so the
+   *  124/132 edit forms and their tests are unaffected (SC-003). */
   const overviewPanels = (
-    <div className="bb-song-page__overview">
+    <>
+      <div className="bb-song-page__summary-bar">
+        {summaryFields.map((field, index) => (
+          <Fragment key={field.key}>
+            {index > 0 ? <span className="bb-song-page__summary-sep" aria-hidden="true">·</span> : null}
+            <span
+              className={`bb-song-page__summary-item${field.key === 'name' ? ' bb-song-page__summary-name' : ''}${field.muted ? ' bb-song-page__summary-muted' : ''}`}
+              title={field.title}
+            >
+              {field.label ? <b>{field.label}</b> : null}
+              {field.value}
+            </span>
+          </Fragment>
+        ))}
+        <button
+          type="button"
+          className="bb-song-page__summary-chevron"
+          aria-expanded={overviewExpanded}
+          aria-controls="bb-song-page-overview"
+          aria-label={overviewExpanded ? 'Collapse metadata and settings' : 'Expand metadata and settings'}
+          title={overviewExpanded ? 'Collapse metadata and settings' : 'Expand metadata and settings'}
+          onClick={toggleOverview}
+        >
+          <Icon name="chevron-down" className="bb-song-page__summary-chevron-svg" />
+        </button>
+      </div>
+      <div
+        id="bb-song-page-overview"
+        className={`bb-song-page__overview${overviewExpanded ? '' : ' bb-song-page__overview--collapsed'}`}
+      >
       <section className="bb-song-page__metadata-panel" aria-label="Metadata">
         <div className="bb-song-page__panel-heading">
           <div className="bb-song-page__label">Metadata</div>
@@ -885,7 +959,8 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
           </div>
         )}
       </section>
-    </div>
+      </div>
+    </>
   );
 
   if (sectionNames.length === 0) {
