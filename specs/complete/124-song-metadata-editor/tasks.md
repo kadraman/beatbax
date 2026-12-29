@@ -49,4 +49,4 @@ on the shipped markup/classes; stale pre-133 class names (`.song-metadata`,
 
 ## Polish
 
-- [ ] T900 When shipped: move folder to `specs/complete/124-song-metadata-editor/` and update `specs/STATUS.md` (decision 1 already resolved in `spec.md` 2026-12-20; rebase note 2026-12-26 applied).
+- [x] T900 When shipped: move folder to `specs/complete/124-song-metadata-editor/` and update `specs/STATUS.md` (decision 1 already resolved in `spec.md` 2026-12-20; rebase note 2026-12-26 applied).

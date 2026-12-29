@@ -27,4 +27,4 @@
 
 - [x] T900 Keep directive and Mix guidance accurate in `docs/grammar/metadata-directives.md` and the relevant Desktop documentation if control behavior changes.
 - [x] T901 Run targeted tests and `npm run mockups:check`.
-- [ ] T902 Move this folder to `specs/complete/132-song-level-directive-settings/` and update `specs/STATUS.md` when shipped.
+- [x] T902 Move this folder to `specs/complete/132-song-level-directive-settings/` and update `specs/STATUS.md` when shipped.
