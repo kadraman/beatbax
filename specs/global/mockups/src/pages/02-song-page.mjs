@@ -5,6 +5,9 @@
 // Pattern chips are clickable — pat → Pattern page, seq → Sequence page.
 // Spec 140: compact summary bar (name · tempo · chip · scale) with chevron
 // toggle that expands/collapses the full Metadata + Settings panels.
+// Spec 139 (proposed): playback indicators — accent outline on the playing
+// section button, solid accent on the current form chip, intensified channel
+// colour on the sounding pattern chip. Static styling (reduced-motion safe).
 
 // Inline SVG info icon (Heroicons v2 information-circle, MIT) — replaces the
 // ⓘ codepoint, which macOS font fallback renders as a question mark. Sized by
@@ -20,6 +23,7 @@ export default {
   widths: ['1024', '1280', '1920'],
   variants: [
     { suffix: 'overview-expanded', query: { expanded: '1' }, widths: ['1920'] },
+    { suffix: 'playing', query: { playing: '1' }, widths: ['1920'] },
     { suffix: 'classic-empty', query: { view: 'classic' }, widths: ['1920'] },
     { suffix: 'nes-region', query: { chip: 'nes' }, widths: ['1920'] },
     { suffix: 'sms-region', query: { chip: 'sms' }, widths: ['1920'] },
@@ -72,6 +76,11 @@ export default {
   .pattern-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .pattern-chip { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--ch-color, var(--accent)); border-radius: 6px; background: color-mix(in srgb, var(--ch-color, var(--accent)) 18%, transparent); color: var(--text); font-size: 11px; font-family: inherit; cursor: pointer; white-space: nowrap; line-height: 1.4; }
   .pattern-chip:hover { background: color-mix(in srgb, var(--ch-color, var(--accent)) 32%, transparent); }
+  /* Spec 139 (proposed): playback indicators — static accent styling, distinct
+     from the --sel selection vocabulary; no animation (reduced-motion safe). */
+  .secbtn.playing { outline: 2px solid var(--accent); outline-offset: 1px; background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); }
+  .form .f.playing { background: var(--accent); border-color: var(--accent); color: var(--ink-on-accent); font-weight: 700; }
+  .pattern-chip.playing { background: color-mix(in srgb, var(--ch-color, var(--accent)) 45%, transparent); box-shadow: 0 0 0 1px var(--ch-color, var(--accent)); }
   .empty-state { display: none; }
   .song.classic .structured-only { display: none; }
   .song.classic .empty-state { display: block; }
@@ -102,6 +111,7 @@ const height = ({ 1024: 700, 1280: 900, 1920: 1080 })[width] || 1080;
 const classic = query.get('view') === 'classic';
 const collapsed = query.get('collapsed') === '1';
 const expanded = query.get('expanded') === '1';
+const playing = query.get('playing') === '1';
 const legacy = query.get('legacy') === '1';
 const isNes = query.get('chip') === 'nes';
 const isSms = query.get('chip') === 'sms';
@@ -200,7 +210,7 @@ const channelRows = hwChannels.map((hw) => {
     plays = '<small>Not bound to this section</small>';
   } else {
     const chips = bound.items.map((item) =>
-      '<button type="button" class="pattern-chip" title="'
+      '<button type="button" class="pattern-chip' + (playing && hw.n === 1 && item.name === 'phrase_b' ? ' playing' : '') + '" title="'
       + (item.kind === 'seq' ? 'Open sequence ' : 'Edit pattern ')
       + item.name + '">' + item.name + '</button>'
     ).join('');
@@ -218,20 +228,21 @@ const channelRows = hwChannels.map((hw) => {
 // Section buttons with ×N corner tags.
 const sections = [
   { name: 'Theme', steps: 16, times: 1, on: true },
-  { name: 'Build', steps: 64, times: 2 },
+  { name: 'Build', steps: 64, times: 2, playing: true },
   { name: 'Turn', steps: 64, times: 2 },
   { name: 'Reprise', steps: 32, times: 1 },
   { name: 'Reprise_copy', steps: 32, times: 1 },
 ];
 const sectionButtons = sections.map((s) => \`
-  <div class="secbtn\${s.on ? ' on' : ''}">\${s.times > 1 ? \`<span class="repeat-tag">×\${s.times}</span>\` : ''}\${s.name}</div>\`).join('');
+  <div class="secbtn\${s.on ? ' on' : ''}\${playing && s.playing ? ' playing' : ''}">\${s.times > 1 ? \`<span class="repeat-tag">×\${s.times}</span>\` : ''}\${s.name}</div>\`).join('');
 
 // Form chips with an insertion marker example (mid-drag).
 const formChips = ['theme', 'build', 'turn', 'build', 'reprise', 'reprise_copy', 'turn'];
 const formHtml = formChips.map((name, i) => {
   const on = name === 'theme' ? ' on' : '';
+  const play = playing && i === 1 ? ' playing' : '';
   const marker = i === 3 ? '<span class="insert-marker"></span>' : '';
-  return \`\${marker}<span class="f\${on}">\${name}</span>\`;
+  return \`\${marker}<span class="f\${on}\${play}">\${name}</span>\`;
 }).join('');
 
 document.getElementById('root').innerHTML = \`
@@ -307,6 +318,7 @@ document.getElementById('root').innerHTML = \`
   'Overview and navigation — item-level editing lives on the Sequence and Pattern pages.',
   'Spec 140: compact summary bar (name · tempo · chip · scale) with chevron toggle; Metadata/Settings panels are collapsed by default so Sections lead the page.',
   \`\<a href="\${variants({ expanded: '1' })}"\>Expanded example\</a\> · chevron reveals full Metadata + Settings panels above Sections.\`,
+  \`\<a href="\${variants({ playing: '1' })}"\>Playing example\</a\> · spec 139 (proposed): accent outline marks the playing section, solid accent the current form chip, intensified channel colour the sounding pattern chip — static styling, reduced-motion safe.\`,
   'Sections select the arrangement shown below; ×N tags show form repeats. Info icons show help on hover.',
   'Form shows the play order as an inline name prefix + chips; drag to reorder with insertion feedback.',
   'Double-click a section or form chip to open it in the Sequence page.',

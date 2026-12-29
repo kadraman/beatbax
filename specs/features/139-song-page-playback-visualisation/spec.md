@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-29"
 issue: "https://github.com/kadraman/beatbax/issues/321"
 area: desktop
 related:
@@ -132,6 +132,20 @@ advances.
   indicator.
 
 ## Open questions
+
+> **Plan proposals (2026-12-29, pending maintainer review)** — [plan.md](plan.md)
+> proposes concrete resolutions and the mockup 02 `playing` variant
+> (`?playing=1`) now shows them: (1) static accent styling — outline on the
+> playing section, solid fill on the form chip, intensified channel colour on
+> the sounding pattern chip — no animation, reduced-motion safe by
+> construction; (2) per-channel indication via the active pattern chip
+> highlight (no separate playhead element); (3) v1 renders the first form
+> only (138 owns multi-form); (4) manual focus is never overridden —
+> indicators show the true playing position while the selected section keeps
+> displaying its own content; per-row highlights appear only when the
+> sounding pattern is among the displayed chips. See plan.md "Open
+> implementation questions" for the residual items (consecutive-repeat form
+> mapping, auto-follow, paused styling).
 
 1. Indicator style: accent outline/fill vs pulsing (reduced-motion
    constraints) — needs a mockup 02 amendment per the 122 FR-015
