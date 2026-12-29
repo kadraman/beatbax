@@ -5,9 +5,11 @@
 // Pattern chips are clickable — pat → Pattern page, seq → Sequence page.
 // Spec 140: compact summary bar (name · tempo · chip · scale) with chevron
 // toggle that expands/collapses the full Metadata + Settings panels.
-// Spec 139 (proposed): playback indicators — accent outline on the playing
-// section button, solid accent on the current form chip, intensified channel
-// colour on the sounding pattern chip. Static styling (reduced-motion safe).
+// Spec 139 (proposed): playback indicators — pulsing accent outline on the
+// playing section button (static under reduced motion), solid accent on the
+// current form chip, intensified channel colour on the sounding pattern chip.
+// The displayed section follows playback (manual click overrides until the
+// next section boundary).
 
 // Inline SVG info icon (Heroicons v2 information-circle, MIT) — replaces the
 // ⓘ codepoint, which macOS font fallback renders as a question mark. Sized by
@@ -76,9 +78,13 @@ export default {
   .pattern-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .pattern-chip { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--ch-color, var(--accent)); border-radius: 6px; background: color-mix(in srgb, var(--ch-color, var(--accent)) 18%, transparent); color: var(--text); font-size: 11px; font-family: inherit; cursor: pointer; white-space: nowrap; line-height: 1.4; }
   .pattern-chip:hover { background: color-mix(in srgb, var(--ch-color, var(--accent)) 32%, transparent); }
-  /* Spec 139 (proposed): playback indicators — static accent styling, distinct
-     from the --sel selection vocabulary; no animation (reduced-motion safe). */
-  .secbtn.playing { outline: 2px solid var(--accent); outline-offset: 1px; background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); }
+  /* Spec 139 (proposed): playback indicators — distinct from the --sel
+   selection vocabulary. The playing section pulses (disabled under reduced
+   motion, where the static accent outline remains); form chip and pattern
+   chip indicators are static. */
+  .secbtn.playing { outline: 2px solid var(--accent); outline-offset: 1px; background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); animation: bb-playing-pulse 1.2s ease-in-out infinite; }
+  @keyframes bb-playing-pulse { 0%, 100% { outline-color: var(--accent); } 50% { outline-color: color-mix(in srgb, var(--accent) 30%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .secbtn.playing { animation: none; } }
   .form .f.playing { background: var(--accent); border-color: var(--accent); color: var(--ink-on-accent); font-weight: 700; }
   .pattern-chip.playing { background: color-mix(in srgb, var(--ch-color, var(--accent)) 45%, transparent); box-shadow: 0 0 0 1px var(--ch-color, var(--accent)); }
   .empty-state { display: none; }
@@ -318,7 +324,7 @@ document.getElementById('root').innerHTML = \`
   'Overview and navigation — item-level editing lives on the Sequence and Pattern pages.',
   'Spec 140: compact summary bar (name · tempo · chip · scale) with chevron toggle; Metadata/Settings panels are collapsed by default so Sections lead the page.',
   \`\<a href="\${variants({ expanded: '1' })}"\>Expanded example\</a\> · chevron reveals full Metadata + Settings panels above Sections.\`,
-  \`\<a href="\${variants({ playing: '1' })}"\>Playing example\</a\> · spec 139 (proposed): accent outline marks the playing section, solid accent the current form chip, intensified channel colour the sounding pattern chip — static styling, reduced-motion safe.\`,
+  \`\<a href="\${variants({ playing: '1' })}"\>Playing example\</a\> · spec 139 (proposed): pulsing accent outline marks the playing section (static under reduced motion), solid accent the current form chip, intensified channel colour the sounding pattern chip; the displayed section follows playback — a manual click overrides until the next section boundary.\`,
   'Sections select the arrangement shown below; ×N tags show form repeats. Info icons show help on hover.',
   'Form shows the play order as an inline name prefix + chips; drag to reorder with insertion feedback.',
   'Double-click a section or form chip to open it in the Sequence page.',

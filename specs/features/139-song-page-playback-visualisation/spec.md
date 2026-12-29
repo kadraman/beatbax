@@ -133,19 +133,24 @@ advances.
 
 ## Open questions
 
-> **Plan proposals (2026-12-29, pending maintainer review)** — [plan.md](plan.md)
-> proposes concrete resolutions and the mockup 02 `playing` variant
-> (`?playing=1`) now shows them: (1) static accent styling — outline on the
-> playing section, solid fill on the form chip, intensified channel colour on
-> the sounding pattern chip — no animation, reduced-motion safe by
-> construction; (2) per-channel indication via the active pattern chip
-> highlight (no separate playhead element); (3) v1 renders the first form
-> only (138 owns multi-form); (4) manual focus is never overridden —
-> indicators show the true playing position while the selected section keeps
-> displaying its own content; per-row highlights appear only when the
-> sounding pattern is among the displayed chips. See plan.md "Open
-> implementation questions" for the residual items (consecutive-repeat form
-> mapping, auto-follow, paused styling).
+> **Plan proposals (2026-12-29) — maintainer decisions recorded** —
+> [plan.md](plan.md) + [tasks.md](tasks.md) exist; the mockup 02 `playing`
+> variant (`?playing=1`) shows the approved style. Decisions:
+> (1) **Pulsing** accent outline on the playing section while playing
+> (keyframe animation, disabled under reduced motion where the static
+> accent remains — FR-004); form chip solid accent fill and sounding
+> pattern chip intensified channel colour stay static;
+> (2) per-channel indication via the active pattern chip highlight;
+> (3) v1 renders the first form only (138 owns multi-form) — see the new
+> example song below;
+> (4) **follow playback**: the displayed section follows the playing
+> section so Channels always shows the sounding section and all its
+> pattern chips highlight; a manual click overrides until the next
+> section boundary, then follow resumes; paused keeps indicators as-is.
+> Example song: `songs/features/multi_form_demo.bax` (two forms over four
+> sections; channels bound to `form main`; verified with `beatbax verify`
+> + WAV export). Residual open item: consecutive-repeat form-entry mapping
+> (plan.md open question 1, task T002).
 
 1. Indicator style: accent outline/fill vs pulsing (reduced-motion
    constraints) — needs a mockup 02 amendment per the 122 FR-015

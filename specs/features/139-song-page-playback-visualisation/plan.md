@@ -5,10 +5,13 @@
 ## Summary
 
 When the song is playing, the Song page shows live position: the playing
-section's button gets an accent outline, the current form chip gets a solid
-accent fill, and each channel row highlights the sounding pattern chip.
-Display-only, derived from the existing `playback:position` event plumbing —
-no new audio-engine APIs, no `.bax` write path, no language change.
+section's button gets a **pulsing** accent outline (static under reduced
+motion), the current form chip gets a solid accent fill, and each channel
+row highlights the sounding pattern chip. The displayed section **follows
+playback** (manual click overrides until the next section boundary), so
+Channels always shows the sounding section. Display-only, derived from the
+existing `playback:position` event plumbing — no new audio-engine APIs, no
+`.bax` write path, no language change.
 
 ## Technical context
 
@@ -90,6 +93,11 @@ apps/desktop/tests/
                                            stop clears)
 specs/global/mockups/src/pages/
   02-song-page.mjs                       (amended — playing variant, this plan)
+songs/features/
+  multi_form_demo.bax                    (new — multi-form example song,
+                                           created and verified in this
+                                           planning pass: `beatbax verify`
+                                           OK, WAV export OK)
 ```
 
 ## Implementation
@@ -172,47 +180,65 @@ the empty state shows no indicators) or `songStep` is outside all windows.
    null): void` → React state `playback`.
 2. Render modifiers (class names follow the existing BEM vocabulary):
    - Section button: `bb-song-page__section--playing` when
-     `playback.sectionName === name` — **independent of `selectedSection`**
-     (the playing indicator shows the true playing position even when the
-     user has manually selected a different section; manual focus is never
-     overridden — resolves the spec's follow-vs-focus edge case: focus wins
-     for *displayed content*, playback wins for *indicators*).
+     `playback.sectionName === name`.
    - Form chip: `bb-song-page__form-clip--playing` when
      `index === playback.formEntryIndex`.
    - Pattern chip in channel row: `bb-song-page__pattern-chip--playing` when
-     the chip's name === `playback.channelPatterns[channelId]`. When the
-     playing section differs from the selected section, the sounding pattern
-     may not be among the row's displayed chips — in that case no per-row
-     highlight appears (the section/form indicators still show the true
-     position). No auto-follow of `selectedSection` in v1 (flagged for
-     maintainer review; 118's auto-follow is a Pattern Grid setting).
+     the chip's name === `playback.channelPatterns[channelId]`.
 3. Unbound/greyed rows never receive indicators (no channelPatterns entry).
+4. **Follow playback** (maintainer decision 2026-12-29): while playing, the
+   displayed section (`selectedSection`) follows `playback.sectionName`, so
+   the Channels rows show the sounding section and all its pattern chips can
+   highlight — sections, form chips, and channel patterns are all indicated
+   during playback. Mechanics:
+   - Component-side effect on the `playback` state: when
+     `playback.sectionName` changes (a section boundary) and no manual
+     override is active, `setSelectedSection(playback.sectionName)` (when
+     that section exists in the model).
+   - A manual section click sets a follow-override ref; the override clears
+     when playback crosses into a **different** section (the next boundary),
+     then follow resumes.
+   - On stop (`setPlayback(null)`) follow ends; the selection stays where it
+     is. Paused keeps indicators and follow state (position frozen).
+   - Follow only occurs while the Song page is visible (the workspace pushes
+     playback state only when `currentVisualPage === 'song'`).
+   - Slice playback (section focus): position steps are absolute, so the
+     derived section is the focused window's section; follow applies the
+     same way.
 
 ### Styles (`styles.css`)
 
-Per the amended mockup 02 `playing` variant (proposed, pending maintainer
-review):
+Per the amended mockup 02 `playing` variant (maintainer-approved style
+2026-12-29, with pulsing):
 
 - `.bb-song-page__section--playing`: `outline: 2px solid var(--bb-color-accent)`
   + `outline-offset: 1px` + accent-tinted background — distinct from the
-  `--active` selection style.
+  `--active` selection style — **plus a pulsing outline-color keyframe
+  animation** (`bb-playing-pulse`, 1.2s ease-in-out infinite, outline-color
+  oscillating between full accent and ~30% accent) while the section is
+  playing (maintainer request for better visualisation).
+- **Reduced motion (FR-004)**: the pulse is disabled under
+  `[data-reduce-motion="true"]` and `@media (prefers-reduced-motion: reduce)`
+  (`animation: none` — the static accent outline remains). The form-chip and
+  pattern-chip indicators are static in all modes. Any other transition uses
+  `var(--bb-duration-fast)`.
 - `.bb-song-page__form-clip--playing`: solid accent background +
-  ink-on-accent text.
+  ink-on-accent text (static).
 - `.bb-song-page__pattern-chip--playing`: intensified channel-colour fill
-  (`color-mix` 45% vs the base 18%) + 1px channel-colour ring.
-- All static — no keyframe animation (FR-004 reduced-motion safe by
-  construction). Any transition uses `var(--bb-duration-fast)`.
+  (`color-mix` 45% vs the base 18%) + 1px channel-colour ring (static).
 - Tokens only (FR-005): `--bb-color-accent`, `--bb-color-*` text/surface
   tokens, `var(--bb-channel)` for pattern chips; light + dark verified.
 
 ### Mockup (amended in this planning pass)
 
-`specs/global/mockups/src/pages/02-song-page.mjs` now declares a `playing`
-variant (`?playing=1`, 1920px) showing: BUILD section with accent outline
-(while THEME keeps the selection outline — demonstrating focus precedence),
-form chip index 1 with solid accent fill, and channel 1's `phrase_b` chip
-with intensified channel colour. HTML + PNGs regenerated; `mockups:check`
-green. Caption note 4 documents the proposal.
+`specs/global/mockups/src/pages/02-song-page.mjs` declares a `playing`
+variant (`?playing=1`, 1920px) showing: BUILD section with the pulsing accent
+outline (while THEME keeps the selection outline), form chip index 1 with
+solid accent fill, and channel 1's `phrase_b` chip with intensified channel
+colour. The pulse keyframes + reduced-motion guard are in the mockup CSS
+(browser view pulses; PNG captures one frame). HTML + PNGs regenerated;
+`mockups:check` green. Caption note 4 documents the proposal including
+follow-playback.
 
 ### Documentation updates
 
@@ -239,26 +265,38 @@ green. Caption note 4 documents the proposal.
 `desktop-song-page.test.ts`:
 - `setPlayback(state)` renders `--playing` classes on the right section
   button, form chip, and pattern chip; `setPlayback(null)` clears all.
-- Playing indicator independent of selected section (select section A,
-  set playback to section B → A keeps `--active`, B gets `--playing`).
+- **Follow playback**: `setPlayback` with a new sectionName moves
+  `selectedSection` (Channels rows re-render for the sounding section);
+  a manual section click overrides follow until the next boundary
+  (playback sectionName change), then follow resumes; stop ends follow
+  and keeps the selection.
 - Unbound rows never show indicators.
 - Existing 50 song-page tests pass unchanged.
 
 ### E2E (Playwright, new `song-page-playback.spec.ts`)
 
-- Load a structured demo song, Visual mode, Song page; press Play; assert
-  the playing section button gains the playing class and it moves at a
-  section boundary; form chip follows; a channel row's sounding chip
-  highlight advances at a pattern boundary; Stop clears all indicators.
-- Reduced-motion emulation (`page.emulateMedia({ reducedMotion: 'reduce' })`)
-  — indicators still render (static styling).
+- Load `songs/features/multi_form_demo.bax` (multi-form example song),
+  Visual mode, Song page; press Play; assert the playing section button
+  gains the playing class and it moves at a section boundary; the
+  displayed section follows (Channels rows re-render); form chip follows;
+  a channel row's sounding chip highlight advances at a pattern boundary;
+  Stop clears all indicators.
+- Follow override: click a different section mid-playback → displayed
+  section stays on the manual choice until the next section boundary,
+  then follow resumes.
+- Pulse: normally the playing section has the pulse animation
+  (`getComputedStyle(...).animationName !== 'none'`); under
+  `page.emulateMedia({ reducedMotion: 'reduce' })` the animation is
+  `none` and the static accent outline remains (FR-004).
 
 ### Manual / QA
 
 - Both themes; 1024×700 / 1280×900 / 1920×1080.
 - Slice playback (section focus) — indicators follow the focused window.
-- Manual section selection during playback (focus precedence).
+- Manual section selection during playback (override until next boundary).
 - Classic song — no indicators, empty state unchanged.
+- Multi-form song: only the bound form's row shows position (138 renders
+  all rows; 139 open question 3).
 
 ## Migration and compatibility
 
@@ -270,11 +308,12 @@ unchanged when not playing.
 1. **Form-entry mapping under consecutive repeats** — verify the generated
    seq structure for `form main = verse, verse` and pin the derivation in
    T020 unit tests (arrangement-block walk vs `channelItemIndex`).
-2. **Auto-follow on the Song page** — v1 proposal: none (manual selection
-   never overridden; per-row highlights appear only when the sounding
-   pattern is among the displayed chips). If the maintainer wants the
-   selected section to follow playback, that is a follow-up amendment
-   (interacts with 118's auto-follow setting semantics).
-3. **Paused state styling** — v1 proposal: indicators stay as-is when
-   paused (position frozen). A dimmed-paused variant is a possible
-   amendment.
+   (The new `songs/features/multi_form_demo.bax` has a non-consecutive
+   repeat — `verse, chorus, verse` — so a consecutive-repeat fixture may
+   still be needed for T002/T020.)
+2. ~~Auto-follow on the Song page~~ — **resolved 2026-12-29 (maintainer):
+   follow playback.** Displayed section follows the playing section;
+   manual click overrides until the next section boundary. See
+   "Song page component" item 4.
+3. ~~Paused state styling~~ — **resolved 2026-12-29 (maintainer): indicators
+   stay as-is when paused** (position frozen).

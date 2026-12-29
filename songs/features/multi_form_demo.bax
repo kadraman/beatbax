@@ -1,0 +1,117 @@
+## multi_form_demo.bax
+## Spec 138 / 139 demo — multiple form declarations on one song.
+##
+## Two arrangements of the same four sections:
+##   form main = intro, verse, chorus, verse, bridge   (bound to all channels;
+##               playback follows this form — verse repeats, shown as a ×2 tag)
+##   form alt  = verse, chorus, bridge, intro          (alternative arrangement,
+##               not bound to any channel — rendered for multi-form display)
+##
+## Use with the Song page: spec 138 renders every form row; spec 139's playback
+## indicators follow the form the channels are bound to (main).
+##
+## Structure (main form, 4 steps per pattern):
+##   intro  — sparse opening         verse  — main theme (×2 in main)
+##   chorus — lift                   bridge — closing phrase
+##
+## Channels (all bound to form main):
+##   Ch1 (Pulse1): mel  — lead melody
+##   Ch2 (Pulse2): harm — harmony
+##   Ch3 (Wave):   bass — bass line
+##   Ch4 (Noise):  perc — percussion
+##
+## This is an entirely original composition — it does not reproduce any
+## copyrighted material.
+##
+## Play: node bin/beatbax play songs/features/multi_form_demo.bax
+
+song name "Multi-Form Demo"
+song artist "The BeatBax Team"
+song description """Demo for specs 138/139: two form declarations over the same sections. Channels bind to form main (playback follows it); form alt is an unbound alternative arrangement for multi-form display."""
+song tags "demo,composition,section,form,multi-form,playback"
+
+chip gameboy
+bpm 140
+stepsPerBar 4
+scale C major warn
+
+# =============================================================================
+# Instruments
+# =============================================================================
+
+inst lead type=pulse1 duty=2 env=12,down,3
+inst harm type=pulse2 duty=1 env=10,down,2
+inst bass type=wave volume=100 wave=0123456789ABCDEFFEDCBA9876543210
+inst perc type=noise env={"level":9,"direction":"down","period":2,"format":"gb"} uge_note=C-7 vol_env=[10,7,4]
+
+# =============================================================================
+# Patterns (4 steps each; distinct per section so playback boundaries are
+# easy to see on the Song page)
+# =============================================================================
+
+pat intro_mel  = E4 G4 .  .
+pat intro_harm = C4 .  E4 .
+pat intro_bass = C3 .  .  .
+pat intro_perc = .  .  C4 .
+
+pat verse_mel  = C4 E4 G4 E4
+pat verse_harm = E4 G4 C5 G4
+pat verse_bass = C3 C3 G2 G2
+pat verse_perc = C4 .  C4 .
+
+pat chorus_mel  = G4 A4 C5 A4
+pat chorus_harm = C5 E5 G5 E5
+pat chorus_bass = F2 F2 G2 G2
+pat chorus_perc = C4 C4 C4 C4
+
+pat bridge_mel  = A4 G4 E4 D4
+pat bridge_harm = F4 E4 D4 C4
+pat bridge_bass = A2 A2 F2 F2
+pat bridge_perc = C4 .  .  C4
+
+# =============================================================================
+# Sections — every section defines all four roles (channels bind per role)
+# =============================================================================
+
+section intro {
+  mel  = intro_mel
+  harm = intro_harm
+  bass = intro_bass
+  perc = intro_perc
+}
+
+section verse {
+  mel  = verse_mel
+  harm = verse_harm
+  bass = verse_bass
+  perc = verse_perc
+}
+
+section chorus {
+  mel  = chorus_mel
+  harm = chorus_harm
+  bass = chorus_bass
+  perc = chorus_perc
+}
+
+section bridge {
+  mel  = bridge_mel
+  harm = bridge_harm
+  bass = bridge_bass
+  perc = bridge_perc
+}
+
+# =============================================================================
+# Forms — main drives playback (channels bind to it); alt is an unbound
+# alternative arrangement of the same sections
+# =============================================================================
+
+form main = intro, verse, chorus, verse, bridge
+form alt  = verse, chorus, bridge, intro
+
+channel 1 => inst lead role mel  form main
+channel 2 => inst harm role harm form main
+channel 3 => inst bass role bass form main
+channel 4 => inst perc role perc form main
+
+play auto
