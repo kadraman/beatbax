@@ -2,16 +2,16 @@
 title: "Song-level directive settings (Desktop): configure existing .bax settings"
 id: 132
 slug: "song-level-directive-settings"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-15"
-updated: "2026-12-28"
+updated: "2026-12-29"
 issue: "https://github.com/kadraman/beatbax/issues/313"
 area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"
-  - "specs/features/124-song-metadata-editor/spec.md"
+  - "specs/complete/124-song-metadata-editor/spec.md"
   - "specs/complete/125-transport-strip-redesign/spec.md"
   - "specs/features/130-mix-page-mockup-conformance/spec.md"
   - "docs/grammar/metadata-directives.md"
@@ -19,15 +19,15 @@ related:
 
 # Feature Specification: Song-level directive settings (Desktop)
 
-> **Status: draft.** The accompanying mockups and this spec define the Desktop
-> UX. No `.bax` syntax, engine semantics, or live application code changes are
-> part of this design pass.
+> **Status: complete** (shipped in #328). The accompanying mockups and this spec
+> define the Desktop UX. No `.bax` syntax, engine semantics, or live application
+> code changes were part of this design pass.
 >
 > **Ordering: spec 125 (transport-strip-redesign) shipped first (#314).** Its
 > BPM button opens the tempo editor popover this spec's tempo path routes to
 > (`openTempoEditor()`); the legacy ±1 runtime nudge buttons are gone.
 >
-> **Pending decisions** (2026-12-20, revisit before implementation):
+> **Decisions** (originally pending 2026-12-20, all resolved at ship time):
 > 1. **Editor placement (with spec 124)** — *resolved 2026-12-28 per maintainer
 >    review*: both Song Metadata (124) and Song Settings (132) use in-place
 >    forms on the Song page with side-by-side wrapping field cells, label above
@@ -38,9 +38,9 @@ related:
 >    `bpm` directive in one undoable edit). Song Settings displays the saved
 >    BPM and routes Edit tempo there via `openTempoEditor()`; no duplicate
 >    `bpm` field.
-> 3. **Song Volume on Mix (US3 / FR-006 / FR-007)**: the benefit is unclear and
->    the Mix page is redesigned by spec 130. Pending revisit: keep on Mix,
->    move into Song Settings, or fold into 130.
+> 3. **Song Volume on Mix (US3 / FR-006 / FR-007)** — *resolved at ship
+>    (#328)*: kept on the Mix page as a SAVED strip distinct from the LIVE
+>    Master Output strip. Spec 130 (Mix page redesign) may revisit placement.
 
 ## Summary
 
@@ -103,7 +103,7 @@ identified; only NES/SMS summarize a region and offer NTSC and PAL when editing.
    **Then** a region selector offers only NTSC and PAL and edits the existing
    `chip` directive without changing the chip identity.
 
-### User Story 3 — Keep saved song gain distinct from monitoring (Priority: P1) — *pending revisit, see pending decision 3*
+### User Story 3 — Keep saved song gain distinct from monitoring (Priority: P1)
 
 **Independent test**: On Mix, change Song Volume and Master Output independently.
 The former updates the saved `volume` directive; the latter affects live
@@ -155,10 +155,10 @@ for an offline render.
 - **FR-006**: The Mix page MUST expose the saved Song Volume setting backed by
   the existing top-level `volume` directive. It MUST be visually distinct from
   Master Output, which is live monitoring gain and MUST NOT write to `.bax`.
-  *(Pending decision 3: placement and value of Song Volume on Mix are under
-  revisit with spec 130.)*
+  *(Decision 3 resolved at ship (#328): kept on Mix as a SAVED strip; spec 130
+  may revisit placement.)*
 - **FR-007**: WAV mixdown's use-Master-Output option MUST remain independent of
-  Song Volume and live monitoring state. *(Pending decision 3.)*
+  Song Volume and live monitoring state.
 - **FR-008**: The Song Settings panel MUST NOT expose deprecated `time` or
   ignored `ticksPerStep`, imports, playback commands, or export directives.
 - **FR-009**: Saving Song Settings MUST apply only the changed directives in

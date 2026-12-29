@@ -10,8 +10,8 @@ updated: "2026-12-26"
 issue: "https://github.com/kadraman/beatbax/issues/304"
 area: desktop
 related:
-  - "specs/features/124-song-metadata-editor/spec.md"
-  - "specs/features/132-song-level-directive-settings/spec.md"
+  - "specs/complete/124-song-metadata-editor/spec.md"
+  - "specs/complete/132-song-level-directive-settings/spec.md"
   - "specs/complete/126-sequence-page-mockup-conformance/spec.md"
   - "specs/features/131-bank-drawer-instruments-effects/spec.md"
   - "specs/complete/117-visual-composition-workspace/"
@@ -279,7 +279,7 @@ Sequence page opens with section/role/sequence context and a return action
 ## References
 
 - Mockups: `specs/global/mockups/02-song-page.html` and `png/02-song-page-*.png`
-- `specs/features/124-song-metadata-editor/spec.md`, `specs/features/132-song-level-directive-settings/spec.md`, `specs/complete/126-sequence-page-mockup-conformance/spec.md`, `specs/features/131-bank-drawer-instruments-effects/spec.md`
+- `specs/complete/124-song-metadata-editor/spec.md`, `specs/complete/132-song-level-directive-settings/spec.md`, `specs/complete/126-sequence-page-mockup-conformance/spec.md`, `specs/features/131-bank-drawer-instruments-effects/spec.md`
 - `specs/complete/117-visual-composition-workspace/spec.md` (Song page behavior, US2)
 - `apps/desktop/src/renderer/src/features/song-page/DesktopSongPage.tsx`
 - Issue #304 amendment: "Spec amendment proposal: simplify the Song page to overview + navigation"

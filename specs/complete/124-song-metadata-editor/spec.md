@@ -2,11 +2,11 @@
 title: "Song metadata editor (Desktop): view and edit song name / artist / description / tags"
 id: 124
 slug: "song-metadata-editor"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-26"
+updated: "2026-12-29"
 issue: "https://github.com/kadraman/beatbax/issues/295"
 area: desktop
 related:
@@ -18,14 +18,13 @@ related:
 
 # Feature Specification: Song metadata editor (Desktop)
 
-> **Status: draft (rebase note 2026-12-26).** Opened 2026-12-14 during the
+> **Status: complete** (shipped in #325). Opened 2026-12-14 during the
 > Desktop UX redesign review. Desktop app only. The `.bax` grammar already
-> supports metadata; this feature adds the missing UI. **Rebase:** spec 133
+> supports metadata; this feature added the missing UI. **Rebase:** spec 133
 > shipped 2026-12-26 (PR #322) — the read-only Metadata panel
 > (`bb-song-page__metadata-panel`, 133 decision 6 / T012) and the shared
 > edit-form CSS (`bb-song-page__metadata-form`, 133 T001) are already live in
-> flat mockup-02 style. This spec now owns only the **Edit metadata** action,
-> the in-place form, the write-back, and FR-004.
+> flat mockup-02 style.
 
 ## Summary
 
@@ -93,8 +92,8 @@ through the UI to the source and back.
 - **FR-006**: The Song page MUST have a visible **Edit metadata** action that
   opens the four fields in place. The form MUST provide **Save changes** and
   **Cancel**; save commits each changed field with one undo step, while Cancel
-  discards pending edits. *(Placement — in-place vs dialog modal — is a pending
-  decision, see below; the Save/Cancel contract holds either way.)*
+  discards pending edits. *(Placement — in-place vs dialog modal — resolved
+  2026-12-20: in-place form; see Resolved decisions.)*
 - **FR-007**: Tags MUST use a comma-separated text field, matching the New Song
   Wizard's existing input and normalization.
 - **FR-008**: The `description` field MUST use a multiline, vertically resizable
@@ -145,5 +144,5 @@ display panel + form CSS — see the plan.md rebase note. See
 
 - `packages/engine/src/parser/peggy/grammar.peggy` — SongMetaStmt
 - `apps/desktop/src/renderer/src/components/shell/new-song-wizard.ts:296-302` — metadata lines written by the wizard
-- `specs/features/018-performance-mode-video-recording/spec.md:157` — title card reads `ast.metadata.name`
+- `specs/complete/018-performance-mode-video-recording/spec.md:157` — title card reads `ast.metadata.name`
 - Mockups: `specs/global/mockups/02-song-page.html`
