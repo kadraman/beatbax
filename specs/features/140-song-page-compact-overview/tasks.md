@@ -75,5 +75,11 @@
   directives" section to mention the collapsible overview.
 - [x] T901 Run full test suite (`npm test`), `npm run mockups:check`, and
   `npm run codefence`.
+- [x] T910 UX follow-up (maintainer review): summary-bar label/value pairs
+  baseline-aligned (`align-items: baseline` on `__summary-item` — the 9px
+  uppercase labels previously center-aligned against 13px values and looked
+  misaligned); expanded overview region separated from Sections/Form/Channels
+  by a bottom border + padding (`.bb-song-page__overview:not(--collapsed)`).
+  Verified visually via screenshots at 1024×700, collapsed and expanded.
 - [ ] T902 Move this folder to `specs/complete/140-song-page-compact-overview/`
   and update `specs/STATUS.md` when shipped.

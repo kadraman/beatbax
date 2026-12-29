@@ -385,7 +385,7 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 }
 .bb-song-page__summary-item {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
   white-space: nowrap;
   overflow: hidden;
@@ -433,6 +433,13 @@ body.bb-viz-wide-mode .desktop-title-bar__drag {
 .bb-song-page__summary-chevron-svg { width: 16px; height: 16px; display: block; transition: transform 0.15s ease; }
 .bb-song-page__summary-chevron[aria-expanded='true'] .bb-song-page__summary-chevron-svg { transform: rotate(180deg); }
 .bb-song-page__overview--collapsed { display: none; }
+/* UX follow-up: visual boundary between the expanded overview region
+ * (Metadata/Settings) and the arrangement blocks below it. Collapsed
+ * state needs none — the summary bar is already a bordered card. */
+.bb-song-page__overview:not(.bb-song-page__overview--collapsed) {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--bb-color-border, var(--border-color, #444));
+}
 .bb-song-page__metadata-panel,
 .bb-song-page__settings-panel {
   display: flex;
