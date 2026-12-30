@@ -624,6 +624,23 @@ select.bb-song-page__form-input {
   outline-offset: 1px;
   background: var(--bb-color-surface-active, #37373d);
 }
+/* Spec 139: playing-section indicator — accent outline + tint, distinct
+   from the --active selection style, with the maintainer-approved pulse
+   (mockup 02 ?playing=1). Static accent remains under reduced motion. */
+.bb-song-page__section--playing {
+  outline: 2px solid var(--bb-color-accent, #c8a227);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--bb-color-accent, #c8a227) 14%, var(--bb-color-surface-raised, #252526));
+  animation: bb-playing-pulse 1.2s ease-in-out infinite;
+}
+@keyframes bb-playing-pulse {
+  0%, 100% { outline-color: var(--bb-color-accent, #c8a227); }
+  50% { outline-color: color-mix(in srgb, var(--bb-color-accent, #c8a227) 30%, transparent); }
+}
+[data-reduce-motion="true"] .bb-song-page__section--playing { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) .bb-song-page__section--playing { animation: none; }
+}
 .bb-song-page__section--add {
   color: var(--bb-color-text-secondary, var(--text-muted, #858585));
   border-style: dashed;
@@ -654,6 +671,13 @@ select.bb-song-page__form-input {
   cursor: grab;
 }
 .bb-song-page__form-clip.is-current { border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4)); }
+/* Spec 139: current form-position chip during playback (static). */
+.bb-song-page__form-clip--playing {
+  background: var(--bb-color-accent, #c8a227);
+  border-color: var(--bb-color-accent, #c8a227);
+  color: var(--bb-color-text-on-accent, #1e1e1e);
+  font-weight: 700;
+}
 .bb-song-page__form-chip-wrap { position: relative; display: inline-flex; align-items: center; }
 .bb-song-page__form-insert-marker {
   display: inline-block;
@@ -746,6 +770,12 @@ select.bb-song-page__form-input {
 }
 .bb-song-page__pattern-chip:hover {
   background: color-mix(in srgb, var(--bb-channel, #569cd6) 32%, transparent);
+}
+/* Spec 139: sounding pattern chip during playback (static) — intensified
+   channel-colour fill (45% vs the base 18%) + channel-colour ring. */
+.bb-song-page__pattern-chip--playing {
+  background: color-mix(in srgb, var(--bb-channel, #569cd6) 45%, transparent);
+  box-shadow: 0 0 0 1px var(--bb-channel, #569cd6);
 }
 .bb-song-page__channel-plays small {
   font-size: 10px;

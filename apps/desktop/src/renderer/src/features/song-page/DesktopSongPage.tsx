@@ -22,12 +22,15 @@ import {
   type ScaleEnforcementValue,
 } from '@beatbax/app-core/editor/song-settings-writeback';
 import { readSongPageModel, type SongPageModel } from '@beatbax/app-core/editor/song-page-model';
+import type { SongPagePlayback } from '@beatbax/app-core/editor/song-page-playback';
 import { getAllChannelMeta, getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { Icon, Tooltip } from '../../design-system';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
 export interface DesktopSongPageHandle {
   update: (source: string, ast: unknown) => void;
+  /** Spec 139: push the derived playback indicators (null clears them). */
+  setPlayback: (state: SongPagePlayback | null) => void;
   dispose: () => void;
 }
 
@@ -127,6 +130,13 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   const [model, setModel] = useState<SongPageModel>(EMPTY_MODEL);
   const [ast, setAst] = useState<AST | null>(null);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
+  /** Spec 139: live playback indicators pushed by the workspace. */
+  const [playback, setPlaybackState] = useState<SongPagePlayback | null>(null);
+  const playbackRef = useRef<SongPagePlayback | null>(null);
+  /** Spec 139 T030b: the playing section when the user last clicked a
+   *  section manually — follow is overridden until playback crosses into a
+   *  different section (the next boundary). */
+  const followOverrideRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const sourceRef = useRef(source);
   sourceRef.current = source;
@@ -193,9 +203,39 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     });
   }, []);
 
-  useImperativeHandle(songRef, () => ({ update, dispose: () => undefined }), [update]);
+  const setPlayback = useCallback((state: SongPagePlayback | null) => {
+    playbackRef.current = state;
+    // Stop (null) ends follow; the selection stays where it is.
+    if (state === null) followOverrideRef.current = null;
+    setPlaybackState(state);
+  }, []);
+
+  /** Spec 139 T030b: a manual section click overrides follow playback until
+   *  the next section boundary (the playing section at click time is the
+   *  reference the override clears against). */
+  const selectSection = useCallback((name: string) => {
+    followOverrideRef.current = playbackRef.current?.sectionName ?? null;
+    setSelectedSection(name);
+  }, []);
+
+  useImperativeHandle(songRef, () => ({ update, setPlayback, dispose: () => undefined }), [update, setPlayback]);
 
   const sections = model.sections;
+  // Spec 139 T030b: follow playback — the displayed section tracks the
+  // playing section so the Channels rows always show the sounding section.
+  // A manual click overrides until playback crosses into a different
+  // section; stop (null) ends follow and keeps the selection; paused keeps
+  // state (the workspace simply stops pushing new positions).
+  useEffect(() => {
+    const name = playback?.sectionName;
+    if (!name) return;
+    const override = followOverrideRef.current;
+    if (override != null) {
+      if (name === override) return;
+      followOverrideRef.current = null;
+    }
+    if (sections[name]) setSelectedSection(name);
+  }, [playback, sections]);
   const formName = Object.keys(model.forms)[0] ?? null;
   const formSections: string[] = formName ? (model.forms[formName]?.sectionNames ?? []) : [];
   const seenSections = new Set<string>();
@@ -1017,8 +1057,8 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                 aria-selected={selectedSection === name}
                 tabIndex={selectedSection === name ? 0 : -1}
                 data-section-name={name}
-                className={`bb-song-page__section${selectedSection === name ? ' bb-song-page__section--active' : ''}`}
-                onClick={() => setSelectedSection(name)}
+                className={`bb-song-page__section${selectedSection === name ? ' bb-song-page__section--active' : ''}${playback?.sectionName === name ? ' bb-song-page__section--playing' : ''}`}
+                onClick={() => selectSection(name)}
                 onDoubleClick={() => onNavigateToSection?.(name)}
                 onKeyDown={onSectionKeyDown(index)}
                 onContextMenu={(event) => {
@@ -1075,11 +1115,11 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                   ) : null}
                   <button
                     type="button"
-                    className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
+                    className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}${playback?.formEntryIndex === index ? ' bb-song-page__form-clip--playing' : ''}`}
                     data-form-index={index}
                     draggable
                     title={`${name}. Drag to reorder. Right-click to duplicate or remove. Double-click to open in the Sequence page.`}
-                    onClick={() => { if (sections[name]) setSelectedSection(name); }}
+                    onClick={() => { if (sections[name]) selectSection(name); }}
                     onDoubleClick={() => onNavigateToSection?.(name)}
                     onKeyDown={onFormClipKeyDown(index)}
                     onContextMenu={(event) => {
@@ -1174,7 +1214,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                           <button
                             key={item.name}
                             type="button"
-                            className="bb-song-page__pattern-chip"
+                            className={`bb-song-page__pattern-chip${!unbound && playback?.channelPatterns[channelId] === item.name ? ' bb-song-page__pattern-chip--playing' : ''}`}
                             title={item.kind === 'seq' ? `Open sequence ${item.name}` : `Edit pattern ${item.name}`}
                             onClick={() => {
                               if (item.kind === 'seq') {
@@ -1268,6 +1308,7 @@ export function createDesktopSongPage(
   });
   return {
     update: (source, ast) => handleRef.current?.update(source, ast),
+    setPlayback: (state) => handleRef.current?.setPlayback(state),
     dispose: () => unmountReactRoot(container, root),
   };
 }

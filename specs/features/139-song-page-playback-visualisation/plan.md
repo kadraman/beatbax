@@ -144,9 +144,14 @@ Derivation (pure, deterministic):
    task must verify against real generated seq structure and pin the
    behavior in unit tests (T020).
 3. **Channel patterns**: `buildChannelTimelines(source, song, ast)`; per
-   channel, the segment containing `songStep` → `patName ?? seqName`
-   (whichever the row renders as a chip — 133 renders `role.items` names).
-   Unbound channels (no segment at songStep) get no entry.
+   channel, the segment containing `songStep`. The chip name is matched
+   against the role items the Song page renders for the playing section:
+   the segment's `seqName` when it is an authored item name (seq-backed
+   role), else its `patName` (direct-pat role whose channel token is a
+   generated wrapper seq), else `seqName ?? patName`. Unbound channels (no
+   segment at songStep) get no entry. (Amended 2026-12-30 after T020
+   verification showed plain `patName ?? seqName` mismatches seq-backed
+   roles — see open question 1 resolution.)
 
 Returns `null` when the song has no structured arrangement (classic songs —
 the empty state shows no indicators) or `songStep` is outside all windows.
@@ -305,12 +310,31 @@ unchanged when not playing.
 
 ## Open implementation questions
 
-1. **Form-entry mapping under consecutive repeats** — verify the generated
-   seq structure for `form main = verse, verse` and pin the derivation in
-   T020 unit tests (arrangement-block walk vs `channelItemIndex`).
-   (The new `songs/features/multi_form_demo.bax` has a non-consecutive
-   repeat — `verse, chorus, verse` — so a consecutive-repeat fixture may
-   still be needed for T002/T020.)
+1. **Form-entry mapping under consecutive repeats** — **resolved 2026-12-30
+   (T002/T020): arrangement-block walk, not `channelItemIndex`.** Verified
+   against the real engine (parse + resolveSong + buildChannelTimelines):
+   - On the AST path, `channelItemIndex` is the positional token index =
+     the form entry index (consecutive repeats keep distinct indexes, so
+     their blocks stay separate).
+   - On the events fallback path (generated-name collisions, e.g. the demo
+     song's `intro_mel` pattern vs generated seq), `channelItemIndex` is
+     stamped with the FIRST occurrence index — the demo's second `verse`
+     block carries index 1 instead of 3 — so it cannot drive the form mapping.
+   - The implemented walk matches block labels against the first form's
+     `sectionNames` in timeline order (in-order pointer + forward scan) and
+     maps every verified fixture correctly: the demo song (entries
+     0,1,2,3,4 incl. second verse → 3), `verse, chorus, verse`,
+     `verse, verse, chorus` (distinct entries 0,1,2), and multi-pattern
+     sections. Pinned in `packages/app-core/tests/song-page-playback.test.ts`
+     and `apps/desktop/tests/song-page-playback-derivation.test.ts`.
+   - Known limitation: consecutive identical form entries whose blocks merge
+     into one window (only possible on the events fallback path with
+     generated-name collisions) map the whole merged window to the first
+     entry. Section name and channel chips stay correct.
+   - Chip naming (T040) is matched against the role items spec 133 renders:
+     seqName when it is an authored item name (seq-backed role), else
+     patName (direct-pat role with a generated wrapper seq), else
+     seqName ?? patName. Verified for both kinds against real songs.
 2. ~~Auto-follow on the Song page~~ — **resolved 2026-12-29 (maintainer):
    follow playback.** Displayed section follows the playing section;
    manual click overrides until the next section boundary. See

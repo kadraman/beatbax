@@ -2,7 +2,7 @@
 title: "Song page playback visualisation (Desktop)"
 id: 139
 slug: "song-page-playback-visualisation"
-status: draft
+status: in-progress
 authors:
   - "kadraman"
 created: "2026-12-26"
