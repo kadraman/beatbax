@@ -6,8 +6,8 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-11"
-updated: "2026-12-11"
-issue: "TBD — open a feature issue before implementation PRs"
+updated: "2026-12-30"
+issue: "https://github.com/kadraman/beatbax/issues/336"
 area: desktop
 related:
   - "specs/complete/117-visual-composition-workspace/spec.md"

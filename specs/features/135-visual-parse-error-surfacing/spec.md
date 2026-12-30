@@ -6,8 +6,8 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-17"
-updated: "2026-12-17"
-issue: TBD
+updated: "2026-12-30"
+issue: "https://github.com/kadraman/beatbax/issues/334"
 area: desktop
 related:
   - "specs/complete/091-desktop-devtools-and-diagnostics/spec.md"

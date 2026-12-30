@@ -6,8 +6,8 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-24"
-updated: "2026-12-24"
-issue: "TBD"
+updated: "2026-12-30"
+issue: "https://github.com/kadraman/beatbax/issues/335"
 area: desktop
 related:
   - "specs/complete/133-song-page-mockup-conformance/spec.md"
