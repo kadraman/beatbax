@@ -168,7 +168,7 @@ tests green; `npm run mockups:check` untouched and green.
 
 ## Phase 2: User Story 2 — Edit sequence path round-trips (P1)
 
-- [ ] T020 [US2] e2e (`apps/desktop/tests/e2e/song-page-navigation.spec.ts`):
+- [x] T020 [US2] e2e (`apps/desktop/tests/e2e/song-page-navigation.spec.ts`):
   from a channel row click a **pattern chip** → Pattern page opens with the
   pattern selected → navigate back to the Song page with the same section
   selected (the page stayed mounted). Also: click a **sequence chip** →
@@ -177,11 +177,10 @@ tests green; `npm run mockups:check` untouched and green.
   full `npm test` incl. `mockups:check`.
   **Status 2026-12-26**: spec file written (two tests: seq chip → context bar
   → ← Song round-trip; pat chip → Pattern page with `Tracker pattern` select
-  showing the pattern → Song tab return). **Execution pending** — Electron
-  cannot launch inside the agent sandbox (`bad option: --remote-debugging-port=0`;
-  the pre-existing spec 140 e2e specs fail identically there), so the tests
-  still need one run on a machine with a window server:
-  `cd apps/desktop && npm run test:e2e -- tests/e2e/song-page-navigation.spec.ts`.
+  showing the pattern → Song tab return). **Verified 2026-12-30**: both tests
+  pass on the maintainer's machine (`npm run test:e2e --
+  tests/e2e/song-page-navigation.spec.ts`); Electron cannot launch inside the
+  agent sandbox, so execution was confirmed outside it.
 - [x] T021 [US2] `packages/app-core/tests/visual-song-page.test.ts`:
   assign drop end-to-end tests remain (the helper stays in app-core).
   **Note**: these test the helper in isolation, not the Song page wiring
