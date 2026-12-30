@@ -8,11 +8,49 @@ The page switcher (left of the transport, or **Ctrl/Cmd+1…5**) offers:
 
 | Page | What it is |
 |---|---|
-| Song | sections and forms: what every channel plays in each part |
+| Song | the parts of the song: sections, forms, and what every channel plays in each part |
 | Sequence | the arrangement: channels × pattern/sequence blocks on a timeline |
 | Pattern | the Pattern Grid (arrangement blocks) + the step editor below |
 | Instrument | the instrument editor as a page (same draft and Live/Apply state as the Code-mode modal) |
 | Mix | the channel mixer |
+
+## Song page (specs 133 + 140)
+
+The Song page is **overview + navigation** — it shows the song's structure and
+moves you to the pages where editing happens. It has no bank drawer and no
+item-level editing; arrangement editing lives on the Sequence page.
+
+- **Compact summary bar** (spec 140): song name · tempo · chip · scale, with a
+  chevron that expands/collapses the full **Metadata** and **Settings** panels
+  (collapsed by default; the choice persists across launches). Both panels
+  have **Edit** buttons — metadata (name / artist / tags / description, spec
+  124) and song settings (steps per bar, scale, region for NES/SMS, spec 132;
+  tempo routes to the transport bar's BPM editor).
+- **Sections row**: one button per section (`secbtn` vocabulary). Click selects
+  a section — the channel list below shows what every channel plays in it.
+  Arrow keys move the selection, **F2** renames, **Delete** deletes,
+  right-click opens the context menu. **+ New section** copies the selected
+  section and places the copy next in the form. Double-click opens the section
+  in the Sequence page.
+- **Form row**: the order the parts play, as `NAME [chip] [chip] …` — the form
+  name as an inline prefix, then one chip per section occurrence. Drag chips to
+  reorder, right-click to duplicate or remove, double-click to open in the
+  Sequence page. When the form simply lists every section once in declaration
+  order it is redundant with the Sections row and collapses; a **+ Show form**
+  toggle at the end of the Sections row reveals it (e.g. to add repeated
+  sections). Sections that repeat in the form carry a **×N** corner tag on the
+  Sections row.
+- **Channel list**: one row per hardware channel of the chip — channel number
+  chip (in the channel's colour), hardware name + capability description, a
+  **Default Instrument** dropdown (writes `channel N => inst X` — the one
+  approved write path on this page), the role tag, and **pattern chips** for
+  what the channel plays in the selected section. Clicking a chip navigates:
+  a sequence chip opens the Sequence page with the "Opened from Song" context
+  bar, a pattern chip opens the Pattern page with that pattern selected in the
+  step editor. Channels with no role and no instrument are greyed out.
+- **Classic songs** (no sections) show an empty-state notice with a **Create
+  first section** button that scaffolds the section/form model without
+  converting anything automatically.
 
 ## Pattern Grid
 
@@ -33,7 +71,12 @@ Above the ruler, the grid-tools row presents:
 
 ### "Opened from Song" context bar (spec 126)
 
-When the Sequence page is opened from a Song role (via the workspace `openSequenceWithContext` API — the Song-page **Edit sequence** button arrives with spec 133), a context bar above the grid-tools row shows the Song section, role and sequence name ("Opened from Song" tag + `section › role ›` trail + sequence name) with a **← Song** return button. The bar is hidden during normal Sequence-page use.
+When the Sequence page is opened from a Song page **sequence chip** (via the
+workspace `openSequenceWithContext` API, spec 133 T015), a context bar above
+the grid-tools row shows the Song section, role and sequence name ("Opened
+from Song" tag + `section › role ›` trail + sequence name) with a **← Song**
+return button that goes back to the Song page with the same section selected.
+The bar is hidden during normal Sequence-page use.
 
 ## Playing selections (transport bar)
 

@@ -168,16 +168,20 @@ tests green; `npm run mockups:check` untouched and green.
 
 ## Phase 2: User Story 2 — Edit sequence path round-trips (P1)
 
-- [ ] T020 [US2] e2e (`apps/desktop/tests/e2e/editing-mode.spec.ts` or
-  `desktop-integration.spec.ts`): from a channel row click a **pattern
-  chip** → Pattern page opens with the pattern selected → navigate back
-  to the Song page with the same section selected (the page stayed
-  mounted). Also: click a **sequence chip** → Sequence page opens with
-  the "Opened from Song" context bar (section › role › sequence, 126 US1
-  scenario 5) → **← Song** returns to the Song page. Run full
-  `npm test` incl. `mockups:check`.
-  **Status**: deferred post-ship follow-up — spec shipped in #322
-  (2026-12-26) with this task open.
+- [ ] T020 [US2] e2e (`apps/desktop/tests/e2e/song-page-navigation.spec.ts`):
+  from a channel row click a **pattern chip** → Pattern page opens with the
+  pattern selected → navigate back to the Song page with the same section
+  selected (the page stayed mounted). Also: click a **sequence chip** →
+  Sequence page opens with the "Opened from Song" context bar (section › role
+  › sequence, 126 US1 scenario 5) → **← Song** returns to the Song page. Run
+  full `npm test` incl. `mockups:check`.
+  **Status 2026-12-26**: spec file written (two tests: seq chip → context bar
+  → ← Song round-trip; pat chip → Pattern page with `Tracker pattern` select
+  showing the pattern → Song tab return). **Execution pending** — Electron
+  cannot launch inside the agent sandbox (`bad option: --remote-debugging-port=0`;
+  the pre-existing spec 140 e2e specs fail identically there), so the tests
+  still need one run on a machine with a window server:
+  `cd apps/desktop && npm run test:e2e -- tests/e2e/song-page-navigation.spec.ts`.
 - [x] T021 [US2] `packages/app-core/tests/visual-song-page.test.ts`:
   assign drop end-to-end tests remain (the helper stays in app-core).
   **Note**: these test the helper in isolation, not the Song page wiring
@@ -211,9 +215,14 @@ full suite green.
   functional spec (decision 3). **Status**: checklist section written;
   manual side-by-side sign-off vs mockup PNGs still pending — deferred
   post-ship follow-up (shipped in #322, 2026-12-26).
-- [ ] T901 `docs/features/visual-composition-workspace.md`: update
+- [x] T901 `docs/features/visual-composition-workspace.md`: update
   composer-facing descriptions for the simplified Song page.
-  **Status**: deferred post-ship follow-up (shipped in #322, 2026-12-26).
+  **Done 2026-12-26**: new "Song page (specs 133 + 140)" section (summary bar,
+  metadata/settings Edit, Sections row, Form row + Show/Hide toggle, channel
+  list with Default Instrument dropdown + pattern-chip navigation, classic
+  empty state, no bank drawer / no item-level editing); Pages table Song row
+  updated; "Opened from Song" paragraph corrected (sequence chips, not an
+  Edit-sequence button).
 - [x] T902 When shipped: move this folder to
   `specs/complete/133-song-page-mockup-conformance/`, update
   `specs/STATUS.md` (133 → complete; 137 stays draft in features/), and
