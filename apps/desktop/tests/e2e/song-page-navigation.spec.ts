@@ -41,9 +41,12 @@ test('song page navigation: sequence chip opens the context bar, ← Song return
     const verseTab = page.locator('[data-section-name="verse"]');
     await expect(verseTab).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
 
-    // Sequence chip on channel 1 (role mel → seq hook).
+    // Sequence chip on channel 1 (role mel → seq hook). The row renders the
+    // whole song in playback order (spec 139 amendment), so `hook` appears
+    // once per form entry — click the first occurrence.
     await page
       .locator('.bb-song-page__channel-row[data-channel-id="1"] .bb-song-page__pattern-chip')
+      .first()
       .click();
 
     // Sequence page opens with the "Opened from Song" context bar (126 US1 scenario 5).

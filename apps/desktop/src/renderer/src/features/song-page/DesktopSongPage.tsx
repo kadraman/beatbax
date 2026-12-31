@@ -282,6 +282,23 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     else focus();
   };
 
+  /**
+   * Restore focus to a button after its edit form closes. Deferred to the
+   * next frame because the button only exists once the form has unmounted —
+   * but skipped when focus has already moved to a real element in the
+   * meantime (the user clicked or tabbed elsewhere), so the restore never
+   * steals focus.
+   */
+  const focusSoon = (ref: React.RefObject<HTMLButtonElement | null>) => {
+    const restore = () => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      ref.current?.focus();
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restore);
+    else restore();
+  };
+
   const createFirstSection = () => {
     const ast = parseQuiet(sourceRef.current);
     if (!ast) {
@@ -410,11 +427,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     setMetadataEditing(false);
     setMetaDraft({ name: '', artist: '', description: '', tags: '' });
     // Return focus to the Edit button.
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => editMetadataBtnRef.current?.focus());
-    } else {
-      editMetadataBtnRef.current?.focus();
-    }
+    focusSoon(editMetadataBtnRef);
   };
 
   const saveMetadataEdit = () => {
@@ -463,22 +476,10 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
       setNotice(null);
     }
     // Return focus to the Edit button.
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => editMetadataBtnRef.current?.focus());
-    } else {
-      editMetadataBtnRef.current?.focus();
-    }
+    focusSoon(editMetadataBtnRef);
   };
 
   // ── Settings editing (spec 132) ──
-
-  const focusSoon = (ref: React.RefObject<HTMLButtonElement | null>) => {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => ref.current?.focus());
-    } else {
-      ref.current?.focus();
-    }
-  };
 
   const openSettingsEdit = () => {
     const scale = ast?.scale;

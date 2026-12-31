@@ -230,3 +230,15 @@ approach confirmed.
   (Done 2026-12-31 — verified in the rendered DOM: ch1 `phrase_a` occurs at
   chip indices 0/2/6/8 with only index 2 highlighted and the `:inst(pad)`
   override labelled against the `melody` default.)
+- [x] T048 E2E triage after the amendment (2026-12-31): full Playwright run
+  showed 7 failures; baseline on parent `fed2dc60` proved 5 pre-existing
+  (axe `.output-messages` scrollable-region, 2× copilot `ai-assistant` menu
+  item, visualizer menu checkbox, mixer shortcut) and 2 regressions, both
+  fixed: (a) `song-page-navigation.spec.ts` sequence-chip locator needed
+  `.first()` (whole-song rows render one chip per form entry); (b) the
+  overview keyboard-collapse flake was a focus-steal race — the deferred
+  rAF focus restore after Cancel/Save could fire after focus moved elsewhere;
+  `focusSoon` in `DesktopSongPage.tsx` now skips the restore when
+  `document.activeElement` is a real element (unified the three inline
+  copies). Song-page e2e specs green 5/5 repeated runs; full suite 48
+  passed / 5 pre-existing failed (identical to parent baseline).
