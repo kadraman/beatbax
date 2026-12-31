@@ -176,10 +176,10 @@ approach confirmed.
   clean. Pre-existing, unrelated failure: engine
   `parity.tutorial_groove.test.ts` SC-001 fails identically on clean
   `main` in this sandbox (WebAudio/PCM parity, no audio device).)
-- [ ] T901 Update `specs/STATUS.md` entry if the maintainer amends the spec
+- [x] T901 Update `specs/STATUS.md` entry if the maintainer amends the spec
   during review; move folder to `specs/complete/139-song-page-playback-visualisation/`
   and mark shipped after the PR merges (ship process, like spec 140 T902).
-  (STATUS.md marked in-progress 2026-12-30; move to complete/ after merge.)
+  (Done: shipped in #337.)
 
 **Checkpoint**: e2e green, QA signed off, full suite green.
 

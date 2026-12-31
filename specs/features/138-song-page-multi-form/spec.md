@@ -12,7 +12,7 @@ area: desktop
 related:
   - "specs/complete/133-song-page-mockup-conformance/spec.md"
   - "specs/complete/008-song-composition-abstractions/spec.md"
-  - "specs/features/139-song-page-playback-visualisation/spec.md"
+  - "specs/complete/139-song-page-playback-visualisation/spec.md"
   - "specs/global/mockups/02-song-page.html"
 ---
 

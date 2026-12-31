@@ -14,7 +14,7 @@ The page switcher (left of the transport, or **Ctrl/Cmd+1…5**) offers:
 | Instrument | the instrument editor as a page (same draft and Live/Apply state as the Code-mode modal) |
 | Mix | the channel mixer |
 
-## Song page (specs 133 + 140)
+## Song page (specs 133 + 139 + 140)
 
 The Song page is **overview + navigation** — it shows the song's structure and
 moves you to the pages where editing happens. It has no bank drawer and no
@@ -27,8 +27,7 @@ item-level editing; arrangement editing lives on the Sequence page.
   124) and song settings (steps per bar, scale, region for NES/SMS, spec 132;
   tempo routes to the transport bar's BPM editor).
 - **Sections row**: one button per section (`secbtn` vocabulary). Click selects
-  a section — the channel list below shows what every channel plays in it.
-  Arrow keys move the selection, **F2** renames, **Delete** deletes,
+  a section. Arrow keys move the selection, **F2** renames, **Delete** deletes,
   right-click opens the context menu. **+ New section** copies the selected
   section and places the copy next in the form. Double-click opens the section
   in the Sequence page.
@@ -44,10 +43,19 @@ item-level editing; arrangement editing lives on the Sequence page.
   chip (in the channel's colour), hardware name + capability description, a
   **Default Instrument** dropdown (writes `channel N => inst X` — the one
   approved write path on this page), the role tag, and **pattern chips** for
-  what the channel plays in the selected section. Clicking a chip navigates:
+  everything the channel plays across the whole song, in playback (form) order
+  — repeated form entries contribute repeated chips, so the row is a
+  per-channel timeline of the whole arrangement. Clicking a chip navigates:
   a sequence chip opens the Sequence page with the "Opened from Song" context
   bar, a pattern chip opens the Pattern page with that pattern selected in the
   step editor. Channels with no role and no instrument are greyed out.
+- **Playback indication** (spec 139): while the song plays, the playing section
+  button, the current form chip, and the sounding pattern chip on each channel
+  row are highlighted. The sounding highlight is occurrence-exact — when a
+  pattern is used several times, only the occurrence actually sounding lights
+  up — and each sounding row shows the current instrument's name as a label by
+  the chips (clears on stop). The indication follows playback, respecting the
+  auto-follow setting and reduced motion (static accent instead of pulsing).
 - **Classic songs** (no sections) show an empty-state notice with a **Create
   first section** button that scaffolds the section/form model without
   converting anything automatically.
