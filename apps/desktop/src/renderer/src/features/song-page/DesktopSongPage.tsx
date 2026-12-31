@@ -137,10 +137,14 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   /** Spec 139: live playback indicators pushed by the workspace. */
   const [playback, setPlaybackState] = useState<SongPagePlayback | null>(null);
   const playbackRef = useRef<SongPagePlayback | null>(null);
-  /** Spec 139 T030b: the playing section when the user last clicked a
-   *  section manually — follow is overridden until playback crosses into a
-   *  different section (the next boundary). */
-  const followOverrideRef = useRef<string | null>(null);
+  /** Spec 139 T030b + FixBrief review fix (PR #337): the playback
+   *  occurrence (section name + form entry index) when the user last
+   *  clicked a section manually — follow is overridden until playback
+   *  crosses into a different occurrence (the next boundary). Tracking the
+   *  occurrence, not just the section name, lets follow resume at
+   *  repeated-section boundaries (form `verse, verse, chorus`: the second
+   *  verse is a new occurrence even though its name is unchanged). */
+  const followOverrideRef = useRef<{ sectionName: string; formEntryIndex: number | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const sourceRef = useRef(source);
   sourceRef.current = source;
@@ -215,10 +219,13 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   }, []);
 
   /** Spec 139 T030b: a manual section click overrides follow playback until
-   *  the next section boundary (the playing section at click time is the
+   *  the next section boundary (the playing occurrence at click time is the
    *  reference the override clears against). */
   const selectSection = useCallback((name: string) => {
-    followOverrideRef.current = playbackRef.current?.sectionName ?? null;
+    const state = playbackRef.current;
+    followOverrideRef.current = state?.sectionName
+      ? { sectionName: state.sectionName, formEntryIndex: state.formEntryIndex }
+      : null;
     setSelectedSection(name);
   }, []);
 
@@ -226,16 +233,19 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
 
   const sections = model.sections;
   // Spec 139 T030b: follow playback — the displayed section tracks the
-  // playing section so the Channels rows always show the sounding section.
-  // A manual click overrides until playback crosses into a different
-  // section; stop (null) ends follow and keeps the selection; paused keeps
-  // state (the workspace simply stops pushing new positions).
+  // playing section. A manual click overrides until playback crosses into a
+  // different occurrence (section name + form entry index); stop (null)
+  // ends follow and keeps the selection; paused keeps state (the workspace
+  // simply stops pushing new positions).
   useEffect(() => {
     const name = playback?.sectionName;
     if (!name) return;
     const override = followOverrideRef.current;
     if (override != null) {
-      if (name === override) return;
+      const sameOccurrence =
+        name === override.sectionName &&
+        (playback?.formEntryIndex ?? null) === override.formEntryIndex;
+      if (sameOccurrence) return;
       followOverrideRef.current = null;
     }
     if (sections[name]) setSelectedSection(name);

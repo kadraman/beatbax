@@ -242,3 +242,13 @@ approach confirmed.
   `document.activeElement` is a real element (unified the three inline
   copies). Song-page e2e specs green 5/5 repeated runs; full suite 48
   passed / 5 pre-existing failed (identical to parent baseline).
+- [x] T049 FixBrief AI review finding (PR #337, Medium): "Resume follow at
+  repeated-section boundaries" — the manual-override ref tracked only the
+  section name, so for `form main = verse, verse, chorus` an override during
+  the first verse held through the second (name unchanged) instead of
+  resuming at that boundary. Fixed in `DesktopSongPage.tsx`: the override
+  now tracks the playback occurrence (`{ sectionName, formEntryIndex }`;
+  the deriver already maps consecutive repeats to distinct form entries),
+  and the follow effect compares occurrences. New jsdom test "resumes
+  follow at a repeated-section boundary (consecutive identical entries)"
+  verified red-without-fix / green-with-fix. (Done 2026-12-31.)

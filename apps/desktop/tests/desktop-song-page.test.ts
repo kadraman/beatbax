@@ -32,6 +32,24 @@ describe('DesktopSongPage', () => {
     '',
   ].join('\n');
 
+  /** Consecutive identical form entries (FixBrief review fix, PR #337). */
+  const CONSECUTIVE_SONG = [
+    'chip gameboy',
+    'inst lead type=pulse1',
+    'pat a = C4',
+    'pat b = D4',
+    'pat c = E4',
+    'section verse {',
+    '  mel = a b',
+    '}',
+    'section chorus {',
+    '  mel = c',
+    '}',
+    'form main = verse, verse, chorus',
+    'channel 1 => inst lead role mel form main',
+    '',
+  ].join('\n');
+
   beforeEach(async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -1075,6 +1093,46 @@ describe('DesktopSongPage', () => {
       });
       expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
       expect(playingChips(1)).toEqual(['d']);
+    });
+
+    it('resumes follow at a repeated-section boundary (consecutive identical entries)', async () => {
+      await open(CONSECUTIVE_SONG);
+      // First verse plays (form entry 0).
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'a' },
+        channelPatternIndex: { 1: 0 },
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+
+      // Manual click on chorus during the FIRST verse → override.
+      await act(async () => {
+        sectionButton('chorus').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      // Same occurrence (pattern boundary inside the first verse): the
+      // override holds.
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'b' },
+        channelPatternIndex: { 1: 1 },
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      // Next boundary: the SECOND verse (form entry 1) — same section name,
+      // new occurrence. Follow must resume here; name-only tracking kept
+      // the override until the chorus (FixBrief review finding, PR #337).
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'a' },
+        channelPatternIndex: { 1: 2 },
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+      expect(sectionButton('chorus').className).not.toContain('bb-song-page__section--active');
     });
 
     it('stop ends follow and keeps the selection (T030b)', async () => {
