@@ -611,12 +611,17 @@ test('settings modal and copilot panel render desktop React UI', async () => {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('beatbax:feature.aiAssistant'))).toBe('true');
   await page.keyboard.press('Alt+Shift+I');
   await expect(page.locator('.bb-chat-panel')).toBeVisible({ timeout: 15_000 });
-  await page.keyboard.press('Alt+Shift+I');
-  await expect(page.locator('[data-item-id="ai-assistant"]')).toHaveAttribute('aria-checked', 'false');
-  await page.locator('[data-menu-id="view"] .bb-menu__trigger').click();
-  await page.locator('[data-item-id="ai-assistant"]').click();
-  await expect(page.locator('.bb-chat-panel')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-item-id="ai-assistant"]')).toHaveAttribute('aria-checked', 'true');
+  // The View-menu round-trip below uses the in-window menu bar, which macOS
+  // does not mount (native menu bar instead — cf. 'uses platform-appropriate
+  // menu chrome'); on darwin the panel simply stays open from the shortcut above.
+  if (process.platform !== 'darwin') {
+    await page.keyboard.press('Alt+Shift+I');
+    await expect(page.locator('[data-item-id="ai-assistant"]')).toHaveAttribute('aria-checked', 'false');
+    await page.locator('[data-menu-id="view"] .bb-menu__trigger').click();
+    await page.locator('[data-item-id="ai-assistant"]').click();
+    await expect(page.locator('.bb-chat-panel')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-item-id="ai-assistant"]')).toHaveAttribute('aria-checked', 'true');
+  }
 
   await page.getByTitle('Open AI settings').click();
   await expect(page.locator('.bb-settings-backdrop.bb-settings-backdrop--open')).toBeVisible();
@@ -666,7 +671,11 @@ test('copilot renders when restored enabled on startup', async () => {
   await expect(page.locator('button.bb-right-tab[title="Copilot"]')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.bb-chat-panel')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('BeatBax Copilot')).toBeVisible();
-  await expect(page.locator('[data-item-id="ai-assistant"]')).toHaveAttribute('aria-checked', 'true');
+  if (process.platform !== 'darwin') {
+    // The ai-assistant checkbox lives in the in-window View menu, which macOS
+    // does not mount (native menu bar instead; no read-back IPC for its state).
+    await expect(page.locator('[data-item-id="ai-assistant"]')).toHaveAttribute('aria-checked', 'true');
+  }
 
   await page.evaluate(() => {
     localStorage.setItem('beatbax:feature.aiAssistant', 'true');
@@ -713,7 +722,14 @@ test('view menu reflects open visualizer tab on startup', async () => {
     };
   });
 
-  expect(visualizerState).toEqual({ tabShown: true, helpActive: true, menuChecked: true });
+  // menuChecked reads the in-window View menu checkbox, which only exists on
+  // Linux/Windows — macOS uses the native menu bar (no DOM menu items, and no
+  // read-back IPC for native check state), so it is only asserted there.
+  if (process.platform === 'darwin') {
+    expect(visualizerState).toMatchObject({ tabShown: true, helpActive: true });
+  } else {
+    expect(visualizerState).toEqual({ tabShown: true, helpActive: true, menuChecked: true });
+  }
 
   await page.locator('button.bb-right-tab[title="Visualizer"]').click();
   await expect(page.locator('#bb-viz-root')).toBeVisible({ timeout: 15_000 });

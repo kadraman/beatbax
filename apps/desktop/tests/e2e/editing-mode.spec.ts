@@ -254,8 +254,11 @@ test('Channel mixer visibility is remembered per editing mode', async () => {
     await expect(page.locator('.bb-mode-visual')).toBeVisible({ timeout: 10_000 });
     await expect(mixer).toBeVisible();
 
+    // The toggle chord is Ctrl+Shift+M on Linux/Windows but Cmd+Shift+M on macOS
+    // (Monaco CtrlCmd + native CmdOrCtrl accelerator); switching to Code mode
+    // focuses the editor, so only the platform chord reaches a handler.
     await page.locator('#tb-mode-code').click();
-    await page.keyboard.press('Control+Shift+M');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+M' : 'Control+Shift+M');
     await expect(mixer).toBeHidden();
 
     await page.locator('#tb-mode-visual').click();
