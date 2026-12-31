@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-14"
-updated: "2026-12-14"
+updated: "2026-12-31"
 issue: "https://github.com/kadraman/beatbax/issues/299"
 area: desktop
 related:
@@ -138,7 +138,11 @@ in the modal.
 ## Success criteria
 
 - **SC-001**: Side-by-side vs mockup 11 passes both themes at 1024×700, 1280
-  and 1920 px. At minimum size the settings scroll independently of the draft strip.
+  and 1920 px as a **vocabulary/styling conformance** check (tokens, control
+  vocabulary, section anatomy). The section-tab nav vs mockup 11's single
+  scrolling form is an accepted structural deviation (decision log,
+  2026-12-31 item 6; mockup 11's caption records it). At minimum size the
+  settings scroll independently of the draft strip.
 - **SC-002**: All existing instrument-editor tests pass; page-mode e2e covers
   type switch, waveform drawing and exact entry, audition from the screen,
   computer keys and MIDI, subpattern attach/edit/detach and macro locking,
@@ -150,12 +154,28 @@ in the modal.
 - The existing `DesktopInstrumentEditor.tsx` state/logic is reusable; the page
   is a new render target, not a fork.
 
-## Open questions
+## Decision log
 
-1. Waveform editor (32-sample draw) inside the page body vs a tab — mockup 11
-   shows it inline for wave type.
-2. "Save to bank" action (mockup header) = 131 bank drawer — in scope here or
-   only in 131?
+- **2026-12-31 (maintainer, via planning review)** — open questions and T900
+  plan decisions resolved:
+  1. **OQ1 waveform editor**: inline in the page body (mockup 11 vocabulary),
+     not a separate tab.
+  2. **OQ2 "Save to bank"**: out of scope here; owned by 131.
+  3. **Architecture**: extend the page-mode branch of
+     `DesktopInstrumentEditor.tsx` in place; no new page component and no
+     sub-component extraction (modal path untouched per FR-006).
+  4. **Usage counts (FR-007)**: one shared app-core projection
+     `instrumentUsageCounts(ast, source)` consumed by 128 and 131 — build
+     once (coordinate 128 T000 with 131 T000).
+  5. **Wave exact entry (FR-003)**: per-sample number inputs (integer 0–15)
+     added, bound to the same 32-sample draft as canvas painting.
+  6. **Section structure**: page mode KEEPS the existing section-tab nav
+     (maintainer override of the plan's scrolling-form proposal).
+     Consequence: SC-001's side-by-side vs mockup 11 would differ
+     structurally (mockup 11 shows a single scrolling form). Resolved
+     2026-12-31: SC-001 amended to scope the side-by-side as
+     vocabulary/styling conformance (tab nav = accepted structural
+     deviation), and mockup 11's caption records the deviation.
 
 ## References
 

@@ -79,28 +79,26 @@ Codebase facts established during planning (2026-12-31):
   (e.g. `apps/desktop/tests/desktop-tracker-panel.test.ts:55`);
   store-driven tests can set the nanostore atoms directly.
 
-## Plan decisions (maintainer review requested — T900)
+## Resolved decisions (maintainer sign-off 2026-12-31, T900)
 
-1. **One shared banner vs per-page banners** (FR-002). Proposed: a single
-   banner injected as the first child of `layoutHost`, visible only in Visual
-   mode via the `bb-mode-visual` class. Only one page host is visible at a
-   time, so every Visual page shows the same banner — SC-001 reads "each
-   show the banner", which this satisfies with one implementation instead of
-   five duplicated ones. Per-page banners rejected: five components, five
-   copies of dismiss/reappear logic.
-2. **Chip placement** (FR-001). Proposed: a new slot in the app-bar
-   transport row (`AppBar.tsx:65`), next to the page switcher — visible in
-   both modes because the app bar is mode-independent. The bottom StatusBar
-   error count buttons remain untouched.
-3. **Retirement scope for old strings**. Proposed: remove the
-   parse-failure-specific strings (pattern-grid arrange-status note,
-   Song-page parse notice) once the banner lands; keep the grid's
-   empty-state/snapshot invalidation behavior and all non-parse notices.
-   The grid's "lanes will return after a successful parse" messaging moves
-   into the banner body.
-4. **Validation-invalid parses** (`valid:false`): the banner and chip show
-   the first *validation* error the same way as a hard parse error — the
-   stores already merge both paths. No special-casing.
+1. **One shared banner** (FR-002) — confirmed: a single banner injected as
+   the first child of `layoutHost`, visible only in Visual mode via the
+   `bb-mode-visual` class. Only one page host is visible at a time, so
+   every Visual page shows the same banner; per-page banners rejected
+   (five copies of dismiss/reappear logic).
+2. **Chip placement** (FR-001) — confirmed: a new slot in the app-bar
+   transport row (`AppBar.tsx:65`), next to the page switcher, visible in
+   both modes. The bottom StatusBar error count buttons remain untouched.
+3. **Retirement scope** — confirmed: parse-failure-specific strings
+   (pattern-grid arrange-status note, Song-page parse notice) are removed
+   once the banner lands; the grid's empty-state/snapshot invalidation
+   behavior and all non-parse notices stay. The grid's "lanes will return
+   after a successful parse" messaging moves into the banner body.
+4. **Validation-invalid parses** (`valid:false`) — confirmed: the banner
+   and chip show the first *validation* error the same way as a hard parse
+   error; the stores already merge both paths.
+5. **Chip scope** — confirmed: errors only; warnings stay on the bottom
+   status bar (FR-001 unchanged).
 
 ## Technical context
 
@@ -224,9 +222,5 @@ showed nothing; write-back blocking behavior is unchanged.
 
 ## Open implementation questions
 
-1. Plan decisions 1–4 above (shared banner, chip placement, retirement
-   scope, validation-invalid coverage) — maintainer sign-off at T900 before
-   Phase 2 string retirement.
-2. Whether the chip should also show a warning count for
-   `validationWarnings` (spec scopes FR-001 to errors only — proposed: errors
-   only, warnings stay on the status bar).
+None — all decisions resolved 2026-12-31 (see Resolved decisions above;
+recorded in spec.md's decision log). Implementation may proceed.

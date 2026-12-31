@@ -111,33 +111,27 @@ Codebase facts established during planning (2026-12-31; supersedes the
   drives the Instrument page in page presentation** — SC-002's page-mode e2e
   is new.
 
-## Open decisions to resolve before implementation (T900)
+## Resolved decisions (maintainer sign-off 2026-12-31, T900)
 
-1. **Spec OQ1 — waveform editor inline vs tab.** Proposed: inline in the
-   Waveform section, restyled to the mockup-11 `.wave-editor` vocabulary —
-   matches both the mockup and today's section layout.
-2. **Spec OQ2 — "Save to bank" (mockup header).** Proposed: out of scope
-   here; owned by 131 (bank drawer instruments). The mockup header action is
-   not built in 128.
-3. **Architecture — extend in place vs new page component.** Proposed:
-   extend the page-mode branch of `DesktopInstrumentEditor.tsx` (additive
-   page chrome around the existing sections; modal path untouched per
-   FR-006). A new page component composing sub-components is rejected: the
-   sub-components are not exported, and extracting them would fork the
-   4,616-line file mid-flight (cf. god-file issue #326 — split deliberately,
-   not as a side effect of this spec).
-4. **FR-007 usage projection.** Proposed: one new app-core projection
+1. **Spec OQ1 — waveform editor**: confirmed inline in the Waveform
+   section, restyled to the mockup-11 `.wave-editor` vocabulary.
+2. **Spec OQ2 — "Save to bank"**: confirmed out of scope; owned by 131.
+3. **Architecture**: confirmed extend-in-place — additive page-mode chrome
+   in `DesktopInstrumentEditor.tsx`; modal path untouched (FR-006); no
+   sub-component extraction (cf. god-file issue #326).
+4. **FR-007 usage projection**: confirmed one shared app-core projection
    `instrumentUsageCounts(ast, source)` (channel inst refs + INS markers),
-   built once and shared with 131's bank-model extension — coordinate with
-   131 T000 so the projection is not written twice.
-5. **FR-003 per-sample wave exact entry.** Mockup 11 shows 32 exact-value
-   fields; today entry is hex-only. Proposed: add per-sample number inputs
-   (integer 0–15) bound to the same 32-sample draft the canvas paints —
-   drawing and exact entries edit one draft, per the spec.
-6. **Section nav vs scrolling form.** Today's editor has a section-tab nav
-   (`:2274-2283`); mockup 11 shows one scrolling form with collapsible
-   `details` sections. Proposed: page mode adopts the scrolling-form +
-   collapsible-section structure; modal keeps tabs. Confirm at T900.
+   built once and consumed by 128 and 131 — coordinate 128 T000 with
+   131 T000.
+5. **FR-003 per-sample wave exact entry**: confirmed — per-sample number
+   inputs (integer 0–15) bound to the same 32-sample draft the canvas
+   paints.
+6. **Section nav vs scrolling form**: maintainer override — page mode
+   KEEPS the existing section-tab nav (`:2274-2283`); the plan's
+   scrolling-form proposal is rejected. Resolved 2026-12-31: SC-001
+   amended to scope the side-by-side as vocabulary/styling conformance
+   (tab nav = accepted structural deviation); mockup 11's caption records
+   the deviation.
 
 ## Technical context
 
@@ -209,8 +203,9 @@ None.
   docked commit footer (Live edit toggle distinguished from transport Live,
   draft-state text, Apply/Revert with availability) replacing the modal
   chrome toolbar buttons in page mode. Settings scroll independently of the
-  footer at 1024×700 (SC-001). Section structure per decision 6
-  (scrolling form + collapsible sections in page mode; tabs stay in modal).
+  footer at 1024×700 (SC-001). Section structure per resolved decision 6:
+  page mode keeps the existing section-tab nav (`:2274-2283`); modal
+  unchanged.
 - **Sound/Sweep parameter bar (FR-004)**: schema-driven fields rendered in
   the parameter-bar vocabulary — labelled sliders with exact values for
   ranges, number fields for small integers, named choices for enums;
@@ -285,9 +280,11 @@ None.
 
 ### Manual / QA
 
-- SC-001 side-by-side vs mockup 11, both themes, 1024×700 / 1280 / 1920 px;
-  at minimum size settings scroll independently of the commit footer.
-  Record in `docs/qa/visual-composition-workspace.md`.
+- SC-001 side-by-side vs mockup 11, both themes, 1024×700 / 1280 / 1920 px
+  (vocabulary/styling conformance per amended SC-001; section tabs are an
+  accepted structural deviation); at minimum size settings scroll
+  independently of the commit footer. Record in
+  `docs/qa/visual-composition-workspace.md`.
 - SC-003: `mockups:check` green (mockup 11 already regenerated).
 
 ## Migration and compatibility
@@ -299,8 +296,9 @@ existing dirty-guard routing (`desktop-workspace.ts:1266-1278`).
 ## Verification mapping
 
 - **SC-001**: side-by-side vs mockup 11 passes both themes at 1024×700,
-  1280 and 1920 px; at minimum size the settings scroll independently of
-  the commit footer.
+  1280 and 1920 px as vocabulary/styling conformance (amended 2026-12-31;
+  section tabs are an accepted structural deviation); at minimum size the
+  settings scroll independently of the commit footer.
 - **SC-002**: all existing instrument-editor tests pass; new page-mode
   jsdom + e2e cover type switch, waveform drawing and exact entry, audition
   from the screen, computer keys and MIDI, subpattern attach/edit/detach
