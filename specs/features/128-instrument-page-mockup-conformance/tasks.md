@@ -11,8 +11,8 @@
 pitch, live edit) and 122 (tokens/app-shell). Coordinate with 131 (bank
 drawer instruments — "Save to bank" stays out of scope here; the
 `instrumentUsageCounts` projection in T000 is shared with 131 T000 — build
-it once) and 129 (effects editing — non-goal). Plan decisions 1–6 need
-maintainer sign-off (T900) before Phase 1.
+it once) and 129 (effects editing — non-goal). All plan decisions resolved
+by the maintainer 2026-12-31 (see plan.md); implementation may proceed.
 
 ## Phase 0: Foundation
 
@@ -34,9 +34,8 @@ maintainer sign-off (T900) before Phase 1.
   Apply/Revert visible while settings scroll (FR-001). Wire
   `InstrumentEditorPresentation` 'page' (`:419`, state `:587-588`) from the
   Visual Instrument page host; Code mode keeps 'modal' (FR-006). Section
-  structure per plan decision 6 (proposed: page mode = scrolling form +
-  collapsible sections per mockup 11; modal keeps the section-tab nav
-  `:2274-2283`).
+  structure per resolved decision 6: page mode keeps the existing
+  section-tab nav (`:2274-2283`); modal unchanged.
 - [ ] T002 [US1] `apps/desktop/src/renderer/src/styles.css`: mockup-11 page
   vocabulary (`bb-inst-page__*`), token-only per 122 (zero hardcoded
   colours, light + dark): list rows, identity header, settings sections,
@@ -87,10 +86,10 @@ instruments cannot be edited.
 - [ ] T023 [US2] Game Boy Wave editor (FR-003): click-to-set and
   drag-across-samples drawing on the same 32-sample draft
   (`WaveformCanvas` `:3276-3420`), integer levels 0–15; **plus per-sample
-  exact number inputs** (plan decision 5 — today entry is hex-only; mockup
+  exact number inputs** (resolved decision 5 — today entry is hex-only; mockup
   11 shows 32 value fields) bound to the same draft, so drawing and exact
-  entries edit one 32-sample draft. Inline vs tab per plan decision 1
-  (proposed inline per mockup 11).
+  entries edit one 32-sample draft. Inline per resolved decision 1
+  (mockup 11 vocabulary).
 - [ ] T024 [US2] NES DMC: sample browser/rate/loop/level per schema; source
   selector (Bundled / Local / HTTPS / GitHub) with **Browse…** only for
   Local, per 103 (spec gap list).
@@ -148,23 +147,21 @@ Apply/Revert behave as in the modal.
 - [ ] T043 Full `npm test` incl. `mockups:check` (SC-003); token audit
   (`apps/desktop/scripts/audit-tokens.mjs`) for new styles; side-by-side vs
   mockup 11 at 1024×700 / 1280 / 1920, both themes, recorded in
-  `docs/qa/visual-composition-workspace.md` (SC-001).
+  `docs/qa/visual-composition-workspace.md` (SC-001, amended 2026-12-31:
+  vocabulary/styling conformance — section tabs are an accepted structural
+  deviation per resolved decision 6, recorded in mockup 11's caption).
 
 **Checkpoint**: SC-001..SC-003 green.
 
 ## Polish
 
-- [ ] T900 Resolve plan decisions 1–6 with the maintainer before Phase 1:
-  (1) waveform inline vs tab (proposed inline); (2) "Save to bank" scope vs
-  131 (proposed out of scope); (3) architecture — extend the page-mode
-  branch in place vs a new page component (proposed extend in place;
-  sub-components are not exported and extracting them would fork the
-  4,616-line file, cf. #326); (4) `instrumentUsageCounts` sharing with 131
-  T000; (5) per-sample wave exact inputs (proposed yes, same draft as
-  painting); (6) section tabs vs scrolling form in page mode (proposed
-  scrolling form + collapsible sections; modal keeps tabs). Record outcomes
-  in `spec.md` and the mockup coverage-gap decisions (implement vs accepted
-  gap).
+- [x] T900 (resolved 2026-12-31): (1) waveform inline; (2) "Save to bank"
+  out of scope (131); (3) extend page-mode branch in place; (4) shared
+  `instrumentUsageCounts` projection with 131 T000; (5) per-sample wave
+  number inputs on the same draft; (6) page mode KEEPS section tabs
+  (maintainer override) — SC-001/mockup 11 amended 2026-12-31 to scope the
+  side-by-side as vocabulary conformance. Outcomes recorded in `spec.md`
+  decision log and `plan.md`.
 - [ ] T901 When shipped: move folder to
   `specs/complete/128-instrument-page-mockup-conformance/`, update
   `specs/STATUS.md`, link spec.md/plan.md/tasks.md from the implementation

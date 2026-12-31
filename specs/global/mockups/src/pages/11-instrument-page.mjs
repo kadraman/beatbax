@@ -529,6 +529,7 @@ function renderInstrument() {
       </div>
     </div>
     ${BB.caption('11 Instrument page · Desktop', [
+      'Spec 128 decision (2026-12-31): the Desktop page keeps its section-tab nav — this mockup’s single scrolling form is the vocabulary/styling reference, not a structural mandate (SC-001 amended).',
       'Select an instrument to see its chip-specific hardware and preview controls.',
       'Sliders, editable values and discrete choices follow the selected instrument type.',
       'Software macro previews follow the step values. Signed offsets are shown above and below zero.',

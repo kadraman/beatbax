@@ -9,9 +9,8 @@
   stories; FR tags are used instead of US tags)
 
 **Ordering note**: independent of 128/129/130/131 — can land at any time.
-Plan decisions 1–4 (shared banner vs per-page, chip placement, string
-retirement scope, validation-invalid coverage) need maintainer sign-off
-(T900) before Phase 2 string retirement.
+All plan decisions resolved by the maintainer 2026-12-31 (see plan.md);
+implementation may proceed.
 
 ## Phase 0: Foundation
 
@@ -116,11 +115,10 @@ inconsistent strings gone.
 
 ## Polish
 
-- [ ] T900 Maintainer sign-off on plan decisions 1–4 (shared banner vs
-  per-page; chip placement in the transport row; string retirement scope;
-  validation-invalid coverage; errors-only chip vs warnings too). Record
-  outcomes in `spec.md` (amend FR-002 wording if per-page banners are
-  required instead).
+- [x] T900 (resolved 2026-12-31): shared banner in `layoutHost`; chip in
+  the app-bar transport row; parse-failure strings retired; `valid:false`
+  covered; errors-only chip. Outcomes recorded in `spec.md` decision log
+  and `plan.md`.
 - [ ] T901 When shipped: move folder to
   `specs/complete/135-visual-parse-error-surfacing/`, update
   `specs/STATUS.md`, and link spec.md/plan.md/tasks.md from the

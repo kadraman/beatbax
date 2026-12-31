@@ -6,7 +6,7 @@ status: draft
 authors:
   - "kadraman"
 created: "2026-12-17"
-updated: "2026-12-30"
+updated: "2026-12-31"
 issue: "https://github.com/kadraman/beatbax/issues/334"
 area: desktop
 related:
@@ -67,3 +67,24 @@ markers as today. All Visual write-back stays blocked while the AST is stale
   clears both.
 - SC-002: jsdom tests per page asserting the banner/chip presence and the
   write-back block.
+
+## Decision log
+
+- **2026-12-31 (maintainer, via planning review)** — T900 plan decisions
+  resolved:
+  1. **Banner shape**: one shared banner injected into `layoutHost`, visible
+     in Visual mode only (CSS off `bb-mode-visual`). FR-002 is satisfied
+     because only one page host is visible at a time — every Visual page
+     shows the same banner. Per-page banners rejected (five copies of
+     show/dismiss/reappear logic).
+  2. **Chip placement**: new slot in the app-bar transport row (row 2), next
+     to the page switcher; visible in both modes. The bottom status bar
+     keeps its existing error/warning buttons unchanged.
+  3. **Old strings**: parse-failure-specific strings retired once the banner
+     lands ("Song has errors" lane note, "Could not read the song."
+     notice). Non-parse notices and the grid's invalidation behavior are
+     unchanged.
+  4. **Failure coverage**: both hard parse errors and `valid:false`
+     validation failures surface the chip + banner (first validation
+     error).
+  5. **Chip scope**: errors only; warnings stay on the bottom status bar.
