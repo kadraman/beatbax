@@ -6,7 +6,7 @@ status: in-progress
 authors:
   - "kadraman"
 created: "2026-12-26"
-updated: "2026-12-29"
+updated: "2026-12-31"
 issue: "https://github.com/kadraman/beatbax/issues/321"
 area: desktop
 related:
@@ -76,6 +76,22 @@ advances.
    question).
 2. **Given** an unbound (greyed-out) channel row, **When** playback runs,
    **Then** no indicator is shown on that row.
+3. **Given** a pattern used multiple times in the song (master pattern with
+   several child occurrences), **When** one occurrence sounds, **Then** only
+   that occurrence's chip is highlighted — not every chip sharing the name
+   (maintainer UX review 2026-12-31; derivation returns
+   `channelPatternIndex`, the occurrence's index in the row's chip list).
+4. **Given** a playing song, **When** a channel sounds, **Then** the row
+   shows the instrument actually sounding (the item's `:inst(name)`
+   override when present, else the channel's bound/default instrument) as a
+   label by the pattern chips (maintainer UX review 2026-12-31;
+   `channelInstruments`).
+5. **Given** a structured song, **When** the Song page renders channel rows,
+   **Then** each row shows the channel's patterns for the **whole song in
+   playback (form) order** — every form entry's role items concatenated, so
+   the row is a timeline of the whole arrangement (maintainer decision
+   2026-12-31; supersedes 133's per-selected-section chip display for the
+   Channels block — `buildSongChannelChips`).
 
 ### Edge cases
 
@@ -103,6 +119,24 @@ advances.
   (122: zero hardcoded colours), light + dark.
 - **FR-006**: Update frequency MUST NOT re-render the page per audio callback;
   throttle to animation frames (plan to define).
+- **FR-007** (amendment 2026-12-31): Channel rows MUST render the channel's
+  pattern chips for the whole song in playback (form) order — every form
+  entry's role items concatenated (repeated form entries contribute repeated
+  chips); the row is a per-channel timeline of the whole arrangement, no
+  longer scoped to the selected section.
+- **FR-008** (amendment 2026-12-31): The sounding-pattern highlight MUST
+  land on the exact sounding occurrence (derived `channelPatternIndex` into
+  the row's whole-song chip list), never on every chip sharing the pattern
+  name; a name guard keeps the highlight honest if the playback projection
+  and the page model diverge.
+- **FR-009** (amendment 2026-12-31): While playing, each sounding channel
+  row MUST show the instrument actually sounding (item `:inst(name)`
+  override, else the channel's bound/default instrument) as a label by the
+  pattern chips; the label clears on stop.
+- **FR-010** (amendment 2026-12-31): The sounding-chip highlight MUST be
+  visually strong (solid channel-colour fill, dark on-colour text, 2px
+  channel ring + soft glow) — the earlier 45% tint + 1px ring was rejected
+  in maintainer UX review as too subtle.
 
 ### Non-goals
 
@@ -151,12 +185,28 @@ advances.
 > sections; channels bound to `form main`; verified with `beatbax verify`
 > + WAV export). Residual open item: consecutive-repeat form-entry mapping
 > (plan.md open question 1, task T002).
+>
+> **Amendment (2026-12-31, maintainer UX review of the running app)** —
+> tasks T042–T046 (done): (5) channel rows render the **whole song in
+> playback order** (FR-007) — the Channels block is no longer scoped to the
+> selected section, superseding 133's per-section chip display; (6) the
+> sounding highlight lands on the **exact occurrence** via
+> `channelPatternIndex` (FR-008) — a master pattern used multiple times no
+> longer lights up all its child chips; (7) each sounding row shows the
+> **current instrument** (`channelInstruments`, FR-009) as a label by the
+> chips; (8) the sounding-chip style was strengthened to a solid
+> channel-colour fill + 2px ring + glow (FR-010). Mockup 02 `?playing=1`
+> predates this amendment — regenerate per the 122 FR-015 flow when the
+> style is re-approved.
 
 1. Indicator style: accent outline/fill vs pulsing (reduced-motion
    constraints) — needs a mockup 02 amendment per the 122 FR-015
-   regeneration flow.
+   regeneration flow. *(Section/form styles resolved 2026-12-29; the
+   sounding-chip style was amended again 2026-12-31, FR-010 — mockup
+   regeneration still pending.)*
 2. Per-channel pattern indication: highlight the active pattern chip vs a
-   separate playhead element on the row?
+   separate playhead element on the row? *(Resolved: active-chip highlight,
+   occurrence-exact per the 2026-12-31 amendment, FR-008.)*
 3. Interaction with 138: when multiple forms exist, which form row shows
    position (depends on 138's playback-form open question)?
 4. Behavior when the user manually focuses a different section while playing

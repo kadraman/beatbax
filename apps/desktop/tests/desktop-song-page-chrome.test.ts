@@ -142,30 +142,35 @@ describe('DesktopSongPage chrome (spec 133)', () => {
     expect(ch1!.style.getPropertyValue('--bb-channel')).toBeTruthy();
   });
 
-  it('shows pattern chips for each item in the channel role', async () => {
+  it('shows pattern chips for the whole song in playback order', async () => {
     await open(META_SONG);
     const ch1 = container.querySelector<HTMLElement>('.bb-song-page__channel-row[data-channel-id="1"]');
     const chips = ch1!.querySelectorAll('.bb-song-page__pattern-chip');
-    // mel = hook (a single sequence) in section verse → one chip
-    expect(chips.length).toBe(1);
+    // form main = verse, verse; mel = hook (a single sequence) in section
+    // verse → one chip per form entry, in playback order.
+    expect(chips.length).toBe(2);
     expect(chips[0]!.textContent).toBe('hook');
+    expect(chips[1]!.textContent).toBe('hook');
+    expect(chips[0]!.getAttribute('data-chip-section')).toBe('verse');
     // No Edit sequence button, no counts text
     expect(ch1!.querySelector('.bb-song-page__edit-sequence')).toBeNull();
     expect(ch1!.querySelector('.bb-song-page__channel-plays')?.textContent).not.toContain('patterns ·');
   });
 
-  it('greys out unbound channels and shows "Not bound to this section"', async () => {
+  it('greys out unbound channels and shows "Not bound in this song"', async () => {
     await open(META_SONG);
     // Channel 2 picks up role "bass" positionally (2nd role in section verse).
     const ch2 = container.querySelector<HTMLElement>('.bb-song-page__channel-row[data-channel-id="2"]');
     expect(ch2).not.toBeNull();
     expect(ch2!.classList.contains('bb-song-page__channel-row--unbound')).toBe(false);
     expect(ch2!.querySelector('.bb-song-page__channel-role-tag')?.textContent).toBe('bass');
-    // bass = a b → two pattern chips
+    // bass = a b per form entry; form main = verse, verse → four chips.
     const ch2Chips = ch2!.querySelectorAll('.bb-song-page__pattern-chip');
-    expect(ch2Chips.length).toBe(2);
+    expect(ch2Chips.length).toBe(4);
     expect(ch2Chips[0]!.textContent).toBe('a');
     expect(ch2Chips[1]!.textContent).toBe('b');
+    expect(ch2Chips[2]!.textContent).toBe('a');
+    expect(ch2Chips[3]!.textContent).toBe('b');
 
     // Channels 3-4 have no role (positional or explicit) and no instrument
     for (const id of [3, 4]) {

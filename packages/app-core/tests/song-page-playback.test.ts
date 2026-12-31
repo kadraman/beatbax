@@ -24,8 +24,9 @@ interface FixtureChannel {
 interface FixtureSpec {
   pats: Record<string, string[]>;
   seqs: Record<string, string[]>;
-  /** section → role → authored item names (what spec 133 renders as chips). */
-  sections: Record<string, Record<string, string[]>>;
+  /** section → role → authored item names (what spec 133 renders as chips).
+   *  An item may carry an `:inst(name)` transform override. */
+  sections: Record<string, Record<string, Array<string | { name: string; inst?: string }>>>;
   form: string[] | null;
   channels: FixtureChannel[];
   /** When set, song channel events are built from these (seq, pat) runs and
@@ -55,10 +56,24 @@ function makeFixture(spec: FixtureSpec): { source: string; song: any; ast: any }
     sections[sectionName] = {
       roles: Object.entries(roles).map(([role, items]) => ({
         role,
-        items: items.map((name) => ({ name })),
+        items: items.map((item) =>
+          typeof item === 'string'
+            ? { name: item }
+            : {
+                name: item.name,
+                ...(item.inst
+                  ? {
+                      transforms: [{ kind: 'inst', value: item.inst, raw: `inst(${item.inst})` }],
+                      raw: `${item.name}:inst(${item.inst})`,
+                    }
+                  : {}),
+              },
+        ),
       })),
     };
   }
+  const sectionItemToken = (item: string | { name: string; inst?: string }): string =>
+    typeof item === 'string' ? item : `${item.name}${item.inst ? `:inst(${item.inst})` : ''}`;
   const sourceLines = [
     'chip gameboy',
     'bpm 120',
@@ -68,7 +83,7 @@ function makeFixture(spec: FixtureSpec): { source: string; song: any; ast: any }
     ...Object.entries(spec.sections).map(
       ([sectionName, roles]) =>
         `section ${sectionName} {\n${Object.entries(roles)
-          .map(([role, items]) => `  ${role} = ${items.join(' ')}`)
+          .map(([role, items]) => `  ${role} = ${items.map(sectionItemToken).join(' ')}`)
           .join('\n')}\n}`,
     ),
     ...(spec.form ? [`form main = ${spec.form.join(', ')}`] : []),
@@ -144,17 +159,23 @@ describe('deriveSongPagePlayback — section windows', () => {
       sectionName: 'verse',
       formEntryIndex: 0,
       channelPatterns: { 1: 'a' },
+      channelPatternIndex: { 1: 0 },
+      channelInstruments: { 1: 'lead' },
     });
     expect(derive(3)).toEqual({
       sectionName: 'verse',
       formEntryIndex: 0,
       channelPatterns: { 1: 'a' },
+      channelPatternIndex: { 1: 0 },
+      channelInstruments: { 1: 'lead' },
     });
     // Boundary: step 4 starts the chorus window.
     expect(derive(4)).toEqual({
       sectionName: 'chorus',
       formEntryIndex: 1,
       channelPatterns: { 1: 'b' },
+      channelPatternIndex: { 1: 1 },
+      channelInstruments: { 1: 'lead' },
     });
     expect(derive(7)?.sectionName).toBe('chorus');
   });
@@ -323,5 +344,79 @@ describe('deriveSongPagePlayback — channel pattern chips (T040 naming)', () =>
     });
     const derive = createSongPagePlaybackDeriver(source, song, ast);
     expect(derive(0)?.channelPatterns).toEqual({ 1: 'a', 2: 'b' });
+  });
+});
+
+describe('deriveSongPagePlayback — occurrence index + sounding instrument (spec 139 amendment)', () => {
+  it('maps a repeated pattern to the sounding occurrence, not every same-name chip', () => {
+    // section verse { mel = a b a }: the row renders three chips; the master
+    // pattern "a" has two child occurrences (indices 0 and 2).
+    const { source, song, ast } = makeFixture({
+      pats: { a: A, b: B },
+      seqs: { verse_mel: ['a', 'b', 'a'] },
+      sections: { verse: { mel: ['a', 'b', 'a'] } },
+      form: ['verse'],
+      channels: [{ id: 1, inst: 'lead', role: 'mel', tokens: ['verse_mel'] }],
+    });
+    const derive = createSongPagePlaybackDeriver(source, song, ast);
+    expect(derive(0)?.channelPatterns[1]).toBe('a');
+    expect(derive(0)?.channelPatternIndex[1]).toBe(0);
+    expect(derive(4)?.channelPatterns[1]).toBe('b');
+    expect(derive(4)?.channelPatternIndex[1]).toBe(1);
+    // Second occurrence of "a" — same chip name, different index.
+    expect(derive(8)?.channelPatterns[1]).toBe('a');
+    expect(derive(8)?.channelPatternIndex[1]).toBe(2);
+  });
+
+  it('maps occurrences across repeated form entries to distinct global chip indexes', () => {
+    // form main = verse, chorus, verse — the whole-song chip list is
+    // [a (verse#1), b (chorus), a (verse#2)].
+    const { source, song, ast } = makeFixture({
+      pats: { a: A, b: B },
+      seqs: { verse_mel: ['a'], chorus_mel: ['b'] },
+      sections: { verse: { mel: ['a'] }, chorus: { mel: ['b'] } },
+      form: ['verse', 'chorus', 'verse'],
+      channels: [{ id: 1, inst: 'lead', role: 'mel', tokens: ['verse_mel', 'chorus_mel', 'verse_mel'] }],
+    });
+    const derive = createSongPagePlaybackDeriver(source, song, ast);
+    expect(derive(0)?.channelPatternIndex[1]).toBe(0);
+    expect(derive(4)?.channelPatternIndex[1]).toBe(1);
+    expect(derive(8)?.channelPatterns[1]).toBe('a');
+    expect(derive(8)?.channelPatternIndex[1]).toBe(2);
+  });
+
+  it('reports the channel default instrument, overridden by an item :inst() transform', () => {
+    const { source, song, ast } = makeFixture({
+      pats: { a: A, b: B },
+      seqs: { verse_mel: ['a', 'b'] },
+      sections: { verse: { mel: ['a', { name: 'b', inst: 'lead_vib' }] } },
+      form: ['verse'],
+      channels: [{ id: 1, inst: 'lead', role: 'mel', tokens: ['verse_mel'] }],
+    });
+    const derive = createSongPagePlaybackDeriver(source, song, ast);
+    expect(derive(0)?.channelInstruments[1]).toBe('lead');
+    expect(derive(4)?.channelInstruments[1]).toBe('lead_vib');
+    // The override does not leak into the chip name or occurrence index.
+    expect(derive(4)?.channelPatterns[1]).toBe('b');
+    expect(derive(4)?.channelPatternIndex[1]).toBe(1);
+  });
+
+  it('keeps the seq chip occurrence for seq-backed roles across the whole seq window', () => {
+    // section verse { mel = verse_mel } (seq of a + b): one chip for the
+    // whole 8-step window; every inner segment maps to occurrence 0.
+    const { source, song, ast } = makeFixture({
+      pats: { a: A, b: B },
+      seqs: { verse_mel: ['a', 'b'] },
+      sections: { verse: { mel: ['verse_mel'] } },
+      form: ['verse', 'verse'],
+      channels: [{ id: 1, inst: 'lead', role: 'mel', tokens: ['verse_mel', 'verse_mel'] }],
+    });
+    const derive = createSongPagePlaybackDeriver(source, song, ast);
+    expect(derive(0)?.channelPatterns[1]).toBe('verse_mel');
+    expect(derive(0)?.channelPatternIndex[1]).toBe(0);
+    expect(derive(4)?.channelPatternIndex[1]).toBe(0);
+    // Second form entry: same section, second chip occurrence.
+    expect(derive(8)?.channelPatterns[1]).toBe('verse_mel');
+    expect(derive(8)?.channelPatternIndex[1]).toBe(1);
   });
 });

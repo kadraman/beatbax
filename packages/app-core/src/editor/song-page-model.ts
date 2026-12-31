@@ -25,6 +25,11 @@ export interface SongPageRoleItem {
    * `kind === 'seq'`; renders the mockup-02 "N patterns · M steps" ref line.
    */
   patternCount?: number;
+  /**
+   * Instrument override from an `:inst(name)` transform on the item
+   * (spec 139 amendment — the sounding-instrument label during playback).
+   */
+  inst?: string;
 }
 
 export interface SongPageRole {
@@ -282,18 +287,42 @@ function instrumentNames(ast: unknown): string[] {
   return Object.keys(insts).sort();
 }
 
-function itemFrom(name: string, repeat: number, detail: Detail): SongPageRoleItem {
+/**
+ * Instrument override on a section role item (spec 139 amendment): the
+ * `:inst(name)` transform, read from the parse-AST `transforms` array with a
+ * `raw` token regex fallback for hand-built / resolved AST shapes.
+ */
+function itemInst(item: unknown): string | undefined {
+  const record = item as { transforms?: unknown; raw?: unknown } | null;
+  const transforms = Array.isArray(record?.transforms) ? record.transforms : [];
+  for (const transform of transforms) {
+    const entry = transform as { kind?: unknown; value?: unknown } | null;
+    if (entry?.kind === 'inst' && typeof entry.value === 'string' && entry.value) {
+      return entry.value;
+    }
+  }
+  const raw = typeof record?.raw === 'string' ? record.raw : '';
+  const match = /:inst\(\s*([A-Za-z_][A-Za-z0-9_-]*)\s*\)/.exec(raw);
+  return match?.[1];
+}
+
+function itemFrom(item: unknown, detail: Detail): SongPageRoleItem {
+  const record = item as { name?: unknown; repeat?: unknown } | null;
+  const name = String(record?.name ?? '');
+  const repeat = Math.max(1, Math.floor(Number(record?.repeat ?? 1) || 1));
   const measured = measure(name, detail, new Set());
-  const item: SongPageRoleItem = {
+  const result: SongPageRoleItem = {
     name,
-    steps: measured.steps * Math.max(1, repeat),
+    steps: measured.steps * repeat,
     contour: measured.contour,
     kind: measured.kind,
   };
   if (measured.kind === 'seq') {
-    item.patternCount = countPatterns(name, detail, new Set()) * Math.max(1, repeat);
+    result.patternCount = countPatterns(name, detail, new Set()) * repeat;
   }
-  return item;
+  const inst = itemInst(item);
+  if (inst) result.inst = inst;
+  return result;
 }
 
 function coerce(ast: unknown): SongPageModel | null {
@@ -325,7 +354,7 @@ function coerce(ast: unknown): SongPageModel | null {
           return {
             role: roleName,
             items: items
-              .map((item) => itemFrom(String(item?.name ?? ''), Math.max(1, Math.floor(item?.repeat ?? 1)), detail))
+              .map((item) => itemFrom(item, detail))
               .filter((item) => item.name),
           };
         })
@@ -401,4 +430,105 @@ export function readSongPageModel(source: string, ast: unknown): SongPageModel {
   model.channelRoles = channelRoles(detailAst, source);
   model.instrumentNames = instrumentNames(detailAst);
   return model;
+}
+
+/**
+ * The role the Song page resolves for a channel in a section (spec 133
+ * fallback chain): explicit channel→role binding, then the inverse of
+ * roleChannels, then positional (Nth role → channel N). Shared by the page
+ * and the playback projection so both always agree.
+ */
+export function resolveRoleForChannel(
+  model: SongPageModel,
+  sectionName: string,
+  channelId: number,
+): SongPageRole | null {
+  const section = model.sections[sectionName];
+  if (!section) return null;
+  let roleName = model.channelRoles[channelId];
+  if (!roleName) {
+    for (const [role, ch] of Object.entries(model.roleChannels)) {
+      if (ch === channelId) {
+        roleName = role;
+        break;
+      }
+    }
+  }
+  if (roleName) {
+    return section.roles.find((r) => r.role === roleName) ?? null;
+  }
+  return section.roles[channelId - 1] ?? null;
+}
+
+/**
+ * Section names in playback order (spec 139 amendment — whole-song chip
+ * timeline): the first form's sectionNames, or the section declaration order
+ * when no form is declared.
+ */
+export function formSectionNames(model: SongPageModel): string[] {
+  const formName = Object.keys(model.forms)[0];
+  if (formName) return model.forms[formName]?.sectionNames ?? [];
+  return Object.keys(model.sections);
+}
+
+/** One pattern/sequence chip on a channel row (spec 139 amendment). */
+export interface SongPageChip {
+  name: string;
+  kind: SongPageRoleItem['kind'];
+  /** Section this occurrence belongs to. */
+  sectionName: string;
+  /** Role the channel plays in that section. */
+  roleName: string;
+  /** Index within the section role's items. */
+  itemIndex: number;
+  /** Sixteenth-steps this occurrence occupies. */
+  steps: number;
+  /** Instrument override (`:inst(name)` transform) on this occurrence. */
+  inst?: string;
+}
+
+export interface SongPageChannelChips {
+  channelId: number;
+  /** Chips in playback order — every form entry's role items concatenated. */
+  chips: SongPageChip[];
+  /**
+   * Chip index where each playback-order section entry's chips begin;
+   * parallel to `formSectionNames(model)`.
+   */
+  entryStarts: number[];
+}
+
+/**
+ * Whole-song per-channel chip timeline (spec 139 amendment): for each
+ * channel, the pattern/sequence chips of every section in playback order,
+ * so a channel row reads as a timeline of the whole arrangement. Repeated
+ * form entries contribute repeated chips (each occurrence is its own chip).
+ */
+export function buildSongChannelChips(
+  model: SongPageModel,
+  channelIds: number[],
+): SongPageChannelChips[] {
+  const order = formSectionNames(model);
+  return channelIds.map((channelId) => {
+    const chips: SongPageChip[] = [];
+    const entryStarts: number[] = [];
+    for (const sectionName of order) {
+      entryStarts.push(chips.length);
+      const role = resolveRoleForChannel(model, sectionName, channelId);
+      if (!role) continue;
+      role.items.forEach((item, itemIndex) => {
+        const chip: SongPageChip = {
+          name: item.name,
+          kind: item.kind,
+          sectionName,
+          roleName: role.role,
+          itemIndex,
+          steps: item.steps,
+        };
+        if (item.inst) chip.inst = item.inst;
+        chips.push(chip);
+      });
+    }
+    return { channelId, chips, entryStarts };
+  });
 }

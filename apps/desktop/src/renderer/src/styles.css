@@ -771,11 +771,27 @@ select.bb-song-page__form-input {
 .bb-song-page__pattern-chip:hover {
   background: color-mix(in srgb, var(--bb-channel, #569cd6) 32%, transparent);
 }
-/* Spec 139: sounding pattern chip during playback (static) — intensified
-   channel-colour fill (45% vs the base 18%) + channel-colour ring. */
+/* Spec 139: sounding pattern chip during playback (static) — solid
+   channel-colour fill with dark on-colour text, a 2px channel ring and a
+   soft glow, so the sounding occurrence stands out clearly from the base
+   18% tint (maintainer UX review: the previous 45% tint + 1px ring was too
+   subtle). */
 .bb-song-page__pattern-chip--playing {
-  background: color-mix(in srgb, var(--bb-channel, #569cd6) 45%, transparent);
-  box-shadow: 0 0 0 1px var(--bb-channel, #569cd6);
+  background: var(--bb-channel, #569cd6);
+  border-color: var(--bb-channel, #569cd6);
+  color: var(--bb-color-text-on-accent, #1e1e1e);
+  font-weight: 700;
+  box-shadow:
+    0 0 0 2px var(--bb-channel, #569cd6),
+    0 0 12px color-mix(in srgb, var(--bb-channel, #569cd6) 55%, transparent);
+}
+/* Spec 139 amendment: instrument sounding now on the channel, shown as a
+   label by the pattern chips (accent so it reads as a live indicator). */
+.bb-song-page__channel-playing-inst {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--bb-color-accent, #c8a227);
 }
 .bb-song-page__channel-plays small {
   font-size: 10px;

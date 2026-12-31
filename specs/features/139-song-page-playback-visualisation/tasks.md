@@ -182,3 +182,51 @@ approach confirmed.
   (STATUS.md marked in-progress 2026-12-30; move to complete/ after merge.)
 
 **Checkpoint**: e2e green, QA signed off, full suite green.
+
+## Phase 5: Maintainer UX-review amendment (2026-12-31)
+
+- [x] T042 [US2] Whole-song chip order (FR-007): new app-core helper
+  `buildSongChannelChips(model, channelIds)` in
+  `packages/app-core/src/editor/song-page-model.ts` — per channel, every form
+  entry's role items concatenated in playback order (repeated entries →
+  repeated chips), with `entryStarts` parallel to `formSectionNames`;
+  shared `resolveRoleForChannel` + `formSectionNames` exported from the same
+  module. `DesktopSongPage.tsx` renders the Channels block from this list
+  (no longer scoped to the selected section; supersedes 133's per-section
+  display for this block).
+  (Done 2026-12-31.)
+- [x] T043 [US2] Occurrence-exact highlight (FR-008): `SongPagePlayback`
+  gains `channelPatternIndex` — the deriver walks the sounding segment's
+  offset within the section block against the role items' cumulative steps
+  (`findItemIndexAt`) and maps through `entryStarts` to the global chip
+  index; the page highlights only that chip (plus a name guard).
+  (Done 2026-12-31.)
+- [x] T044 [US2] Sounding-instrument label (FR-009): `SongPageRoleItem`
+  gains `inst` (`:inst(name)` transform, read from parse-AST `transforms`
+  with a `raw` regex fallback); `SongPagePlayback` gains
+  `channelInstruments` (item override, else channel bound/default); the page
+  renders an accent label by the chips while playing, cleared on stop.
+  (Done 2026-12-31.)
+- [x] T045 [US2] Stronger sounding-chip style (FR-010):
+  `.bb-song-page__pattern-chip--playing` → solid channel-colour fill, dark
+  on-colour text, 2px channel ring + soft glow; new
+  `.bb-song-page__channel-playing-inst` label style.
+  (Done 2026-12-31.)
+- [x] T046 Tests + docs for the amendment: app-core suite extended
+  (occurrence indices, repeated form entries, `:inst()` override, seq-chip
+  occurrence — 15 tests green); real-song derivation test on
+  `songs/nes/iron_keep.bax` (indices 0/2/8/12, `lead_vib`/`chord_hi`
+  bridge overrides); jsdom page tests updated for whole-song rows +
+  occurrence highlight + instrument labels; chrome tests updated for
+  whole-song chip counts. Full `npm test` green (862 desktop tests +
+  all workspaces + `mockups:check`); `codefence scan --staged` clean.
+  (Done 2026-12-31.)
+- [x] T047 Mockup 02 `?playing=1` regeneration for the amended styles
+  (FR-007/FR-010) per the 122 FR-015 flow: `src/pages/02-song-page.mjs`
+  amended (whole-song chip derivation from a mockup song model, occurrence-
+  exact solid-fill highlight, sounding-instrument label, updated copy);
+  `node generate.mjs` + `node capture.mjs` regenerated HTML + PNGs (both
+  themes); unrelated pages' PNG drift from the capture environment reverted.
+  (Done 2026-12-31 — verified in the rendered DOM: ch1 `phrase_a` occurs at
+  chip indices 0/2/6/8 with only index 2 highlighted and the `:inst(pad)`
+  override labelled against the `melody` default.)

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import type { AST } from '@beatbax/engine';
@@ -21,7 +21,11 @@ import {
   type ChipRegionValue,
   type ScaleEnforcementValue,
 } from '@beatbax/app-core/editor/song-settings-writeback';
-import { readSongPageModel, type SongPageModel } from '@beatbax/app-core/editor/song-page-model';
+import {
+  buildSongChannelChips,
+  readSongPageModel,
+  type SongPageModel,
+} from '@beatbax/app-core/editor/song-page-model';
 import type { SongPagePlayback } from '@beatbax/app-core/editor/song-page-playback';
 import { getAllChannelMeta, getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { Icon, Tooltip } from '../../design-system';
@@ -1005,6 +1009,19 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     </>
   );
 
+  /** Spec 139 amendment: whole-song per-channel chip timelines — every
+   *  section's role items concatenated in playback (form) order, so each
+   *  channel row reads as a timeline of the whole arrangement. */
+  const channelRows = useMemo(() => {
+    const metas = getAllChannelMeta(chip);
+    const lists = buildSongChannelChips(model, metas.map((_, index) => index + 1));
+    return metas.map((hw, index) => ({
+      hw,
+      channelId: index + 1,
+      chips: lists[index]?.chips ?? [],
+    }));
+  }, [model, chip]);
+
   if (sectionNames.length === 0) {
     return (
       <div className="bb-song-page" ref={rootRef}>
@@ -1022,13 +1039,11 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     );
   }
 
-  const active = selectedSection && sections[selectedSection] ? sections[selectedSection] : null;
-
   return (
     <div className="bb-song-page" ref={rootRef}>
       {overviewPanels}
       <div className="bb-song-page__block">
-        <div className="bb-song-page__label">Sections <InfoIcon text="The parts of this song. Pick one to see what every channel plays in it. Double-click to open in the Sequence page." /></div>
+        <div className="bb-song-page__label">Sections <InfoIcon text="The parts of this song. Double-click to open one in the Sequence page." /></div>
         <div className="bb-song-page__sections" role="tablist" aria-label="Sections">
           {sectionNames.map((name, index) => {
             if (renaming === name) {
@@ -1152,33 +1167,22 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
           </div>
         </div>
       ) : null}
-      {active && selectedSection ? (
-        <div className="bb-song-page__block">
+      <div className="bb-song-page__block">
           <div className="bb-song-page__label">
             Channels
-            <InfoIcon text="Every hardware channel for this chip. Select an instrument to bind or change it. Shows what each channel plays in the selected section. Edit sequence opens the Sequence page." />
+            <InfoIcon text="Every hardware channel for this chip, with the patterns it plays across the whole song in playback order. Select an instrument to bind or change it. During playback the sounding pattern occurrence and instrument are highlighted." />
           </div>
           <div className="bb-song-page__channel-list">
-            {getAllChannelMeta(chip).map((hw, idx) => {
-              const channelId = idx + 1;
+            {channelRows.map(({ hw, channelId, chips }) => {
               const color = getChannelColor(chip, channelId);
               const instrument = model.channelInstruments[channelId];
-
-              // Resolve which role this channel plays in the selected section.
-              // Fallback chain: explicit channel→role binding, then inverse of
-              // roleChannels (role→channel), then positional (Nth role → ch N).
-              let roleName = model.channelRoles[channelId];
-              if (!roleName) {
-                for (const [role, ch] of Object.entries(model.roleChannels)) {
-                  if (ch === channelId) { roleName = role; break; }
-                }
-              }
-              const role = roleName
-                ? active.roles.find((r) => r.role === roleName)
-                : active.roles[channelId - 1];
-              if (!roleName && role) roleName = role.role;
-
-              const unbound = !roleName && !instrument;
+              const unbound = chips.length === 0 && !instrument;
+              // Role tag only when the channel plays one consistent role across the song.
+              const roleNames = new Set(chips.map((chipItem) => chipItem.roleName));
+              const roleTag = roleNames.size === 1 ? [...roleNames][0] : null;
+              const playingIndex = playback?.channelPatternIndex?.[channelId];
+              const playingName = playback?.channelPatterns?.[channelId];
+              const playingInst = playback?.channelInstruments?.[channelId];
 
               return (
                 <div
@@ -1207,29 +1211,51 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                     </select>
                   </div>
                   <div className="bb-song-page__channel-plays">
-                    {roleName ? <span className="bb-song-page__channel-role-tag">{roleName}</span> : null}
-                    {role && role.items.length > 0 ? (
+                    {roleTag ? <span className="bb-song-page__channel-role-tag">{roleTag}</span> : null}
+                    {playingInst ? (
+                      <span
+                        className="bb-song-page__channel-playing-inst"
+                        title={`Instrument sounding now on ${hw.label}`}
+                      >
+                        {playingInst}
+                      </span>
+                    ) : null}
+                    {chips.length > 0 ? (
                       <div className="bb-song-page__channel-pattern-chips">
-                        {role.items.map((item) => (
-                          <button
-                            key={item.name}
-                            type="button"
-                            className={`bb-song-page__pattern-chip${!unbound && playback?.channelPatterns[channelId] === item.name ? ' bb-song-page__pattern-chip--playing' : ''}`}
-                            title={item.kind === 'seq' ? `Open sequence ${item.name}` : `Edit pattern ${item.name}`}
-                            onClick={() => {
-                              if (item.kind === 'seq') {
-                                onEditSequence?.({ section: selectedSection, role: roleName!, sequence: item.name });
-                              } else {
-                                onEditPattern?.(item.name);
-                              }
-                            }}
-                          >
-                            {item.name}
-                          </button>
-                        ))}
+                        {chips.map((chipItem, chipIndex) => {
+                          // Spec 139 amendment: highlight the sounding
+                          // occurrence only — a pattern used multiple times
+                          // has one chip per occurrence; the name guard
+                          // keeps the highlight honest if the playback
+                          // projection and the page model ever diverge.
+                          const playing =
+                            !unbound && playingIndex === chipIndex && playingName === chipItem.name;
+                          return (
+                            <button
+                              key={`${chipItem.sectionName}:${chipIndex}`}
+                              type="button"
+                              className={`bb-song-page__pattern-chip${playing ? ' bb-song-page__pattern-chip--playing' : ''}`}
+                              data-chip-section={chipItem.sectionName}
+                              title={`${chipItem.sectionName} · ${chipItem.kind === 'seq' ? `Open sequence ${chipItem.name}` : `Edit pattern ${chipItem.name}`}`}
+                              onClick={() => {
+                                if (chipItem.kind === 'seq') {
+                                  onEditSequence?.({
+                                    section: chipItem.sectionName,
+                                    role: chipItem.roleName,
+                                    sequence: chipItem.name,
+                                  });
+                                } else {
+                                  onEditPattern?.(chipItem.name);
+                                }
+                              }}
+                            >
+                              {chipItem.name}
+                            </button>
+                          );
+                        })}
                       </div>
                     ) : (
-                      <small>Not bound to this section</small>
+                      <small>Not bound in this song</small>
                     )}
                   </div>
                 </div>
@@ -1237,7 +1263,6 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
             })}
           </div>
         </div>
-      ) : null}
       {notice ? <p className="bb-song-page__notice">{notice}</p> : null}
       {formMenu ? (
         <div className="bb-pgrid__context-menu" style={{ left: formMenu.x, top: formMenu.y }} role="menu">

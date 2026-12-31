@@ -28,6 +28,15 @@
  *    segment's seqName when it is an authored item name (seq-backed role),
  *    else its patName (direct-pat role with a generated wrapper seq), else
  *    seqName ?? patName. Channels with no segment at songStep get no entry.
+ * 4. Occurrence index (spec 139 amendment): the sounding segment's offset
+ *    within the section block is walked against the role items' cumulative
+ *    steps to find the exact item occurrence, then mapped through the
+ *    whole-song chip timeline (`buildSongChannelChips`) to the global chip
+ *    index the page renders — so a pattern used multiple times highlights
+ *    only the sounding occurrence, not every chip with the same name.
+ * 5. Sounding instrument (spec 139 amendment): the sounding item's
+ *    `:inst(name)` override when present, else the channel's bound/default
+ *    instrument.
  *
  * `createSongPagePlaybackDeriver` precomputes the context once (the
  * workspace caches it keyed on song identity) so the per-tick cost is a
@@ -42,7 +51,15 @@ import {
   type ArrangementSectionBlock,
   type TimedSegment,
 } from './arrangement-slice.js';
-import { readSongPageModel, type SongPageModel, type SongPageRole } from './song-page-model.js';
+import {
+  buildSongChannelChips,
+  formSectionNames,
+  readSongPageModel,
+  resolveRoleForChannel,
+  type SongPageChip,
+  type SongPageModel,
+  type SongPageRole,
+} from './song-page-model.js';
 
 export interface SongPagePlayback {
   /** Authored name of the section sounding at songStep. */
@@ -53,19 +70,35 @@ export interface SongPagePlayback {
   /** channelId → name of the pattern/sequence chip sounding at songStep
    *  (matches the chip labels spec 133 renders on each row). */
   channelPatterns: Record<number, string>;
+  /** channelId → index into the row's whole-song chip list
+   *  (`buildSongChannelChips`) of the sounding occurrence (spec 139
+   *  amendment). Absent when the occurrence cannot be mapped. */
+  channelPatternIndex: Record<number, number>;
+  /** channelId → name of the instrument sounding at songStep: the item's
+   *  `:inst(name)` override when present, else the channel's bound/default
+   *  instrument (spec 139 amendment). */
+  channelInstruments: Record<number, string>;
 }
 
 export type SongPagePlaybackDeriver = (songStep: number) => SongPagePlayback | null;
 
 interface ChannelTimelineEntry {
   channelId: number;
+  /** Channel's bound/default instrument (no item override applied). */
+  inst: string | null;
   segments: TimedSegment[];
+  /** Whole-song chip list the page renders for this channel. */
+  chips: SongPageChip[];
+  /** Chip index where each playback-order section entry begins. */
+  entryStarts: number[];
 }
 
 interface SongPagePlaybackContext {
   blocks: ArrangementSectionBlock[];
   /** Form entry index per block (precomputed walk; null when unmapped). */
   blockFormEntries: Array<number | null>;
+  /** Section names in playback order (parallel to every entryStarts). */
+  chipOrder: string[];
   channels: ChannelTimelineEntry[];
   model: SongPageModel;
 }
@@ -137,33 +170,6 @@ function findSegmentAt(segments: TimedSegment[], step: number): TimedSegment | n
 }
 
 /**
- * The role the Song page resolves for a channel in a section (spec 133
- * fallback chain): explicit channel→role binding, then the inverse of
- * roleChannels, then positional (Nth role → channel N).
- */
-function resolveRoleForChannel(
-  model: SongPageModel,
-  sectionName: string,
-  channelId: number,
-): SongPageRole | null {
-  const section = model.sections[sectionName];
-  if (!section) return null;
-  let roleName = model.channelRoles[channelId];
-  if (!roleName) {
-    for (const [role, ch] of Object.entries(model.roleChannels)) {
-      if (ch === channelId) {
-        roleName = role;
-        break;
-      }
-    }
-  }
-  if (roleName) {
-    return section.roles.find((r) => r.role === roleName) ?? null;
-  }
-  return section.roles[channelId - 1] ?? null;
-}
-
-/**
  * Chip name for a sounding segment, matched against the role items the Song
  * page renders for the playing section so the indicator lands on the exact
  * chip label (spec 139 T040). Seq-backed roles render the sequence name;
@@ -180,6 +186,34 @@ function chipNameForSegment(
   return segment.seqName ?? segment.patName;
 }
 
+/**
+ * Item occurrence sounding at `offset` within the section block (spec 139
+ * amendment): walk the role items' cumulative steps. Exact range+name match
+ * wins; a range-only match (timeline/model step misalignment) is the next
+ * best positional guess; otherwise the first item with the chip name.
+ */
+function findItemIndexAt(
+  role: SongPageRole | null,
+  chipName: string,
+  offset: number,
+): number | null {
+  if (!role || role.items.length === 0) return null;
+  let cumulative = 0;
+  let rangeMatch: number | null = null;
+  let nameMatch: number | null = null;
+  for (let i = 0; i < role.items.length; i++) {
+    const item = role.items[i]!;
+    const end = cumulative + Math.max(1, item.steps);
+    if (item.name === chipName && nameMatch === null) nameMatch = i;
+    if (offset >= cumulative && offset < end) {
+      if (item.name === chipName) return i;
+      if (rangeMatch === null) rangeMatch = i;
+    }
+    cumulative = end;
+  }
+  return rangeMatch ?? nameMatch;
+}
+
 function buildContext(source: string, song: unknown, ast: unknown): SongPagePlaybackContext | null {
   const model = readSongPageModel(source, ast);
   // Classic songs (no authored sections) show the empty state — no indicators.
@@ -187,12 +221,23 @@ function buildContext(source: string, song: unknown, ast: unknown): SongPagePlay
   const blocks = listArrangementSections(source, song, ast);
   if (blocks.length === 0) return null;
   const formName = Object.keys(model.forms)[0];
-  const formSectionNames = formName ? (model.forms[formName]?.sectionNames ?? []) : [];
+  const formSectionNamesList = formName ? (model.forms[formName]?.sectionNames ?? []) : [];
   const timelines = buildChannelTimelines(source, song, ast);
+  const chipLists = buildSongChannelChips(
+    model,
+    timelines.map((row) => row.channelId),
+  );
   return {
     blocks,
-    blockFormEntries: computeBlockFormEntries(blocks, formSectionNames),
-    channels: timelines.map((row) => ({ channelId: row.channelId, segments: row.segments })),
+    blockFormEntries: computeBlockFormEntries(blocks, formSectionNamesList),
+    chipOrder: formSectionNames(model),
+    channels: timelines.map((row, index) => ({
+      channelId: row.channelId,
+      inst: row.inst ?? model.channelInstruments[row.channelId] ?? null,
+      segments: row.segments,
+      chips: chipLists[index]?.chips ?? [],
+      entryStarts: chipLists[index]?.entryStarts ?? [],
+    })),
     model,
   };
 }
@@ -203,16 +248,44 @@ function deriveFromContext(ctx: SongPagePlaybackContext, songStep: number): Song
   if (blockIndex < 0) return null;
   const block = ctx.blocks[blockIndex]!;
   const channelPatterns: Record<number, string> = {};
+  const channelPatternIndex: Record<number, number> = {};
+  const channelInstruments: Record<number, string> = {};
   for (const channel of ctx.channels) {
     const segment = findSegmentAt(channel.segments, songStep);
     if (!segment) continue;
     const role = resolveRoleForChannel(ctx.model, block.label, channel.channelId);
-    channelPatterns[channel.channelId] = chipNameForSegment(segment, role);
+    const chipName = chipNameForSegment(segment, role);
+    channelPatterns[channel.channelId] = chipName;
+
+    // Occurrence index (spec 139 amendment): offset walk within the block,
+    // then map through the whole-song chip timeline.
+    const offset = Math.max(0, segment.startStep - block.startStep);
+    const itemIndex = findItemIndexAt(role, chipName, offset);
+    if (itemIndex != null) {
+      const formEntry = ctx.blockFormEntries[blockIndex] ?? null;
+      let entryIndex = -1;
+      if (formEntry != null && ctx.chipOrder[formEntry] === block.label) {
+        entryIndex = formEntry;
+      } else {
+        // No form (or unmapped block): first playback-order entry for the section.
+        entryIndex = ctx.chipOrder.indexOf(block.label);
+      }
+      if (entryIndex >= 0 && entryIndex < channel.entryStarts.length) {
+        channelPatternIndex[channel.channelId] = channel.entryStarts[entryIndex]! + itemIndex;
+      }
+      // Sounding instrument: the item's :inst() override, else the channel default.
+      const inst = role?.items[itemIndex]?.inst ?? channel.inst;
+      if (inst) channelInstruments[channel.channelId] = inst;
+    } else if (channel.inst) {
+      channelInstruments[channel.channelId] = channel.inst;
+    }
   }
   return {
     sectionName: block.label,
     formEntryIndex: ctx.blockFormEntries[blockIndex] ?? null,
     channelPatterns,
+    channelPatternIndex,
+    channelInstruments,
   };
 }
 

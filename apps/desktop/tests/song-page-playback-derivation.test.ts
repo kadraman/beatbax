@@ -113,4 +113,34 @@ describe('song-page playback derivation — real songs (spec 139 T020)', () => {
     ].join('\n');
     expect(deriveFor(source)(0)).toBeNull();
   });
+
+  it('maps sounding occurrences and instruments on songs/nes/iron_keep.bax (spec 139 amendment)', () => {
+    const source = readFileSync(
+      path.resolve(__dirname, '../../../songs/nes/iron_keep.bax'),
+      'utf8',
+    );
+    const derive = deriveFor(source);
+    // Whole-song chip list for channel 1 (form main = theme_a, theme_b,
+    // bridge, reprise; 4 patterns each): indices 0-3 theme_a, 4-7 theme_b,
+    // 8-11 bridge, 12-15 reprise.
+    expect(derive(0)?.channelPatterns[1]).toBe('mel_a1');
+    expect(derive(0)?.channelPatternIndex[1]).toBe(0);
+    expect(derive(0)?.channelInstruments[1]).toBe('lead');
+    // Second occurrence of the master pattern mel_a1 — same name, index 2.
+    expect(derive(32)?.channelPatterns[1]).toBe('mel_a1');
+    expect(derive(32)?.channelPatternIndex[1]).toBe(2);
+    expect(derive(16)?.channelPatternIndex[1]).toBe(1);
+    // Bridge: :inst(lead_vib) / :inst(chord_hi) transforms override the
+    // channel defaults while the bridge plays.
+    expect(derive(128)?.sectionName).toBe('bridge');
+    expect(derive(128)?.channelPatternIndex[1]).toBe(8);
+    expect(derive(128)?.channelInstruments[1]).toBe('lead_vib');
+    expect(derive(128)?.channelInstruments[2]).toBe('chord_hi');
+    expect(derive(144)?.channelPatternIndex[1]).toBe(9);
+    // Reprise: back to the channel defaults, indices continue past bridge.
+    expect(derive(192)?.sectionName).toBe('reprise');
+    expect(derive(192)?.channelPatternIndex[1]).toBe(12);
+    expect(derive(192)?.channelInstruments[1]).toBe('lead');
+    expect(derive(192)?.channelInstruments[2]).toBe('chord');
+  });
 });
