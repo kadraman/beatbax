@@ -84,7 +84,9 @@ export function DesktopSliceMatrix({
     const pointerId = event.pointerId;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
-      if ((ev.buttons & 1) !== 1) { cleanup(); return; }
+      // Fix #317: do not guard on ev.buttons here. WSLg/Linux can report
+      // buttons=0 mid-drag even while the button is held, which silently
+      // killed the gesture. The gesture ends only on pointerup/pointercancel.
       const el = document.elementFromPoint?.(ev.clientX, ev.clientY)
         ?.closest('button[data-channel][data-song-step]') ?? null;
       const target = el

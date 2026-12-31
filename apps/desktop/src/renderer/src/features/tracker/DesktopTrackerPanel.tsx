@@ -560,7 +560,9 @@ function DesktopTrackerPanelView({
     const pointerId = event.pointerId;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
-      if ((ev.buttons & 1) !== 1) { cleanup(); return; }
+      // Fix #317: do not guard on ev.buttons here. WSLg/Linux can report
+      // buttons=0 mid-drag even while the button is held, which silently
+      // killed the gesture. The gesture ends only on pointerup/pointercancel.
       const face = document.elementFromPoint?.(ev.clientX, ev.clientY)?.closest('[data-step]') ?? null;
       if (!face) return;
       const stepIndex = Number(face.getAttribute('data-step')) - 1;
@@ -891,8 +893,17 @@ function DesktopTrackerPanelView({
 
   const handleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
-      return;
+    // Fix #318: only block text-entry fields, not checkboxes/radios/buttons.
+    // A focused checkbox or select inside the panel should not kill letter
+    // shortcuts while a multi-selection is active.
+    if (target) {
+      const tag = target.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (tag === 'INPUT') {
+        const inputType = (target as HTMLInputElement).type;
+        // Block only text-entry input types; allow checkbox, radio, button, etc.
+        if (!['checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'range'].includes(inputType)) return;
+      }
     }
     if (!rootRef.current?.contains(document.activeElement)) return;
     if (!model) return;
@@ -1744,6 +1755,10 @@ function DesktopTrackerPanelView({
                         aria-current={isPlaying ? 'step' : undefined}
                         onPointerDown={(e) => {
                           if (e.button !== 0) return;
+                          // Fix #318: ensure the panel root has focus so keyboard
+                          // shortcuts work after selection, even if focus was
+                          // previously on a checkbox/select inside the panel.
+                          rootRef.current?.focus();
                           if (e.shiftKey) {
                             selectionRef.current.extend(step.stepIndex);
                             setSelectedStep(step.stepIndex);

@@ -1087,6 +1087,11 @@ select.bb-song-page__form-input {
     z-index: 40;
     background: rgba(0, 0, 0, 0.35);
   }
+  /* Fix #316: while an arrange drag is active, let drop events pass through
+     the scrim to the grid below. Click-to-close still works when not dragging. */
+  .bb-arrange-drag-active .bb-bank-drawer__scrim {
+    pointer-events: none;
+  }
 }
 
 .bb-mode-visual #bb-three-pane-host {
@@ -5574,6 +5579,7 @@ select.bb-song-page__form-input {
   border-radius: 4px;
   background: var(--bb-cell-bg);
   border: 1px solid var(--bb-cell-edge);
+  user-select: none;
   transition: background-color 120ms ease-out, border-color 120ms ease-out,
     box-shadow 120ms ease-out, filter 120ms ease-out;
 }

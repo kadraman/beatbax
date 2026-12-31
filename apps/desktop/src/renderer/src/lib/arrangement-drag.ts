@@ -86,11 +86,21 @@ function armArrangeDragEnd(): void {
   arrangeDragEndArmed = true;
   window.addEventListener('dragend', () => {
     activeArrangeDrag = null;
+    document.body.classList.remove('bb-arrange-drag-active');
+  });
+  // Fallback: if the drop lands outside any handler, dragend still fires on the
+  // source. Also clear on drop at document level for safety.
+  window.addEventListener('drop', () => {
+    activeArrangeDrag = null;
+    document.body.classList.remove('bb-arrange-drag-active');
   });
 }
 
 export function setArrangeDrag(event: ArrangeDragEvent, payload: ArrangeDragPayload): void {
   activeArrangeDrag = payload;
+  if (typeof document !== 'undefined') {
+    document.body.classList.add('bb-arrange-drag-active');
+  }
   const json = JSON.stringify(payload);
   event.dataTransfer.setData(ARRANGE_DRAG_MIME, json);
   // text/plain survives Electron builds that drop custom MIME types on drop.
@@ -102,6 +112,9 @@ export function setArrangeDrag(event: ArrangeDragEvent, payload: ArrangeDragPayl
 /** Forget a drag that ended without a drop. Tests call this; the window listener covers the app. */
 export function endArrangeDrag(): void {
   activeArrangeDrag = null;
+  if (typeof document !== 'undefined') {
+    document.body.classList.remove('bb-arrange-drag-active');
+  }
 }
 
 export function readArrangeDrag(event: ArrangeDragEvent): ArrangeDragPayload | null {
