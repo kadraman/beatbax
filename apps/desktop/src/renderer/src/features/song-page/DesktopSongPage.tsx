@@ -137,7 +137,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   /** Spec 139: live playback indicators pushed by the workspace. */
   const [playback, setPlaybackState] = useState<SongPagePlayback | null>(null);
   const playbackRef = useRef<SongPagePlayback | null>(null);
-  /** Spec 139 T030b + FixBrief review fix (PR #337): the playback
+  /** Spec 139 T030b + FixBrief review fix (PR 337): the playback
    *  occurrence (section name + form entry index) when the user last
    *  clicked a section manually — follow is overridden until playback
    *  crosses into a different occurrence (the next boundary). Tracking the
