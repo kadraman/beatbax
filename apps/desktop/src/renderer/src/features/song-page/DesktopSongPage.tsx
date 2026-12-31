@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
 import type { AST } from '@beatbax/engine';
@@ -21,13 +21,20 @@ import {
   type ChipRegionValue,
   type ScaleEnforcementValue,
 } from '@beatbax/app-core/editor/song-settings-writeback';
-import { readSongPageModel, type SongPageModel } from '@beatbax/app-core/editor/song-page-model';
+import {
+  buildSongChannelChips,
+  readSongPageModel,
+  type SongPageModel,
+} from '@beatbax/app-core/editor/song-page-model';
+import type { SongPagePlayback } from '@beatbax/app-core/editor/song-page-playback';
 import { getAllChannelMeta, getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 import { Icon, Tooltip } from '../../design-system';
 import { mountReactRoot, unmountReactRoot } from '../../utils/react-root';
 
 export interface DesktopSongPageHandle {
   update: (source: string, ast: unknown) => void;
+  /** Spec 139: push the derived playback indicators (null clears them). */
+  setPlayback: (state: SongPagePlayback | null) => void;
   dispose: () => void;
 }
 
@@ -127,6 +134,17 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   const [model, setModel] = useState<SongPageModel>(EMPTY_MODEL);
   const [ast, setAst] = useState<AST | null>(null);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
+  /** Spec 139: live playback indicators pushed by the workspace. */
+  const [playback, setPlaybackState] = useState<SongPagePlayback | null>(null);
+  const playbackRef = useRef<SongPagePlayback | null>(null);
+  /** Spec 139 T030b + FixBrief review fix (PR 337): the playback
+   *  occurrence (section name + form entry index) when the user last
+   *  clicked a section manually — follow is overridden until playback
+   *  crosses into a different occurrence (the next boundary). Tracking the
+   *  occurrence, not just the section name, lets follow resume at
+   *  repeated-section boundaries (form `verse, verse, chorus`: the second
+   *  verse is a new occurrence even though its name is unchanged). */
+  const followOverrideRef = useRef<{ sectionName: string; formEntryIndex: number | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const sourceRef = useRef(source);
   sourceRef.current = source;
@@ -193,9 +211,45 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     });
   }, []);
 
-  useImperativeHandle(songRef, () => ({ update, dispose: () => undefined }), [update]);
+  const setPlayback = useCallback((state: SongPagePlayback | null) => {
+    playbackRef.current = state;
+    // Stop (null) ends follow; the selection stays where it is.
+    if (state === null) followOverrideRef.current = null;
+    setPlaybackState(state);
+  }, []);
+
+  /** Spec 139 T030b: a manual section click overrides follow playback until
+   *  the next section boundary (the playing occurrence at click time is the
+   *  reference the override clears against). */
+  const selectSection = useCallback((name: string) => {
+    const state = playbackRef.current;
+    followOverrideRef.current = state?.sectionName
+      ? { sectionName: state.sectionName, formEntryIndex: state.formEntryIndex }
+      : null;
+    setSelectedSection(name);
+  }, []);
+
+  useImperativeHandle(songRef, () => ({ update, setPlayback, dispose: () => undefined }), [update, setPlayback]);
 
   const sections = model.sections;
+  // Spec 139 T030b: follow playback — the displayed section tracks the
+  // playing section. A manual click overrides until playback crosses into a
+  // different occurrence (section name + form entry index); stop (null)
+  // ends follow and keeps the selection; paused keeps state (the workspace
+  // simply stops pushing new positions).
+  useEffect(() => {
+    const name = playback?.sectionName;
+    if (!name) return;
+    const override = followOverrideRef.current;
+    if (override != null) {
+      const sameOccurrence =
+        name === override.sectionName &&
+        (playback?.formEntryIndex ?? null) === override.formEntryIndex;
+      if (sameOccurrence) return;
+      followOverrideRef.current = null;
+    }
+    if (sections[name]) setSelectedSection(name);
+  }, [playback, sections]);
   const formName = Object.keys(model.forms)[0] ?? null;
   const formSections: string[] = formName ? (model.forms[formName]?.sectionNames ?? []) : [];
   const seenSections = new Set<string>();
@@ -236,6 +290,23 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     const focus = () => { rootRef.current?.querySelector<HTMLElement>(selector)?.focus(); };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focus);
     else focus();
+  };
+
+  /**
+   * Restore focus to a button after its edit form closes. Deferred to the
+   * next frame because the button only exists once the form has unmounted —
+   * but skipped when focus has already moved to a real element in the
+   * meantime (the user clicked or tabbed elsewhere), so the restore never
+   * steals focus.
+   */
+  const focusSoon = (ref: React.RefObject<HTMLButtonElement | null>) => {
+    const restore = () => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      ref.current?.focus();
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restore);
+    else restore();
   };
 
   const createFirstSection = () => {
@@ -366,11 +437,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     setMetadataEditing(false);
     setMetaDraft({ name: '', artist: '', description: '', tags: '' });
     // Return focus to the Edit button.
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => editMetadataBtnRef.current?.focus());
-    } else {
-      editMetadataBtnRef.current?.focus();
-    }
+    focusSoon(editMetadataBtnRef);
   };
 
   const saveMetadataEdit = () => {
@@ -419,22 +486,10 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
       setNotice(null);
     }
     // Return focus to the Edit button.
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => editMetadataBtnRef.current?.focus());
-    } else {
-      editMetadataBtnRef.current?.focus();
-    }
+    focusSoon(editMetadataBtnRef);
   };
 
   // ── Settings editing (spec 132) ──
-
-  const focusSoon = (ref: React.RefObject<HTMLButtonElement | null>) => {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => ref.current?.focus());
-    } else {
-      ref.current?.focus();
-    }
-  };
 
   const openSettingsEdit = () => {
     const scale = ast?.scale;
@@ -965,6 +1020,19 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     </>
   );
 
+  /** Spec 139 amendment: whole-song per-channel chip timelines — every
+   *  section's role items concatenated in playback (form) order, so each
+   *  channel row reads as a timeline of the whole arrangement. */
+  const channelRows = useMemo(() => {
+    const metas = getAllChannelMeta(chip);
+    const lists = buildSongChannelChips(model, metas.map((_, index) => index + 1));
+    return metas.map((hw, index) => ({
+      hw,
+      channelId: index + 1,
+      chips: lists[index]?.chips ?? [],
+    }));
+  }, [model, chip]);
+
   if (sectionNames.length === 0) {
     return (
       <div className="bb-song-page" ref={rootRef}>
@@ -982,13 +1050,11 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
     );
   }
 
-  const active = selectedSection && sections[selectedSection] ? sections[selectedSection] : null;
-
   return (
     <div className="bb-song-page" ref={rootRef}>
       {overviewPanels}
       <div className="bb-song-page__block">
-        <div className="bb-song-page__label">Sections <InfoIcon text="The parts of this song. Pick one to see what every channel plays in it. Double-click to open in the Sequence page." /></div>
+        <div className="bb-song-page__label">Sections <InfoIcon text="The parts of this song. Double-click to open one in the Sequence page." /></div>
         <div className="bb-song-page__sections" role="tablist" aria-label="Sections">
           {sectionNames.map((name, index) => {
             if (renaming === name) {
@@ -1017,8 +1083,8 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                 aria-selected={selectedSection === name}
                 tabIndex={selectedSection === name ? 0 : -1}
                 data-section-name={name}
-                className={`bb-song-page__section${selectedSection === name ? ' bb-song-page__section--active' : ''}`}
-                onClick={() => setSelectedSection(name)}
+                className={`bb-song-page__section${selectedSection === name ? ' bb-song-page__section--active' : ''}${playback?.sectionName === name ? ' bb-song-page__section--playing' : ''}`}
+                onClick={() => selectSection(name)}
                 onDoubleClick={() => onNavigateToSection?.(name)}
                 onKeyDown={onSectionKeyDown(index)}
                 onContextMenu={(event) => {
@@ -1075,11 +1141,11 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                   ) : null}
                   <button
                     type="button"
-                    className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}`}
+                    className={`bb-song-page__form-clip${name === selectedSection ? ' is-current' : ''}${playback?.formEntryIndex === index ? ' bb-song-page__form-clip--playing' : ''}`}
                     data-form-index={index}
                     draggable
                     title={`${name}. Drag to reorder. Right-click to duplicate or remove. Double-click to open in the Sequence page.`}
-                    onClick={() => { if (sections[name]) setSelectedSection(name); }}
+                    onClick={() => { if (sections[name]) selectSection(name); }}
                     onDoubleClick={() => onNavigateToSection?.(name)}
                     onKeyDown={onFormClipKeyDown(index)}
                     onContextMenu={(event) => {
@@ -1112,33 +1178,22 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
           </div>
         </div>
       ) : null}
-      {active && selectedSection ? (
-        <div className="bb-song-page__block">
+      <div className="bb-song-page__block">
           <div className="bb-song-page__label">
             Channels
-            <InfoIcon text="Every hardware channel for this chip. Select an instrument to bind or change it. Shows what each channel plays in the selected section. Edit sequence opens the Sequence page." />
+            <InfoIcon text="Every hardware channel for this chip, with the patterns it plays across the whole song in playback order. Select an instrument to bind or change it. During playback the sounding pattern occurrence and instrument are highlighted." />
           </div>
           <div className="bb-song-page__channel-list">
-            {getAllChannelMeta(chip).map((hw, idx) => {
-              const channelId = idx + 1;
+            {channelRows.map(({ hw, channelId, chips }) => {
               const color = getChannelColor(chip, channelId);
               const instrument = model.channelInstruments[channelId];
-
-              // Resolve which role this channel plays in the selected section.
-              // Fallback chain: explicit channel→role binding, then inverse of
-              // roleChannels (role→channel), then positional (Nth role → ch N).
-              let roleName = model.channelRoles[channelId];
-              if (!roleName) {
-                for (const [role, ch] of Object.entries(model.roleChannels)) {
-                  if (ch === channelId) { roleName = role; break; }
-                }
-              }
-              const role = roleName
-                ? active.roles.find((r) => r.role === roleName)
-                : active.roles[channelId - 1];
-              if (!roleName && role) roleName = role.role;
-
-              const unbound = !roleName && !instrument;
+              const unbound = chips.length === 0 && !instrument;
+              // Role tag only when the channel plays one consistent role across the song.
+              const roleNames = new Set(chips.map((chipItem) => chipItem.roleName));
+              const roleTag = roleNames.size === 1 ? [...roleNames][0] : null;
+              const playingIndex = playback?.channelPatternIndex?.[channelId];
+              const playingName = playback?.channelPatterns?.[channelId];
+              const playingInst = playback?.channelInstruments?.[channelId];
 
               return (
                 <div
@@ -1167,29 +1222,51 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
                     </select>
                   </div>
                   <div className="bb-song-page__channel-plays">
-                    {roleName ? <span className="bb-song-page__channel-role-tag">{roleName}</span> : null}
-                    {role && role.items.length > 0 ? (
+                    {roleTag ? <span className="bb-song-page__channel-role-tag">{roleTag}</span> : null}
+                    {playingInst ? (
+                      <span
+                        className="bb-song-page__channel-playing-inst"
+                        title={`Instrument sounding now on ${hw.label}`}
+                      >
+                        {playingInst}
+                      </span>
+                    ) : null}
+                    {chips.length > 0 ? (
                       <div className="bb-song-page__channel-pattern-chips">
-                        {role.items.map((item) => (
-                          <button
-                            key={item.name}
-                            type="button"
-                            className="bb-song-page__pattern-chip"
-                            title={item.kind === 'seq' ? `Open sequence ${item.name}` : `Edit pattern ${item.name}`}
-                            onClick={() => {
-                              if (item.kind === 'seq') {
-                                onEditSequence?.({ section: selectedSection, role: roleName!, sequence: item.name });
-                              } else {
-                                onEditPattern?.(item.name);
-                              }
-                            }}
-                          >
-                            {item.name}
-                          </button>
-                        ))}
+                        {chips.map((chipItem, chipIndex) => {
+                          // Spec 139 amendment: highlight the sounding
+                          // occurrence only — a pattern used multiple times
+                          // has one chip per occurrence; the name guard
+                          // keeps the highlight honest if the playback
+                          // projection and the page model ever diverge.
+                          const playing =
+                            !unbound && playingIndex === chipIndex && playingName === chipItem.name;
+                          return (
+                            <button
+                              key={`${chipItem.sectionName}:${chipIndex}`}
+                              type="button"
+                              className={`bb-song-page__pattern-chip${playing ? ' bb-song-page__pattern-chip--playing' : ''}`}
+                              data-chip-section={chipItem.sectionName}
+                              title={`${chipItem.sectionName} · ${chipItem.kind === 'seq' ? `Open sequence ${chipItem.name}` : `Edit pattern ${chipItem.name}`}`}
+                              onClick={() => {
+                                if (chipItem.kind === 'seq') {
+                                  onEditSequence?.({
+                                    section: chipItem.sectionName,
+                                    role: chipItem.roleName,
+                                    sequence: chipItem.name,
+                                  });
+                                } else {
+                                  onEditPattern?.(chipItem.name);
+                                }
+                              }}
+                            >
+                              {chipItem.name}
+                            </button>
+                          );
+                        })}
                       </div>
                     ) : (
-                      <small>Not bound to this section</small>
+                      <small>Not bound in this song</small>
                     )}
                   </div>
                 </div>
@@ -1197,7 +1274,6 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
             })}
           </div>
         </div>
-      ) : null}
       {notice ? <p className="bb-song-page__notice">{notice}</p> : null}
       {formMenu ? (
         <div className="bb-pgrid__context-menu" style={{ left: formMenu.x, top: formMenu.y }} role="menu">
@@ -1268,6 +1344,7 @@ export function createDesktopSongPage(
   });
   return {
     update: (source, ast) => handleRef.current?.update(source, ast),
+    setPlayback: (state) => handleRef.current?.setPlayback(state),
     dispose: () => unmountReactRoot(container, root),
   };
 }

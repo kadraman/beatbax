@@ -624,6 +624,23 @@ select.bb-song-page__form-input {
   outline-offset: 1px;
   background: var(--bb-color-surface-active, #37373d);
 }
+/* Spec 139: playing-section indicator — accent outline + tint, distinct
+   from the --active selection style, with the maintainer-approved pulse
+   (mockup 02 ?playing=1). Static accent remains under reduced motion. */
+.bb-song-page__section--playing {
+  outline: 2px solid var(--bb-color-accent, #c8a227);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--bb-color-accent, #c8a227) 14%, var(--bb-color-surface-raised, #252526));
+  animation: bb-playing-pulse 1.2s ease-in-out infinite;
+}
+@keyframes bb-playing-pulse {
+  0%, 100% { outline-color: var(--bb-color-accent, #c8a227); }
+  50% { outline-color: color-mix(in srgb, var(--bb-color-accent, #c8a227) 30%, transparent); }
+}
+[data-reduce-motion="true"] .bb-song-page__section--playing { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduce-motion="false"]) .bb-song-page__section--playing { animation: none; }
+}
 .bb-song-page__section--add {
   color: var(--bb-color-text-secondary, var(--text-muted, #858585));
   border-style: dashed;
@@ -654,6 +671,13 @@ select.bb-song-page__form-input {
   cursor: grab;
 }
 .bb-song-page__form-clip.is-current { border-color: var(--bb-color-text-primary, var(--bb-fg, #d4d4d4)); }
+/* Spec 139: current form-position chip during playback (static). */
+.bb-song-page__form-clip--playing {
+  background: var(--bb-color-accent, #c8a227);
+  border-color: var(--bb-color-accent, #c8a227);
+  color: var(--bb-color-text-on-accent, #1e1e1e);
+  font-weight: 700;
+}
 .bb-song-page__form-chip-wrap { position: relative; display: inline-flex; align-items: center; }
 .bb-song-page__form-insert-marker {
   display: inline-block;
@@ -746,6 +770,28 @@ select.bb-song-page__form-input {
 }
 .bb-song-page__pattern-chip:hover {
   background: color-mix(in srgb, var(--bb-channel, #569cd6) 32%, transparent);
+}
+/* Spec 139: sounding pattern chip during playback (static) — solid
+   channel-colour fill with dark on-colour text, a 2px channel ring and a
+   soft glow, so the sounding occurrence stands out clearly from the base
+   18% tint (maintainer UX review: the previous 45% tint + 1px ring was too
+   subtle). */
+.bb-song-page__pattern-chip--playing {
+  background: var(--bb-channel, #569cd6);
+  border-color: var(--bb-channel, #569cd6);
+  color: var(--bb-color-text-on-accent, #1e1e1e);
+  font-weight: 700;
+  box-shadow:
+    0 0 0 2px var(--bb-channel, #569cd6),
+    0 0 12px color-mix(in srgb, var(--bb-channel, #569cd6) 55%, transparent);
+}
+/* Spec 139 amendment: instrument sounding now on the channel, shown as a
+   label by the pattern chips (accent so it reads as a live indicator). */
+.bb-song-page__channel-playing-inst {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--bb-color-accent, #c8a227);
 }
 .bb-song-page__channel-plays small {
   font-size: 10px;

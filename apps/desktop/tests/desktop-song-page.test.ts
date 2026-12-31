@@ -32,6 +32,24 @@ describe('DesktopSongPage', () => {
     '',
   ].join('\n');
 
+  /** Consecutive identical form entries (FixBrief review fix, PR #337). */
+  const CONSECUTIVE_SONG = [
+    'chip gameboy',
+    'inst lead type=pulse1',
+    'pat a = C4',
+    'pat b = D4',
+    'pat c = E4',
+    'section verse {',
+    '  mel = a b',
+    '}',
+    'section chorus {',
+    '  mel = c',
+    '}',
+    'form main = verse, verse, chorus',
+    'channel 1 => inst lead role mel form main',
+    '',
+  ].join('\n');
+
   beforeEach(async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -856,5 +874,288 @@ describe('DesktopSongPage', () => {
     // The chevron still expands Metadata/Settings below the bar.
     await clickChevron();
     expect(container.querySelector('#bb-song-page-overview')!.className).not.toContain('bb-song-page__overview--collapsed');
+  });
+
+  describe('playback visualisation (spec 139)', () => {
+    async function pushPlayback(state: {
+      sectionName: string | null;
+      formEntryIndex: number | null;
+      channelPatterns: Record<number, string>;
+      channelPatternIndex?: Record<number, number>;
+      channelInstruments?: Record<number, string>;
+    } | null): Promise<void> {
+      await act(async () => {
+        songPage.setPlayback(
+          state
+            ? { channelPatternIndex: {}, channelInstruments: {}, ...state }
+            : null,
+        );
+      });
+    }
+
+    function sectionButton(name: string): HTMLElement {
+      const el = container.querySelector<HTMLElement>(`[data-section-name="${name}"]`);
+      expect(el).not.toBeNull();
+      return el!;
+    }
+
+    function formChip(index: number): HTMLElement {
+      const el = container.querySelector<HTMLElement>(`[data-form-index="${index}"]`);
+      expect(el).not.toBeNull();
+      return el!;
+    }
+
+    function rowChips(channelId: number): HTMLElement[] {
+      const row = container.querySelector<HTMLElement>(`.bb-song-page__channel-row[data-channel-id="${channelId}"]`);
+      expect(row).not.toBeNull();
+      return Array.from(row!.querySelectorAll<HTMLElement>('.bb-song-page__pattern-chip'));
+    }
+
+    function playingChips(channelId: number): string[] {
+      return rowChips(channelId)
+        .filter((chip) => chip.className.includes('bb-song-page__pattern-chip--playing'))
+        .map((chip) => chip.textContent ?? '');
+    }
+
+    function playingChipIndex(channelId: number): number {
+      return rowChips(channelId).findIndex((chip) =>
+        chip.className.includes('bb-song-page__pattern-chip--playing'),
+      );
+    }
+
+    function playingInstLabels(): string[] {
+      return Array.from(container.querySelectorAll<HTMLElement>('.bb-song-page__channel-playing-inst'))
+        .map((el) => el.textContent ?? '');
+    }
+
+    it('renders the indicator classes from setPlayback and clears them on null (T033)', async () => {
+      await open(FORM_SONG);
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'a', 2: 'c' },
+        channelPatternIndex: { 1: 0, 2: 0 },
+        channelInstruments: { 1: 'lead', 2: 'lead' },
+      });
+
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--playing');
+      expect(sectionButton('chorus').className).not.toContain('bb-song-page__section--playing');
+      expect(formChip(0).className).toContain('bb-song-page__form-clip--playing');
+      expect(formChip(1).className).not.toContain('bb-song-page__form-clip--playing');
+      expect(formChip(2).className).not.toContain('bb-song-page__form-clip--playing');
+      expect(playingChips(1)).toEqual(['a']);
+      expect(playingChips(2)).toEqual(['c']);
+      // Sounding-instrument labels appear by the chips while playing.
+      expect(playingInstLabels()).toEqual(['lead', 'lead']);
+      // Unbound rows (3-4) never render indicators.
+      expect(playingChips(3)).toEqual([]);
+      expect(playingChips(4)).toEqual([]);
+
+      await pushPlayback(null);
+      expect(container.querySelector('.bb-song-page__section--playing')).toBeNull();
+      expect(container.querySelector('.bb-song-page__form-clip--playing')).toBeNull();
+      expect(container.querySelector('.bb-song-page__pattern-chip--playing')).toBeNull();
+      expect(playingInstLabels()).toEqual([]);
+    });
+
+    it('never indicates unbound rows even when the playback state carries their id (T033)', async () => {
+      await open(FORM_SONG);
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'a', 3: 'a', 4: 'a' },
+        channelPatternIndex: { 1: 0, 3: 0, 4: 0 },
+      });
+      expect(playingChips(3)).toEqual([]);
+      expect(playingChips(4)).toEqual([]);
+      expect(container.querySelectorAll('.bb-song-page__channel-row--unbound .bb-song-page__pattern-chip--playing').length).toBe(0);
+    });
+
+    it('renders whole-song chips in playback order and highlights only the sounding occurrence', async () => {
+      await open(FORM_SONG);
+      // form main = verse, chorus, verse — channel 1 (role mel) renders
+      // verse(a, b) + chorus(d) + verse(a, b) as one timeline.
+      expect(rowChips(1).map((chip) => chip.textContent)).toEqual(['a', 'b', 'd', 'a', 'b']);
+      expect(rowChips(1).map((chip) => chip.getAttribute('data-chip-section'))).toEqual([
+        'verse', 'verse', 'chorus', 'verse', 'verse',
+      ]);
+
+      // First verse, first pattern: occurrence 0 — not the same-name chip at 3.
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'a' },
+        channelPatternIndex: { 1: 0 },
+      });
+      expect(playingChips(1)).toEqual(['a']);
+      expect(playingChipIndex(1)).toBe(0);
+
+      // Second verse entry (form entry 2): the master pattern "a" sounds
+      // again — only its own occurrence chip (global index 3) highlights.
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 2,
+        channelPatterns: { 1: 'a' },
+        channelPatternIndex: { 1: 3 },
+      });
+      expect(playingChips(1)).toEqual(['a']);
+      expect(playingChipIndex(1)).toBe(3);
+    });
+
+    it('follow playback moves the displayed section to the sounding section (T030b)', async () => {
+      await open(FORM_SONG);
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+
+      await pushPlayback({
+        sectionName: 'chorus',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'd', 2: 'c' },
+        channelPatternIndex: { 1: 2, 2: 1 },
+      });
+      // Follow: the selected section moved to the playing section...
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+      expect(sectionButton('verse').className).not.toContain('bb-song-page__section--active');
+      // ...the channel rows keep the whole-song timeline (they no longer
+      // re-render per selected section) and the sounding chip is highlighted.
+      expect(rowChips(1).map((chip) => chip.textContent)).toEqual(['a', 'b', 'd', 'a', 'b']);
+      expect(playingChips(1)).toEqual(['d']);
+      expect(playingChipIndex(1)).toBe(2);
+      expect(formChip(1).className).toContain('bb-song-page__form-clip--playing');
+    });
+
+    it('advances the sounding chip within a row as the playback state changes (T041)', async () => {
+      await open(FORM_SONG);
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'a', 2: 'c' },
+        channelPatternIndex: { 1: 0, 2: 0 },
+      });
+      expect(playingChips(1)).toEqual(['a']);
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'b', 2: 'c' },
+        channelPatternIndex: { 1: 1, 2: 0 },
+      });
+      expect(playingChips(1)).toEqual(['b']);
+      expect(playingChipIndex(1)).toBe(1);
+      expect(playingChips(2)).toEqual(['c']);
+    });
+
+    it('manual section click overrides follow until the next boundary, then follow resumes (T030b/T041)', async () => {
+      await open(FORM_SONG);
+      await pushPlayback({
+        sectionName: 'chorus',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'd', 2: 'c' },
+        channelPatternIndex: { 1: 2, 2: 1 },
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      // Manual click on verse while chorus is playing → override.
+      await act(async () => {
+        sectionButton('verse').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+      // The channel rows are whole-song timelines: the selection no longer
+      // changes them, and the sounding chip keeps its highlight.
+      expect(rowChips(1).map((chip) => chip.textContent)).toEqual(['a', 'b', 'd', 'a', 'b']);
+      expect(playingChips(1)).toEqual(['d']);
+
+      // Same-section push (pattern boundary inside chorus): override holds.
+      await pushPlayback({
+        sectionName: 'chorus',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'd', 2: 'c' },
+        channelPatternIndex: { 1: 2, 2: 1 },
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+
+      // Next section boundary (playback crosses into verse): override clears
+      // and follow resumes — selection tracks the playing section.
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 2,
+        channelPatterns: { 1: 'a', 2: 'c' },
+        channelPatternIndex: { 1: 3, 2: 2 },
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+      expect(playingChips(1)).toEqual(['a']);
+      expect(playingChipIndex(1)).toBe(3);
+
+      // Follow is active again: the next boundary moves the selection.
+      await pushPlayback({
+        sectionName: 'chorus',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'd', 2: 'c' },
+        channelPatternIndex: { 1: 2, 2: 1 },
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+      expect(playingChips(1)).toEqual(['d']);
+    });
+
+    it('resumes follow at a repeated-section boundary (consecutive identical entries)', async () => {
+      await open(CONSECUTIVE_SONG);
+      // First verse plays (form entry 0).
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'a' },
+        channelPatternIndex: { 1: 0 },
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+
+      // Manual click on chorus during the FIRST verse → override.
+      await act(async () => {
+        sectionButton('chorus').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      // Same occurrence (pattern boundary inside the first verse): the
+      // override holds.
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 0,
+        channelPatterns: { 1: 'b' },
+        channelPatternIndex: { 1: 1 },
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      // Next boundary: the SECOND verse (form entry 1) — same section name,
+      // new occurrence. Follow must resume here; name-only tracking kept
+      // the override until the chorus (FixBrief review finding, PR #337).
+      await pushPlayback({
+        sectionName: 'verse',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'a' },
+        channelPatternIndex: { 1: 2 },
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+      expect(sectionButton('chorus').className).not.toContain('bb-song-page__section--active');
+    });
+
+    it('stop ends follow and keeps the selection (T030b)', async () => {
+      await open(FORM_SONG);
+      await pushPlayback({
+        sectionName: 'chorus',
+        formEntryIndex: 1,
+        channelPatterns: { 1: 'd', 2: 'c' },
+        channelPatternIndex: { 1: 2, 2: 1 },
+      });
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      await pushPlayback(null);
+      // Indicators cleared, selection kept.
+      expect(container.querySelector('.bb-song-page__section--playing')).toBeNull();
+      expect(sectionButton('chorus').className).toContain('bb-song-page__section--active');
+
+      // Follow has ended: a manual selection now stays put (no override
+      // lingers from before the stop).
+      await act(async () => {
+        sectionButton('verse').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+      expect(sectionButton('verse').className).toContain('bb-song-page__section--active');
+    });
   });
 });

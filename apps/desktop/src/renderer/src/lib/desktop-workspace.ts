@@ -4,6 +4,7 @@ import { isParseSuccessValid } from '@beatbax/app-core/parse/parse-validity';
 import { insertHelpSnippetBlock, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
 import { triggerInstNotePreview, stopInstPreview, previewNamedPattern, stopNamedPatternPreview, getActivePatternPreview, subscribePreviewState } from '@beatbax/app-core/editor/codelens-preview';
 import { buildChannelTimelines, trackerStepAtSongStep } from '@beatbax/app-core/editor/arrangement-slice';
+import { createSongPagePlaybackDeriver, type SongPagePlaybackDeriver } from '@beatbax/app-core/editor/song-page-playback';
 import type { ExportFormat } from '@beatbax/app-core/export/export-manager';
 import { loadExampleSong } from './load-example-song';
 import { sanitizeFilename } from '@beatbax/app-core/export/download-helper';
@@ -525,6 +526,35 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   let lastSongPlayheadKey: string | null = null;
   let songTimelineSong: unknown = null;
   let songTimelines: ReturnType<typeof buildChannelTimelines> | null = null;
+  // Spec 139: Song page playback indicators. The deriver is cached on song
+  // identity (same pattern as the timeline cache above); per position tick
+  // the derived state is pushed only when its serialized key changed
+  // (FR-006 — indicators only change at section/pattern boundaries).
+  let lastSongPagePlaybackKey: string | null = null;
+  let songPagePlaybackSong: unknown = null;
+  let songPagePlaybackDeriver: SongPagePlaybackDeriver | null = null;
+  const clearSongPagePlayback = (): void => {
+    lastSongPagePlaybackKey = null;
+    songPage?.setPlayback(null);
+  };
+  const followSongPagePlayback = (localStep: number | null): void => {
+    if (isolatedPatternPreview || currentVisualPage !== 'song' || !songPage) return;
+    const ctx = lastSongContext;
+    if (localStep == null || !ctx?.song) {
+      if (lastSongPagePlaybackKey !== null) clearSongPagePlayback();
+      return;
+    }
+    // Slice playback reports absolute song steps — no focus-window offset.
+    if (songPagePlaybackSong !== ctx.song || !songPagePlaybackDeriver) {
+      songPagePlaybackDeriver = createSongPagePlaybackDeriver(getEditor()?.getValue() ?? '', ctx.song, ctx.ast);
+      songPagePlaybackSong = ctx.song;
+    }
+    const state = songPagePlaybackDeriver(localStep);
+    const key = state ? JSON.stringify(state) : null;
+    if (key === lastSongPagePlaybackKey) return;
+    lastSongPagePlaybackKey = key;
+    songPage.setPlayback(state);
+  };
   const clearSongPlayhead = (): void => {
     lastSongPlayheadKey = null;
     trackerPanel?.setSongStep(null);
@@ -1684,6 +1714,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       }
       patternGrid?.setGlobalProgress(total > 0 ? current / total : 0);
       followSongPlayhead(step);
+      followSongPagePlayback(step);
     }),
     eventBus.on('playback:position-changed', ({ channelId, position }) => {
       patternGrid?.setPosition(channelId, position.progress ?? 0);
@@ -1693,6 +1724,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       patternGrid?.clearPositions();
       trackerPanel?.setSlicePlaying(false);
       clearSongPlayhead();
+      clearSongPagePlayback();
       if (!sectionFocusController?.isActive()) {
         patternGrid?.setSliceHighlight(null);
       }
