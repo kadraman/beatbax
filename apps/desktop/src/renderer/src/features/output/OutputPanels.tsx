@@ -536,7 +536,13 @@ function DesktopOutputPanel({
                   {errorCount > 0 ? <span className="problem-count error-count">{errorCount} error{errorCount > 1 ? 's' : ''}</span> : null}
                   {warningCount > 0 ? <span className="problem-count warning-count">{warningCount} warning{warningCount > 1 ? 's' : ''}</span> : null}
                 </div>
-                <div className="output-messages" ref={outputMessagesRef}>
+                <div
+                  className="output-messages"
+                  ref={outputMessagesRef}
+                  role="region"
+                  aria-label="Problems"
+                  tabIndex={0}
+                >
                   {problems.map((message, index) => (
                     <ProblemMessage
                       key={`${message.source ?? 'problem'}-${message.message}-${index}`}
@@ -555,7 +561,13 @@ function DesktopOutputPanel({
         outputs.length === 0
           ? <div className="empty-state">No output messages</div>
           : (
-              <div className="output-messages" ref={outputMessagesRef}>
+              <div
+                className="output-messages"
+                ref={outputMessagesRef}
+                role="region"
+                aria-label="Output messages"
+                tabIndex={0}
+              >
                 {outputs.map((message, index) => (
                   <OutputMessage key={`${message.source ?? 'output'}-${message.message}-${index}`} message={message} />
                 ))}

@@ -2224,6 +2224,12 @@ select.bb-song-page__form-input {
   color: var(--text-color, #d4d4d4);
 }
 
+/* Keyboard-focusable scroll region (axe scrollable-region-focusable, WCAG 2.1.1) */
+.output-messages:focus-visible {
+  outline: 2px solid var(--bb-color-accent, #007acc);
+  outline-offset: -2px;
+}
+
 .output-message {
   display: flex;
   flex-direction: column;
