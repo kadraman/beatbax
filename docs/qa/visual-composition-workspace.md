@@ -107,7 +107,7 @@ Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920,
 | No drop-assign on the Song page (assign-on-drop reverted): dropping patterns/sequences creates no wrappers and assigns nothing; item-level arrangement editing lives exclusively on the Sequence page | _ | 133 decision 4 |
 | Sequence navigation (pattern chip) → Sequence page opens with "Opened from Song" context bar (section › role › sequence); ← Song returns with the same section selected | _ | 133 T015, US2 |
 | "Song text" preview block removed (not in mockup 02; same text visible in Code mode) | _ | 133 T010 |
-| Playback indication (spec 139): while playing, the playing section button, current form chip, and sounding pattern chip are highlighted — occurrence-exact (only the sounding occurrence of a repeated pattern), strong solid-fill style; each sounding channel row shows the current instrument label (clears on stop); follows playback, respects auto-follow and reduced motion | _ | 139 FR-007..FR-010, T060 manual QA (both themes, 1024/1280/1920, slice playback, parse-error-during-playback) |
+| Playback indication (spec 139): while playing, the playing section button, current form chip, and sounding pattern chip are highlighted — occurrence-exact (only the sounding occurrence of a repeated pattern), strong solid-fill style; each sounding channel row shows the current instrument label (clears on stop); follows playback, respects auto-follow and reduced motion | _ | 139 FR-007..FR-010, T060 manual QA signed off 2026-12-31 (both themes, 1024/1280/1920, slice playback, parse-error-during-playback) |
 
 ### Mockup-02 gap notes (spec 133 decisions)
 

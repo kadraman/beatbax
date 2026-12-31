@@ -159,16 +159,15 @@ approach confirmed.
   `none` and the static accent outline remains (FR-004).
   (Done 2026-12-30 — asserts `animationName === 'bb-playing-pulse'` →
   `'none'` after emulateMedia, outline-width 2px retained.)
-- [ ] T060 Manual QA: both themes; 1024×700 / 1280×900 / 1920×1080; slice
+- [x] T060 Manual QA: both themes; 1024×700 / 1280×900 / 1920×1080; slice
   playback (section focus) follows the focused window; manual section
   selection during playback (override until next boundary, then follow
   resumes); classic song shows no indicators; parse-error-during-playback
   keeps last-good indicators and clears on stop; multi-form song — only
   the bound form's row shows position.
   (Partially covered 2026-12-30 by unit + e2e: follow/override/stop,
-  reduced motion, classic → null, multi-form derivation. Still open for
-  the maintainer: visual check of both themes at the three resolutions,
-  slice playback, parse-error-during-playback.)
+  reduced motion, classic → null, multi-form derivation. Manual QA
+  verified and signed off by maintainer 2026-12-31.)
 - [x] T900 Run full `npm test` (engine + workspaces + `mockups:check`) and
   `npm run codefence` (staged); all green.
   (Done 2026-12-30 — all workspaces green under `xvfb-run` (the desktop
