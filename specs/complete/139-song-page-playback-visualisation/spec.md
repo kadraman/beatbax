@@ -2,7 +2,7 @@
 title: "Song page playback visualisation (Desktop)"
 id: 139
 slug: "song-page-playback-visualisation"
-status: in-progress
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-26"
@@ -196,14 +196,14 @@ advances.
 > **current instrument** (`channelInstruments`, FR-009) as a label by the
 > chips; (8) the sounding-chip style was strengthened to a solid
 > channel-colour fill + 2px ring + glow (FR-010). Mockup 02 `?playing=1`
-> predates this amendment — regenerate per the 122 FR-015 flow when the
-> style is re-approved.
+> was regenerated for the amended styles per the 122 FR-015 flow
+> (T047, 2026-12-31).
 
 1. Indicator style: accent outline/fill vs pulsing (reduced-motion
    constraints) — needs a mockup 02 amendment per the 122 FR-015
-   regeneration flow. *(Section/form styles resolved 2026-12-29; the
-   sounding-chip style was amended again 2026-12-31, FR-010 — mockup
-   regeneration still pending.)*
+   regeneration flow. *(Resolved: section/form styles 2026-12-29;
+   sounding-chip style amended 2026-12-31 (FR-010), mockup 02 regenerated
+   per T047.)*
 2. Per-channel pattern indication: highlight the active pattern chip vs a
    separate playhead element on the row? *(Resolved: active-chip highlight,
    occurrence-exact per the 2026-12-31 amendment, FR-008.)*
@@ -211,7 +211,10 @@ advances.
    position (depends on 138's playback-form open question)?
 4. Behavior when the user manually focuses a different section while playing
    (follow vs focus precedence) — confirm against section-focus-controller
-   rules.
+   rules. *(Resolved: manual selection overrides follow until the next
+   section boundary, then follow resumes; stop ends follow and keeps the
+   selection, paused keeps state — maintainer decision per T030b, verified
+   in unit + e2e and T060 manual QA 2026-12-31.)*
 
 ## References
 

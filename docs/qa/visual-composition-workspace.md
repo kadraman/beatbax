@@ -99,7 +99,7 @@ Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920,
 | Song Settings summary below metadata: Tempo, Steps per bar, Scale, Chip; Region only for NES/SMS (Game Boy shows none) | _ | 133 T012, `nes-region` / `sms-region` examples |
 | Sections row: `secbtn` vocabulary, `.on` selected outline, `.add` dashed "+ New section"; arrow-key navigation, right-click rename/delete | _ | 133 T011, mockup 02 |
 | Form row: `.f` chips, `.on` current section; drag to reorder, right-click duplicate/remove | _ | 133 T011, mockup 02 |
-| Vertical channel list (decision 14): one row per hardware channel for the chip — channel number chip (`--bb-channel`), hardware name + capability description, bound role tag, and what the channel plays in the selected section | _ | 133 decision 14, mockup 02 |
+| Vertical channel list (decision 14): one row per hardware channel for the chip — channel number chip (`--bb-channel`), hardware name + capability description, bound role tag, and pattern chips for the whole song in playback order (139 FR-007, supersedes the per-section display) | _ | 133 decision 14, 139 FR-007, mockup 02 |
 | Instrument dropdown on every channel row: "— none —" plus all defined instruments; changing it writes `channel N => inst X` (the one approved Song-page write path); unbound channels shown greyed out | _ | 133 decision 14 |
 | Pattern chips are navigation-only: click opens the Sequence page (seq items) or Pattern page (pat items); no item-level editing on the Song page (no item chips, context menu, keyboard moves, drag reorder, group-into-sequence) | _ | 133 decisions 5, 14 |
 | Classic empty state: info notice panel with explanation + Create first section button (117 US2.7 scaffold unchanged) | _ | 133 T011, mockup 02 `classic-empty` |
@@ -107,6 +107,7 @@ Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920,
 | No drop-assign on the Song page (assign-on-drop reverted): dropping patterns/sequences creates no wrappers and assigns nothing; item-level arrangement editing lives exclusively on the Sequence page | _ | 133 decision 4 |
 | Sequence navigation (pattern chip) → Sequence page opens with "Opened from Song" context bar (section › role › sequence); ← Song returns with the same section selected | _ | 133 T015, US2 |
 | "Song text" preview block removed (not in mockup 02; same text visible in Code mode) | _ | 133 T010 |
+| Playback indication (spec 139): while playing, the playing section button, current form chip, and sounding pattern chip are highlighted — occurrence-exact (only the sounding occurrence of a repeated pattern), strong solid-fill style; each sounding channel row shows the current instrument label (clears on stop); follows playback, respects auto-follow and reduced motion | _ | 139 FR-007..FR-010, T060 manual QA signed off 2026-12-31 (both themes, 1024/1280/1920, slice playback, parse-error-during-playback) |
 
 ### Mockup-02 gap notes (spec 133 decisions)
 
