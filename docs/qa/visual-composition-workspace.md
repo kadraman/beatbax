@@ -120,14 +120,16 @@ Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920,
 
 ## Parse-error surfacing (spec 135, SC-001)
 
-Automated coverage: `apps/desktop/tests/desktop-parse-error-surfacing.test.ts` (chip, banner, slot, Song-page write-back, retired strings). The rows below are the manual SC-001 scenario.
+Automated coverage: `apps/desktop/tests/desktop-parse-error-surfacing.test.ts` (chip, banner, cycling, message link, slot, Song-page write-back, mode division, retired strings). The rows below are the manual SC-001 scenario. Manual QA run 2027-01-01; findings were resolved as the Phase 4 amendment (T040–T044).
 
 | Check | Result | Notes |
 |-------|--------|-------|
-| Introduce a syntax error in Code mode: the app-bar chip (transport row, next to the page switcher) shows the error count in both Visual and Code mode | _ | 135 FR-001 |
-| Song, Sequence, Pattern, Instrument and Mix each show the same shared banner (top of the Visual workspace) naming the first error `line:col — message` plus the edits-paused note | _ | 135 FR-002/FR-003 |
-| Clicking the chip switches to Code mode, cursors at the first error and focuses the editor | _ | 135 FR-001 |
+| Introduce a syntax error in Code mode: the app-bar chip (transport row, next to the page switcher) shows the error count in Visual mode; in Code mode the chip is hidden (Monaco markers + Problems panel + status bar cover it) | _ | 135 FR-001, amendment decision 5 |
+| Song, Sequence, Pattern, Instrument and Mix each show the same shared banner (top of the Visual workspace) naming the current error `line:col — message` plus "Edits are paused until the text parses." | _ | 135 FR-002/FR-003 |
+| Clicking the banner message (or the chip) switches to Code mode, cursors at that error and focuses the editor | _ | 135 amendment decision 1 |
+| With several errors the banner shows `Error N of M` with prev/next arrows (wrap-around) to cycle; each error's message links to its own location; cycling resets to the first error on the next failure | _ | 135 amendment decision 2 |
 | Dismissing the banner hides it; the next parse failure shows it again | _ | 135 spec summary |
 | Fixing the text clears the chip and the banner — no stale error state | _ | 135 FR-004 |
 | A song that parses but fails validation (`valid:false`) shows the same chip + banner with the first validation error | _ | 135 decision 4 |
+| In Visual mode the status-bar error button is hidden (the chip + banner carry errors); the warning button stays — warnings never surface in the Visual banner | _ | 135 amendment decisions 4–5 |
 | Visual edits stay blocked while the text is broken (previous-match gates unchanged); the old per-page strings ("Song has errors" lane note, "Could not read the song." notice) no longer appear | _ | 135 FR-003, T021/T022 |

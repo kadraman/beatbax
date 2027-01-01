@@ -1,4 +1,5 @@
 import { countValidationWarningBadge } from '@beatbax/app-core/types/validation';
+import type { ValidationIssue } from '@beatbax/app-core/types/validation';
 import type { AppContext, ParsePipelineHooks } from '@beatbax/app-core';
 import { isParseSuccessValid } from '@beatbax/app-core/parse/parse-validity';
 import { insertHelpSnippetBlock, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
@@ -1161,6 +1162,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     // e2e counts it): the page switcher seg stays visible in the transport row
     // in both modes but is disabled/greyed in Code (ux-standard.md §3.1 row 3).
     appBar.root.classList.toggle('bb-app-bar--visual', mode === 'visual');
+    // Spec 135 amendment: one error indicator per mode — in Visual mode the
+    // app-bar chip + banner carry errors, so the status-bar error button
+    // (which opens the Code-only Problems panel) hides; the warning button
+    // stays (warnings have no Visual-mode surface).
+    statusBarHost.classList.toggle('bb-status-bar--visual', mode === 'visual');
     pageSwitcher?.setEnabled(mode === 'visual');
     // FR-009: Record (MIDI step entry) is Code-mode only — disabled in Visual.
     transportBar.setRecordModeEnabled(mode === 'code');
@@ -1218,24 +1224,26 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     delete (window as unknown as Record<string, unknown>).__beatbax_setEditingMode;
   });
 
-  // Spec 135 FR-001/FR-002: consistent parse-error state everywhere — the
-  // app-bar chip (both modes, click → Code at the first error) and the
-  // shared banner (first child of layoutHost, Visual mode only via CSS).
-  const parseErrorChip = mountParseErrorChip(appBar.errorSlot, {
-    onActivate: (issue) => {
-      const monacoEditor = getEditor()?.editor;
-      if (!monacoEditor) return;
-      if (currentEditingMode === 'visual') applyEditingMode('code');
-      const start = issue?.loc?.start;
-      const line = typeof start?.line === 'number' ? start.line : 1;
-      const column = typeof start?.column === 'number' ? start.column : 1;
-      monacoEditor.setPosition({ lineNumber: line, column });
-      monacoEditor.revealLineInCenter(line);
-      monacoEditor.focus();
-    },
-  });
+  // Spec 135 FR-001/FR-002: consistent parse-error state in Visual mode —
+  // the app-bar chip (click → Code at the first error) and the shared
+  // banner (first child of layoutHost; its message link → Code at that
+  // error). One error indicator per mode: CSS hides the chip in Code mode
+  // (Monaco markers + Problems panel + status bar cover it) and hides the
+  // status-bar error button in Visual mode.
+  const jumpToIssue = (issue: ValidationIssue | null): void => {
+    const monacoEditor = getEditor()?.editor;
+    if (!monacoEditor) return;
+    if (currentEditingMode === 'visual') applyEditingMode('code');
+    const start = issue?.loc?.start;
+    const line = typeof start?.line === 'number' ? start.line : 1;
+    const column = typeof start?.column === 'number' ? start.column : 1;
+    monacoEditor.setPosition({ lineNumber: line, column });
+    monacoEditor.revealLineInCenter(line);
+    monacoEditor.focus();
+  };
+  const parseErrorChip = mountParseErrorChip(appBar.errorSlot, { onActivate: jumpToIssue });
   cleanups.push(() => parseErrorChip.dispose());
-  cleanups.push(attachParseErrorBanner(layoutHost));
+  cleanups.push(attachParseErrorBanner(layoutHost, { onNavigate: jumpToIssue }));
 
   const currentDocKey = (): string => visualPageDocumentKey(storage.get(StorageKey.LAST_DOCUMENT_PATH));
   let suppressInstrumentDismiss = false;

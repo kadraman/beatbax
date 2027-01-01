@@ -107,11 +107,32 @@ inconsistent strings gone.
   `npm test` including `mockups:check`; token audit
   (`apps/desktop/scripts/audit-tokens.mjs`) if styles were added; no
   coverage reduced (constitution VII).
-- [ ] T033 Manual QA SC-001 (checklist rows added to docs/qa/visual-composition-workspace.md; manual run pending): introduce a syntax error in Code mode →
+- [x] T033 Manual QA SC-001 (run by maintainer 2027-01-01; findings became the Phase 4 amendment T040-T044): introduce a syntax error in Code mode →
   Song/Sequence/Pattern/Instrument/Mix each show banner + chip; fix the
   text → both clear. Record in `docs/qa/` (desktop Visual QA checklist).
 
 **Checkpoint**: SC-001/SC-002 green.
+
+## Phase 4: Review amendment (maintainer feedback 2027-01-01)
+
+- [x] T040 `apps/desktop/src/renderer/src/lib/parse-error-banner.ts`:
+  banner message becomes a link-style button that jumps to Code mode at
+  the error location (`onNavigate`); multi-error failures show
+  `Error N of M` with wrap-around prev/next arrows instead of first-only;
+  hint shortened to "Edits are paused until the text parses."
+- [x] T041 `apps/desktop/src/renderer/src/lib/desktop-workspace.ts`:
+  share one `jumpToIssue` between the chip and the banner; toggle
+  `bb-status-bar--visual` on the status bar host in `applyEditingMode`.
+- [x] T042 Mode division (one error indicator per mode): chip hides in
+  Code mode (`app-bar.css` off `bb-app-bar--visual`); status-bar error
+  button hides in Visual mode (`styles.css` off `bb-status-bar--visual`),
+  warning button stays. Warnings remain errors-only in Visual mode.
+- [x] T043 Tests: 24 jsdom tests in
+  `apps/desktop/tests/desktop-parse-error-surfacing.test.ts` (cycling,
+  message link, reset-on-new-failure, mode-division CSS contracts);
+  full desktop suite green (887 tests).
+- [x] T044 Spec decision log + FR-001/FR-002 amended; QA checklist rows
+  updated in `docs/qa/visual-composition-workspace.md`.
 
 ## Implementation notes (2026-12-31)
 

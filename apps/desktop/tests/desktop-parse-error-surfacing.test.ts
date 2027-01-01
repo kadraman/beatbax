@@ -1,16 +1,21 @@
 /**
- * Spec 135 — visual parse-error surfacing (SC-002).
+ * Spec 135 — visual parse-error surfacing (SC-002), including the review
+ * amendment: multi-error cycling with a navigable message link, short hint
+ * text, and one error indicator per mode (chip + banner own Visual mode;
+ * status bar + Problems own Code mode).
  *
  * jsdom coverage for the shared error state: the app-bar chip (FR-001 /
  * FR-004), the shared Visual-workspace banner (FR-002 / FR-003), the AppBar
  * error slot, the Song-page write-back behavior after the string
- * retirement, and a source-level guard that the retired per-page
- * parse-failure strings stay gone.
+ * retirement, mode-division CSS contracts, and a source-level guard that
+ * the retired per-page parse-failure strings stay gone.
  *
  * The store-driven tests set the nanostores atoms directly in the same
  * order emitParse publishes them (validation issues first, then
  * parseStatus), which covers both failure paths — hard parse:error and
  * parse:success with valid:false — because both merge into the same stores.
+ * Mode-dependent visibility is pure CSS (jsdom cannot compute styles), so
+ * those contracts are asserted at source level.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,6 +31,8 @@ import {
 } from '../src/renderer/src/features/song-page/DesktopSongPage';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const RENDERER_DIR = resolve(__dirname, '../src/renderer/src');
 
 function issue(line: number, column: number, message: string): ValidationIssue {
   return { component: 'parser', message, loc: { start: { line, column } } };
@@ -88,13 +95,6 @@ describe('app-bar parse-error chip (FR-001, FR-004)', () => {
     expect(chip.el.textContent).toContain('2 errors');
   });
 
-  it('renders in both modes — the chip is not gated on bb-mode-visual', () => {
-    // The app bar lives outside layoutHost; no mode class is present here.
-    expect(host.classList.contains('bb-mode-visual')).toBe(false);
-    failParse([issue(3, 14, 'Expected ";" but found "x".')]);
-    expect(chip.el.hidden).toBe(false);
-  });
-
   it('click hands the first validation issue to onActivate', () => {
     const first = issue(3, 14, 'Expected ";" but found "x".');
     failParse([first, issue(9, 2, 'Another error.')]);
@@ -116,12 +116,14 @@ describe('app-bar parse-error chip (FR-001, FR-004)', () => {
 describe('shared parse-error banner (FR-002, FR-003)', () => {
   let host: HTMLDivElement;
   let detach: () => void;
+  let onNavigate: jest.Mock;
 
   beforeEach(() => {
     host = document.createElement('div');
     host.className = 'bb-mode-visual';
     document.body.appendChild(host);
-    detach = attachParseErrorBanner(host);
+    onNavigate = jest.fn();
+    detach = attachParseErrorBanner(host, { onNavigate });
   });
 
   afterEach(() => {
@@ -130,6 +132,10 @@ describe('shared parse-error banner (FR-002, FR-003)', () => {
 
   function banner(): HTMLElement | null {
     return host.querySelector('.bb-parse-error-banner');
+  }
+
+  function messageButton(): HTMLButtonElement | null {
+    return host.querySelector('.bb-parse-error-banner__message');
   }
 
   it('shows the first error line:col — message as the first child of the host', () => {
@@ -143,8 +149,7 @@ describe('shared parse-error banner (FR-002, FR-003)', () => {
 
   it('states that edits are paused until the text parses (FR-003)', () => {
     failParse([issue(3, 14, 'Expected ";" but found "x".')]);
-    expect(banner()!.textContent).toContain('Edits are paused until the text parses');
-    expect(banner()!.textContent).toContain('lanes return after a successful parse');
+    expect(banner()!.textContent).toContain('Edits are paused until the text parses.');
   });
 
   it('keeps visibility pure CSS so bb-mode-visual gates it (no inline display)', () => {
@@ -152,9 +157,66 @@ describe('shared parse-error banner (FR-002, FR-003)', () => {
     expect(banner()!.style.display).toBe('');
   });
 
-  it('shows a generic message when the failure published no issues', () => {
+  it('navigates to the error location from the message link', () => {
+    const first = issue(3, 14, 'Expected ";" but found "x".');
+    failParse([first]);
+    messageButton()!.click();
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith(first);
+  });
+
+  it('cycles through multiple errors with position label and arrows', () => {
+    const first = issue(3, 14, 'First error.');
+    const second = issue(9, 2, 'Second error.');
+    failParse([first, second]);
+
+    expect(banner()!.textContent).toContain('Error 1 of 2');
+    expect(banner()!.textContent).toContain('3:14 — First error.');
+
+    const next = host.querySelector<HTMLButtonElement>('[aria-label="Next error"]')!;
+    const prev = host.querySelector<HTMLButtonElement>('[aria-label="Previous error"]')!;
+    expect(next.hidden).toBe(false);
+    expect(prev.hidden).toBe(false);
+
+    next.click();
+    expect(banner()!.textContent).toContain('Error 2 of 2');
+    expect(banner()!.textContent).toContain('9:2 — Second error.');
+    messageButton()!.click();
+    expect(onNavigate).toHaveBeenLastCalledWith(second);
+
+    // Wrap-around in both directions.
+    next.click();
+    expect(banner()!.textContent).toContain('Error 1 of 2');
+    prev.click();
+    expect(banner()!.textContent).toContain('Error 2 of 2');
+
+    // One banner element throughout — updates happen in place.
+    expect(host.querySelectorAll('.bb-parse-error-banner').length).toBe(1);
+  });
+
+  it('hides the position label and arrows for a single error', () => {
+    failParse([issue(3, 14, 'Only error.')]);
+    expect(host.querySelector<HTMLElement>('.bb-parse-error-banner__position')!.hidden).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('[aria-label="Next error"]')!.hidden).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('[aria-label="Previous error"]')!.hidden).toBe(true);
+  });
+
+  it('resets to the first error on each new failure', () => {
+    failParse([issue(3, 14, 'First error.'), issue(9, 2, 'Second error.')]);
+    host.querySelector<HTMLButtonElement>('[aria-label="Next error"]')!.click();
+    expect(banner()!.textContent).toContain('Error 2 of 2');
+
+    parseStatus.set('parsing');
+    failParse([issue(3, 14, 'First error.'), issue(9, 2, 'Second error.')]);
+    expect(banner()!.textContent).toContain('Error 1 of 2');
+  });
+
+  it('shows a generic, non-navigable message when the failure published no issues', () => {
     parseStatus.set('error');
     expect(banner()!.textContent).toContain('The song text could not be parsed.');
+    expect(messageButton()!.disabled).toBe(true);
+    messageButton()!.click();
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it('stays dismissed until the next parse failure, then reappears', () => {
@@ -205,7 +267,7 @@ describe('shared parse-error banner (FR-002, FR-003)', () => {
       return el;
     });
     document.body.appendChild(layoutHost);
-    const detachLayout = attachParseErrorBanner(layoutHost);
+    const detachLayout = attachParseErrorBanner(layoutHost, { onNavigate });
     try {
       failParse([issue(3, 14, 'Expected ";" but found "x".')]);
       const shared = layoutHost.querySelector('.bb-parse-error-banner');
@@ -233,6 +295,24 @@ describe('AppBar error-chip slot (T000)', () => {
     const children = Array.from(row.children);
     expect(children.indexOf(slots.errorSlot)).toBe(children.indexOf(slots.pageSlot) + 1);
     expect(children.indexOf(slots.errorSlot)).toBe(children.indexOf(slots.transportSlot) - 1);
+  });
+});
+
+describe('one error indicator per mode (review amendment)', () => {
+  it('hides the app-bar chip in Code mode (CSS contract)', () => {
+    const css = readFileSync(resolve(RENDERER_DIR, 'features/app-bar/app-bar.css'), 'utf8');
+    expect(css).toContain('.bb-app-bar:not(.bb-app-bar--visual) .bb-parse-error-chip');
+  });
+
+  it('hides the status-bar error button in Visual mode, keeping the warning button (CSS contract)', () => {
+    const css = readFileSync(resolve(RENDERER_DIR, 'styles.css'), 'utf8');
+    expect(css).toContain('.bb-status-bar--visual .status-errors');
+    expect(css).not.toContain('.bb-status-bar--visual .status-warnings');
+  });
+
+  it('toggles the status-bar mode class from the workspace on every mode change', () => {
+    const workspace = readFileSync(resolve(RENDERER_DIR, 'lib/desktop-workspace.ts'), 'utf8');
+    expect(workspace).toContain("statusBarHost.classList.toggle('bb-status-bar--visual', mode === 'visual')");
   });
 });
 
@@ -330,7 +410,7 @@ describe('Song page after the parse-notice retirement (FR-003, T022)', () => {
 });
 
 describe('retired per-page parse-failure strings (T021/T022)', () => {
-  const featuresDir = resolve(__dirname, '../src/renderer/src/features');
+  const featuresDir = resolve(RENDERER_DIR, 'features');
 
   it('removes the pattern-grid parse-failure arrange-status strings', () => {
     const grid = readFileSync(resolve(featuresDir, 'pattern-grid/DesktopPatternGrid.tsx'), 'utf8');

@@ -870,11 +870,49 @@ select.bb-song-page__form-input {
   color: var(--bb-color-status-danger);
   white-space: nowrap;
 }
+.bb-parse-error-banner__position {
+  flex: 0 0 auto;
+  color: var(--bb-color-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bb-parse-error-banner__position[hidden],
+.bb-parse-error-banner__nav[hidden] { display: none; }
+.bb-parse-error-banner__nav {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid var(--bb-color-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bb-color-text-primary);
+  font-family: var(--bb-font-family-sans);
+  font-size: 13px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.bb-parse-error-banner__nav:hover { background: var(--bb-color-surface-active); }
+/* The message is a link-style button: click jumps to Code mode at the
+   error location (same jump as the app-bar chip). */
 .bb-parse-error-banner__message {
   flex: 0 1 auto;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font-family: var(--bb-font-family-mono);
+  font-size: inherit;
+  color: var(--bb-color-status-danger);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
   overflow-wrap: anywhere;
+}
+.bb-parse-error-banner__message:hover { color: var(--bb-color-text-primary); }
+.bb-parse-error-banner__message:disabled {
+  color: var(--bb-color-text-primary);
+  text-decoration: none;
+  cursor: default;
 }
 .bb-parse-error-banner__hint {
   flex: 1 1 auto;
@@ -2012,6 +2050,13 @@ select.bb-song-page__form-input {
 
 .status-errors  { color: var(--error-color-light,   #ffc1c1); }
 .status-warnings { color: var(--warning-color-light, #ffd666); }
+
+/* Spec 135 amendment: one error indicator per mode — in Visual mode the
+   app-bar chip + banner carry errors, so the status-bar error button
+   (which opens the Code-only Problems panel) hides. The warning button
+   stays: warnings have no Visual-mode surface. The class is toggled on the
+   status bar host by desktop-workspace.ts on every mode change. */
+.bb-status-bar--visual .status-errors { display: none; }
 
 .status-section-focus {
   flex-shrink: 0;

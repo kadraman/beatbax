@@ -135,6 +135,14 @@
   display: none;
 }
 
+/* Spec 135 amendment: one error indicator per mode — the chip belongs to
+   Visual mode. Code mode keeps Monaco markers, the Problems panel and the
+   status-bar counts, so the chip hides there (bb-app-bar--visual is toggled
+   by desktop-workspace.ts on every mode change). */
+.bb-app-bar:not(.bb-app-bar--visual) .bb-parse-error-chip {
+  display: none;
+}
+
 .bb-parse-error-chip:hover {
   background: var(--bb-color-status-danger-subtle);
   filter: brightness(1.15);
