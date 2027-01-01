@@ -845,6 +845,54 @@ select.bb-song-page__form-input {
 .bb-song-page__empty-icon svg { width: 20px; height: 20px; display: block; }
 .bb-song-page__empty-action { flex: 0 0 auto; white-space: nowrap; }
 .bb-song-page__notice { margin: 0; color: var(--bb-color-status-warning, #f5a623); }
+
+/* ── Spec 135: shared parse-error banner (FR-002/FR-003) ──
+   One banner, first child of layoutHost; pure-CSS visibility off the
+   bb-mode-visual class the workspace puts on layoutHost in Visual mode, so
+   every Visual page shows it and Code mode never does. Token-only. */
+.bb-parse-error-banner {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--bb-color-status-danger);
+  background: var(--bb-color-status-danger-subtle);
+  color: var(--bb-color-text-primary);
+  font-family: var(--bb-font-family-sans);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bb-mode-visual .bb-parse-error-banner { display: flex; }
+.bb-parse-error-banner__label {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--bb-color-status-danger);
+  white-space: nowrap;
+}
+.bb-parse-error-banner__message {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--bb-font-family-mono);
+  overflow-wrap: anywhere;
+}
+.bb-parse-error-banner__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--bb-color-text-secondary);
+}
+.bb-parse-error-banner__dismiss {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border: 1px solid var(--bb-color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bb-color-text-primary);
+  font-family: var(--bb-font-family-sans);
+  font-size: 11px;
+  cursor: pointer;
+}
+.bb-parse-error-banner__dismiss:hover { background: var(--bb-color-surface-active); }
 /* ── Info icon (spec 133 UX review: replaces long helper text) ── */
 .bb-song-page__info-icon {
   display: inline-flex;

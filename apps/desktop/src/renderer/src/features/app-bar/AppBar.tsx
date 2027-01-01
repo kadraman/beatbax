@@ -21,6 +21,7 @@ export interface AppBarSlots {
   mainSlot: HTMLDivElement;
   modeSlot: HTMLDivElement;
   pageSlot: HTMLDivElement;
+  errorSlot: HTMLDivElement;
   transportSlot: HTMLDivElement;
 }
 
@@ -57,13 +58,20 @@ export function mountAppBarChrome(host: HTMLElement): AppBarSlots {
   pageSlot.className = 'bb-app-bar__pages';
   pageSlot.id = 'bb-app-bar-pages';
 
+  // Spec 135 FR-001: the parse-error chip mounts here, between the page
+  // switcher and the transport strip. Visible in both modes (the app bar is
+  // mode-independent); the chip itself hides when the last parse succeeded.
+  const errorSlot = document.createElement('div');
+  errorSlot.className = 'bb-app-bar__errors';
+  errorSlot.id = 'bb-app-bar-errors';
+
   const transportSlot = document.createElement('div');
   transportSlot.className = 'bb-app-bar__transport';
   transportSlot.id = 'bb-app-bar-transport';
   transportSlot.setAttribute('aria-label', 'Transport');
 
-  transportRow.append(modeSlot, pageSlot, transportSlot);
+  transportRow.append(modeSlot, pageSlot, errorSlot, transportSlot);
   root.append(toolbarRow, transportRow);
   host.appendChild(root);
-  return { root, mainSlot, modeSlot, pageSlot, transportSlot };
+  return { root, mainSlot, modeSlot, pageSlot, errorSlot, transportSlot };
 }

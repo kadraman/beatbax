@@ -87,6 +87,8 @@ import { setupInstrumentEditorNav } from './instrument-editor-nav';
 import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../features/visualizer/DesktopSongVisualizer';
 import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../features/mixer/DesktopChannelMixer';
 import { mountAppBarChrome } from '../features/app-bar/AppBar';
+import { mountParseErrorChip } from '../features/app-bar/parse-error-chip';
+import { attachParseErrorBanner } from './parse-error-banner';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../features/page-switcher/DesktopPageSwitcher';
@@ -1215,6 +1217,25 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   cleanups.push(() => {
     delete (window as unknown as Record<string, unknown>).__beatbax_setEditingMode;
   });
+
+  // Spec 135 FR-001/FR-002: consistent parse-error state everywhere — the
+  // app-bar chip (both modes, click → Code at the first error) and the
+  // shared banner (first child of layoutHost, Visual mode only via CSS).
+  const parseErrorChip = mountParseErrorChip(appBar.errorSlot, {
+    onActivate: (issue) => {
+      const monacoEditor = getEditor()?.editor;
+      if (!monacoEditor) return;
+      if (currentEditingMode === 'visual') applyEditingMode('code');
+      const start = issue?.loc?.start;
+      const line = typeof start?.line === 'number' ? start.line : 1;
+      const column = typeof start?.column === 'number' ? start.column : 1;
+      monacoEditor.setPosition({ lineNumber: line, column });
+      monacoEditor.revealLineInCenter(line);
+      monacoEditor.focus();
+    },
+  });
+  cleanups.push(() => parseErrorChip.dispose());
+  cleanups.push(attachParseErrorBanner(layoutHost));
 
   const currentDocKey = (): string => visualPageDocumentKey(storage.get(StorageKey.LAST_DOCUMENT_PATH));
   let suppressInstrumentDismiss = false;

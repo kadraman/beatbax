@@ -117,3 +117,17 @@ Side-by-side vs `specs/global/mockups/png/02-song-page-*.png` at 1024/1280/1920,
 - **Edit metadata / Edit settings buttons + in-place forms** — land in 124/132 (decision 6); `metadata-edit` / `settings-edit` capture states pending.
 - **One-click classic-song convert to sections/form** — spec 137 (decision 1).
 - **Channel-instrument picker on role card** — superseded by decision 14: the vertical channel list ships an instrument dropdown on every channel row (writes `channel N => inst X`); the earlier read-only label (decision 3) is no longer the shipped design.
+
+## Parse-error surfacing (spec 135, SC-001)
+
+Automated coverage: `apps/desktop/tests/desktop-parse-error-surfacing.test.ts` (chip, banner, slot, Song-page write-back, retired strings). The rows below are the manual SC-001 scenario.
+
+| Check | Result | Notes |
+|-------|--------|-------|
+| Introduce a syntax error in Code mode: the app-bar chip (transport row, next to the page switcher) shows the error count in both Visual and Code mode | _ | 135 FR-001 |
+| Song, Sequence, Pattern, Instrument and Mix each show the same shared banner (top of the Visual workspace) naming the first error `line:col — message` plus the edits-paused note | _ | 135 FR-002/FR-003 |
+| Clicking the chip switches to Code mode, cursors at the first error and focuses the editor | _ | 135 FR-001 |
+| Dismissing the banner hides it; the next parse failure shows it again | _ | 135 spec summary |
+| Fixing the text clears the chip and the banner — no stale error state | _ | 135 FR-004 |
+| A song that parses but fails validation (`valid:false`) shows the same chip + banner with the first validation error | _ | 135 decision 4 |
+| Visual edits stay blocked while the text is broken (previous-match gates unchanged); the old per-page strings ("Song has errors" lane note, "Could not read the song." notice) no longer appear | _ | 135 FR-003, T021/T022 |

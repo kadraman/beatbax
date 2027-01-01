@@ -106,6 +106,45 @@
 /* (The .bb-visual-pages seg styling lives with the mode-switch seg rules
  * below — one bordered container, divided cells, accent-underline active.) */
 
+/* Spec 135 FR-001: parse-error chip slot, between the page switcher and the
+   transport strip. Visible in both modes; the chip itself hides (hidden
+   attribute) whenever the last parse did not fail. */
+.bb-app-bar__errors {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.bb-parse-error-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--bb-color-status-danger);
+  border-radius: 6px;
+  background: var(--bb-color-status-danger-subtle);
+  color: var(--bb-color-status-danger);
+  font-family: var(--bb-font-family-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bb-parse-error-chip[hidden] {
+  display: none;
+}
+
+.bb-parse-error-chip:hover {
+  background: var(--bb-color-status-danger-subtle);
+  filter: brightness(1.15);
+}
+
+.bb-parse-error-chip__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
 /* The transport fills the rest of row 2; its own attachTransportBarFit
    (data-fit-level) plus the media queries in styles.css collapse it when the
    window is narrow, so the slot can safely clip. */
