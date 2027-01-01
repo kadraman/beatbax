@@ -666,7 +666,8 @@ function DesktopInstrumentEditor({
   chipRef.current = chip;
   const schema: ChipInstrumentEditor = useMemo(() => resolveInstrumentEditorSchema(chip), [chip]);
   // Read live source each render so New/Delete update locality before parse:success.
-  const localNames = collectLocalInstNames(getSource());
+  const sourceText = getSource();
+  const localNames = collectLocalInstNames(sourceText);
   const instNames = Object.keys(ast?.insts ?? {});
   // Keep a just-created name visible before parse:success updates the AST.
   const pickerNames = selected && !instNames.includes(selected)
@@ -1043,6 +1044,30 @@ function DesktopInstrumentEditor({
     if (partial.type !== undefined || partial.note !== undefined || partial.tone_mix !== undefined) {
       syncPreviewOctave(next, chip, schema);
     }
+  };
+
+  // Spec 128 (maintainer decision 2027-01-01): switching type seeds the
+  // fields the new type's blank content defines but the draft lacks — e.g.
+  // switching to wave seeds the default 32-sample table, keeping the draft
+  // valid so Live edit keeps committing (validateGBInstrument requires a
+  // wave parameter; without the seed the live commit blocks and the footer
+  // shows "Saving live" indefinitely). Existing draft values always win.
+  const changeType = (nextType: string) => {
+    const typeDef = schema.types.find((t) => t.id === nextType);
+    const body = (typeDef?.blankContent?.trim() || `type=${nextType}`).replace(/^inst\s+\S+\s+/i, '');
+    const blank = parseInstrumentBody(body);
+    const base = creatingRef.current && createCandidateRef.current
+      ? createCandidateRef.current.draft
+      : draft;
+    const seed: Partial<InstrumentNode> = { type: nextType };
+    for (const [key, value] of Object.entries(blank)) {
+      if (key === 'type') continue;
+      const current = base[key as keyof InstrumentNode];
+      if (current === undefined || current === null || current === '') {
+        seed[key as keyof InstrumentNode] = value;
+      }
+    }
+    patch(seed);
   };
 
   // T043a: knob-bar writes arrive here and go through the normal draft flow
@@ -1592,43 +1617,104 @@ function DesktopInstrumentEditor({
     patch({ [name]: next });
   };
 
+  // Spec 128 T021 (FR-004, page mode only — FR-006 keeps the modal
+  // unchanged): the mockup-06 parameter-bar vocabulary — label above the
+  // control, named-choice selects for enums, slider + exact value for wide
+  // integer ranges, number fields for small integers. All controls keep
+  // their existing draft paths.
+  const fieldShell = (field: ChipInstrumentFieldDef, fieldId: string, control: React.ReactNode): React.ReactNode => {
+    if (!pageMode) {
+      return (
+        <SettingsField key={field.name} id={fieldId} label={field.label} hint={field.hint}>
+          {control}
+        </SettingsField>
+      );
+    }
+    return (
+      <div className="bb-inst-page__parameter" key={field.name}>
+        <label className="bb-inst-page__parameter-label" htmlFor={fieldId} title={field.hint}>
+          {field.label}
+        </label>
+        {control}
+      </div>
+    );
+  };
+
+  // Wide integer ranges get a slider paired with an exact number field
+  // (mockup 06: volume 0–15 slides; 0–7 periods stay number fields).
+  const useRangeSlider = (field: ChipInstrumentFieldDef): boolean => (
+    pageMode
+    && field.widget === 'int'
+    && field.min != null
+    && field.max != null
+    && field.max - field.min >= 15
+  );
+
+  const rangeSliderControl = (
+    field: ChipInstrumentFieldDef,
+    value: string,
+    onValue: (next: string) => void,
+  ): React.ReactNode => (
+    <div className="bb-inst-page__range">
+      <input
+        type="range"
+        aria-label={field.label}
+        min={field.min}
+        max={field.max}
+        disabled={!canEditFields}
+        value={value === '' ? (field.min ?? 0) : Number(value)}
+        onChange={(e) => onValue(e.target.value)}
+      />
+      <input
+        id={`bb-inst-field-${field.name}`}
+        className="bb-settings-number"
+        aria-label={`${field.label} value`}
+        type="number"
+        min={field.min}
+        max={field.max}
+        disabled={!canEditFields}
+        value={value}
+        onChange={(e) => onValue(e.target.value)}
+      />
+    </div>
+  );
+
   const renderDefaultField = (field: ChipInstrumentFieldDef) => {
     const value = formatInstrumentFieldValue(field.name, workingDraft[field.name]);
     const fieldId = `bb-inst-field-${field.name}`;
     if (field.widget === 'note' || field.widget === 'uge_note') {
       const options = field.widget === 'uge_note' ? UGE_NOTE_OPTIONS : BEATBAX_NOTE_OPTIONS;
       const opts = value && !options.includes(value) ? [value, ...options] : options;
-      return (
-        <SettingsField key={field.name} id={fieldId} label={field.label} hint={field.hint}>
-          <select
-            id={fieldId}
-            className="bb-settings-select"
-            disabled={!canEditFields}
-            value={value}
-            onChange={(e) => clearOrSetField(field.name, e.target.value)}
-          >
-            <option value="">—</option>
-            {opts.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </SettingsField>
-      );
-    }
-    return (
-      <SettingsField key={field.name} id={fieldId} label={field.label} hint={field.hint}>
-        <input
+      return fieldShell(field, fieldId, (
+        <select
           id={fieldId}
-          className="bb-settings-number"
+          className="bb-settings-select"
           disabled={!canEditFields}
-          type="number"
-          min={field.min ?? 0}
-          max={field.max ?? 127}
           value={value}
           onChange={(e) => clearOrSetField(field.name, e.target.value)}
-        />
-      </SettingsField>
-    );
+        >
+          <option value="">—</option>
+          {opts.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      ));
+    }
+    if (useRangeSlider(field)) {
+      return fieldShell(field, fieldId, rangeSliderControl(field, value, (next) => clearOrSetField(field.name, next)));
+    }
+    return fieldShell(field, fieldId, (
+      <input
+        id={fieldId}
+        className="bb-settings-number"
+        disabled={!canEditFields}
+        type="number"
+        min={field.min ?? 0}
+        max={field.max ?? 127}
+        value={value}
+        onChange={(e) => clearOrSetField(field.name, e.target.value)}
+      />
+    ));
   };
 
   const renderVoiceField = (field: ChipInstrumentFieldDef) => {
@@ -1688,10 +1774,14 @@ function DesktopInstrumentEditor({
         </div>
       );
     }
-    return (
-      <SettingsField key={field.name} id={fieldId} label={field.label} hint={field.hint}>
-        {field.widget === 'enum' && field.values ? (
-          field.values.length <= 8 ? (
+    if (useRangeSlider(field)) {
+      return fieldShell(field, fieldId, rangeSliderControl(field, value, (next) => patch({ [field.name]: next })));
+    }
+    return fieldShell(field, fieldId, (
+      field.widget === 'enum' && field.values ? (
+        // Page mode uses named-choice selects (mockup 06); the modal keeps
+        // its radio choice row for short value lists (FR-006).
+        field.values.length <= 8 && !pageMode ? (
             <div
               className="bb-inst-editor__choices"
               id={fieldId}
@@ -1733,7 +1823,7 @@ function DesktopInstrumentEditor({
               onChange={(e) => setChoiceField(field.name, e.target.value)}
             >
               <option value="">—</option>
-              {field.values.map((v) => <option key={v} value={v}>{v}</option>)}
+              {(value && !field.values.includes(value) ? [value, ...field.values] : field.values).map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
           )
         ) : (
@@ -1747,9 +1837,8 @@ function DesktopInstrumentEditor({
             value={value}
             onChange={(e) => patch({ [field.name]: e.target.value })}
           />
-        )}
-      </SettingsField>
-    );
+        )
+    ));
   };
 
   const envelopeField = visibleFields.find((f) => f.widget === 'envelope' && !f.nav);
@@ -1891,6 +1980,11 @@ function DesktopInstrumentEditor({
       role={pageMode ? 'region' : 'dialog'}
       tabIndex={-1}
     >
+      {/* Spec 128 amendment 2027-01-01 (maintainer Visual Mode review): no
+          titles in Visual Mode — the modal header stays Code-only and the
+          page head is dropped; the Properties identity group carries
+          Name/Type. Instrument management lives in the Banks drawer. */}
+      {!pageMode ? (
       <div className="bb-inst-editor-modal__header">
         <span className="bb-inst-editor-modal__title">Instrument Editor</span>
         <span className="bb-settings-modal-hint">
@@ -1905,9 +1999,15 @@ function DesktopInstrumentEditor({
           ✕
         </button>
       </div>
+      ) : null}
     <div
-      className={`bb-inst-editor${renameOpen || dirtyNavOpen || deleteOpen ? ' is-dialog-open' : ''}${dirty ? ' is-draft-dirty' : ''}`}
+      className={`bb-inst-editor${pageMode ? ' bb-inst-page' : ''}${renameOpen || dirtyNavOpen || deleteOpen ? ' is-dialog-open' : ''}${dirty ? ' is-draft-dirty' : ''}`}
     >
+      {/* Spec 128 amendment 2027-01-01: Visual Mode drops the chrome toolbar
+          and identity row entirely — instrument management moves to the Banks
+          drawer (spec 131) and Name/Type to the Properties identity group.
+          Code mode keeps the chrome unchanged (FR-006). */}
+      {!pageMode ? (
       <div className="bb-inst-editor__chrome">
       <div className="bb-inst-editor__chrome-row">
       <div className="bb-inst-editor__toolbar" role="toolbar" aria-label="Instrument actions">
@@ -2067,7 +2167,7 @@ function DesktopInstrumentEditor({
                 className="bb-settings-select"
                 disabled={!selectedLocal}
                 value={instType}
-                onChange={(e) => patch({ type: e.target.value })}
+                onChange={(e) => changeType(e.target.value)}
               >
                 {schema.types.map((t) => (
                   <option key={t.id} value={t.id}>{t.label}</option>
@@ -2081,6 +2181,7 @@ function DesktopInstrumentEditor({
       </div>
       </div>
       </div>
+      ) : null}
       {renameOpen && selected && renameBounds
         ? createPortal(
           <div
@@ -2467,6 +2568,39 @@ function DesktopInstrumentEditor({
           <>
           <div className={sectionClass('properties')}>
             <SectionHeading>Properties</SectionHeading>
+            {/* Spec 128 amendment 2027-01-01 (T050): Visual Mode identity
+                group — the modal identity row is hidden in page mode, so
+                Type lives here as a regular field (same patch path) and
+                Name is read-only (rename via the Banks drawer, spec 131). */}
+            {pageMode && selected && !creating ? (
+              <div className="bb-inst-page__identity">
+                <div className="bb-inst-editor__field">
+                  <span className="bb-settings-label">Name</span>
+                  <input
+                    className="bb-settings-text"
+                    value={selected}
+                    disabled
+                    readOnly
+                    aria-label="Instrument name — rename via the Banks drawer"
+                    title="Rename via the Banks drawer instrument item"
+                  />
+                </div>
+                <div className="bb-inst-editor__field">
+                  <label className="bb-settings-label" htmlFor="bb-inst-page-type">Type</label>
+                  <select
+                    id="bb-inst-page-type"
+                    className="bb-settings-select"
+                    disabled={!selectedLocal}
+                    value={instType}
+                    onChange={(e) => changeType(e.target.value)}
+                  >
+                    {schema.types.map((t) => (
+                      <option key={t.id} value={t.id}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : null}
             <PropertiesFields
               voiceFields={voiceFields}
               defaultFields={defaultFields}
@@ -2727,6 +2861,53 @@ function DesktopInstrumentEditor({
             </>
           )}
         </div>
+      ) : null}
+      {pageMode ? (
+        <footer className="bb-inst-page__commit">
+          <label className="bb-inst-page__live">
+            <input
+              type="checkbox"
+              checked={liveEdit && !creating}
+              disabled={creating}
+              onChange={(e) => {
+                if (creating) return;
+                setLiveEdit(e.target.checked);
+              }}
+            />
+            <span>Apply instrument changes as you edit (Live edit)</span>
+          </label>
+          <span className="bb-inst-page__draft-state" role="status">
+            {creating
+              ? (createCandidate
+                ? 'Draft candidate — Create adds it to the song'
+                : 'Choosing a type, template, or copy source')
+              : dirty
+                ? (liveEdit ? 'Saving live' : 'Draft — not written to the song')
+                : 'No unsaved changes'}
+          </span>
+          <div className="bb-inst-page__commit-actions">
+            <button
+              type="button"
+              className="bb-settings-btn-secondary"
+              aria-label="Discard panel edits and reload from the editor"
+              disabled={liveEdit || creating || !selectedLocal || !dirty}
+              onClick={revertDraft}
+            >
+              Revert
+            </button>
+            <button
+              type="button"
+              className="bb-settings-btn-primary"
+              aria-label={creating ? createActionLabel : 'Write panel draft to the editor'}
+              disabled={creating
+                ? (!createCandidate || Boolean(newInstNameError) || errors.length > 0)
+                : (liveEdit || !selectedLocal || !dirty || errors.length > 0)}
+              onClick={creating ? applyCreateCandidate : applyDraft}
+            >
+              {creating ? createActionLabel : 'Apply'}
+            </button>
+          </div>
+        </footer>
       ) : null}
     </div>
     </div>
@@ -3363,6 +3544,10 @@ function WaveformCanvas({
         onPointerMove={(e) => { if (painting.current) paintAt(e, e.shiftKey); }}
         onPointerUp={() => { painting.current = false; }}
       />
+      {/* Spec 128 amendment 2027-01-01 (maintainer review round 3): the
+          per-sample number grid (T023) is dropped — the bars already
+          represent the values; exact entry stays via canvas painting,
+          presets and the hex field. */}
       {quiet ? <NoteText>Peak is below max — wavetable may sound quiet.</NoteText> : null}
       <div className="bb-inst-editor__wave-presets">
         {(def.presets ?? []).map((p) => (

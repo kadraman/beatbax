@@ -14402,3 +14402,125 @@ select.bb-song-page__form-input {
   font-size: 11px;
   line-height: 1.4;
 }
+
+/* Spec 128 T001/T002 + amendment 2027-01-01 — bb-inst-page vocabulary
+   (Visual Instrument page, page presentation only; the Code-mode modal is
+   untouched per FR-006). Token-only per spec 122 (audit-tokens: no
+   hardcoded colours). Amendment 2027-01-01 (maintainer Visual Mode
+   review): the in-editor picker panel and chrome toolbar were rejected —
+   instrument selection/management lives in the Banks drawer (spec 131)
+   and Name/Type in the Properties identity group. Single-column grid:
+   settings / audition / commit — no titles in Visual Mode (maintainer
+   review 2027-01-01: both the modal header and the page head are dropped).
+   The section-tab nav stays per
+   resolved decision 6 — SC-001 is vocabulary/styling conformance. */
+
+.bb-inst-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "layout"
+    "preview"
+    "commit";
+}
+
+.bb-inst-page > .bb-inst-editor__layout { grid-area: layout; }
+.bb-inst-page > .bb-inst-editor__preview { grid-area: preview; max-height: none; }
+
+/* Properties identity group (page mode only, amendment 2027-01-01):
+   Name read-only (rename via the Banks drawer) + Type select. The modal's
+   fixed label-column rule (.bb-inst-editor .bb-settings-label) must not
+   stretch these column fields — override it here. */
+.bb-inst-page__identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bb-space-5);
+  padding-bottom: var(--bb-space-3);
+  border-bottom: 1px solid var(--bb-color-border-subtle);
+}
+.bb-inst-page__identity .bb-inst-editor__field {
+  flex: 0 1 320px;
+}
+.bb-inst-page__identity .bb-settings-label {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+.bb-inst-page__identity .bb-settings-text,
+.bb-inst-page__identity .bb-settings-select {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Spec 128 T021 (FR-004, page mode only): mockup-06 parameter-bar
+   vocabulary — label-above-control parameters in a flex-wrap row, slider
+   paired with an exact number field for wide integer ranges. Token-only
+   per spec 122. (The target caption was rejected by the maintainer.) */
+.bb-inst-page .bb-inst-editor__props-group {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--bb-space-4);
+  align-items: flex-start;
+}
+.bb-inst-page .bb-inst-editor__props-group > .bb-settings-heading { flex-basis: 100%; }
+.bb-inst-page__parameter {
+  display: grid;
+  gap: var(--bb-space-1);
+  flex: 1 1 160px;
+  max-width: 260px;
+  min-width: 0;
+  align-content: start;
+}
+.bb-inst-page__parameter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bb-color-text-primary);
+}
+.bb-inst-page__range { display: flex; align-items: center; gap: var(--bb-space-2); }
+.bb-inst-page__range input[type='range'] { flex: 1 1 auto; min-width: 0; }
+.bb-inst-page__range .bb-settings-number { width: 4.5rem; flex: 0 0 auto; }
+
+/* Docked commit footer (mockup 11 footer.instrument-commit): Live edit,
+   draft state, Revert/Apply stay visible while the settings pane scrolls. */
+.bb-inst-page__commit {
+  grid-area: commit;
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-5);
+  padding: var(--bb-space-3) var(--bb-space-6);
+  border-top: 1px solid var(--bb-color-border);
+  background: var(--bb-color-surface-raised);
+  flex-shrink: 0;
+}
+.bb-inst-page__live {
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-2);
+  font-size: 12px;
+  color: var(--bb-color-text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.bb-inst-page__live input:disabled + span { color: var(--bb-color-text-disabled); }
+.bb-inst-page__draft-state {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--bb-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-inst-page__commit-actions {
+  display: flex;
+  gap: var(--bb-space-3);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .bb-inst-page__commit { flex-wrap: wrap; }
+}

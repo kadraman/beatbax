@@ -136,11 +136,19 @@ export function DesktopKnobBar({
   }, [pages, pageId, page]);
 
   // Keep the shared instrument session on the selected note's instrument.
+  // Gate on step-selection transitions (spec 128 amendment 2027-01-01): the
+  // previous condition also fired when sessionInst changed from another
+  // surface — a Banks drawer pick on the Instrument page was immediately
+  // reverted because this panel stays mounted while the tracker is hidden
+  // on other Visual pages. Only a new step selection may pull the session.
+  const prevSelectedStepRef = useRef(selectedStep);
   useEffect(() => {
-    if (instName && instName !== sessionInst) {
+    const stepChanged = prevSelectedStepRef.current !== selectedStep;
+    prevSelectedStepRef.current = selectedStep;
+    if (stepChanged && instName && instName !== sessionInst) {
       eventBus.emit('instrument-editor:select', { name: instName });
     }
-  }, [instName, sessionInst, eventBus]);
+  }, [selectedStep, instName, sessionInst, eventBus]);
 
   const knobsRef = useRef<Map<string, RotaryKnob>>(new Map());
   const hostsRef = useRef<Map<string, HTMLDivElement>>(new Map());
