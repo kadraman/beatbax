@@ -116,3 +116,25 @@ markers as today. All Visual write-back stays blocked while the AST is stale
      class toggled on the status bar host) because it opens the
      Code-only Problems panel. The status-bar warning button stays in
      both modes — warnings have no Visual-mode surface.
+- **2027-01-01 (maintainer, second review round)** — further amendment
+  after manual QA:
+  1. **Navigation fix**: the message link / chip jump deferred the cursor
+     move until after the mode switch's layout pass (double rAF) and
+     clamps to the model's line count. Root cause: the editor pane is
+     `display:none` in Visual mode, so `revealLineInCenter`/`focus` ran
+     against Monaco's zero-size hidden layout and scrolled to the bottom
+     of the file instead of the error line. The `line:col` data itself
+     was verified accurate (sample.bax declares `chip` on line 30).
+  2. **line:col kept** in the banner (maintainer decision) — accurate
+     data that sets the expectation of where the link jumps.
+  3. **Banner layout**: both prev/next arrows sit before the message (a
+     long message no longer shifts them) and disable at the first/last
+     error instead of wrapping; the position label is `N of M` (the
+     previous `Error N of M` duplicated the "Song has errors" label); the
+     edits-paused hint is right-aligned next to Dismiss.
+  4. **Status bar parse text**: suppressed in Visual mode via a pure
+     `parse-status-text-policy` module (the chip + banner own the Visual
+     error state); a stale parse text is cleared when entering Visual
+     mode. The `0:00` next to it is the playback time label (spec 125),
+     unchanged — it only read like an error timestamp because of the
+     adjacent "Parse error" text.

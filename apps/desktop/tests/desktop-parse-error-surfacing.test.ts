@@ -25,6 +25,7 @@ import type { ValidationIssue } from '@beatbax/app-core/types/validation';
 import { mountAppBarChrome } from '../src/renderer/src/features/app-bar/AppBar';
 import { mountParseErrorChip, type ParseErrorChipHandle } from '../src/renderer/src/features/app-bar/parse-error-chip';
 import { attachParseErrorBanner } from '../src/renderer/src/lib/parse-error-banner';
+import { isParseStatusText, parseStatusText } from '../src/renderer/src/lib/parse-status-text-policy';
 import {
   createDesktopSongPage,
   type DesktopSongPageHandle,
@@ -165,30 +166,40 @@ describe('shared parse-error banner (FR-002, FR-003)', () => {
     expect(onNavigate).toHaveBeenCalledWith(first);
   });
 
-  it('cycles through multiple errors with position label and arrows', () => {
+  it('steps through multiple errors with arrows before the message, disabled at the ends', () => {
     const first = issue(3, 14, 'First error.');
     const second = issue(9, 2, 'Second error.');
     failParse([first, second]);
 
-    expect(banner()!.textContent).toContain('Error 1 of 2');
+    expect(banner()!.textContent).toContain('1 of 2');
+    expect(banner()!.textContent).not.toContain('Error 1 of 2');
     expect(banner()!.textContent).toContain('3:14 — First error.');
 
-    const next = host.querySelector<HTMLButtonElement>('[aria-label="Next error"]')!;
     const prev = host.querySelector<HTMLButtonElement>('[aria-label="Previous error"]')!;
-    expect(next.hidden).toBe(false);
-    expect(prev.hidden).toBe(false);
+    const next = host.querySelector<HTMLButtonElement>('[aria-label="Next error"]')!;
+    const message = messageButton()!;
+    // Both arrows sit before the message so its length never shifts them.
+    expect(prev.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(next.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // First error: prev disabled, next enabled.
+    expect(prev.disabled).toBe(true);
+    expect(next.disabled).toBe(false);
 
     next.click();
-    expect(banner()!.textContent).toContain('Error 2 of 2');
+    expect(banner()!.textContent).toContain('2 of 2');
     expect(banner()!.textContent).toContain('9:2 — Second error.');
+    expect(prev.disabled).toBe(false);
+    expect(next.disabled).toBe(true);
     messageButton()!.click();
     expect(onNavigate).toHaveBeenLastCalledWith(second);
 
-    // Wrap-around in both directions.
+    // No wrap-around: clicking a disabled arrow does nothing.
     next.click();
-    expect(banner()!.textContent).toContain('Error 1 of 2');
+    expect(banner()!.textContent).toContain('2 of 2');
     prev.click();
-    expect(banner()!.textContent).toContain('Error 2 of 2');
+    expect(banner()!.textContent).toContain('1 of 2');
+    expect(prev.disabled).toBe(true);
 
     // One banner element throughout — updates happen in place.
     expect(host.querySelectorAll('.bb-parse-error-banner').length).toBe(1);
@@ -204,11 +215,11 @@ describe('shared parse-error banner (FR-002, FR-003)', () => {
   it('resets to the first error on each new failure', () => {
     failParse([issue(3, 14, 'First error.'), issue(9, 2, 'Second error.')]);
     host.querySelector<HTMLButtonElement>('[aria-label="Next error"]')!.click();
-    expect(banner()!.textContent).toContain('Error 2 of 2');
+    expect(banner()!.textContent).toContain('2 of 2');
 
     parseStatus.set('parsing');
     failParse([issue(3, 14, 'First error.'), issue(9, 2, 'Second error.')]);
-    expect(banner()!.textContent).toContain('Error 1 of 2');
+    expect(banner()!.textContent).toContain('1 of 2');
   });
 
   it('shows a generic, non-navigable message when the failure published no issues', () => {
@@ -313,6 +324,37 @@ describe('one error indicator per mode (review amendment)', () => {
   it('toggles the status-bar mode class from the workspace on every mode change', () => {
     const workspace = readFileSync(resolve(RENDERER_DIR, 'lib/desktop-workspace.ts'), 'utf8');
     expect(workspace).toContain("statusBarHost.classList.toggle('bb-status-bar--visual', mode === 'visual')");
+  });
+});
+
+describe('status bar parse text policy (review amendment)', () => {
+  it('keeps the parse-status text in Code mode', () => {
+    expect(parseStatusText('code', 'error', 'Idle')).toBe('Parse error');
+    expect(parseStatusText('code', 'parsing', 'Idle')).toBe('Parsing...');
+    expect(parseStatusText('code', 'success', 'Parsing...')).toBe('Idle');
+    expect(parseStatusText('code', 'success', 'Saved sample.bax')).toBeNull();
+  });
+
+  it('suppresses the parse-status text in Visual mode (chip + banner own it)', () => {
+    expect(parseStatusText('visual', 'error', 'Idle')).toBeNull();
+    expect(parseStatusText('visual', 'parsing', 'Idle')).toBeNull();
+    expect(parseStatusText('visual', 'success', 'Parsing...')).toBeNull();
+  });
+
+  it('identifies parse status texts so a mode switch can clear stale ones', () => {
+    expect(isParseStatusText('Parse error')).toBe(true);
+    expect(isParseStatusText('Parsing...')).toBe(true);
+    expect(isParseStatusText('Saved sample.bax')).toBe(false);
+    expect(isParseStatusText('Idle')).toBe(false);
+  });
+
+  it('wires the policy into the status bar store subscriptions', () => {
+    const source = readFileSync(
+      resolve(RENDERER_DIR, 'components/shell/status-bar.ts'),
+      'utf8',
+    );
+    expect(source).toContain('parseStatusText(settingEditingMode.get(), status, this.info.status)');
+    expect(source).toContain('isParseStatusText(this.info.status)');
   });
 });
 

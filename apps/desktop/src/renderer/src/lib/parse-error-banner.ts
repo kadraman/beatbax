@@ -9,8 +9,10 @@
  * names the current error `line:col — message` as a link that jumps to Code
  * mode at that location, states that edits are paused while the AST is stale
  * (the existing write-back gates stay untouched), and — when a failure
- * carries several errors — shows `Error N of M` with prev/next arrows to
- * cycle through them instead of dumping the whole list.
+ * carries several errors — shows `N of M` with prev/next arrows (disabled
+ * at the first/last error, both placed before the message so its length
+ * never shifts them) to step through them instead of dumping the whole
+ * list.
  *
  * `attachParseErrorBanner` owns the store wiring: it shows the banner when
  * `parseStatus` is `'error'` (covering both the hard `parse:error` path and
@@ -78,6 +80,8 @@ export function showParseErrorBanner(
   position.className = 'bb-parse-error-banner__position';
   el.append(position);
 
+  // Both arrows sit BEFORE the message so a long message never shifts them;
+  // they disable at the first/last error instead of wrapping around.
   const prevBtn = document.createElement('button');
   prevBtn.type = 'button';
   prevBtn.className = 'bb-parse-error-banner__nav';
@@ -86,13 +90,6 @@ export function showParseErrorBanner(
   prevBtn.title = 'Previous error';
   el.append(prevBtn);
 
-  // The message is a link-style button: clicking jumps to Code mode at the
-  // error location (the same jump the app-bar chip performs).
-  const message = document.createElement('button');
-  message.type = 'button';
-  message.className = 'bb-parse-error-banner__message';
-  el.append(message);
-
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
   nextBtn.className = 'bb-parse-error-banner__nav';
@@ -100,6 +97,13 @@ export function showParseErrorBanner(
   nextBtn.setAttribute('aria-label', 'Next error');
   nextBtn.title = 'Next error';
   el.append(nextBtn);
+
+  // The message is a link-style button: clicking jumps to Code mode at the
+  // error location (the same jump the app-bar chip performs).
+  const message = document.createElement('button');
+  message.type = 'button';
+  message.className = 'bb-parse-error-banner__message';
+  el.append(message);
 
   const hint = document.createElement('span');
   hint.className = 'bb-parse-error-banner__hint';
@@ -123,9 +127,11 @@ export function showParseErrorBanner(
     const multiple = issues.length > 1;
 
     position.hidden = !multiple;
-    position.textContent = multiple ? `Error ${index + 1} of ${issues.length}` : '';
+    position.textContent = multiple ? `${index + 1} of ${issues.length}` : '';
     prevBtn.hidden = !multiple;
     nextBtn.hidden = !multiple;
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index >= issues.length - 1;
 
     if (issue) {
       const location = formatIssueLocation(issue);
@@ -142,12 +148,10 @@ export function showParseErrorBanner(
   };
 
   prevBtn.addEventListener('click', () => {
-    const count = current.issues.length;
-    if (count > 1) handlers.onSelect((current.index - 1 + count) % count);
+    if (current.index > 0) handlers.onSelect(current.index - 1);
   });
   nextBtn.addEventListener('click', () => {
-    const count = current.issues.length;
-    if (count > 1) handlers.onSelect((current.index + 1) % count);
+    if (current.index < current.issues.length - 1) handlers.onSelect(current.index + 1);
   });
   message.addEventListener('click', () => {
     const issue = current.issues[current.index];

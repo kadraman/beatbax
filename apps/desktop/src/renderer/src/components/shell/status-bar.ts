@@ -8,6 +8,8 @@
 import { playbackStatus, playbackTimeLabel, playbackError, midiStepEntryArmed } from '@beatbax/app-core/stores/playback.store';
 import { editorDirty, documentSaveState, parseStatus, parsedBpm, parsedChip, validationErrors, validationWarnings } from '@beatbax/app-core/stores/editor.store';
 import type { DocumentSaveState } from '@beatbax/app-core/stores/editor.store';
+import { settingEditingMode } from '@beatbax/app-core/stores/settings.store';
+import { isParseStatusText, parseStatusText } from '../../lib/parse-status-text-policy';
 import { resolveDocumentSaveLabel } from '../../lib/document-save-label';
 import { exportStatus, exportFormat } from '@beatbax/app-core/stores/ui.store';
 import { icon } from '../../utils/icons';
@@ -405,14 +407,17 @@ export class StatusBar {
 
     this.storeUnsubs.push(
       parseStatus.listen((status) => {
-        switch (status) {
-          case 'parsing': this.setStatus('Parsing...'); break;
-          case 'success':
-            if (this.info.status === 'Parsing...') this.setStatus('Idle');
-            break;
-          case 'error':
-            this.setStatus('Parse error');
-            break;
+        // Spec 135 amendment: one error indicator per mode — the policy
+        // module owns when the status text may show parse state.
+        const next = parseStatusText(settingEditingMode.get(), status, this.info.status);
+        if (next !== null) this.setStatus(next);
+      }),
+
+      // Entering Visual mode clears a parse status text left over from Code
+      // mode so it cannot persist into the Visual error state's territory.
+      settingEditingMode.listen((mode) => {
+        if (mode === 'visual' && isParseStatusText(this.info.status)) {
+          this.setStatus('Idle');
         }
       }),
 

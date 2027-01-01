@@ -1233,13 +1233,30 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   const jumpToIssue = (issue: ValidationIssue | null): void => {
     const monacoEditor = getEditor()?.editor;
     if (!monacoEditor) return;
-    if (currentEditingMode === 'visual') applyEditingMode('code');
     const start = issue?.loc?.start;
     const line = typeof start?.line === 'number' ? start.line : 1;
     const column = typeof start?.column === 'number' ? start.column : 1;
-    monacoEditor.setPosition({ lineNumber: line, column });
-    monacoEditor.revealLineInCenter(line);
-    monacoEditor.focus();
+    const jump = (): void => {
+      // Clamp to the model so a stale loc can never land past the last line.
+      const model = monacoEditor.getModel();
+      const targetLine = model ? Math.min(line, model.getLineCount()) : line;
+      const targetColumn = model
+        ? Math.min(column, model.getLineMaxColumn(targetLine))
+        : column;
+      monacoEditor.setPosition({ lineNumber: targetLine, column: targetColumn });
+      monacoEditor.revealLineInCenter(targetLine);
+      monacoEditor.focus();
+    };
+    if (currentEditingMode === 'visual') {
+      applyEditingMode('code');
+      // The editor pane is display:none in Visual mode, so reveal/focus
+      // against its zero-size hidden layout scrolls to the wrong place
+      // (typically the bottom of the file). Defer the cursor move until
+      // after the mode switch's own rAF layout pass has run.
+      window.requestAnimationFrame(() => window.requestAnimationFrame(jump));
+    } else {
+      jump();
+    }
   };
   const parseErrorChip = mountParseErrorChip(appBar.errorSlot, { onActivate: jumpToIssue });
   cleanups.push(() => parseErrorChip.dispose());

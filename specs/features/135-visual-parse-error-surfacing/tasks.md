@@ -134,6 +134,26 @@ inconsistent strings gone.
 - [x] T044 Spec decision log + FR-001/FR-002 amended; QA checklist rows
   updated in `docs/qa/visual-composition-workspace.md`.
 
+## Phase 5: Second review amendment (maintainer feedback 2027-01-01)
+
+- [x] T050 `desktop-workspace.ts` `jumpToIssue`: defer the cursor move
+  past the mode switch's layout pass (double rAF) and clamp to the
+  model's line count — the editor pane is display:none in Visual mode,
+  so the immediate reveal/focus scrolled to the bottom of the file
+  instead of the error line. (The pattern grid's `onJumpToLine` at
+  `desktop-workspace.ts:384` shares the old immediate pattern; left
+  untouched, flagged for the maintainer.)
+- [x] T051 Banner layout: arrows before the message, disabled at the
+  first/last error (no wrap-around); position label `N of M`; hint
+  right-aligned next to Dismiss; line:col kept (data verified accurate).
+- [x] T052 Status bar: new pure `lib/parse-status-text-policy.ts`;
+  parse-status text suppressed in Visual mode and stale parse text
+  cleared on mode switch (`status-bar.ts`). Extracted as a pure module
+  because the StatusBar import chain needs a newer TS target than the
+  jest transform allows.
+- [x] T053 Tests: 28 jsdom tests; full desktop suite green (891 tests).
+- [x] T054 Spec decision log + QA checklist updated.
+
 ## Implementation notes (2026-12-31)
 
 - The store subscription lives in the modules — `attachParseErrorBanner(host)`

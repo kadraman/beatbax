@@ -891,10 +891,16 @@ select.bb-song-page__form-input {
   cursor: pointer;
 }
 .bb-parse-error-banner__nav:hover { background: var(--bb-color-surface-active); }
+.bb-parse-error-banner__nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bb-parse-error-banner__nav:disabled:hover { background: transparent; }
 /* The message is a link-style button: click jumps to Code mode at the
-   error location (same jump as the app-bar chip). */
+   error location (same jump as the app-bar chip). It takes the free space
+   so the right-aligned hint and Dismiss stay put. */
 .bb-parse-error-banner__message {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -915,9 +921,11 @@ select.bb-song-page__form-input {
   cursor: default;
 }
 .bb-parse-error-banner__hint {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  margin-left: auto;
+  text-align: right;
   color: var(--bb-color-text-secondary);
+  white-space: nowrap;
 }
 .bb-parse-error-banner__dismiss {
   flex: 0 0 auto;
