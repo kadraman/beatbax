@@ -902,9 +902,9 @@ function DesktopPatternGrid({
       }
       setSnapshot({ source: liveSource ?? '', ast: null });
       setPendingSeqFlatten(null);
-      setArrangeStatus(liveSource
-        ? 'Song has errors. Fix them in the editor before arranging.'
-        : null);
+      // Spec 135: the parse-failure message moved to the shared banner;
+      // clear any lingering arrange status instead of restating it here.
+      setArrangeStatus(null);
       expectedSourceRef.current = null;
     },
     setPosition: (channelId, progress) => {
@@ -1026,6 +1026,12 @@ function DesktopPatternGrid({
   }, [rows, layoutTotal, sectionBlocks]);
 
   const { source, ast } = snapshot;
+  // Spec 135: the parse-failure explanation moved to the shared banner — a
+  // failed parse keeps the live source with a null AST, and the banner
+  // (not this empty state) tells the user the lanes return after a
+  // successful parse. Non-parse empty states keep their text.
+  const emptyStatus = arrangeStatus
+    ?? (source && !ast ? null : 'Parse a song with channels to show the Pattern Grid.');
   // FR-009: all-rest patterns render as silence (dim + hatch + length) on the
   // grid blocks; sustain-only patterns are not silence.
   const patternSilence = useMemo(() => collectPatternSilence(source, ast), [source, ast]);
@@ -1606,12 +1612,9 @@ function DesktopPatternGrid({
     >
       {empty ? (
         <div className="bb-pgrid__arrange" role="status">
-          <span className="bb-pgrid__arrange-status">
-            {arrangeStatus
-              ?? (snapshot.source
-                ? 'Song has errors. Fix them in the editor — the arrangement lanes will return after a successful parse.'
-                : 'Parse a song with channels to show the Pattern Grid.')}
-          </span>
+          {emptyStatus ? (
+            <span className="bb-pgrid__arrange-status">{emptyStatus}</span>
+          ) : null}
         </div>
       ) : null}
       {empty ? null : (

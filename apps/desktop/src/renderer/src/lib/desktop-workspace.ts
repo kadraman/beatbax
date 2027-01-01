@@ -1,4 +1,5 @@
 import { countValidationWarningBadge } from '@beatbax/app-core/types/validation';
+import type { ValidationIssue } from '@beatbax/app-core/types/validation';
 import type { AppContext, ParsePipelineHooks } from '@beatbax/app-core';
 import { isParseSuccessValid } from '@beatbax/app-core/parse/parse-validity';
 import { insertHelpSnippetBlock, applyUndoableReplace, type BeatBaxEditor } from '@beatbax/app-core/editor';
@@ -87,6 +88,8 @@ import { setupInstrumentEditorNav } from './instrument-editor-nav';
 import { createDesktopSongVisualizer, type DesktopSongVisualizerHandle } from '../features/visualizer/DesktopSongVisualizer';
 import { createDesktopChannelMixer, type DesktopChannelMixerHandle } from '../features/mixer/DesktopChannelMixer';
 import { mountAppBarChrome } from '../features/app-bar/AppBar';
+import { mountParseErrorChip } from '../features/app-bar/parse-error-chip';
+import { attachParseErrorBanner } from './parse-error-banner';
 import { createDesktopToolbar, type DesktopToolbarHandle } from '../features/toolbar/DesktopToolbar';
 import { createDesktopTransportBar, type DesktopTransportBarHandle } from '../features/transport/DesktopTransportBar';
 import { createDesktopPageSwitcher, type DesktopPageSwitcherHandle } from '../features/page-switcher/DesktopPageSwitcher';
@@ -381,14 +384,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
       onExitSectionFocus: () => sectionFocusController?.exit(),
       onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
-      onJumpToLine: (line) => {
-        const monacoEditor = getEditor()?.editor;
-        if (!monacoEditor) return;
-        if (currentEditingMode === 'visual') applyEditingMode('code');
-        monacoEditor.setPosition({ lineNumber: line, column: 1 });
-        monacoEditor.revealLineInCenter(line);
-        monacoEditor.focus();
-      },
+      onJumpToLine: (line) => jumpToLineColumn(line, 1),
       onArrangeDrop: () => bankDrawer?.closeOnDrop(),
       onToggleBankDrawer: () => {
         if (currentEditingMode !== 'visual') return;
@@ -1159,6 +1155,11 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     // e2e counts it): the page switcher seg stays visible in the transport row
     // in both modes but is disabled/greyed in Code (ux-standard.md §3.1 row 3).
     appBar.root.classList.toggle('bb-app-bar--visual', mode === 'visual');
+    // Spec 135 amendment: one error indicator per mode — in Visual mode the
+    // app-bar chip + banner carry errors, so the status-bar error button
+    // (which opens the Code-only Problems panel) hides; the warning button
+    // stays (warnings have no Visual-mode surface).
+    statusBarHost.classList.toggle('bb-status-bar--visual', mode === 'visual');
     pageSwitcher?.setEnabled(mode === 'visual');
     // FR-009: Record (MIDI step entry) is Code-mode only — disabled in Visual.
     transportBar.setRecordModeEnabled(mode === 'code');
@@ -1215,6 +1216,54 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   cleanups.push(() => {
     delete (window as unknown as Record<string, unknown>).__beatbax_setEditingMode;
   });
+
+  // Spec 135 FR-001/FR-002: consistent parse-error state in Visual mode —
+  // the app-bar chip (click → Code at the first error) and the shared
+  // banner (first child of layoutHost; its message link → Code at that
+  // error). One error indicator per mode: CSS hides the chip in Code mode
+  // (Monaco markers + Problems panel + status bar cover it) and hides the
+  // status-bar error button in Visual mode.
+  /**
+   * Jump the editor cursor to line/column, switching from Visual to Code
+   * mode first when needed. The editor pane is display:none in Visual
+   * mode, so reveal/focus against its zero-size hidden layout scrolls to
+   * the wrong place (typically the bottom of the file) — the cursor move
+   * is deferred until after the mode switch's own rAF layout pass, and
+   * clamped to the model so a stale loc never lands past the last line.
+   * Shared by the parse-error chip/banner jump and the pattern grid's
+   * onJumpToLine (spec 135 second review).
+   */
+  const jumpToLineColumn = (line: number, column: number): void => {
+    const monacoEditor = getEditor()?.editor;
+    if (!monacoEditor) return;
+    const jump = (): void => {
+      const model = monacoEditor.getModel();
+      const targetLine = model ? Math.min(line, model.getLineCount()) : line;
+      const targetColumn = model
+        ? Math.min(column, model.getLineMaxColumn(targetLine))
+        : column;
+      monacoEditor.setPosition({ lineNumber: targetLine, column: targetColumn });
+      monacoEditor.revealLineInCenter(targetLine);
+      monacoEditor.focus();
+    };
+    if (currentEditingMode === 'visual') {
+      applyEditingMode('code');
+      window.requestAnimationFrame(() => window.requestAnimationFrame(jump));
+    } else {
+      jump();
+    }
+  };
+
+  const jumpToIssue = (issue: ValidationIssue | null): void => {
+    const start = issue?.loc?.start;
+    jumpToLineColumn(
+      typeof start?.line === 'number' ? start.line : 1,
+      typeof start?.column === 'number' ? start.column : 1,
+    );
+  };
+  const parseErrorChip = mountParseErrorChip(appBar.errorSlot, { onActivate: jumpToIssue });
+  cleanups.push(() => parseErrorChip.dispose());
+  cleanups.push(attachParseErrorBanner(layoutHost, { onNavigate: jumpToIssue }));
 
   const currentDocKey = (): string => visualPageDocumentKey(storage.get(StorageKey.LAST_DOCUMENT_PATH));
   let suppressInstrumentDismiss = false;

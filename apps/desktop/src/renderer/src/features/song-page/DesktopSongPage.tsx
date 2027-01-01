@@ -282,7 +282,8 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
 
   const withAst = () => {
     const ast = parseQuiet(sourceRef.current);
-    if (!ast) setNotice('Could not read the song.');
+    // Spec 135: a parse failure is surfaced by the shared workspace banner
+    // (which also states that edits are paused), not by a page notice.
     return ast;
   };
 
@@ -312,7 +313,7 @@ function DesktopSongPage({ songRef, onApplySource, onEditSequence, onEditPattern
   const createFirstSection = () => {
     const ast = parseQuiet(sourceRef.current);
     if (!ast) {
-      setNotice('Could not read the song.');
+      // Spec 135: the shared workspace banner covers the parse failure.
       return;
     }
     const res = createFirstSectionScaffold(sourceRef.current, ast);

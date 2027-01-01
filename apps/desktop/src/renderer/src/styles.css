@@ -845,6 +845,100 @@ select.bb-song-page__form-input {
 .bb-song-page__empty-icon svg { width: 20px; height: 20px; display: block; }
 .bb-song-page__empty-action { flex: 0 0 auto; white-space: nowrap; }
 .bb-song-page__notice { margin: 0; color: var(--bb-color-status-warning, #f5a623); }
+
+/* ── Spec 135: shared parse-error banner (FR-002/FR-003) ──
+   One banner, first child of layoutHost; pure-CSS visibility off the
+   bb-mode-visual class the workspace puts on layoutHost in Visual mode, so
+   every Visual page shows it and Code mode never does. Token-only. */
+.bb-parse-error-banner {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--bb-color-status-danger);
+  background: var(--bb-color-status-danger-subtle);
+  color: var(--bb-color-text-primary);
+  font-family: var(--bb-font-family-sans);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bb-mode-visual .bb-parse-error-banner { display: flex; }
+.bb-parse-error-banner__label {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--bb-color-status-danger);
+  white-space: nowrap;
+}
+.bb-parse-error-banner__position {
+  flex: 0 0 auto;
+  color: var(--bb-color-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bb-parse-error-banner__position[hidden],
+.bb-parse-error-banner__nav[hidden] { display: none; }
+.bb-parse-error-banner__nav {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid var(--bb-color-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bb-color-text-primary);
+  font-family: var(--bb-font-family-sans);
+  font-size: 13px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.bb-parse-error-banner__nav:hover { background: var(--bb-color-surface-active); }
+.bb-parse-error-banner__nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bb-parse-error-banner__nav:disabled:hover { background: transparent; }
+/* The message is a link-style button: click jumps to Code mode at the
+   error location (same jump as the app-bar chip). It takes the free space
+   so the right-aligned hint and Dismiss stay put. */
+.bb-parse-error-banner__message {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--bb-font-family-mono);
+  font-size: inherit;
+  color: var(--bb-color-status-danger);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bb-parse-error-banner__message:hover { color: var(--bb-color-text-primary); }
+.bb-parse-error-banner__message:disabled {
+  color: var(--bb-color-text-primary);
+  text-decoration: none;
+  cursor: default;
+}
+.bb-parse-error-banner__hint {
+  flex: 0 0 auto;
+  margin-left: auto;
+  text-align: right;
+  color: var(--bb-color-text-secondary);
+  white-space: nowrap;
+}
+.bb-parse-error-banner__dismiss {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border: 1px solid var(--bb-color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bb-color-text-primary);
+  font-family: var(--bb-font-family-sans);
+  font-size: 11px;
+  cursor: pointer;
+}
+.bb-parse-error-banner__dismiss:hover { background: var(--bb-color-surface-active); }
 /* ── Info icon (spec 133 UX review: replaces long helper text) ── */
 .bb-song-page__info-icon {
   display: inline-flex;
@@ -1964,6 +2058,13 @@ select.bb-song-page__form-input {
 
 .status-errors  { color: var(--error-color-light,   #ffc1c1); }
 .status-warnings { color: var(--warning-color-light, #ffd666); }
+
+/* Spec 135 amendment: one error indicator per mode — in Visual mode the
+   app-bar chip + banner carry errors, so the status-bar error button
+   (which opens the Code-only Problems panel) hides. The warning button
+   stays: warnings have no Visual-mode surface. The class is toggled on the
+   status bar host by desktop-workspace.ts on every mode change. */
+.bb-status-bar--visual .status-errors { display: none; }
 
 .status-section-focus {
   flex-shrink: 0;
