@@ -20,6 +20,8 @@ export default {
   .scrim { position: absolute; inset: 46px 0 0 0; background: rgba(0,0,0,.35); z-index: 25; }
   .scrim[hidden], .drawer[hidden] { display: none; }
   .drawer-hint { color: var(--muted); font-size: 10px; line-height: 1.4; }
+  .bank-item .meta.unused { color: var(--bb-color-status-warning); }
+  .count-tag { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 10px; letter-spacing: normal; background: var(--panel-3); color: var(--muted); }
 `,
   script: `
 const query = new URLSearchParams(location.search);
@@ -75,15 +77,15 @@ const laneHTML = lanes.map((l) => \`
 
 const bankItem = (name, ch, len, uses, tokens, extra = '') => \`
   <div class="bank-item \${ch} \${extra}">
-    <div class="row"><span class="name">\${name}</span>\${uses === 0 ? '<span class="tag unused">Unused</span>' : ''}
-    \${extra.includes('silence') ? '<span class="tag sil">silence</span>' : ''}<span class="meta">\${len} st · ×\${uses}</span></div>
+    <div class="row"><span class="name">\${name}</span>
+    \${extra.includes('silence') ? '<span class="tag sil">silence</span>' : ''}<span class="meta\${uses === 0 ? ' unused' : ''}">\${uses === 0 ? 'Unused' : len + ' st · ×' + uses}</span></div>
     \${BB.mini(tokens)}
   </div>\`;
 
 const drawer = \`
   <aside class="drawer \${narrow ? 'overlay' : ''}" id="bank-drawer" aria-label="Pattern bank" aria-hidden="\${narrow && !drawerOverlay}"\${narrow && !drawerOverlay ? ' hidden' : ''}>
     <div class="drawer-head">
-      <div class="bank-title"><span>Pattern Bank · 9</span></div>
+      <div class="bank-title"><span>Pattern Bank</span><span class="count-tag">9</span></div>
       <div class="search">&#128269; Search patterns…</div>
       <div style="display:flex;gap:6px"><span class="btn small">+ New</span><span class="btn small">Preview &#9654;</span>
       \${narrow ? '<button type="button" class="btn small" id="bank-close">Close</button>' : ''}
@@ -110,7 +112,7 @@ const stepEditor = \`
     \${co(7, 'left:calc(50% + 38px);top:-12px')}
     <div class="se-main">
       <div class="se-head">
-        <span class="se-title"><span class="chnum">1</span>lead_a <span style="color:var(--muted);font-weight:400">· 16 steps · bar 4 on Pulse 1 · linked ×4</span></span>
+        <span class="se-title"><span class="chnum">1</span>lead_a <span style="color: var(--muted); font-weight: 400">· 16 steps · bar 4 on Pulse 1 · linked ×4</span></span>
         <span class="seg" style="position:relative">\${co(8, 'left:-10px;top:-10px')}<span class="on">Alone</span><span>Together</span></span>
         <span class="spacer"></span>
         <span class="btn hw">&#9654; This pattern</span><span class="btn hw">&#9654; Window</span><span class="btn hw lit">&#10227; Loop</span>
@@ -177,7 +179,7 @@ document.getElementById('root').innerHTML = \`
   \${narrow ? '<div class="scrim"' + (drawerOverlay ? '' : ' hidden') + '></div>' + drawer : ''}
 </div>
 <div class="caption" style="width:\${W}px">
-  <span><b>01 Sequence page</b> · \${W} × \${H}\${drawerOverlay ? ' · drawer overlays and closes after a drop' : narrow ? ' · drawer closed' : ' · drawer pushes the workspace'}</span>
+  <span><b>01 Sequence page</b> · \${W} × \${H}\${drawerOverlay ? ' · drawer overlays and closes after a drop' : narrow ? ' · drawer closed' : ' · drawer pushes the workspace'} · drawer rows amended 2027-01-01 (spec 128 round 3): single usage slot (amber Unused) + count tag</span>
   <span class="legend">
   <span data-n="1">pages in shared order</span><span data-n="2">Pattern Bank only; Song opens a selected sequence here</span><span data-n="3">linked block (dashed, &#9901;)</span>
     <span data-n="4">silence: dim + hatch</span><span data-n="5">selected block: white outline, no text buttons</span>

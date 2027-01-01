@@ -1094,7 +1094,26 @@ select.bb-song-page__form-input {
 }
 .bb-bank-drawer__close:hover { color: var(--bb-fg, #d4d4d4); background: var(--bb-toolbar-btn-hover-bg, rgba(255, 255, 255, 0.08)); }
 .bb-bank-drawer__controls { display: flex; flex-direction: column; gap: 6px; }
-.bb-bank-drawer__context { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.72; }
+.bb-bank-drawer__context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+/* Spec 128 amendment 2027-01-01 (maintainer review round 3): group counts
+   render as tags, matching the item tag vocabulary. */
+.bb-bank-drawer__count-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  letter-spacing: normal;
+  background: var(--bb-toolbar-dropdown-bg, #2d2d30);
+  color: var(--bb-muted, #9d9d9d);
+}
 .bb-bank-drawer__empty { margin: 0; font-size: 12px; line-height: 1.4; opacity: 0.72; }
 .bb-bank-drawer__search-row { display: flex; align-items: center; gap: 4px; }
 .bb-bank-drawer__search-row input { flex: 1 1 auto; min-width: 0; }
@@ -7107,14 +7126,16 @@ select.bb-song-page__form-input {
   padding: 0 5px;
   border-radius: 3px;
   font-size: 10px;
+  white-space: nowrap;
   background: var(--bb-toolbar-dropdown-bg, #2d2d30);
   color: var(--bb-muted, #9d9d9d);
 }
-.bb-bank-drawer__item-tag--unused {
-  background: var(--bb-color-status-warning-subtle, rgba(204, 167, 0, 0.15));
-  color: var(--bb-color-status-warning, #cca700);
-}
 .bb-bank-drawer__item-meta { margin-left: auto; color: var(--bb-muted, #9d9d9d); font-size: 10px; white-space: nowrap; }
+/* Spec 128 amendment 2027-01-01 (maintainer review round 3): one usage slot
+   per row — unused entries show amber "Unused" text in the meta slot instead
+   of a separate Unused tag plus a ×0 meta. Double-class specificity so the
+   light-theme meta rule cannot override it. */
+.bb-bank-drawer__item-meta.bb-bank-drawer__item-meta--unused { color: var(--bb-color-status-warning, #cca700); }
 /* Pitch-contour mini-strip (amended vocabulary, decision 2026-12): per-step
  * bars whose height encodes the note's pitch normalized within the pattern's
  * own range; rests collapse to height 0 (gaps); drum tokens sit mid-height.
@@ -7178,6 +7199,7 @@ select.bb-song-page__form-input {
   color: var(--bb-toolbar-label-fg, #666);
 }
 [data-theme=light] .bb-bank-drawer__item-meta { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-bank-drawer__item-meta.bb-bank-drawer__item-meta--unused { color: var(--bb-color-status-warning, #cca700); }
 [data-theme=light] .bb-bank-drawer__hint-text { color: var(--bb-toolbar-label-fg, #666); }
 
 /* ── Light mode additions ─────────────────────────────────────────────────── */

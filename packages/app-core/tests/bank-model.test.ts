@@ -1,5 +1,12 @@
 jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/parser/index.ts'));
 
+// bank-model now consumes instrument-editor-writeback (128 T000 projection),
+// which imports the engine root — mocked here like instrument-editor.test.ts
+// (the app-core jest resolver maps the root to the ESM dist otherwise).
+jest.mock('@beatbax/engine', () => ({
+  serializeInstrument: (name: string) => `inst ${name}`,
+}));
+
 import { parse } from '@beatbax/engine/parser';
 import { buildBankModel, collectPatternSilence, resolveBankAst } from '../src/editor/bank-model';
 
@@ -98,6 +105,48 @@ channel 1 => inst lead seq loop
     const ast = parse(CLASSIC_NESTED);
     expect(resolveBankAst(CLASSIC_NESTED, ast)).toBe(ast);
     expect(resolveBankAst('', { channels: [] })).toBeNull();
-    expect(buildBankModel('pat a = C4', null)).toEqual({ patterns: [], sequences: [] });
+    expect(buildBankModel('pat a = C4', null)).toEqual({ patterns: [], sequences: [], instruments: [] });
+  });
+});
+
+describe('buildBankModel instruments group (spec 131 instrument scope)', () => {
+  const SONG = [
+    'chip gameboy',
+    'inst lead type=pulse1',
+    'inst bass type=wave',
+    'inst unused1 type=noise',
+    'pat a = C4 inst lead E4',
+    'channel 1 => inst lead seq a',
+    'channel 2 => inst bass seq a',
+    '',
+  ].join('\n');
+
+  test('lists every inst with type, usage and first bound channel', () => {
+    const model = buildBankModel(SONG, parse(SONG));
+    const byName = (n: string) => model.instruments.find((e) => e.name === n)!;
+    expect(model.instruments.map((e) => e.name)).toEqual(['bass', 'lead', 'unused1']);
+    // lead: 1 channel ref + 1 inline INS marker in pat a.
+    expect(byName('lead')).toMatchObject({ type: 'pulse1', usageCount: 2, channelId: 1, imported: false });
+    expect(byName('bass')).toMatchObject({ type: 'wave', usageCount: 1, channelId: 2, imported: false });
+    expect(byName('unused1')).toMatchObject({ type: 'noise', usageCount: 0, channelId: null, imported: false });
+  });
+
+  test('marks instruments absent from the local source as imported (read-only)', () => {
+    const ast = parse(SONG) as unknown as Record<string, unknown>;
+    const resolved = {
+      ...ast,
+      insts: { ...(ast.insts as Record<string, unknown>), remote: { type: 'pulse2' } },
+    };
+    const model = buildBankModel(SONG, resolved as never);
+    const remote = model.instruments.find((e) => e.name === 'remote')!;
+    expect(remote.imported).toBe(true);
+    expect(remote.usageCount).toBe(0);
+    expect(remote.channelId).toBeNull();
+  });
+
+  test('songs without instruments yield an empty instruments group', () => {
+    const src = 'chip gameboy\npat a = C4\n';
+    expect(buildBankModel(src, parse(src)).instruments).toEqual([]);
+    expect(buildBankModel('', null).instruments).toEqual([]);
   });
 });

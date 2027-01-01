@@ -4,6 +4,7 @@
 
 import type { InstrumentNode } from '@beatbax/engine';
 import { serializeInstrument } from '@beatbax/engine';
+import { parse } from '@beatbax/engine/parser';
 import {
   formatSubPatternSource,
   parseSubPatternRows,
@@ -477,4 +478,75 @@ export function instIsReferenced(source: string, name: string): boolean {
     if (code && lineHasInstrumentRef(code, name)) return true;
   }
   return false;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object') return null;
+  return value as Record<string, unknown>;
+}
+
+/**
+ * Used ×N per instrument name (spec 128 FR-007; shared with 131 T000 — build
+ * once, consume in both). Counts channel `inst` bindings, pattern INS
+ * markers (`inst name` / `inst(name[,N])` events) and bare hit tokens whose
+ * value matches a known instrument name (Game Boy drum convention — without
+ * these the drawer would tag referenced instruments "Unused" while the
+ * delete gate still sees them). Channel refs come from the AST `channels`
+ * array, with the same source-regex fallback as song-page-model's
+ * `channelInstruments`. Pattern events come from `patternEvents`; when the
+ * passed AST is a resolved SongModel without them (the instrument editor
+ * prefers `resolvedAst`), the source is parsed so local pattern markers
+ * still count. Instruments with no references are absent from the map; a
+ * song without instruments yields an empty map.
+ */
+export function instrumentUsageCounts(ast: unknown, source: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  const bump = (name: unknown): void => {
+    if (typeof name !== 'string' || !name) return;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  };
+
+  let record = asRecord(ast);
+
+  const channels = record?.channels;
+  if (Array.isArray(channels) && channels.length > 0) {
+    for (const channel of channels) {
+      bump((channel as { inst?: unknown } | null)?.inst);
+    }
+  } else {
+    for (const match of source.matchAll(/channel\s+\d+\s*=>[^\n]*?\binst\s+([A-Za-z_][A-Za-z0-9_-]*)/g)) {
+      bump(match[1]);
+    }
+  }
+
+  let patternEvents = record?.patternEvents;
+  if ((!patternEvents || typeof patternEvents !== 'object') && source.trim()) {
+    try {
+      record = asRecord(parse(source));
+      patternEvents = record?.patternEvents;
+    } catch {
+      patternEvents = null;
+    }
+  }
+  // Bare hit tokens only count when they name a known instrument.
+  const knownNames = new Set<string>([
+    ...Object.keys((record?.insts as Record<string, unknown> | undefined) ?? {}),
+    ...collectLocalInstNames(source),
+  ]);
+  if (patternEvents && typeof patternEvents === 'object') {
+    for (const events of Object.values(patternEvents)) {
+      if (!Array.isArray(events)) continue;
+      for (const ev of events) {
+        const kind = (ev as { kind?: unknown } | null)?.kind;
+        if (kind === 'inline-inst' || kind === 'temp-inst') {
+          bump((ev as { name?: unknown } | null)?.name);
+        } else if (kind === 'token') {
+          const value = (ev as { value?: unknown } | null)?.value;
+          if (typeof value === 'string' && knownNames.has(value)) bump(value);
+        }
+      }
+    }
+  }
+
+  return counts;
 }

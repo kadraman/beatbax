@@ -518,6 +518,12 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       trackerPanel?.show();
     },
     onPreviewPattern: (name) => previewNamedPattern(name, 'once'),
+    // Spec 131 instrument bank: the existing open event routes to the Visual
+    // Instrument page in Visual mode (modal in Code mode) and loads the
+    // instrument through the editor's dirty guard.
+    onOpenInstrument: (name) => {
+      eventBus.emit('instrument-editor:open', { name });
+    },
   });
   let lastSongPlayheadKey: string | null = null;
   let songTimelineSong: unknown = null;

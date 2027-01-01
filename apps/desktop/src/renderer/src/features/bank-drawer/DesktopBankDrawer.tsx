@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { parse } from '@beatbax/engine/parser';
+import { serializeInstrument } from '@beatbax/engine';
 import { appendPattern } from '@beatbax/app-core/editor/pattern-editor-model';
 import { buildBankModel, resolveBankAst, type BankModel } from '@beatbax/app-core/editor/bank-model';
 import { downsample, rawContour } from '@beatbax/app-core/editor/song-page-model';
-import { bankFocusForPage, type BankDrawerFocus, type VisualPage } from '@beatbax/app-core/utils/visual-page';
+import { bankGroupsForPage, type BankDrawerGroup, type VisualPage } from '@beatbax/app-core/utils/visual-page';
+import {
+  collectLocalInstNames,
+  deleteInstLine,
+  duplicateInstLine,
+  insertInstLine,
+  instIsReferenced,
+  isValidInstName,
+  renameInstrumentInSource,
+} from '@beatbax/app-core/editor/instrument-editor-writeback';
+import { resolveInstrumentEditorSchema } from '@beatbax/app-core/editor/instrument-editor-schema';
 import {
   duplicateDefinition,
   renameDefinition,
@@ -17,7 +28,7 @@ import { getChannelColor } from '@beatbax/ui-tokens/channel-meta';
 
 export interface DesktopBankDrawerHandle {
   update: (source: string, ast: unknown) => void;
-  /** Sequence and Pattern list patterns; Song, Instrument and Mix have no bank. */
+  /** Sequence/Pattern list patterns (Pattern also lists instruments); Instrument lists instruments; Song and Mix have no bank. */
   setContext: (page: VisualPage) => void;
   open: () => void;
   close: () => void;
@@ -38,6 +49,8 @@ interface DesktopBankDrawerProps {
   onApplySource: (next: string, previous: string) => boolean | void;
   onOpenPattern: (name: string) => void;
   onPreviewPattern: (name: string) => void;
+  /** Spec 131 instrument bank: open the named instrument in the editor. */
+  onOpenInstrument: (name: string) => void;
 }
 
 function BankIconButton({
@@ -173,20 +186,24 @@ function DesktopBankDrawer({
   onApplySource,
   onOpenPattern,
   onPreviewPattern,
+  onOpenInstrument,
 }: DesktopBankDrawerProps): React.JSX.Element {
   // The drawer starts closed (US3: "when the user opens the bank drawer"); at
   // overlay widths an open drawer would show a full-screen scrim on startup.
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [focus, setFocus] = useState<BankDrawerFocus>(() => bankFocusForPage(initialPage));
-  const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [] });
+  const [instQuery, setInstQuery] = useState('');
+  const [groups, setGroups] = useState<BankDrawerGroup[]>(() => bankGroupsForPage(initialPage));
+  const [model, setModel] = useState<BankModel>({ patterns: [], sequences: [], instruments: [] });
   // Spec 126 T012: pattern name → first-consumer channel colour (presentation
   // only; the model itself is untouched — spec decision 11).
   const [patternChannelColor, setPatternChannelColor] = useState<Map<string, string>>(new Map());
-  const [renaming, setRenaming] = useState<{ kind: 'pat' | 'seq'; name: string } | null>(null);
+  // Spec 131 instrument bank: chip name for instrument row colours.
+  const [chipName, setChipName] = useState('gameboy');
+  const [renaming, setRenaming] = useState<{ kind: 'pat' | 'seq' | 'inst'; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'pat' | 'seq'; name: string; usage: number } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'pat' | 'seq' | 'inst'; name: string; usage: number } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const overlayQuery = '(max-width: 1279px)';
@@ -204,7 +221,7 @@ function DesktopBankDrawer({
     const parsed = resolveBankAst(source, ast);
     if (!parsed) {
       if (!source.trim()) {
-        setModel({ patterns: [], sequences: [] });
+        setModel({ patterns: [], sequences: [], instruments: [] });
         setPatternChannelColor(new Map());
       }
       return;
@@ -213,6 +230,7 @@ function DesktopBankDrawer({
     // Spec 126 T012: --bb-channel per pattern from its first consuming
     // channel (getChannelColor — the FR-014 single source, no local palette).
     const chip = (parsed as { chip?: string }).chip ?? 'gameboy';
+    setChipName(String(chip).toLowerCase());
     const colors = new Map<string, string>();
     for (const [name, channelId] of firstConsumerByPattern(parsed)) {
       colors.set(name, getChannelColor(chip, channelId));
@@ -253,12 +271,26 @@ function DesktopBankDrawer({
     onOpenPattern(result.patternName);
   };
 
-  const doDuplicate = (kind: 'pat' | 'seq', name: string) => {
+  const doDuplicate = (kind: 'pat' | 'seq' | 'inst', name: string) => {
+    if (kind === 'inst') {
+      const res = duplicateInstLine(getSource(), name);
+      if (!res.ok) {
+        setNotice('Could not duplicate instrument.');
+        return;
+      }
+      apply(res.next);
+      return;
+    }
     const ast = authoredAst();
     if (!ast) return;
     apply(duplicateDefinition(getSource(), ast, kind, name).nextSource);
   };
-  const performDelete = (kind: 'pat' | 'seq', name: string) => {
+  const performDelete = (kind: 'pat' | 'seq' | 'inst', name: string) => {
+    if (kind === 'inst') {
+      setConfirmDelete(null);
+      apply(deleteInstLine(getSource(), name));
+      return;
+    }
     const ast = authoredAst();
     if (!ast) return;
     const res = deleteDefinition(getSource(), ast, kind, name);
@@ -270,7 +302,17 @@ function DesktopBankDrawer({
     setConfirmDelete(null);
     apply(res.nextSource);
   };
-  const doDelete = (kind: 'pat' | 'seq', name: string, usage: number) => {
+  const doDelete = (kind: 'pat' | 'seq' | 'inst', name: string, usage: number) => {
+    if (kind === 'inst') {
+      // instIsReferenced is the authoritative check (covers bare hit tokens
+      // the usage projection does not count) — same gate as the editor.
+      if (instIsReferenced(getSource(), name)) {
+        setConfirmDelete({ kind, name, usage });
+        return;
+      }
+      performDelete(kind, name);
+      return;
+    }
     if (usage > 0) {
       setConfirmDelete({ kind, name, usage });
       return;
@@ -279,6 +321,26 @@ function DesktopBankDrawer({
   };
   const commitRename = () => {
     if (!renaming) return;
+    if (renaming.kind === 'inst') {
+      const next = renameValue.trim();
+      if (!isValidInstName(next)) {
+        setNotice('Choose a valid instrument name.');
+        return;
+      }
+      const taken = collectLocalInstNames(getSource());
+      if (next !== renaming.name && taken.has(next)) {
+        setNotice('That instrument name is already used.');
+        return;
+      }
+      const res = renameInstrumentInSource(getSource(), renaming.name, next, { updateReferences: true });
+      if (!res.ok) {
+        setNotice('Could not rename instrument.');
+        return;
+      }
+      apply(res.next);
+      setRenaming(null);
+      return;
+    }
     const ast = authoredAst();
     if (!ast) return;
     const res = renameDefinition(getSource(), ast, renaming.kind, renaming.name, renameValue.trim());
@@ -290,12 +352,28 @@ function DesktopBankDrawer({
     setRenaming(null);
   };
 
+  /** Spec 131 instrument bank: + New creates a default-typed inst and opens it. */
+  const doNewInstrument = () => {
+    const source = getSource();
+    const ast = authoredAst();
+    const chip = String((ast as { chip?: string } | null)?.chip ?? chipName).toLowerCase();
+    const schema = resolveInstrumentEditorSchema(chip);
+    const defaultType = schema.types[0]?.id ?? 'pulse1';
+    const name = freeName('new_inst', collectLocalInstNames(source));
+    apply(insertInstLine(source, serializeInstrument(name, { type: defaultType })));
+    onOpenInstrument(name);
+  };
+
   const filteredPatterns = model.patterns.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()));
+  const filteredInstruments = model.instruments.filter((entry) =>
+    entry.name.toLowerCase().includes(instQuery.toLowerCase()),
+  );
+  const instSchema = useMemo(() => resolveInstrumentEditorSchema(chipName), [chipName]);
 
   useImperativeHandle(drawerRef, () => ({
     update,
     setContext: (page) => {
-      setFocus(bankFocusForPage(page));
+      setGroups(bankGroupsForPage(page));
       refreshFromEditor();
     },
     open: () => setOpen(true),
@@ -329,23 +407,50 @@ function DesktopBankDrawer({
         />
       </div>
       <div className="bb-bank-drawer__controls">
-        {focus === 'none' ? (
-          <p className="bb-bank-drawer__empty">Song, Instrument and Mix have no bank. Switch to Sequence or Pattern.</p>
+        {groups.length === 0 ? (
+          <p className="bb-bank-drawer__empty">Song and Mix have no bank. Switch to Sequence, Pattern or Instrument.</p>
         ) : (
           <>
-            <div className="bb-bank-drawer__context">{`Patterns · ${model.patterns.length}`}</div>
-            <div className="bb-bank-drawer__search-row">
-              <input
-                type="search"
-                placeholder="Search patterns…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                aria-label="Search patterns"
-              />
-              <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
-            </div>
+            {groups.includes('patterns') ? (
+              <>
+                <div className="bb-bank-drawer__context">
+                  Patterns
+                  <span className="bb-bank-drawer__count-tag">{model.patterns.length}</span>
+                </div>
+                <div className="bb-bank-drawer__search-row">
+                  <input
+                    type="search"
+                    placeholder="Search patterns…"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    aria-label="Search patterns"
+                  />
+                  <BankIconButton label="New pattern" name="plus" onClick={doNewPattern} />
+                </div>
+              </>
+            ) : null}
+            {groups.includes('instruments') ? (
+              <>
+                <div className="bb-bank-drawer__context">
+                  Instruments
+                  <span className="bb-bank-drawer__count-tag">{model.instruments.length}</span>
+                </div>
+                <div className="bb-bank-drawer__search-row">
+                  <input
+                    type="search"
+                    placeholder="Search instruments…"
+                    value={instQuery}
+                    onChange={(event) => setInstQuery(event.target.value)}
+                    aria-label="Search instruments"
+                  />
+                  <BankIconButton label="New instrument" name="plus" onClick={doNewInstrument} />
+                </div>
+              </>
+            ) : null}
             <div className="bb-bank-drawer__hint-text">
-              {overlay ? 'Drop inserts between blocks. Escape or Close returns focus to Banks.' : 'Pinned — drag a pattern onto a lane.'}
+              {groups.includes('patterns')
+                ? (overlay ? 'Drop inserts between blocks. Escape or Close returns focus to Banks.' : 'Pinned — drag a pattern onto a lane.')
+                : 'Click an instrument to open it in the editor.'}
             </div>
           </>
         )}
@@ -353,13 +458,15 @@ function DesktopBankDrawer({
       {notice ? <div className="bb-bank-drawer__notice">{notice}</div> : null}
       {confirmDelete ? (
         <div className="bb-bank-drawer__confirm" role="alertdialog" aria-label="Confirm deletion">
-          <span>Delete {confirmDelete.kind} “{confirmDelete.name}” and its {confirmDelete.usage} reference{confirmDelete.usage === 1 ? '' : 's'}?</span>
+          <span>{confirmDelete.kind === 'inst'
+            ? `Delete instrument “${confirmDelete.name}”? It is still referenced in the song.`
+            : `Delete ${confirmDelete.kind} “${confirmDelete.name}” and its ${confirmDelete.usage} reference${confirmDelete.usage === 1 ? '' : 's'}?`}</span>
           <button type="button" onClick={() => performDelete(confirmDelete.kind, confirmDelete.name)}>Delete</button>
           <button type="button" onClick={() => setConfirmDelete(null)}>Cancel</button>
         </div>
       ) : null}
       <div className="bb-bank-drawer__list">
-        {(focus === 'patterns' ? filteredPatterns : []).map((entry) => {
+        {(groups.includes('patterns') ? filteredPatterns : []).map((entry) => {
           const name = entry.name;
           const silence = entry.silence;
           const channelColor = patternChannelColor.get(name);
@@ -395,11 +502,13 @@ function DesktopBankDrawer({
                   <div className="bb-bank-drawer__item-row">
                     <span className="bb-bank-drawer__item-name">{name}</span>
                     {silence ? <span className="bb-bank-drawer__item-tag">silence</span> : null}
-                    {entry.usageCount === 0 ? (
-                      <span className="bb-bank-drawer__item-tag bb-bank-drawer__item-tag--unused">Unused</span>
-                    ) : null}
-                    <span className="bb-bank-drawer__item-meta">
-                      {entry.lengthSteps > 0 ? `${entry.lengthSteps} st · ` : ''}×{entry.usageCount}
+                    {/* One usage slot per row (maintainer review round 3): an
+                        unused entry shows "Unused" instead of both an Unused
+                        tag and a ×0 meta, leaving more width for the name. */}
+                    <span className={`bb-bank-drawer__item-meta${entry.usageCount === 0 ? ' bb-bank-drawer__item-meta--unused' : ''}`}>
+                      {entry.usageCount === 0
+                        ? 'Unused'
+                        : `${entry.lengthSteps > 0 ? `${entry.lengthSteps} st · ` : ''}×${entry.usageCount}`}
                     </span>
                     <div className="bb-bank-drawer__item-actions">
                       <BankIconButton label="Preview" name="play" onClick={() => onPreviewPattern(name)} />
@@ -412,6 +521,79 @@ function DesktopBankDrawer({
                     <MiniStrip ast={authoredAst()} patternName={name} />
                   ) : null}
                 </>
+              )}
+            </div>
+          );
+        })}
+        {(groups.includes('instruments') ? filteredInstruments : []).map((entry) => {
+          const name = entry.name;
+          // Spec 131 instrument bank: row colour from the first bound channel
+          // (getChannelColor — the FR-014 single source).
+          const channelColor = entry.channelId != null ? getChannelColor(chipName, entry.channelId) : undefined;
+          const typeLabel = instSchema.types.find((t) => t.id === entry.type)?.label ?? entry.type;
+          const isRenaming = renaming?.kind === 'inst' && renaming.name === name;
+          return (
+            <div
+              key={`inst:${name}`}
+              className="bb-bank-drawer__item"
+              style={channelColor ? { ['--bb-channel' as string]: channelColor } : undefined}
+              title={entry.imported ? 'Imported instrument — read-only' : 'Click to open in the Instrument editor'}
+            >
+              {isRenaming ? (
+                <div className="bb-bank-drawer__rename">
+                  <input
+                    value={renameValue}
+                    aria-label={`Rename ${name}`}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') commitRename();
+                      if (event.key === 'Escape') setRenaming(null);
+                    }}
+                    autoFocus
+                  />
+                  <BankIconButton label="Rename" name="check-circle" onClick={commitRename} />
+                  <BankIconButton label="Cancel rename" name="x-mark" onClick={() => setRenaming(null)} />
+                </div>
+              ) : (
+                <div
+                  className="bb-bank-drawer__item-row"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onOpenInstrument(name)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') onOpenInstrument(name);
+                  }}
+                >
+                  <span className="bb-bank-drawer__item-name">{name}</span>
+                  {typeLabel ? <span className="bb-bank-drawer__item-tag">{typeLabel}</span> : null}
+                  {entry.imported ? <span className="bb-bank-drawer__item-tag">imported</span> : null}
+                  <span className={`bb-bank-drawer__item-meta${entry.usageCount === 0 ? ' bb-bank-drawer__item-meta--unused' : ''}`}>
+                    {entry.usageCount === 0 ? 'Unused' : `×${entry.usageCount}`}
+                  </span>
+                  <div className="bb-bank-drawer__item-actions">
+                    <BankIconButton
+                      label="Rename instrument"
+                      name="pencil"
+                      disabled={entry.imported}
+                      onClick={() => {
+                        setRenaming({ kind: 'inst', name });
+                        setRenameValue(name);
+                      }}
+                    />
+                    <BankIconButton
+                      label="Duplicate instrument"
+                      name="document-duplicate"
+                      disabled={entry.imported}
+                      onClick={() => doDuplicate('inst', name)}
+                    />
+                    <BankIconButton
+                      label="Delete instrument"
+                      name="trash"
+                      disabled={entry.imported}
+                      onClick={() => doDelete('inst', name, entry.usageCount)}
+                    />
+                  </div>
+                </div>
               )}
             </div>
           );
@@ -449,6 +631,7 @@ export function createDesktopBankDrawer(
         onApplySource={options.onApplySource}
         onOpenPattern={options.onOpenPattern}
         onPreviewPattern={options.onPreviewPattern}
+        onOpenInstrument={options.onOpenInstrument}
       />,
     );
   });
