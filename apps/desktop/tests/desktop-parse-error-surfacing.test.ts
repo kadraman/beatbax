@@ -325,6 +325,13 @@ describe('one error indicator per mode (review amendment)', () => {
     const workspace = readFileSync(resolve(RENDERER_DIR, 'lib/desktop-workspace.ts'), 'utf8');
     expect(workspace).toContain("statusBarHost.classList.toggle('bb-status-bar--visual', mode === 'visual')");
   });
+
+  it('routes the pattern grid onJumpToLine through the same deferred jump as the chip/banner', () => {
+    const workspace = readFileSync(resolve(RENDERER_DIR, 'lib/desktop-workspace.ts'), 'utf8');
+    expect(workspace).toContain('onJumpToLine: (line) => jumpToLineColumn(line, 1)');
+    // The shared helper defers past the mode switch's layout pass.
+    expect(workspace).toContain('window.requestAnimationFrame(() => window.requestAnimationFrame(jump))');
+  });
 });
 
 describe('status bar parse text policy (review amendment)', () => {

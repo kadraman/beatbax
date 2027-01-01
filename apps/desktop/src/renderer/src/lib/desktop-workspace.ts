@@ -384,14 +384,7 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
       onPickLoop: (loop, enableLoop) => pickTimelineLoop(loop, { enableLoop }, timelinePickDeps),
       onExitSectionFocus: () => sectionFocusController?.exit(),
       onApplySource: (next, previous) => applyVisualEdit('sequence-editor', next, previous),
-      onJumpToLine: (line) => {
-        const monacoEditor = getEditor()?.editor;
-        if (!monacoEditor) return;
-        if (currentEditingMode === 'visual') applyEditingMode('code');
-        monacoEditor.setPosition({ lineNumber: line, column: 1 });
-        monacoEditor.revealLineInCenter(line);
-        monacoEditor.focus();
-      },
+      onJumpToLine: (line) => jumpToLineColumn(line, 1),
       onArrangeDrop: () => bankDrawer?.closeOnDrop(),
       onToggleBankDrawer: () => {
         if (currentEditingMode !== 'visual') return;
@@ -1230,14 +1223,20 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
   // error). One error indicator per mode: CSS hides the chip in Code mode
   // (Monaco markers + Problems panel + status bar cover it) and hides the
   // status-bar error button in Visual mode.
-  const jumpToIssue = (issue: ValidationIssue | null): void => {
+  /**
+   * Jump the editor cursor to line/column, switching from Visual to Code
+   * mode first when needed. The editor pane is display:none in Visual
+   * mode, so reveal/focus against its zero-size hidden layout scrolls to
+   * the wrong place (typically the bottom of the file) — the cursor move
+   * is deferred until after the mode switch's own rAF layout pass, and
+   * clamped to the model so a stale loc never lands past the last line.
+   * Shared by the parse-error chip/banner jump and the pattern grid's
+   * onJumpToLine (spec 135 second review).
+   */
+  const jumpToLineColumn = (line: number, column: number): void => {
     const monacoEditor = getEditor()?.editor;
     if (!monacoEditor) return;
-    const start = issue?.loc?.start;
-    const line = typeof start?.line === 'number' ? start.line : 1;
-    const column = typeof start?.column === 'number' ? start.column : 1;
     const jump = (): void => {
-      // Clamp to the model so a stale loc can never land past the last line.
       const model = monacoEditor.getModel();
       const targetLine = model ? Math.min(line, model.getLineCount()) : line;
       const targetColumn = model
@@ -1249,14 +1248,18 @@ export function createDesktopWorkspace(options: DesktopWorkspaceOptions): Deskto
     };
     if (currentEditingMode === 'visual') {
       applyEditingMode('code');
-      // The editor pane is display:none in Visual mode, so reveal/focus
-      // against its zero-size hidden layout scrolls to the wrong place
-      // (typically the bottom of the file). Defer the cursor move until
-      // after the mode switch's own rAF layout pass has run.
       window.requestAnimationFrame(() => window.requestAnimationFrame(jump));
     } else {
       jump();
     }
+  };
+
+  const jumpToIssue = (issue: ValidationIssue | null): void => {
+    const start = issue?.loc?.start;
+    jumpToLineColumn(
+      typeof start?.line === 'number' ? start.line : 1,
+      typeof start?.column === 'number' ? start.column : 1,
+    );
   };
   const parseErrorChip = mountParseErrorChip(appBar.errorSlot, { onActivate: jumpToIssue });
   cleanups.push(() => parseErrorChip.dispose());

@@ -125,6 +125,10 @@ markers as today. All Visual write-back stays blocked while the AST is stale
      against Monaco's zero-size hidden layout and scrolled to the bottom
      of the file instead of the error line. The `line:col` data itself
      was verified accurate (sample.bax declares `chip` on line 30).
+     Follow-up (maintainer confirmed): the deferred jump was extracted
+     into a shared `jumpToLineColumn` helper and the pattern grid's
+     `onJumpToLine` (spec 127 "Go to code") now routes through it,
+     fixing the same hidden-layout bug there.
   2. **line:col kept** in the banner (maintainer decision) — accurate
      data that sets the expectation of where the link jumps.
   3. **Banner layout**: both prev/next arrows sit before the message (a
