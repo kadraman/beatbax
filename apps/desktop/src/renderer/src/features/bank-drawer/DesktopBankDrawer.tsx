@@ -561,6 +561,10 @@ function DesktopBankDrawer({
                   tabIndex={0}
                   onClick={() => onOpenInstrument(name)}
                   onKeyDown={(event) => {
+                    // Only the row itself activates; Enter on a nested
+                    // Rename/Duplicate/Delete button bubbles here and must run
+                    // the button's own action, not open the editor.
+                    if (event.target !== event.currentTarget) return;
                     if (event.key === 'Enter') onOpenInstrument(name);
                   }}
                 >

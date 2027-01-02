@@ -542,6 +542,28 @@ describe('instrumentUsageCounts (spec 128 FR-007, shared with 131 T000)', () => 
     expect(counts.get('lead')).toBe(3); // 1 channel binding + inline + temp marker
   });
 
+  it('keeps imported instrument names from the supplied AST when the source reparse fallback runs', () => {
+    const source = [
+      'chip gameboy',
+      'import "local:lib/drums.ins"',
+      'pat d = kick . hat . kick . hat',
+      'channel 1 => inst kick seq d',
+      '',
+    ].join('\n');
+    // Resolved SongModel shape: imported instruments are merged into `insts`
+    // (no local `inst` line for them), channels present, patternEvents absent
+    // — so the source is reparsed. The reparse must not drop the supplied
+    // AST's instrument names from `knownNames`: bare hits referencing an
+    // imported instrument still count as usage.
+    const ast = {
+      channels: [{ id: 1, inst: 'kick' }],
+      insts: { kick: { type: 'noise' }, hat: { type: 'noise' } },
+    };
+    const counts = instrumentUsageCounts(ast, source);
+    expect(counts.get('kick')).toBe(3); // 1 channel binding + 2 bare hits
+    expect(counts.get('hat')).toBe(2); // 2 bare hits
+  });
+
   it('counts bare hit tokens that name a known instrument (GB drum convention)', () => {
     const source = [
       'chip gameboy',

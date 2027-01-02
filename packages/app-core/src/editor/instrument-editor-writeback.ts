@@ -506,7 +506,8 @@ export function instrumentUsageCounts(ast: unknown, source: string): Map<string,
     counts.set(name, (counts.get(name) ?? 0) + 1);
   };
 
-  let record = asRecord(ast);
+  const suppliedRecord = asRecord(ast);
+  let record = suppliedRecord;
 
   const channels = record?.channels;
   if (Array.isArray(channels) && channels.length > 0) {
@@ -528,8 +529,13 @@ export function instrumentUsageCounts(ast: unknown, source: string): Map<string,
       patternEvents = null;
     }
   }
-  // Bare hit tokens only count when they name a known instrument.
+  // Bare hit tokens only count when they name a known instrument. The source
+  // reparse above replaces `record`, so union the supplied AST's instrument
+  // names too — a resolved SongModel carries imported instruments in `insts`
+  // that have no local `inst` line, and bare hits referencing them must still
+  // count.
   const knownNames = new Set<string>([
+    ...Object.keys((suppliedRecord?.insts as Record<string, unknown> | undefined) ?? {}),
     ...Object.keys((record?.insts as Record<string, unknown> | undefined) ?? {}),
     ...collectLocalInstNames(source),
   ]);
