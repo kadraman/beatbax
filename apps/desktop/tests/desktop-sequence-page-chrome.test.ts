@@ -283,6 +283,7 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
         onApplySource: () => {},
         onOpenPattern: () => {},
         onPreviewPattern: () => {},
+        onOpenInstrument: () => {},
       });
       drawer.update(DRAWER_SONG, parse(DRAWER_SONG));
       drawer.open();
@@ -294,9 +295,10 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
     container.remove();
   });
 
-  it('shows a Patterns · N header', () => {
+  it('shows a Patterns header with the count as a tag', () => {
     const context = container.querySelector('.bb-bank-drawer__context');
-    expect(context?.textContent).toMatch(/^Patterns · \d+$/);
+    expect(context?.textContent).toMatch(/^Patterns\d+$/);
+    expect(context?.querySelector('.bb-bank-drawer__count-tag')?.textContent).toMatch(/^\d+$/);
   });
 
   it('renders pitch-contour mini-strips per pattern from the parsed AST', () => {
@@ -341,12 +343,16 @@ describe('Bank drawer pattern presentation (spec 126 T012)', () => {
     expect(melodyItem.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
   });
 
-  it('shows Unused tags and step/usage meta per mockup 01', () => {
+  it('shows one usage slot per row: Unused for zero, step/usage meta otherwise (review round 3)', () => {
     const items = Array.from(container.querySelectorAll('.bb-bank-drawer__item'));
     const unused = items.find((item) =>
       item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'unused_pat');
     expect(unused).toBeDefined();
-    expect(unused!.querySelector('.bb-bank-drawer__item-tag--unused')).not.toBeNull();
+    // No Unused tag + ×0 duplication — a single meta slot carries the state.
+    expect(unused!.querySelector('.bb-bank-drawer__item-tag--unused')).toBeNull();
+    const unusedMeta = unused!.querySelector('.bb-bank-drawer__item-meta');
+    expect(unusedMeta?.textContent).toBe('Unused');
+    expect(unusedMeta?.className).toContain('bb-bank-drawer__item-meta--unused');
 
     const melody = items.find((item) =>
       item.querySelector('.bb-bank-drawer__item-name')?.textContent === 'melody');
@@ -466,5 +472,189 @@ describe('Context menu pattern picker (spec 127)', () => {
     expect(menu!.querySelector('.bb-pgrid__context-menu-title')).toBeNull();
     expect(menuItemTexts().some((t) => t?.includes('Insert pattern after'))).toBe(true);
     expect(applied.length).toBe(0);
+  });
+});
+
+describe('Bank drawer instrument bank (spec 131 instrument scope)', () => {
+  let container: HTMLDivElement;
+  let drawer: DesktopBankDrawerHandle;
+  let source: string;
+  let applied: string[];
+  let opened: string[];
+
+  const mount = async (page: 'instrument' | 'pattern' | 'song') => {
+    localStorage.clear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    source = DRAWER_SONG;
+    applied = [];
+    opened = [];
+    await act(async () => {
+      drawer = createDesktopBankDrawer(container, {
+        initialPage: page,
+        getSource: () => source,
+        getAst: () => parse(source),
+        onApplySource: (next) => {
+          applied.push(next);
+          source = next;
+        },
+        onOpenPattern: () => {},
+        onPreviewPattern: () => {},
+        onOpenInstrument: (name) => {
+          opened.push(name);
+        },
+      });
+      drawer.update(source, parse(source));
+      drawer.open();
+    });
+  };
+
+  afterEach(() => {
+    act(() => drawer.dispose());
+    container.remove();
+  });
+
+  const itemRow = (name: string): HTMLElement => {
+    const row = [...container.querySelectorAll<HTMLElement>('.bb-bank-drawer__item')].find(
+      (el) => el.querySelector('.bb-bank-drawer__item-name')?.textContent === name,
+    );
+    if (!row) throw new Error(`instrument item ${name} not found`);
+    return row;
+  };
+
+  it('shows the Instruments group on the Instrument page with type, usage and channel colour', async () => {
+    await mount('instrument');
+    const contexts = [...container.querySelectorAll('.bb-bank-drawer__context')];
+    expect(contexts.some((el) => el.textContent?.startsWith('Instruments'))).toBe(true);
+    expect(contexts.some((el) => el.textContent?.startsWith('Patterns'))).toBe(false);
+    // The count renders as a tag (maintainer review round 3).
+    const instContext = contexts.find((el) => el.textContent?.startsWith('Instruments'));
+    expect(instContext?.querySelector('.bb-bank-drawer__count-tag')?.textContent).toMatch(/^\d+$/);
+
+    const lead = itemRow('lead');
+    expect(lead.textContent).toContain('Pulse 1');
+    // 1 channel ref; no INS markers or bare tokens name lead.
+    expect(lead.textContent).toContain('×1');
+    expect(lead.style.getPropertyValue('--bb-channel')).toBe(getChannelColor('gameboy', 1));
+
+    // hat is referenced by 4 bare hit tokens in pat drums_a (GB drum convention).
+    const hat = itemRow('hat');
+    expect(hat.textContent).toContain('×4');
+    expect(hat.textContent).not.toContain('Unused');
+    expect(hat.style.getPropertyValue('--bb-channel')).toBe('');
+  });
+
+  it('shows both groups on the Pattern page and the empty message on Song', async () => {
+    await mount('pattern');
+    const contexts = [...container.querySelectorAll('.bb-bank-drawer__context')].map((el) => el.textContent);
+    expect(contexts.some((t) => t?.startsWith('Patterns'))).toBe(true);
+    expect(contexts.some((t) => t?.startsWith('Instruments'))).toBe(true);
+
+    act(() => drawer.dispose());
+    container.remove();
+    await mount('song');
+    expect(container.querySelector('.bb-bank-drawer__empty')?.textContent).toContain('Song and Mix have no bank');
+  });
+
+  it('opens the instrument in the editor when its row is clicked', async () => {
+    await mount('instrument');
+    await act(async () => {
+      itemRow('kick').querySelector<HTMLElement>('.bb-bank-drawer__item-row')!.click();
+    });
+    expect(opened).toEqual(['kick']);
+  });
+
+  it('+ New instrument inserts a default-typed inst line and opens it', async () => {
+    await mount('instrument');
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label="New instrument"]')!.click();
+    });
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toContain('inst new_inst type=pulse1');
+    expect(opened).toEqual(['new_inst']);
+  });
+
+  it('renames an instrument and updates its references', async () => {
+    await mount('instrument');
+    await act(async () => {
+      itemRow('lead').querySelector<HTMLButtonElement>('[aria-label="Rename instrument"]')!.click();
+    });
+    const input = container.querySelector<HTMLInputElement>('.bb-bank-drawer__rename input')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(input, 'lead2');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.bb-bank-drawer__rename [aria-label="Rename"]')!.click();
+    });
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toContain('inst lead2 type=pulse1');
+    expect(applied[0]).toContain('channel 1 => inst lead2 seq main');
+  });
+
+  it('duplicates an instrument under a free name', async () => {
+    await mount('instrument');
+    await act(async () => {
+      itemRow('hat').querySelector<HTMLButtonElement>('[aria-label="Duplicate instrument"]')!.click();
+    });
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toContain('inst hat2 type=noise');
+  });
+
+  it('deletes an unreferenced instrument immediately and confirms a referenced one', async () => {
+    await mount('instrument');
+    // 'kick' is bound to channel 4 → confirm dialog, nothing applied yet.
+    await act(async () => {
+      itemRow('kick').querySelector<HTMLButtonElement>('[aria-label="Delete instrument"]')!.click();
+    });
+    expect(container.querySelector('.bb-bank-drawer__confirm')?.textContent).toContain('still referenced');
+    expect(applied).toHaveLength(0);
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('.bb-bank-drawer__confirm button')]
+        .find((b) => b.textContent === 'Delete')!
+        .click();
+    });
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).not.toContain('inst kick type=noise');
+
+    // Re-mount fresh: an instrument with no references at all deletes immediately.
+    act(() => drawer.dispose());
+    container.remove();
+    const solo = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst spare type=noise',
+      'pat a = C4',
+      'channel 1 => inst lead seq a',
+      '',
+    ].join('\n');
+    source = solo;
+    applied = [];
+    opened = [];
+    await act(async () => {
+      drawer = createDesktopBankDrawer(container, {
+        initialPage: 'instrument',
+        getSource: () => source,
+        getAst: () => parse(source),
+        onApplySource: (next) => {
+          applied.push(next);
+          source = next;
+        },
+        onOpenPattern: () => {},
+        onPreviewPattern: () => {},
+        onOpenInstrument: (name) => {
+          opened.push(name);
+        },
+      });
+      drawer.update(source, parse(source));
+      drawer.open();
+    });
+    await act(async () => {
+      itemRow('spare').querySelector<HTMLButtonElement>('[aria-label="Delete instrument"]')!.click();
+    });
+    expect(container.querySelector('.bb-bank-drawer__confirm')).toBeNull();
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).not.toContain('inst spare');
   });
 });

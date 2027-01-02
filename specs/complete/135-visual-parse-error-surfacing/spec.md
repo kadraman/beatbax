@@ -2,7 +2,7 @@
 title: "Visual parse-error surfacing (Desktop): consistent error state on every Visual page"
 id: 135
 slug: "visual-parse-error-surfacing"
-status: draft
+status: complete
 authors:
   - "kadraman"
 created: "2026-12-17"
@@ -17,7 +17,7 @@ related:
 
 # Feature Specification: Visual parse-error surfacing (Desktop)
 
-> **Status: draft.** Opened 2026-12-17 from manual QA of 134: after the `.bax`
+> **Status: complete (shipped in #343).** Opened 2026-12-17 from manual QA of 134: after the `.bax`
 > source became invalid, only the Sequence page showed a "Song has errors"
 > lane note, in an inconsistent spot; the Song page showed a generic
 > "Could not read the song." notice on some paths only, and other Visual

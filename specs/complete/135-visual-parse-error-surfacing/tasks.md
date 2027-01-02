@@ -181,7 +181,8 @@ inconsistent strings gone.
   the app-bar transport row; parse-failure strings retired; `valid:false`
   covered; errors-only chip. Outcomes recorded in `spec.md` decision log
   and `plan.md`.
-- [ ] T901 When shipped: move folder to
+- [x] T901 When shipped: move folder to
   `specs/complete/135-visual-parse-error-surfacing/`, update
   `specs/STATUS.md`, and link spec.md/plan.md/tasks.md from the
   implementation PR (issue #334).
+  (Done: shipped in #343; folder moved and STATUS.md updated 2027-01-01.)

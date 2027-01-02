@@ -2,6 +2,8 @@ jest.mock('@beatbax/engine', () => ({
   serializeInstrument: (name: string) => `inst ${name}`,
 }));
 
+jest.mock('@beatbax/engine/parser', () => jest.requireActual('../../engine/src/parser/index.ts'));
+
 jest.mock('../src/utils/local-storage', () => ({
   StorageKey: {
     FEATURE_INSTRUMENT_EDITOR: 'feature.instrumentEditor',
@@ -21,6 +23,7 @@ jest.mock('../src/utils/local-storage', () => ({
   },
 }));
 
+import { parse } from '@beatbax/engine/parser';
 import { getCapabilities } from '../src/client-profile';
 import { FeatureFlag, setFeatureEnabled } from '../src/utils/feature-flags';
 import { isInstrumentEditorAllowed, shouldShowInstrumentEditor } from '../src/utils/instrument-editor-panel';
@@ -41,6 +44,7 @@ import {
   duplicateInstLine,
   renameInstrumentInSource,
   instIsReferenced,
+  instrumentUsageCounts,
   isValidInstName,
 } from '../src/editor/instrument-editor-writeback';
 import {
@@ -483,5 +487,110 @@ describe('instrument sample ref scheme/value', () => {
     );
     expect(sampleRemainderForSchemeChange('local', 'bundled', 'kick', 'nes')).toBe('kick');
     expect(sampleRemainderForSchemeChange('local', 'bundled', 'samples/kick.dmc', 'nes')).toBe('');
+  });
+});
+
+describe('instrumentUsageCounts (spec 128 FR-007, shared with 131 T000)', () => {
+  it('counts channel inst refs and pattern INS markers from the AST', () => {
+    const ast = {
+      channels: [
+        { id: 1, inst: 'lead' },
+        { id: 2, inst: 'lead' },
+        { id: 3, inst: 'drum' },
+        { id: 4 },
+      ],
+      patternEvents: {
+        a: [
+          { kind: 'inline-inst', name: 'lead' },
+          { kind: 'note', value: 'C4' },
+          { kind: 'temp-inst', name: 'drum', duration: 2 },
+          { kind: 'rest', value: '.' },
+        ],
+        b: [{ kind: 'inline-inst', name: 'arp' }],
+      },
+    };
+    const counts = instrumentUsageCounts(ast, '');
+    expect(counts.get('lead')).toBe(3); // 2 channel bindings + 1 inline marker
+    expect(counts.get('drum')).toBe(2); // 1 channel binding + 1 temp marker
+    expect(counts.get('arp')).toBe(1); // 1 inline marker
+  });
+
+  it('falls back to the source regex for channel refs when the AST has no channels', () => {
+    const source = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst drum type=noise',
+      'channel 1 => inst lead seq main',
+      'channel 2 => inst drum seq main',
+      '',
+    ].join('\n');
+    const counts = instrumentUsageCounts({}, source);
+    expect(counts.get('lead')).toBe(1);
+    expect(counts.get('drum')).toBe(1);
+  });
+
+  it('counts INS markers from the source when the AST is a resolved SongModel without patternEvents', () => {
+    const source = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'pat a = inst lead C4 inst(lead,2) D4',
+      'channel 1 => inst lead seq a',
+      '',
+    ].join('\n');
+    // Resolved shape: channels present, patternEvents absent — the source is parsed.
+    const counts = instrumentUsageCounts({ channels: [{ id: 1, inst: 'lead' }] }, source);
+    expect(counts.get('lead')).toBe(3); // 1 channel binding + inline + temp marker
+  });
+
+  it('keeps imported instrument names from the supplied AST when the source reparse fallback runs', () => {
+    const source = [
+      'chip gameboy',
+      'import "local:lib/drums.ins"',
+      'pat d = kick . hat . kick . hat',
+      'channel 1 => inst kick seq d',
+      '',
+    ].join('\n');
+    // Resolved SongModel shape: imported instruments are merged into `insts`
+    // (no local `inst` line for them), channels present, patternEvents absent
+    // — so the source is reparsed. The reparse must not drop the supplied
+    // AST's instrument names from `knownNames`: bare hits referencing an
+    // imported instrument still count as usage.
+    const ast = {
+      channels: [{ id: 1, inst: 'kick' }],
+      insts: { kick: { type: 'noise' }, hat: { type: 'noise' } },
+    };
+    const counts = instrumentUsageCounts(ast, source);
+    expect(counts.get('kick')).toBe(3); // 1 channel binding + 2 bare hits
+    expect(counts.get('hat')).toBe(2); // 2 bare hits
+  });
+
+  it('counts bare hit tokens that name a known instrument (GB drum convention)', () => {
+    const source = [
+      'chip gameboy',
+      'inst hat type=noise',
+      'inst kick type=noise',
+      'pat d = kick . hat . snare . hat',
+      '',
+    ].join('\n');
+    // Real parse AST: bare tokens are kind 'token' events.
+    const counts = instrumentUsageCounts(parse(source), source);
+    expect(counts.get('hat')).toBe(2);
+    expect(counts.get('kick')).toBe(1);
+    // 'snare' has no inst definition — not counted.
+    expect(counts.has('snare')).toBe(false);
+  });
+
+  it('leaves unbound instruments absent (count zero)', () => {
+    const counts = instrumentUsageCounts(
+      { channels: [{ id: 1, inst: 'lead' }], patternEvents: {} },
+      'inst drum type=noise\n',
+    );
+    expect(counts.get('lead')).toBe(1);
+    expect(counts.has('drum')).toBe(false);
+  });
+
+  it('yields an empty map for songs without instruments', () => {
+    expect(instrumentUsageCounts(null, '').size).toBe(0);
+    expect(instrumentUsageCounts({}, 'chip gameboy\nbpm 120\n').size).toBe(0);
   });
 });

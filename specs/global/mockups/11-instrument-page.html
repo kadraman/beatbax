@@ -7,33 +7,30 @@
 <style>
 
   .instrument-demo .app { block-size: 100vh; grid-template-rows: auto minmax(0, 1fr) auto; font: var(--bb-font-body); }
-  .instrument-workspace { display: grid; grid-template-columns: clamp(156px, 23%, 290px) minmax(0, 1fr); min-width: 0; min-height: 0; }
-  .instrument-picker { overflow: auto; padding: var(--bb-space-5); border-inline-end: 1px solid var(--edge); background: var(--panel); }
-  .instrument-picker header { justify-content: space-between; margin-bottom: var(--bb-space-5); }
-  .instrument-picker nav { display: grid; gap: var(--bb-space-2); }
-  .instrument-picker h2, .instrument-editor h2 { margin: 0; font: var(--bb-font-subheading); }
-  .instrument-item { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-4); min-height: 48px; padding: var(--bb-space-3) var(--bb-space-4); border: 1px solid transparent; border-inline-start: 4px solid var(--ch, var(--edge)); border-radius: var(--bb-radius-md); background: var(--panel-2); color: var(--text); text-decoration: none; }
-  .instrument-item[aria-current] { background: var(--bb-color-surface-accent-subtle); border-color: var(--accent); border-inline-start-color: var(--ch, var(--accent)); }
-  .instrument-item b, .instrument-item div > span { display: block; overflow-wrap: anywhere; }
-  .instrument-item div > span, .instrument-item small { color: var(--muted); font: var(--bb-font-caption); }
-  .instrument-item small { flex-shrink: 0; }
-  .new-instrument { position: relative; }
-  .new-instrument summary, .editor-section summary { display: list-item; list-style-position: inside; }
-  .new-instrument div { position: absolute; inset: calc(100% + 4px) 0 auto auto; z-index: 4; width: 184px; padding: var(--bb-space-5); color: var(--text); background: var(--menu-bg); border: 1px solid var(--edge); border-radius: var(--bb-radius-md); }
-  .new-instrument p { margin-block-end: 0; }
-  .instrument-examples { display: grid; gap: var(--bb-space-2); margin-top: var(--bb-space-6); color: var(--muted); }
-  .instrument-examples a { color: var(--bb-color-text-link); min-block-size: 24px; }
+  .instrument-workspace { display: grid; grid-template-columns: minmax(148px, 196px) minmax(0, 1fr); min-width: 0; min-height: 0; }
+  .instrument-sections { display: flex; flex-direction: column; gap: var(--bb-space-1); overflow: auto; padding: var(--bb-space-4); border-inline-end: 1px solid var(--edge); background: var(--panel); }
+  .section-tab { padding: var(--bb-space-2) var(--bb-space-3); border: 1px solid transparent; border-radius: var(--bb-radius-md); background: none; color: var(--muted); font: var(--bb-font-body-strong); text-align: start; cursor: pointer; }
+  .section-tab:hover { color: var(--text); }
+  .section-tab.on { border-color: var(--accent); background: var(--bb-color-surface-accent-subtle); color: var(--text); }
+  .instrument-examples { display: grid; gap: var(--bb-space-1); margin-block-start: auto; padding-block-start: var(--bb-space-4); color: var(--muted); font: var(--bb-font-caption); }
+  .instrument-examples a { color: var(--bb-color-text-link); min-block-size: 20px; }
+  .instrument-examples a[aria-current] { font-weight: 700; }
   .instrument-editor { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  #instrument-form { min-block-size: 0; overflow: auto; flex: 1; padding-block-start: var(--bb-space-5); }
-  .instrument-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--bb-space-4); padding: var(--bb-space-5) var(--bb-space-8); border-bottom: 1px solid var(--edge); background: var(--panel); }
-  .instrument-head h1 { margin: 0; font: var(--bb-font-heading); }
-  .instrument-head p, .editor-section p { color: var(--muted); margin: var(--bb-space-2) 0 0; }
-  .instrument-fields { border: 0; margin: 0; min-width: 0; padding: 0 var(--bb-space-8) var(--bb-space-5); display: grid; gap: var(--bb-space-6); }
-  .instrument-identity { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--bb-space-5); max-width: 720px; }
+  .read-only-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bb-space-3); margin: var(--bb-space-4) var(--bb-space-8) 0; padding: var(--bb-space-3) var(--bb-space-4); border: 1px solid var(--edge); border-radius: var(--bb-radius-md); background: var(--panel-2); }
+  #instrument-form { min-block-size: 0; overflow: auto; flex: 1; padding: var(--bb-space-5) var(--bb-space-8); }
+  .instrument-fields { border: 0; margin: 0; min-width: 0; padding: 0; }
+  .instrument-panel { display: grid; align-content: start; gap: var(--bb-space-5); }
+  .instrument-panel[hidden] { display: none; }
+  .panel-heading { margin: 0; font: var(--bb-font-subheading); }
+  .instrument-panel h3 { margin: 0; color: var(--muted); font: var(--bb-font-caption); text-transform: uppercase; letter-spacing: 0.04em; }
+  .instrument-identity { display: flex; flex-wrap: wrap; gap: var(--bb-space-5); max-inline-size: 720px; }
+  .instrument-identity .editor-field { flex: 1 1 220px; max-inline-size: 320px; }
   .editor-field { display: grid; gap: var(--bb-space-2); font: var(--bb-font-body-strong); }
-  .instrument-content { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: var(--bb-space-6); }
-  .instrument-primary, .instrument-secondary { display: grid; gap: var(--bb-space-5); min-width: 0; }
+  .props-group { display: grid; gap: var(--bb-space-3); }
   .editor-section { display: grid; gap: var(--bb-space-4); padding: var(--bb-space-5); border: 1px solid var(--edge); border-radius: var(--bb-radius-lg); background: var(--panel); }
+  .editor-section p, .section-note { margin: 0; color: var(--muted); }
+  .parameter-wide { flex-basis: 100%; max-inline-size: none; }
+  .parameter-check { align-self: end; min-block-size: 32px; }
   .subpattern-section { display: block; }
   .subpattern-section summary { cursor: pointer; min-block-size: 24px; }
   .subpattern-section summary span { margin-inline-start: var(--bb-space-4); font: var(--bb-font-mono); color: var(--muted); }
@@ -62,6 +59,9 @@
   .wave-column:hover, .wave-column.active { background: var(--bb-color-surface-accent-subtle); box-shadow: inset 0 0 0 1px var(--bb-color-focus-ring); }
   .wave-footer { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--bb-space-2); color: var(--muted); font: var(--bb-font-caption); }
   .wave-footer [data-wave-status] { color: var(--text); font: var(--bb-font-mono); }
+  .wave-presets { flex-wrap: wrap; }
+  .wave-hex { max-inline-size: 360px; }
+  .wave-hex .control-input { font: var(--bb-font-mono); }
   .macro-row { background: var(--panel-2); border: 1px solid var(--edge); border-radius: var(--bb-radius-md); }
   .macro-row summary { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); padding: var(--bb-space-3) var(--bb-space-4); cursor: pointer; min-height: 32px; }
   .macro-row summary::before { content: '▸'; }
@@ -136,11 +136,11 @@
   .noise-clock [data-current-clock] { border-color: var(--accent); }
   .instrument-commit { flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--bb-space-4); padding: var(--bb-space-5) var(--bb-space-8); border-top: 1px solid var(--edge); background: var(--panel-2); }
   .instrument-commit #draft-state { margin-inline-end: auto; color: var(--muted); }
-  .read-only-note { margin: var(--bb-space-4) var(--bb-space-8) 0; padding: var(--bb-space-4); border: 1px solid var(--edge); border-radius: var(--bb-radius-md); background: var(--panel-2); }
   @media (max-width: 1099px) {
-    .instrument-head, .instrument-audition, .instrument-commit { padding-inline: var(--bb-space-5); }
-    .instrument-fields { padding-inline: var(--bb-space-5); }
-    .instrument-content { grid-template-columns: repeat(auto-fit, minmax(min(100%, 312px), 1fr)); gap: var(--bb-space-5); }
+    .instrument-workspace { grid-template-columns: minmax(120px, 148px) minmax(0, 1fr); }
+    .instrument-sections { padding: var(--bb-space-3); }
+    #instrument-form, .instrument-audition, .instrument-commit { padding-inline: var(--bb-space-5); }
+    .read-only-banner { margin-inline: var(--bb-space-5); }
     .macro-row[data-macro] summary { padding-block: var(--bb-space-2); }
     .macro-preview { min-height: 36px; }
     .macro-preview svg { height: 36px; }
@@ -507,8 +507,9 @@ function instrumentSubpatterns(current, instruments, open) {
   const type = !current.imported && allowedTypes.includes(requestedType) ? requestedType : current.type;
   const isPulse = type === 'pulse1' || type === 'pulse2';
   const hasSweep = type === 'pulse1';
+  const hasEnvelope = isPulse || type === 'noise';
   const readOnly = Boolean(current.imported);
-  const uses = current.uses ? `Used ×${current.uses}` : 'Unused';
+  let unappliedType = type !== current.type;
   function example(key) {
     const next = new URLSearchParams(query);
     next.set('instrument', key);
@@ -516,31 +517,127 @@ function instrumentSubpatterns(current, instruments, open) {
     next.delete('panel');
     return '?' + next.toString();
   }
-  const choice = (label, value, choices) => BB.parameter(label, { value, choices });
-  const step = (label, value, min, max) => BB.parameter(label, { value, min, max });
-  const level = (value) => BB.parameter('Initial volume', { value, min: 0, max: 15, slider: true });
+
+  // Sections mirror app-core listInstrumentEditorSections: Properties always;
+  // Hardware when an envelope or sweep widget applies; Waveform for wave;
+  // Macros and Subpattern for the Game Boy examples (the NES DMC example has
+  // neither). Only the active panel is visible, as in the app.
+  const sections = [{ id: 'properties', label: 'Properties' }];
+  if (hasEnvelope || hasSweep) sections.push({ id: 'hardware', label: 'Hardware' });
+  if (type === 'wave') sections.push({ id: 'waveform', label: 'Waveform' });
+  if (!isNes) sections.push({ id: 'macros', label: 'Macros' }, { id: 'subpattern', label: 'Subpattern' });
+  const requestedPanel = query.get('panel');
+  const activePanel = sections.some((section) => section.id === requestedPanel) ? requestedPanel : 'properties';
+  const panelAttrs = (id) => (id === activePanel ? '' : ' hidden');
+
+  // Parameter vocabulary (mockup 06 / spec 128 T021): label above the control;
+  // enums are named-choice selects; integer ranges spanning >= 15 pair a
+  // slider with an exact number field; smaller ranges keep number fields.
   const duty = [['12.5', '12.5%'], ['12', '12%'], ['25', '25%'], ['50', '50%'], ['75', '75%']];
   const directions = [['down', 'Down'], ['up', 'Up'], ['flat', 'Flat']];
   const bitWidths = [['7', '7-bit'], ['15', '15-bit']];
+  const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const defaultNotes = Array.from({ length: 84 }, (_, index) => `${noteNames[index % 12]}${1 + Math.floor(index / 12)}`);
   const ugeNotes = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
   const ugeBaseNotes = Array.from({ length: 73 }, (_, index) => `${ugeNotes[index % 12]}${3 + Math.floor(index / 12)}`);
-  const subpatterns = isNes ? null : instrumentSubpatterns(current, instruments, query.get('panel') === 'subpattern');
-  const envelope = (first, initialVolume) =>
-    first + level(initialVolume) + choice('Envelope direction', 'down', directions) + step('Envelope period', 2, 0, 7);
-  const sound = isPulse ? envelope(choice('Duty', '50', duty), 12)
-    : type === 'noise' ? envelope(choice('Noise width', '7', bitWidths), 12)
-    : type === 'wave' ? choice('Wave volume', '100', ['0', '25', '50', '100'].map((value) => [value, `${value}%`]))
-    : step('DMC rate', 15, 0, 15) + choice('DMC loop', 'off', [['off', 'Off'], ['on', 'On']])
-      + step('Initial DAC level', 64, 0, 127);
-  const sweep = step('Sweep time', 3, 0, 7) + choice('Sweep direction', 'up', directions.slice(0, 2))
-    + step('Sweep shift', 2, 0, 7);
+  const typeSelect = `<select class="control-input" aria-label="Instrument type"${readOnly ? ' disabled' : ''}>
+    ${allowedTypes.map((key) => `<option value="${key}"${key === type ? ' selected' : ''}>${types[key]}</option>`).join('')}
+  </select>`;
+
+  const voiceParams = isNes
+    ? `<div class="parameter parameter-wide">
+        <span class="parameter-label">DMC sample</span>
+        <div class="control-row">
+          <input class="control-input" aria-label="DMC sample" value="@nes/snare_tight">
+          <button type="button" class="control-button" data-demo="Desktop opens the system file picker.">Browse…</button>
+          <button type="button" class="control-button" data-demo="Desktop resolves the selected sample and reports its availability.">Check sample</button>
+        </div>
+      </div>
+      ${BB.parameter('DMC rate', { value: 15, min: 0, max: 15, slider: true })}
+      <label class="check-line parameter-check"><input type="checkbox" aria-label="DMC loop"> DMC loop</label>
+      ${BB.parameter('DMC level', { value: 64, min: 0, max: 127, slider: true })}`
+    : isPulse ? BB.parameter('Duty', { value: '50', choices: duty })
+    : type === 'wave' ? BB.parameter('Wave volume', { value: '100', choices: [['0', '0%'], ['25', '25%'], ['50', '50%'], ['100', '100%']] })
+    : BB.parameter('Noise width', { value: '7', choices: bitWidths });
+  const defaultParams = (isNes ? '' : BB.parameter('GM program', { value: 81, min: 0, max: 127, slider: true }))
+    + BB.parameter('Default note', { value: 'C4', choices: defaultNotes })
+    + (type === 'noise' ? BB.parameter('UGE note', { value: 'C-6', choices: ugeBaseNotes }) : '');
+
+  const propertiesPanel = `
+    <div class="instrument-panel" data-panel="properties"${panelAttrs('properties')}>
+      <h2 class="panel-heading">Properties</h2>
+      <div class="instrument-identity">
+        <label class="editor-field">Name
+          <input class="control-input" name="instrument-name" value="${current.key}" readonly disabled
+            title="Rename via the Banks drawer instrument item" aria-label="Instrument name — rename via the Banks drawer">
+        </label>
+        <label class="editor-field">Type
+          ${typeSelect}
+        </label>
+      </div>
+      <section class="props-group" aria-label="Voice properties">
+        <h3>Voice</h3>
+        <div class="parameters">${voiceParams}</div>
+      </section>
+      <section class="props-group" aria-label="Default note and program">
+        <h3>Defaults</h3>
+        <div class="parameters">${defaultParams}</div>
+      </section>
+    </div>`;
 
   const amplitudeBars = (values, max) => `<div class="sample-bars" aria-hidden="true">${
     values.map((value) => `<i style="height:${value * 100 / max}%"></i>`).join('')
   }</div>`;
+  const hardwarePanel = (hasEnvelope || hasSweep) ? `
+    <div class="instrument-panel" data-panel="hardware"${panelAttrs('hardware')}>
+      <h2 class="panel-heading">Hardware</h2>
+      ${hasEnvelope ? `<section class="editor-section" aria-label="Hardware envelope">
+        <h3>Envelope</h3>
+        <div class="parameters">
+          ${BB.parameter('Initial volume', { value: 12, min: 0, max: 15, slider: true })}
+          ${BB.parameter('Envelope direction', { value: 'down', choices: directions })}
+          ${BB.parameter('Envelope period', { value: 2, min: 0, max: 7 })}
+        </div>
+        <p class="section-note">Shape preview for the example settings.</p>
+        ${amplitudeBars([12, 10, 8, 6, 4, 2, 1, 0], 15)}
+      </section>` : ''}
+      ${hasSweep ? `<section class="editor-section" aria-label="Hardware sweep">
+        <h3>Sweep</h3>
+        <div class="parameters">
+          ${BB.parameter('Sweep time', { value: 3, min: 0, max: 7 })}
+          ${BB.parameter('Sweep direction', { value: 'up', choices: directions.slice(0, 2) })}
+          ${BB.parameter('Sweep shift', { value: 2, min: 0, max: 7 })}
+        </div>
+      </section>` : ''}
+    </div>` : '';
+
   const waveMax = 15;
-  const samples = Array.from({ length: 32 }, (_, index) =>
+  const initialSamples = Array.from({ length: 32 }, (_, index) =>
     Math.round(waveMax / 2 * (1 + Math.sin(index * Math.PI / 16))));
+  const toHex = (values) => values.map((value) => value.toString(16)).join('');
+  const waveformPanel = type === 'wave' ? `
+    <div class="instrument-panel" data-panel="waveform"${panelAttrs('waveform')}>
+      <h2 class="panel-heading">Waveform</h2>
+      <section class="editor-section" aria-label="Waveform">
+        <p>Click a sample to set its level, or drag across the waveform to draw. Presets and the hex field give exact entry.</p>
+        <div class="wave-editor">
+          <span class="wave-levels"><span>${waveMax}</span><span>0</span></span>
+          <div class="wave-track" data-wave-track>
+            ${initialSamples.map((value) => `<span class="wave-column"><i style="height:${value * 100 / waveMax}%"></i></span>`).join('')}
+          </div>
+          <div class="wave-footer"><span>32 samples · levels 0–${waveMax}</span><span data-wave-status></span></div>
+        </div>
+        <div class="control-row wave-presets" role="group" aria-label="Wave presets">
+          ${[['sine', 'Sine'], ['square', 'Square'], ['saw', 'Saw'], ['triangle', 'Triangle']].map(([id, label]) =>
+            `<button type="button" class="control-button" data-wave-preset="${id}">${label}</button>`).join('')}
+        </div>
+        <label class="editor-field wave-hex">Hex
+          <input class="control-input" id="bb-inst-wave-hex" value="${toHex(initialSamples)}" maxlength="32"
+            spellcheck="false" autocomplete="off" aria-label="Wave hex">
+        </label>
+      </section>
+    </div>` : '';
+
   const macroY = (value, min, max) => 2 + 36 * (max - value) / (max - min);
   function macroPath(values, min, max) {
     return values.map((value, index) => {
@@ -574,14 +671,10 @@ function instrumentSubpatterns(current, instruments, open) {
         <label class="check-line"><input type="checkbox" data-macro-loop checked> Loop macro</label>
       </div>
     </details>`;
-  const secondary = type === 'dmc' ? `
-    <section class="editor-section"><h2>DMC sample</h2>
-      <label class="editor-field">Sample reference <input class="control-input" value="@nes/snare_tight"></label>
-      <div class="control-row"><button type="button" class="control-button" data-demo="Desktop opens the system file picker.">Browse…</button>
-        <button type="button" class="control-button" data-demo="Desktop resolves the selected sample and reports its availability.">Check sample</button></div>
-      <p class="section-note">Initial DAC level is for export; BeatBax playback starts at 64.</p>
-    </section>` : `
-    <section class="editor-section"><h2>Software macros</h2><p>Open a preview to edit step values or looping.</p>
+  const macrosPanel = !isNes ? `
+    <div class="instrument-panel" data-panel="macros"${panelAttrs('macros')}>
+      <h2 class="panel-heading">Macros</h2>
+      <p class="section-note">Open a preview to edit step values or looping.</p>
       <p data-macro-lock hidden><b>Locked:</b> the attached subpattern takes precedence over software macros.</p>
       <fieldset class="macro-fields" aria-label="Software macro controls">
         ${macro('Volume', 'vol_env', [15, 12, 9, 6, 4], 0, 15)}
@@ -589,26 +682,15 @@ function instrumentSubpatterns(current, instruments, open) {
         ${macro('Arpeggio', 'arp_env', [0, 4, 7], -24, 24)}
         ${macro('Pitch', 'pitch_env', [0, -2, -4], -24, 24)}
       </fieldset>
-    </section>`;
-  const detail = type === 'wave' ? `
-    <section class="editor-section"><h2>Waveform</h2>
-      <p>Click a sample to set its level, or drag across the waveform to draw. Use the sample fields for exact values.</p>
-      <div class="wave-editor" aria-hidden="true">
-        <span class="wave-levels"><span>${waveMax}</span><span>0</span></span>
-        <div class="wave-track" data-wave-track>
-          ${samples.map((value) => `<span class="wave-column"><i style="height:${value * 100 / waveMax}%"></i></span>`).join('')}
-        </div>
-        <div class="wave-footer"><span>32 samples · levels 0–${waveMax}</span><span data-wave-status></span></div>
-      </div>
-      <details class="macro-row"><summary><span>Edit sample values</span></summary>
-        <div class="macro-body macro-values" data-wave-values>${samples.map((value, index) =>
-          `<label>${index + 1}${BB.valueField(`Wave sample ${index + 1}`, { value, min: 0, max: waveMax })}</label>`).join('')}</div>
-      </details>
-    </section>` : type === 'dmc' ? '' : `
-    <section class="editor-section"><h2>Hardware envelope</h2>
-      <p>Shape preview for the example settings. Edit initial volume, direction, and period in Sound controls.</p>
-      ${amplitudeBars([12, 10, 8, 6, 4, 2, 1, 0], 15)}
-    </section>`;
+    </div>` : '';
+
+  const subpatterns = isNes ? null : instrumentSubpatterns(current, instruments, activePanel === 'subpattern');
+  const subpatternPanel = subpatterns ? `
+    <div class="instrument-panel" data-panel="subpattern"${panelAttrs('subpattern')}>
+      <h2 class="panel-heading">Subpattern</h2>
+      ${subpatterns.html}
+    </div>` : '';
+
   const audition = instrumentAudition(type);
   const chip = isNes ? 'NES' : 'Game Boy';
   const channels = isNes ? ['Pulse 1', 'Pulse 2', 'Triangle', 'Noise', 'DMC'].map((name, index) => ({ id: index + 1, name })) : undefined;
@@ -618,64 +700,35 @@ function instrumentSubpatterns(current, instruments, open) {
       <div class="app">
         ${BB.topbar('Instrument', { chip, channels })}
         <main class="instrument-workspace">
-          <aside class="instrument-picker" aria-label="Instruments in this song">
-            <header class="control-row"><h2>Instruments</h2>
-              <details class="new-instrument">
-                <summary class="control-button">+ New</summary>
-                <div><b>New instrument</b><p>Start from a blank chip type, a preset, or a copy. Preview the candidate before creating it.</p></div>
-              </details>
-            </header>
-            <nav aria-label="Instrument examples">
-              ${list.map((item) => `<a class="instrument-item${item.channel ? ` ch${item.channel}` : ''}" href="${example(item.key)}"${item === current ? ' aria-current="page"' : ''}>
-                <div><b>${item.key}</b><span>${types[item.type]}${item.imported ? ' · Imported' : ''}</span></div>
-                <small>${item.uses ? `Used ×${item.uses}` : 'Unused'}</small>
-              </a>`).join('')}
-            </nav>
-            <div class="instrument-examples"><span>Other examples</span>
+          <nav class="instrument-sections" aria-label="Instrument sections">
+            ${sections.map((section) => `<button type="button" class="section-tab${section.id === activePanel ? ' on' : ''}"
+              data-panel-target="${section.id}" aria-selected="${section.id === activePanel}">${section.label}</button>`).join('')}
+            <div class="instrument-examples"><span>Examples</span>
+              ${list.map((item) => `<a href="${example(item.key)}"${item === current ? ' aria-current="page"' : ''}>${item.key}</a>`).join('')}
               ${isNes ? `<a href="${example('lead')}">Game Boy instruments</a>` : `<a href="${example('snare')}">NES · DMC sample</a>`}
             </div>
-          </aside>
-          <section class="instrument-editor" aria-labelledby="instrument-title">
-            <header class="instrument-head">
-              <div><h1 id="instrument-title">Instrument editor</h1><p>${chip} · ${uses}${readOnly ? ' · Imported' : ''}</p></div>
-            </header>
-            ${readOnly ? '<p class="read-only-note"><b>Imported instrument · read-only.</b> Create a local copy in Desktop to edit these settings.</p>' : ''}
+          </nav>
+          <section class="instrument-editor" aria-label="Instrument editor">
+            ${readOnly ? `<div class="read-only-banner" role="note">
+              <span>Imported instruments are read-only.</span>
+              <button type="button" class="control-button" data-demo="Desktop copies the imported instrument into the song.">Copy into song</button>
+            </div>` : ''}
             <form id="instrument-form">
               <fieldset class="instrument-fields"${readOnly ? ' disabled' : ''}>
-                <div class="instrument-identity">
-                  <label class="editor-field">Instrument name <input class="control-input" name="instrument-name" value="${current.key}"></label>
-                  <label class="editor-field">Instrument type
-                    ${BB.select('Instrument type', type, allowedTypes.map((key) => [key, types[key]]))}
-                  </label>
-                  ${isNes ? '' : `<label class="editor-field">GM program ${BB.valueField('GM program', { value: 81, min: 0, max: 127 })}</label>`}
-                  ${type === 'noise' ? `<label class="editor-field">UGE base note ${BB.select('UGE base note', 'C-6', ugeBaseNotes)}</label>` : ''}
-                </div>
-                ${subpatterns?.html ?? ''}
-                <div class="instrument-content">
-                  <div class="instrument-primary">
-                    <section class="parameter-bar" aria-labelledby="sound-controls">
-                      <div class="parameter-pages">
-                        <h2 id="sound-controls">Sound controls</h2>
-                        ${hasSweep ? `<button type="button" class="control-button" data-sound-page="sound" aria-pressed="true">Sound</button>
-                           <button type="button" class="control-button" data-sound-page="sweep" aria-pressed="false">Sweep</button>` : ''}
-                      </div>
-                      <p class="parameter-target">${readOnly ? 'Viewing' : 'Writes to'} <b>instrument <span id="target-name">${current.key}</span></b> · ${uses}</p>
-                      <div class="parameters" id="sound-parameters">${sound}</div>
-                      ${hasSweep ? `<div class="parameters" id="sweep-parameters" hidden>${sweep}</div>` : ''}
-                    </section>
-                    ${detail}
-                  </div>
-                  <div class="instrument-secondary">${secondary}</div>
-                </div>
+                ${propertiesPanel}
+                ${hardwarePanel}
+                ${waveformPanel}
+                ${macrosPanel}
+                ${subpatternPanel}
               </fieldset>
             </form>
             ${audition.html}
             <footer class="instrument-commit">
-              <label class="check-line"><input type="checkbox" id="instant-apply"${readOnly ? ' disabled' : ''}> Apply instrument changes as you edit</label>
-              <span id="draft-state" role="status">${readOnly ? 'Read-only' : requestedType ? 'Unapplied type change' : 'No unapplied changes'}</span>
+              <label class="check-line"><input type="checkbox" id="instant-apply"${readOnly ? ' disabled' : ''}> Apply instrument changes as you edit (Live edit)</label>
+              <span id="draft-state" role="status">${readOnly ? 'Read-only' : unappliedType ? 'Unapplied type change' : 'No unapplied changes'}</span>
               <div class="control-row">
-                <button type="button" class="control-button" id="revert-instrument"${requestedType && !readOnly ? '' : ' disabled'}>Revert</button>
-                <button type="button" class="control-button primary" id="apply-instrument"${requestedType && !readOnly ? '' : ' disabled'}>Apply</button>
+                <button type="button" class="control-button" id="revert-instrument"${unappliedType && !readOnly ? '' : ' disabled'}>Revert</button>
+                <button type="button" class="control-button primary" id="apply-instrument"${unappliedType && !readOnly ? '' : ' disabled'}>Apply</button>
               </div>
             </footer>
           </section>
@@ -684,11 +737,12 @@ function instrumentSubpatterns(current, instruments, open) {
       </div>
     </div>
     ${BB.caption('11 Instrument page · Desktop', [
-      'Spec 128 decision (2026-12-31): the Desktop page keeps its section-tab nav — this mockup’s single scrolling form is the vocabulary/styling reference, not a structural mandate (SC-001 amended).',
-      'Select an instrument to see its chip-specific hardware and preview controls.',
-      'Sliders, editable values and discrete choices follow the selected instrument type.',
+      'Spec 128 decisions (2027-01-01): updated to the shipped Visual Mode page — section-tab nav with one visible panel replaces the single scrolling form (the 2026-12-31 structural-deviation amendment is resolved); the instrument list panel and page titles are gone (selection, rename, copy and delete live in the Banks drawer); Name/Type sit in the Properties identity group; parameters follow the mockup 06 vocabulary; the wave per-sample number grid is dropped (painting, presets, hex field); the "Writes to instrument" target caption was rejected and removed.',
+      'Pick an example instrument from the nav rail (mockup scaffolding — the real picker is the Banks drawer) to see its chip-specific sections.',
+      'Only the active section panel is shown; the section tabs switch panels without leaving the page.',
+      'Sliders pair with exact values for ranges spanning 15 or more; smaller ranges and enums keep number fields and named-choice selects.',
       'Software macro previews follow the step values. Signed offsets are shown above and below zero.',
-      'Game Boy subpatterns are edited as tick rows. Attaching one locks software macros; Noise keeps its UGE base note separate from audition.',
+      'Game Boy subpatterns are edited as tick rows. Attaching one locks software macros; Noise keeps its UGE note separate from audition.',
       'Audition demonstrates computer-key interaction and MIDI controls. This mockup does not play audio, connect to hardware, or write a song.',
     ])}`;
 
@@ -699,68 +753,70 @@ function instrumentSubpatterns(current, instruments, open) {
   const revert = document.getElementById('revert-instrument');
   const instant = document.getElementById('instant-apply');
   const draft = document.getElementById('draft-state');
-  const name = form.elements.namedItem('instrument-name');
-  const ugeNote = form.querySelector('[aria-label="UGE base note"]');
+  const ugeNote = form.querySelector('[aria-label="UGE note"]');
   const waveTrack = form.querySelector('[data-wave-track]');
   const waveStatus = form.querySelector('[data-wave-status]');
-  const waveInputs = [...form.querySelectorAll('[data-wave-values] input')];
+  const hexInput = form.querySelector('#bb-inst-wave-hex');
   const waveColumns = waveTrack ? [...waveTrack.querySelectorAll('.wave-column')] : [];
-  const validWaveValue = (input) => input.validity.valid && Number.isFinite(input.valueAsNumber);
-  let unappliedType = type !== current.type;
-  function updateWave() {
-    waveInputs.forEach((input, index) => {
-      if (validWaveValue(input)) {
-        waveColumns[index].firstElementChild.style.height = `${input.valueAsNumber * 100 / waveMax}%`;
+  let waveSamples = [...initialSamples];
+  let savedWave = [...initialSamples];
+
+  // Section tabs switch panels without leaving the page (the app renders all
+  // sections and shows only the active one).
+  for (const tab of document.querySelectorAll('[data-panel-target]')) {
+    tab.addEventListener('click', () => {
+      const id = tab.dataset.panelTarget;
+      for (const other of document.querySelectorAll('[data-panel-target]')) {
+        const on = other === tab;
+        other.classList.toggle('on', on);
+        other.setAttribute('aria-selected', String(on));
       }
+      for (const panel of document.querySelectorAll('.instrument-panel')) {
+        panel.hidden = panel.dataset.panel !== id;
+      }
+      document.querySelector(`.instrument-panel[data-panel="${id}"] details`)?.setAttribute('open', '');
     });
   }
 
-  function showWaveSample(index) {
-    const input = waveInputs[index];
-    if (!validWaveValue(input)) return;
-    waveTrack.querySelector('.active')?.classList.remove('active');
-    waveColumns[index].classList.add('active');
-    waveStatus.textContent = `Sample ${index + 1} · level ${input.value}`;
+  function renderWave() {
+    waveColumns.forEach((column, index) => {
+      column.firstElementChild.style.height = `${waveSamples[index] * 100 / waveMax}%`;
+    });
+    if (hexInput && document.activeElement !== hexInput) hexInput.value = toHex(waveSamples);
   }
-
-  function rememberEdit() {
-    for (const input of waveInputs) input.defaultValue = input.value;
-    if (ugeNote) {
-      const selectedNote = ugeNote.value;
-      for (const option of ugeNote.options) option.defaultSelected = option.value === selectedNote;
-    }
-    subpatterns?.remember();
+  function setWave(next) {
+    waveSamples = next;
+    renderWave();
+    updateDraftState();
   }
 
   if (waveTrack && !readOnly) {
     let stroke;
-    function drawSample(event) {
+    function paintAt(event) {
       const { left, top, width, height } = waveTrack.getBoundingClientRect();
-      const index = Math.max(0, Math.min(samples.length - 1, Math.floor((event.clientX - left) / width * samples.length)));
+      const index = Math.max(0, Math.min(waveSamples.length - 1, Math.floor((event.clientX - left) / width * waveSamples.length)));
       const level = Math.max(0, Math.min(waveMax, Math.round((1 - (event.clientY - top) / height) * waveMax)));
       const previous = stroke.sample ?? { index, level };
       const distance = index - previous.index;
-      let changed = false;
       for (let i = Math.min(previous.index, index); i <= Math.max(previous.index, index); i++) {
-        const next = distance ? Math.round(previous.level + (level - previous.level) * (i - previous.index) / distance) : level;
-        if (waveInputs[i].valueAsNumber !== next) {
-          waveInputs[i].value = next;
-          changed = true;
-        }
+        waveSamples[i] = distance
+          ? Math.round(previous.level + (level - previous.level) * (i - previous.index) / distance)
+          : level;
       }
       stroke.sample = { index, level };
-      if (changed) waveInputs[index].dispatchEvent(new Event('input', { bubbles: true }));
-      else showWaveSample(index);
+      renderWave();
+      waveStatus.textContent = `Sample ${index + 1} · level ${waveSamples[index]}`;
+      updateDraftState();
     }
     waveTrack.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 || stroke) return;
       event.preventDefault();
       stroke = { pointerId: event.pointerId };
       waveTrack.setPointerCapture(event.pointerId);
-      drawSample(event);
+      paintAt(event);
     });
     waveTrack.addEventListener('pointermove', (event) => {
-      if (stroke?.pointerId === event.pointerId) drawSample(event);
+      if (stroke?.pointerId === event.pointerId) paintAt(event);
     });
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       waveTrack.addEventListener(end, (event) => {
@@ -768,6 +824,20 @@ function instrumentSubpatterns(current, instruments, open) {
       });
     }
   }
+
+  for (const button of document.querySelectorAll('[data-wave-preset]')) {
+    button.addEventListener('click', () => {
+      const kind = button.dataset.wavePreset;
+      setWave(Array.from({ length: 32 }, (_, index) => {
+        if (kind === 'sine') return Math.round(waveMax / 2 * (1 + Math.sin(index * Math.PI / 16)));
+        if (kind === 'square') return index < 16 ? waveMax : 0;
+        if (kind === 'saw') return Math.round(waveMax * index / 31);
+        return index < 16 ? Math.round(waveMax * index / 15) : Math.round(waveMax * (31 - index) / 15);
+      }));
+      message.textContent = `Wave preset applied: ${button.textContent}`;
+    });
+  }
+  hexInput?.addEventListener('blur', () => { hexInput.value = toHex(waveSamples); });
 
   function updateMacro(row) {
     row.querySelector('[data-loop-status]').textContent = row.querySelector('[data-macro-loop]').checked ? 'Loop' : 'No loop';
@@ -779,13 +849,20 @@ function instrumentSubpatterns(current, instruments, open) {
     row.querySelector('.macro-shape').setAttribute('d', macroPath(values, min, max));
     row.querySelector('.macro-description').textContent = macroDescription(values, min < 0);
   }
+  function rememberEdit() {
+    savedWave = [...waveSamples];
+    if (ugeNote) {
+      const selectedNote = ugeNote.value;
+      for (const option of ugeNote.options) option.defaultSelected = option.value === selectedNote;
+    }
+    subpatterns?.remember();
+  }
   function showDraft(dirty) {
     apply.disabled = revert.disabled = !dirty;
     draft.textContent = dirty ? 'Unapplied changes' : 'No unapplied changes';
-    document.getElementById('target-name').textContent = name.value || current.key;
   }
   function updateDraftState() {
-    if (!instant.checked || !form.checkValidity() || !waveInputs.every(validWaveValue)) {
+    if (!instant.checked || !form.checkValidity()) {
       showDraft(true);
       return;
     }
@@ -804,21 +881,22 @@ function instrumentSubpatterns(current, instruments, open) {
       location.search = next.toString();
       return;
     }
+    if (event.target === hexInput) {
+      const cleaned = event.target.value.replace(/[^0-9A-Fa-f]/g, '').slice(0, 32);
+      event.target.value = cleaned;
+      setWave(cleaned.padEnd(32, '0').split('').map((char) => parseInt(char, 16)));
+      return;
+    }
     if (subpatterns && !subpatterns.edit(event.target)) return;
     if (event.target === ugeNote) audition.showNoiseBase(ugeNote.value);
     const macroRow = event.target.closest('[data-macro]');
     if (macroRow) updateMacro(macroRow);
-    const waveIndex = waveInputs.indexOf(event.target);
-    if (waveIndex >= 0) {
-      updateWave();
-      showWaveSample(waveIndex);
-    }
     updateDraftState();
   });
   apply.addEventListener('click', () => {
     const invalidSubpattern = form.querySelector('.subpattern-section :invalid');
     if (invalidSubpattern) invalidSubpattern.closest('details').open = true;
-    if (!form.reportValidity() || !waveInputs.every(validWaveValue)) return;
+    if (!form.reportValidity()) return;
     rememberEdit();
     unappliedType = false;
     showDraft(false);
@@ -831,12 +909,10 @@ function instrumentSubpatterns(current, instruments, open) {
     }
     form.reset();
     subpatterns?.restore();
+    waveSamples = [...savedWave];
+    renderWave();
+    if (waveStatus) waveStatus.textContent = '';
     if (ugeNote) audition.showNoiseBase(ugeNote.value);
-    updateWave();
-    if (waveTrack) {
-      waveTrack.querySelector('.active')?.classList.remove('active');
-      waveStatus.textContent = '';
-    }
     for (const row of form.querySelectorAll('[data-macro]')) updateMacro(row);
     showDraft(false);
     message.textContent = 'Example changes reverted';
@@ -846,14 +922,6 @@ function instrumentSubpatterns(current, instruments, open) {
   });
   for (const button of document.querySelectorAll('[data-demo]')) {
     button.addEventListener('click', () => { message.textContent = button.dataset.demo; });
-  }
-  for (const button of document.querySelectorAll('[data-sound-page]')) {
-    button.addEventListener('click', () => {
-      const soundPage = button.dataset.soundPage === 'sound';
-      document.getElementById('sound-parameters').hidden = !soundPage;
-      document.getElementById('sweep-parameters').hidden = soundPage;
-      for (const page of document.querySelectorAll('[data-sound-page]')) page.setAttribute('aria-pressed', page === button);
-    });
   }
 })();
 </script>

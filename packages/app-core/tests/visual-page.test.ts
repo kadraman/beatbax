@@ -1,5 +1,5 @@
 import {
-  bankFocusForPage,
+  bankGroupsForPage,
   normalizeVisualPage,
   readVisualPage,
   visualInstrumentPresentation,
@@ -31,12 +31,12 @@ describe('visual-page', () => {
     expect(visualPageDocumentKey('/a/b.bax')).not.toContain('/');
   });
 
-  test('bankFocusForPage follows the arranging page', () => {
-    expect(bankFocusForPage('song')).toBe('none');
-    expect(bankFocusForPage('sequence')).toBe('patterns');
-    expect(bankFocusForPage('pattern')).toBe('patterns');
-    expect(bankFocusForPage('instrument')).toBe('none');
-    expect(bankFocusForPage('mix')).toBe('none');
+  test('bankGroupsForPage follows the arranging page (spec 131 instrument scope)', () => {
+    expect(bankGroupsForPage('song')).toEqual([]);
+    expect(bankGroupsForPage('sequence')).toEqual(['patterns']);
+    expect(bankGroupsForPage('pattern')).toEqual(['patterns', 'instruments']);
+    expect(bankGroupsForPage('instrument')).toEqual(['instruments']);
+    expect(bankGroupsForPage('mix')).toEqual([]);
   });
 
   test('visualInstrumentPresentation hosts the editor on the Visual Instrument page only', () => {

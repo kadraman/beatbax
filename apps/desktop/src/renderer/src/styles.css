@@ -1094,7 +1094,26 @@ select.bb-song-page__form-input {
 }
 .bb-bank-drawer__close:hover { color: var(--bb-fg, #d4d4d4); background: var(--bb-toolbar-btn-hover-bg, rgba(255, 255, 255, 0.08)); }
 .bb-bank-drawer__controls { display: flex; flex-direction: column; gap: 6px; }
-.bb-bank-drawer__context { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.72; }
+.bb-bank-drawer__context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+/* Spec 128 amendment 2027-01-01 (maintainer review round 3): group counts
+   render as tags, matching the item tag vocabulary. */
+.bb-bank-drawer__count-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  letter-spacing: normal;
+  background: var(--bb-toolbar-dropdown-bg, #2d2d30);
+  color: var(--bb-muted, #9d9d9d);
+}
 .bb-bank-drawer__empty { margin: 0; font-size: 12px; line-height: 1.4; opacity: 0.72; }
 .bb-bank-drawer__search-row { display: flex; align-items: center; gap: 4px; }
 .bb-bank-drawer__search-row input { flex: 1 1 auto; min-width: 0; }
@@ -7107,14 +7126,16 @@ select.bb-song-page__form-input {
   padding: 0 5px;
   border-radius: 3px;
   font-size: 10px;
+  white-space: nowrap;
   background: var(--bb-toolbar-dropdown-bg, #2d2d30);
   color: var(--bb-muted, #9d9d9d);
 }
-.bb-bank-drawer__item-tag--unused {
-  background: var(--bb-color-status-warning-subtle, rgba(204, 167, 0, 0.15));
-  color: var(--bb-color-status-warning, #cca700);
-}
 .bb-bank-drawer__item-meta { margin-left: auto; color: var(--bb-muted, #9d9d9d); font-size: 10px; white-space: nowrap; }
+/* Spec 128 amendment 2027-01-01 (maintainer review round 3): one usage slot
+   per row — unused entries show amber "Unused" text in the meta slot instead
+   of a separate Unused tag plus a ×0 meta. Double-class specificity so the
+   light-theme meta rule cannot override it. */
+.bb-bank-drawer__item-meta.bb-bank-drawer__item-meta--unused { color: var(--bb-color-status-warning, #cca700); }
 /* Pitch-contour mini-strip (amended vocabulary, decision 2026-12): per-step
  * bars whose height encodes the note's pitch normalized within the pattern's
  * own range; rests collapse to height 0 (gaps); drum tokens sit mid-height.
@@ -7178,6 +7199,7 @@ select.bb-song-page__form-input {
   color: var(--bb-toolbar-label-fg, #666);
 }
 [data-theme=light] .bb-bank-drawer__item-meta { color: var(--bb-toolbar-label-fg, #666); }
+[data-theme=light] .bb-bank-drawer__item-meta.bb-bank-drawer__item-meta--unused { color: var(--bb-color-status-warning, #cca700); }
 [data-theme=light] .bb-bank-drawer__hint-text { color: var(--bb-toolbar-label-fg, #666); }
 
 /* ── Light mode additions ─────────────────────────────────────────────────── */
@@ -14379,4 +14401,126 @@ select.bb-song-page__form-input {
   color: var(--bb-color-text-secondary, #8f8f8f);
   font-size: 11px;
   line-height: 1.4;
+}
+
+/* Spec 128 T001/T002 + amendment 2027-01-01 — bb-inst-page vocabulary
+   (Visual Instrument page, page presentation only; the Code-mode modal is
+   untouched per FR-006). Token-only per spec 122 (audit-tokens: no
+   hardcoded colours). Amendment 2027-01-01 (maintainer Visual Mode
+   review): the in-editor picker panel and chrome toolbar were rejected —
+   instrument selection/management lives in the Banks drawer (spec 131)
+   and Name/Type in the Properties identity group. Single-column grid:
+   settings / audition / commit — no titles in Visual Mode (maintainer
+   review 2027-01-01: both the modal header and the page head are dropped).
+   The section-tab nav stays per
+   resolved decision 6 — SC-001 is vocabulary/styling conformance. */
+
+.bb-inst-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "layout"
+    "preview"
+    "commit";
+}
+
+.bb-inst-page > .bb-inst-editor__layout { grid-area: layout; }
+.bb-inst-page > .bb-inst-editor__preview { grid-area: preview; max-height: none; }
+
+/* Properties identity group (page mode only, amendment 2027-01-01):
+   Name read-only (rename via the Banks drawer) + Type select. The modal's
+   fixed label-column rule (.bb-inst-editor .bb-settings-label) must not
+   stretch these column fields — override it here. */
+.bb-inst-page__identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bb-space-5);
+  padding-bottom: var(--bb-space-3);
+  border-bottom: 1px solid var(--bb-color-border-subtle);
+}
+.bb-inst-page__identity .bb-inst-editor__field {
+  flex: 0 1 320px;
+}
+.bb-inst-page__identity .bb-settings-label {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+.bb-inst-page__identity .bb-settings-text,
+.bb-inst-page__identity .bb-settings-select {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Spec 128 T021 (FR-004, page mode only): mockup-06 parameter-bar
+   vocabulary — label-above-control parameters in a flex-wrap row, slider
+   paired with an exact number field for wide integer ranges. Token-only
+   per spec 122. (The target caption was rejected by the maintainer.) */
+.bb-inst-page .bb-inst-editor__props-group {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--bb-space-4);
+  align-items: flex-start;
+}
+.bb-inst-page .bb-inst-editor__props-group > .bb-settings-heading { flex-basis: 100%; }
+.bb-inst-page__parameter {
+  display: grid;
+  gap: var(--bb-space-1);
+  flex: 1 1 160px;
+  max-width: 260px;
+  min-width: 0;
+  align-content: start;
+}
+.bb-inst-page__parameter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bb-color-text-primary);
+}
+.bb-inst-page__range { display: flex; align-items: center; gap: var(--bb-space-2); }
+.bb-inst-page__range input[type='range'] { flex: 1 1 auto; min-width: 0; }
+.bb-inst-page__range .bb-settings-number { width: 4.5rem; flex: 0 0 auto; }
+
+/* Docked commit footer (mockup 11 footer.instrument-commit): Live edit,
+   draft state, Revert/Apply stay visible while the settings pane scrolls. */
+.bb-inst-page__commit {
+  grid-area: commit;
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-5);
+  padding: var(--bb-space-3) var(--bb-space-6);
+  border-top: 1px solid var(--bb-color-border);
+  background: var(--bb-color-surface-raised);
+  flex-shrink: 0;
+}
+.bb-inst-page__live {
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-2);
+  font-size: 12px;
+  color: var(--bb-color-text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.bb-inst-page__live input:disabled + span { color: var(--bb-color-text-disabled); }
+.bb-inst-page__draft-state {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--bb-color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-inst-page__commit-actions {
+  display: flex;
+  gap: var(--bb-space-3);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .bb-inst-page__commit { flex-wrap: wrap; }
 }

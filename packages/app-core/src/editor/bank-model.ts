@@ -11,6 +11,7 @@
 import type { AST, SequenceItem } from '@beatbax/engine';
 import { listStatementSpans, parse } from '@beatbax/engine/parser';
 import { patternStepCount } from './pattern-editor-model.js';
+import { collectLocalInstNames, instrumentUsageCounts } from './instrument-editor-writeback.js';
 
 export interface PatternBankEntry {
   kind: 'pattern';
@@ -34,9 +35,27 @@ export interface SequenceBankEntry {
   readOnlyReason?: string;
 }
 
+/**
+ * One instrument in the drawer's Instruments group (spec 131 instrument
+ * scope, pulled forward 2027-01-01 with the 128 Visual Mode redesign).
+ */
+export interface InstrumentBankEntry {
+  kind: 'instrument';
+  name: string;
+  /** Raw type id from the `inst` definition (e.g. 'pulse1'); '' when unknown. */
+  type: string;
+  /** Channel `inst` refs + pattern INS markers (128 T000 projection). */
+  usageCount: number;
+  /** First channel bound to this instrument (drives the row colour), or null. */
+  channelId: number | null;
+  /** Defined outside this song (local:/github:/https: import) — read-only. */
+  imported: boolean;
+}
+
 export interface BankModel {
   patterns: PatternBankEntry[];
   sequences: SequenceBankEntry[];
+  instruments: InstrumentBankEntry[];
 }
 
 export interface PatternSilenceInfo {
@@ -184,7 +203,7 @@ export function resolveBankAst(source: string, ast: unknown): AST | null {
  * A missing AST yields an empty model.
  */
 export function buildBankModel(source: string, ast: AST | null | undefined): BankModel {
-  if (!ast) return { patterns: [], sequences: [] };
+  if (!ast) return { patterns: [], sequences: [], instruments: [] };
   const edges = buildSeqEdges(ast);
   const authoredSeq = authoredSeqNames(source);
   const authoredPatterns = new Set<string>();
@@ -246,6 +265,37 @@ export function buildBankModel(source: string, ast: AST | null | undefined): Ban
       };
     });
 
-  return { patterns, sequences };
+  // Instruments group (spec 131 instrument scope): every `inst` in the AST
+  // with its type, usage (channel refs + INS markers via the shared 128 T000
+  // projection), first bound channel (row colour) and imported (read-only)
+  // flag from the local source.
+  const instUsage = instrumentUsageCounts(ast, source);
+  const localInstNames = collectLocalInstNames(source);
+  const channelByInst = new Map<string, number>();
+  for (const channel of ast.channels ?? []) {
+    const c = channel as { id?: number; inst?: string };
+    if (
+      typeof c?.id === 'number'
+      && typeof c.inst === 'string'
+      && c.inst
+      && !channelByInst.has(c.inst)
+    ) {
+      channelByInst.set(c.inst, c.id);
+    }
+  }
+  const instDefs = (ast as { insts?: Record<string, { type?: unknown }> }).insts ?? {};
+  const instruments: InstrumentBankEntry[] = Object.keys(instDefs)
+    .filter((name) => name)
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({
+      kind: 'instrument' as const,
+      name,
+      type: String(instDefs[name]?.type ?? ''),
+      usageCount: instUsage.get(name) ?? 0,
+      channelId: channelByInst.get(name) ?? null,
+      imported: !localInstNames.has(name),
+    }));
+
+  return { patterns, sequences, instruments };
 }
 

@@ -129,6 +129,7 @@ export {
   isValidInstName,
   renameInstrumentInSource,
   instIsReferenced,
+  instrumentUsageCounts,
   splitTrailingComment,
 } from './instrument-editor-writeback.js';
 

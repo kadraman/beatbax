@@ -54,10 +54,17 @@ export function visualInstrumentPresentation(
   return mode === 'visual' && page === 'instrument' ? 'page' : 'modal';
 }
 
-/** Which bank the drawer lists for a page. Song, Instrument and Mix have none. */
-export type BankDrawerFocus = 'patterns' | 'none';
+/**
+ * Which bank groups the drawer lists for a page (spec 131 instrument scope,
+ * pulled forward 2027-01-01): Pattern shows patterns + instruments (drag
+ * sources), Sequence patterns, Instrument the instruments group (selection +
+ * management for the 128 Visual Mode redesign). Song and Mix have none.
+ */
+export type BankDrawerGroup = 'patterns' | 'instruments';
 
-export function bankFocusForPage(page: VisualPage): BankDrawerFocus {
-  if (page === 'sequence' || page === 'pattern') return 'patterns';
-  return 'none';
+export function bankGroupsForPage(page: VisualPage): BankDrawerGroup[] {
+  if (page === 'pattern') return ['patterns', 'instruments'];
+  if (page === 'sequence') return ['patterns'];
+  if (page === 'instrument') return ['instruments'];
+  return [];
 }

@@ -2,7 +2,7 @@
 title: "Instrument page mockup conformance (Desktop): mockup 11 layout over the real editor capabilities"
 id: 128
 slug: "instrument-page-mockup-conformance"
-status: draft
+status: in-progress
 authors:
   - "kadraman"
 created: "2026-12-14"
@@ -142,7 +142,11 @@ in the modal.
   vocabulary, section anatomy). The section-tab nav vs mockup 11's single
   scrolling form is an accepted structural deviation (decision log,
   2026-12-31 item 6; mockup 11's caption records it). At minimum size the
-  settings scroll independently of the draft strip.
+  settings scroll independently of the draft strip. *(2027-01-01, T054:
+  mockup 11's source now depicts the section-tab nav and the rest of the
+  shipped page, resolving this deviation in the mockup — SC-001 returns to
+  full side-by-side scope once the maintainer reviews the regenerated
+  captures, T043.)*
 - **SC-002**: All existing instrument-editor tests pass; page-mode e2e covers
   type switch, waveform drawing and exact entry, audition from the screen,
   computer keys and MIDI, subpattern attach/edit/detach and macro locking,
@@ -155,6 +159,146 @@ in the modal.
   is a new render target, not a fork.
 
 ## Decision log
+
+- **2027-01-01 (maintainer, Visual Mode redesign review)** — the first
+  page-mode implementation (in-editor picker panel + chrome toolbar +
+  identity row) was rejected on manual review of the running app:
+  1. **No in-editor instrument list**: the left picker panel is removed
+     from Visual Mode. Instrument selection, editing, renaming, copy and
+     delete move to the **Banks drawer** instrument bank — spec 131's
+     instrument scope is pulled forward (see 131 decision log
+     2027-01-01). FR-007's list rendering moves to the drawer; the
+     `instrumentUsageCounts` projection (T000) is reused there.
+  2. **No chrome toolbar in Visual Mode**: the management icon row
+     (New/Duplicate/Rename/Show in editor/Delete) and the identity row
+     (Instrument select + Name + Type) are hidden in page mode. Code mode
+     keeps them unchanged (FR-006).
+  3. **Name/Type move to Properties**: in Visual Mode the Properties
+     section gains an identity group — Type as a regular editable select
+     (same `patch({type})` draft path), Name read-only with renaming via
+     the Banks drawer item action.
+  4. Unchanged: page head (name + chip · type · used ×N), section-tab
+     nav (decision 2026-12-31 item 6), sections, docked audition strip,
+     commit footer (Live edit / draft state / Revert / Apply).
+  5. **Usage projection amendment**: `instrumentUsageCounts` (T000) also
+     counts bare hit tokens whose value names a known instrument (Game Boy
+     drum convention) — otherwise the drawer tags referenced instruments
+     "Unused" while the delete gate still sees them. Recorded here because
+     T000's original text named only channel refs + INS markers.
+
+- **2027-01-01 (maintainer, Visual Mode review round 2)** — second manual
+  review of the running app:
+  1. **No titles in Visual Mode**: both the modal header ("Instrument
+     Editor" + shortcut hint + close) and the page head (name + chip ·
+     type · used ×N) are dropped from page mode. The modal header was
+     leaking into page mode through a missing `pageMode` gate (bug); the
+     page head is removed by decision. The Properties identity group
+     carries Name/Type; usage counts remain visible in the Banks drawer.
+     Code mode keeps the modal header unchanged (FR-006).
+  2. **Identity group layout fix**: the modal's fixed label-column rule
+     (`.bb-inst-editor .bb-settings-label { flex: 0 0 7.5rem }`) stretched
+     the page identity group's column fields (flex-basis becomes height in
+     a column flex), separating labels from their inputs. Page-mode
+     overrides constrain the fields (max 320px) and neutralise the label
+     rule.
+  3. **Bank-selection revert bug (root cause found and fixed)**: clicking a
+     Banks drawer instrument row flashed the picked instrument, then reverted
+     to the original. Root cause was NOT in the drawer→editor chain (which
+     passes integration tests): spec 118's knob-bar session-follow effect
+     (`DesktopKnobBar`) emitted `instrument-editor:select` whenever the
+     shared session's instrument differed from the selected step's
+     instrument — including when the session changed from the drawer. The
+     knob bar stays mounted inside the tracker panel while it is hidden on
+     the Instrument page, so every drawer pick was immediately pulled back
+     to the step's instrument. Fix: the effect now emits only on
+     step-selection transitions (`selectedStep` change), so only a new step
+     selection may pull the shared session. Regression tests mount editor +
+     drawer + tracker panel on one bus and fail on the pre-fix code.
+
+- **2027-01-01 (maintainer, Visual Mode review round 3)** —
+  1. **Wave editor drops the number grid**: the per-sample number inputs
+     (T023, resolved decision 5) are removed — the bars already represent
+     the values. Exact entry remains via canvas painting, presets and the
+     hex field (T023 marked superseded in tasks.md).
+  2. **Bank drawer group counts render as tags**: the "Instruments · N" /
+     "Patterns · N" context lines become a label plus a tag-styled count
+     (`.bb-bank-drawer__count-tag`), matching the item tag vocabulary.
+  3. **One usage slot per drawer row**: unused entries showed both an
+     "Unused" tag and a "×0" meta; rows now carry a single right-aligned
+     meta slot — amber "Unused" text when the count is zero, "×N" (patterns
+     keep "N st · ×N") otherwise — leaving more width for the instrument
+     name. Item tags also gained `white-space: nowrap` so type labels like
+     "Pulse 1" no longer wrap to two lines.
+
+- **2027-01-01 (T021/T040/T041 implementation pass)** —
+  1. **T021 FR-004 vocabulary landed in page mode** (FR-006 keeps the
+     modal unchanged): target caption "Writes to instrument `<name>` ·
+     Used ×N" above the page parameters (T000 projection re-introduced);
+     standard schema fields render as label-above-control parameter blocks
+     in a flex-wrap row; enums become named-choice selects (radio rows stay
+     modal-only); integer ranges with span ≥ 15 get a slider paired with an
+     exact number field (mockup 06 distinguishes volume 0–15 slider from
+     0–7 number fields — the ≥15 threshold is the recorded rule); small
+     integers keep number fields. EnvelopeEditor/SweepEditor composite
+     internals keep their labelled CtrlPair controls pending maintainer
+     visual review.
+  2. **T040 complete**: page-mode jsdom cases for macro value edits (Len
+     field) and subpat attach → software-macro lock → detach added; suite
+     at 13 tests.
+  3. **T041 spec written but unrun**: `tests/e2e/instrument-page.spec.ts`
+     covers type switch, wave hex entry + canvas click, Apply/Revert,
+     pointer + computer-key audition, subpat lock cycle. Electron launches
+     are blocked from the agent shell — maintainer run required.
+  4. **T053 assessed, deferred to a dedicated pass**: extend
+     `ArrangeDragPayload` with `item: 'inst'`, draggable drawer instrument
+     rows, step-cell drop targets in DesktopTrackerPanel reusing the
+     INST-lane write path; drop feedback and copy/move semantics are open
+     UX decisions.
+
+- **2027-01-01 (maintainer, T021 review)** — the mockup-06 target caption
+  ("Writes to instrument `<name>` · Used ×N") was rejected ("I didn't ask
+  for that") and removed; the parameter vocabulary itself (label-above-
+  control blocks, enum selects, range sliders) was KEPT per maintainer
+  decision after a flex-direction oversight (column wrap instead of row)
+  that broke field spacing was fixed. Visual review of the fixed layout
+  pending. Note: the rejected caption also exposed a projection
+  discrepancy — `instrumentUsageCounts` reported "Unused" for an
+  instrument the drawer's bank-model projection counts as ×1; the caption
+  is gone so the UI is unaffected, but the two projections should be
+  reconciled if the caption ever returns.
+
+- **2027-01-01 (maintainer decision, e2e finding — type-switch seeding)** —
+  the first e2e runs exposed that with Live edit ON (the default), switching
+  an instrument's type to wave left the draft invalid:
+  `validateGBInstrument` requires a `wave` parameter and the type switch
+  patched only `{type}`, so the live commit blocked and the commit footer
+  showed "Saving live" indefinitely. Maintainer decision: **seed the new
+  type's blankContent fields the draft lacks on type switch** (existing
+  draft values always win) — switching to wave seeds the default 32-sample
+  table, keeping the draft valid. Implemented as `changeType` in
+  `DesktopInstrumentEditor.tsx` (reusing the create flow's
+  `parseInstrumentBody(blankContent)` pattern), used by both Type selects
+  (page identity group + modal identity row; presentation unchanged per
+  FR-006). Covered by three jsdom cases: seed lands, existing values win,
+  and the live-commit regression (source written, footer clears).
+
+- **2027-01-01 (maintainer-approved mockup regeneration, T054)** — with the
+  maintainer's approval, mockup 11's source was rewritten to depict the
+  shipped Visual Mode page: section-tab nav with one visible panel (the
+  2026-12-31 structural-deviation amendment is resolved in the source), no
+  instrument list panel (selection lives in the Banks drawer; the nav-rail
+  example links are mockup scaffolding), no page titles, the Properties
+  identity group, the mockup-06 parameter vocabulary, wave editing via
+  painting + presets + hex field (no per-sample number grid), and no
+  "Writes to instrument" target caption (rejected in the T021 review). A
+  `hardware` variant was added; the wave variant opens the Waveform panel.
+  Mockup 01's drawer rows gained the round-3 single usage slot (amber
+  "Unused") and the count tag. Generated HTML, index and PNG captures
+  regenerated (`mockups:check` green; a jsdom smoke test of every variant
+  passed). PNGs for untouched pages were restored — captures are
+  environment-sensitive (font rasterisation) and only 01/11 changed.
+  PENDING maintainer visual review of the captures; until approved SC-001
+  keeps its amended scope (T043).
 
 - **2026-12-31 (maintainer, via planning review)** — open questions and T900
   plan decisions resolved:

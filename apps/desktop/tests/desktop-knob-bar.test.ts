@@ -291,4 +291,60 @@ describe('DesktopKnobBar (T041-T043)', () => {
     }
     expect(patches).toHaveLength(0); // instrument sound is edited in the Instrument Editor only
   });
+
+  it('pulls the shared session on pattern/channel changes at the same step index, ignoring session-only changes', async () => {
+    // `a` sounds on channel 1 (lead), `b` on channel 2 (bass).
+    const TWO = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=wave',
+      'pat a = C4 . E4 .',
+      'pat b = G3 . B3 .',
+      'seq sa = a',
+      'seq sb = b',
+      'channel 1 => inst lead seq sa',
+      'channel 2 => inst bass seq sb',
+      '',
+    ].join('\n');
+    // Same patterns, but the channel bindings are swapped: `b` now sounds on
+    // channel 1 (lead) and `a` on channel 2 (bass).
+    const SWAPPED = [
+      'chip gameboy',
+      'inst lead type=pulse1',
+      'inst bass type=wave',
+      'pat a = C4 . E4 .',
+      'pat b = G3 . B3 .',
+      'seq sa = a',
+      'seq sb = b',
+      'channel 1 => inst lead seq sb',
+      'channel 2 => inst bass seq sa',
+      '',
+    ].join('\n');
+    const selects: string[] = [];
+    bus.on('instrument-editor:select', ({ name }) => selects.push(name));
+    await act(async () => panel.setParseState(TWO, parse(TWO)));
+    // activePattern 'a', selectedStep 0, session 'lead' (beforeEach) — no emit on load.
+    expect(selects).toEqual([]);
+
+    // A session-only change (e.g. a Banks drawer pick) must not be answered
+    // by the knob bar (spec 128 amendment 2027-01-01: no revert of drawer picks).
+    await act(async () => { instrumentSessionSelected.set('bass'); });
+    expect(selects).toEqual([]);
+    await act(async () => { instrumentSessionSelected.set('lead'); });
+    expect(selects).toEqual([]);
+
+    // Same step index (0) in a different pattern: the session follows pattern
+    // b's instrument even though the step index did not change.
+    await act(async () => { panel.selectPattern('b'); });
+    expect(selects).toEqual(['bass']);
+
+    // Session-only change again — still ignored.
+    await act(async () => { instrumentSessionSelected.set('bass'); });
+    expect(selects).toEqual(['bass']);
+
+    // Same pattern + step, but the channel binding changed (b now on channel
+    // 1 / lead): the session follows the new channel's instrument.
+    await act(async () => { panel.setParseState(SWAPPED, parse(SWAPPED)); });
+    expect(selects).toEqual(['bass', 'lead']);
+  });
 });

@@ -13,6 +13,23 @@ the drop targets as a shared task. **Scope conflict with shipped 133**
 (Song-page drawer + drop targets removed by 133 decisions 4/7) must be
 resolved by the maintainer before Phase 2 — see plan.md and T900.
 
+**Status note (2027-01-01)**: the **instrument scope is pulled forward**
+(spec.md decision log 2027-01-01) and is being implemented on the
+`feat/128-instrument-page-mockup-conformance` branch together with the
+128 Visual Mode redesign. **Landed 2027-01-01**: bank-model `instruments`
+group (T000 instrument half — reuses 128 T000's `instrumentUsageCounts`,
+extended to count bare hit tokens naming a known instrument); drawer
+Instruments group on the Instrument + Pattern pages (T010 instrument
+half — `bankGroupsForPage` replaces `bankFocusForPage`); click-to-edit
+via the existing `instrument-editor:open` event; + New in the drawer
+header; per-item rename (reference-updating) / duplicate / delete with
+referenced-confirm (Phase 3 instrument half). 7 new jsdom tests in
+`apps/desktop/tests/desktop-sequence-page-chrome.test.ts`.
+**Still open**: the Phase 2 instrument drag source → Pattern step cell
+INS drop target (the step editor has no drop-target infrastructure
+today; only the pattern grid consumes arrange drags) and all effects
+scope. Task checkboxes below are updated as that work lands.
+
 ## Phase 0: Foundation
 
 - [ ] T000 [P] `packages/app-core/src/editor/bank-model.ts`: extend

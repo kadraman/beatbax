@@ -122,6 +122,10 @@ Below the steps, the knob bar shows up to **four rotary knobs** per page with pa
 
 **Song Visualizer** (`Ctrl/Cmd+Shift+V`), **Help** (`Shift+F1`) and **Copilot** (`Alt+Shift+I`) open as a right-side overlay on top of Visual Mode instead of switching to Code; the overlay's **Close** button (or the same shortcut again) dismisses it. Switching to Code returns them to the side panel. Output and Problems still open in Code Mode. The fullscreen Visualizer (**F11**) works in both modes.
 
+## Parse errors in Visual Mode (spec 135)
+
+When the `.bax` text fails to parse, Visual Mode shows one consistent error state on every page: an **error chip in the app bar** (errors only — hard parse errors and validation failures both count) plus a **shared banner** naming the error's `line:col` and message. With several errors the banner shows `N of M` with prev/next arrows; each message is a link that jumps to Code mode at that error's location. The banner can be dismissed but reappears on the next failure, and **edits are paused until the text parses** — all Visual write-back stays blocked while the AST is stale. Code mode is unchanged: Monaco markers, the status-bar error button and the Problems panel own the error state there (the status-bar error button hides in Visual Mode, where the chip + banner take over).
+
 ## Shortcuts
 
 | Shortcut | Action |
